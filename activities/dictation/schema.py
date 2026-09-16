@@ -133,6 +133,7 @@ class TrialRecord:
     trial_index: int
     sentence_word_count: int
     sentence_difficulty_level: int
+    block_index: int
     session_elapsed_time_sec: float
     trial_duration_sec: float
     signal_timestamp: str  # ISO8601
@@ -153,6 +154,7 @@ class TrialRecord:
             "trial_index": self.trial_index,
             "sentence_word_count": self.sentence_word_count,
             "sentence_difficulty_level": self.sentence_difficulty_level,
+            "block_index": self.block_index,
             "session_elapsed_time_sec": self.session_elapsed_time_sec,
             "trial_duration_sec": self.trial_duration_sec,
             "signal_timestamp": self.signal_timestamp,
@@ -175,6 +177,7 @@ class TrialRecord:
             trial_index=data["trial_index"],
             sentence_word_count=data["sentence_word_count"],
             sentence_difficulty_level=data["sentence_difficulty_level"],
+            block_index=data["block_index"],
             session_elapsed_time_sec=data["session_elapsed_time_sec"],
             trial_duration_sec=data["trial_duration_sec"],
             signal_timestamp=data["signal_timestamp"],
@@ -200,6 +203,19 @@ class ResponseDelayStats:
 
 
 @dataclass
+class BlockSummary:
+    """블록(체크포인트) 1개에 대한 집계. 지금은 저장만 하고, 청각 지속적 주의력
+    분석에 활용하는 건 이후 범위(블록이 진행될수록 수행이 어떻게 변하는가)."""
+
+    block_index: int
+    accuracy_mean: float
+    trial_count: int
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
 class SessionSummaryRecord:
     """세션 요약 저장 스키마 (스펙 9번, 문항 단위와 분리 저장)."""
 
@@ -210,6 +226,7 @@ class SessionSummaryRecord:
     trial_duration_variability_sd: float
     response_delay_stats: ResponseDelayStats
     error_type_profile: dict[str, float]
+    blocks: list[BlockSummary] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -220,6 +237,7 @@ class SessionSummaryRecord:
             "trial_duration_variability_sd": self.trial_duration_variability_sd,
             "response_delay_stats": self.response_delay_stats.to_dict(),
             "error_type_profile": self.error_type_profile,
+            "blocks": [b.to_dict() for b in self.blocks],
         }
 
     @staticmethod
@@ -232,4 +250,5 @@ class SessionSummaryRecord:
             trial_duration_variability_sd=data["trial_duration_variability_sd"],
             response_delay_stats=ResponseDelayStats(**data["response_delay_stats"]),
             error_type_profile=data["error_type_profile"],
+            blocks=[BlockSummary(**b) for b in data.get("blocks", [])],
         )

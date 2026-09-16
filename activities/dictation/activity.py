@@ -1,5 +1,6 @@
 from typing import Optional
 
+from activities.dictation.config import compute_block_index
 from activities.dictation.pipeline import run_trial
 from activities.dictation.repository import save_session_summary, save_trial
 from activities.dictation.schema import Sentence, TrialRecord
@@ -55,6 +56,7 @@ class DictationActivity(Activity):
                 session_id=self.session_id,
                 user_id=self.user_id,
                 trial_index=trial_index,
+                block_index=compute_block_index(trial_index),
                 semantic_judge=self.semantic_judge,
             )
             save_trial(trial)

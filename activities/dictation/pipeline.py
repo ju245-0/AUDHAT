@@ -2,7 +2,7 @@ import threading
 import time
 import winsound
 from datetime import datetime
-from typing import Optional
+from typing import Callable, Optional
 
 import sounddevice as sd
 
@@ -21,6 +21,12 @@ MAX_LISTEN_SEC = 15.0  # VAD가 발화 종료(혹은 시작)를 끝내 감지하
 SIGNAL_BEEP_FREQUENCY_HZ = 1000
 SIGNAL_BEEP_DURATION_MS = 300
 
+# 문장 제시 직전 안내음. "지금부터 말하세요" 신호음(1000Hz/300ms)과 뚜렷이 구분되도록
+# 더 낮고 짧은 톤을 쓴다 - 문장이 예고 없이 갑자기 나오는 느낌을 줄이기 위함.
+LISTENING_CUE_FREQUENCY_HZ = 600
+LISTENING_CUE_DURATION_MS = 120
+LISTENING_CUE_GAP_SEC = 0.5  # 안내음과 문장 사이에 두는 여백
+
 
 def run_trial(
     sentence: Sentence,
@@ -30,12 +36,17 @@ def run_trial(
     session_id: str,
     user_id: str,
     trial_index: int,
+    block_index: int,
     semantic_judge: Optional[SemanticSimilarityJudge] = None,
+    on_listening_start: Optional[Callable[[], None]] = None,
+    on_speaking_start: Optional[Callable[[], None]] = None,
 ) -> TrialRecord:
     """문항 1개를 처음부터 끝까지 수행한다.
 
-    TTS 제시 -> 신호음 -> 실시간 마이크 캡처(청크 단위로 VAD + STT에 동시에 흘려보냄)
-    -> VAD가 발화 종료를 감지하면 캡처 종료 -> STT 최종 결과 -> 오류 분석 (스펙 2, 6, 9).
+    TTS 제시(LISTENING) -> 신호음 -> 실시간 마이크 캡처(SPEAKING, 청크 단위로 VAD + STT에
+    동시에 흘려보냄) -> VAD가 발화 종료를 감지하면 캡처 종료 -> STT 최종 결과 -> 오류 분석
+    (스펙 2, 6, 9). on_listening_start/on_speaking_start는 UI가 화면 상태를 전환할 시점을
+    알 수 있도록 하는 훅이다(백그라운드 스레드에서 호출되므로 UI 쪽은 시그널만 emit해야 함).
     """
     semantic_judge = semantic_judge or NullSemanticSimilarityJudge()
 
@@ -43,12 +54,18 @@ def run_trial(
     session_timer.start_trial()
     trial_start_ts = session_timer.trial_start
 
+    if on_listening_start:
+        on_listening_start()
+    winsound.Beep(LISTENING_CUE_FREQUENCY_HZ, LISTENING_CUE_DURATION_MS)
+    time.sleep(LISTENING_CUE_GAP_SEC)
     tts.speak(sentence.text)
 
     winsound.Beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
     signal_ts = time.perf_counter()
     signal_timestamp = datetime.now().isoformat()
     print("[신호음] 지금 따라 말하세요")
+    if on_speaking_start:
+        on_speaking_start()
 
     speech_start_ts: list[Optional[float]] = [None]
     speech_start_timestamp: list[Optional[str]] = [None]
@@ -107,6 +124,7 @@ def run_trial(
         trial_index=trial_index,
         sentence_word_count=sentence.word_count,
         sentence_difficulty_level=sentence.difficulty_level,
+        block_index=block_index,
         session_elapsed_time_sec=session_elapsed_time_sec,
         trial_duration_sec=trial_duration_sec,
         signal_timestamp=signal_timestamp,

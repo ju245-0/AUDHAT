@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from activities.dictation.notes import generate_info_processing_note
 from activities.dictation.question_bank import load_question_bank
 from activities.dictation.repository import load_session_trials
-from activities.dictation.schema import ResponseDelayStats, SessionSummaryRecord, TrialRecord
+from activities.dictation.schema import BlockSummary, ResponseDelayStats, SessionSummaryRecord, TrialRecord
 from activities.dictation.scoring import (
     TrialAttentionPoint,
     TrialMemoryInput,
@@ -54,16 +54,33 @@ def build_session_summary(session_id: str, user_id: str, trials: list[TrialRecor
     durations = [t.trial_duration_sec for t in trials]
     delays = [t.response_delay_sec for t in trials]
     accuracy_sd, duration_sd, delay_stats = compute_variability_stats(meaning_scores, durations, delays)
+    blocks = _build_block_summaries(trials)
 
     return SessionSummaryRecord(
         session_id=session_id,
         user_id=user_id,
+        blocks=blocks,
         accuracy_trend=meaning_scores,
         accuracy_variability_sd=accuracy_sd,
         trial_duration_variability_sd=duration_sd,
         response_delay_stats=delay_stats,
         error_type_profile=error_type_profile,
     )
+
+
+def _build_block_summaries(trials: list[TrialRecord]) -> list[BlockSummary]:
+    by_block: dict[int, list[TrialRecord]] = defaultdict(list)
+    for trial in trials:
+        by_block[trial.block_index].append(trial)
+
+    return [
+        BlockSummary(
+            block_index=block_index,
+            accuracy_mean=sum(t.sentence_meaning_score for t in block_trials) / len(block_trials),
+            trial_count=len(block_trials),
+        )
+        for block_index, block_trials in sorted(by_block.items())
+    ]
 
 
 @dataclass

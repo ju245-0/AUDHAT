@@ -1,13 +1,23 @@
 import sys
 
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QMessageBox
 
-from ui.main_window import MainWindow
+from speech.pyttsx3_tts import Pyttsx3TTS
+from speech.qwen_stt import QwenSTT
+from speech.qwen_streaming_stt import QwenStreamingSTT
+from ui.dictation_user_window import DictationUserWindow
 
 
 def main():
     app = QApplication(sys.argv)
-    window = MainWindow()
+
+    try:
+        stt = QwenStreamingSTT(QwenSTT())
+    except RuntimeError as error:
+        QMessageBox.critical(None, "AUDHAT", str(error))
+        sys.exit(1)
+
+    window = DictationUserWindow(tts=Pyttsx3TTS(), stt=stt)
     window.show()
     sys.exit(app.exec_())
 
