@@ -1,0 +1,10 @@
+PyQt5
+openai
+sounddevice
+scipy
+numpy
+pyttsx3
+pywin32
+kiwipiepy
+matplotlib
+pytest

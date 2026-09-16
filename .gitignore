@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 실제 사용자 훈련 수행 데이터 (민감 정보 - 샘플 문제 은행은 제외 대상 아님)
+data/sessions/*.json
+
+# 편집기/OS
+.vscode/
+.DS_Store
