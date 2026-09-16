@@ -8,3 +8,4 @@ pywin32
 kiwipiepy
 matplotlib
 pytest
+webrtcvad-wheels

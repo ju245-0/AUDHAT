@@ -1,25 +1,29 @@
 from dataclasses import dataclass
-from statistics import mean, pstdev
+from statistics import mean, median, pstdev
+from typing import Optional
 
 import numpy as np
 
-from activities.dictation.schema import WordLevelError
+from activities.dictation.schema import ResponseDelayStats, WordLevelError, WordPositionBucket
 
-# --- 4-4. 문장 의미 보존율 가중치 (조정 가능) ---
+# --- 5-4. 문장 의미 보존율 가중치 ---
+# 1차 버전은 균등 가중치를 쓴다: 정반응과 발음유사 변형은 "청자가 의도된 소리를 그대로
+# 재현했다"는 점에서 동일하게 취급(둘 다 1.0)하고, 의미유사는 상담가가 매긴 실측 등급
+# (grade/3)을 그대로 쓰므로 별도의 임의 가중치를 곱하지 않는다. 그 외(누락/추가/무관 변형/
+# 도치)는 스펙이 명시한 대로 0.0 고정. 추후 상담가 태깅 데이터가 쌓이면 재산정한다.
 WEIGHT_CORRECT = 1.0
-WEIGHT_PHONETIC_SIMILAR = 0.5
-WEIGHT_SEMANTIC_SIMILAR = 0.7
-WEIGHT_OTHER = 0.0  # 누락 / 추가 / 무관 변형
+WEIGHT_PHONETIC_SIMILAR = 1.0
+WEIGHT_SEMANTIC_SIMILAR = 1.0  # (grade/3) 에 곱해지는 계수
 
 
 def compute_sentence_meaning_score(total_original_words: int, errors: list[WordLevelError]) -> float:
-    """스펙 4-4. 상담가가 is_semantic_similar 를 갱신하면 이 함수를 다시 호출해 재계산한다."""
+    """스펙 5-4. 상담가가 is_semantic_similar 등급을 입력/수정하면 다시 호출해 재계산한다."""
     if total_original_words <= 0:
         return 0.0
 
-    consumed_original_slots = 0  # omission + substitution (원문 단어 1개를 소모하는 오류)
+    consumed_original_slots = 0  # omission + substitution + transposition (원문 단어 슬롯 소모)
     phonetic_count = 0
-    semantic_count = 0
+    semantic_partial_sum = 0.0
 
     for error in errors:
         if error.error_type == "insertion":
@@ -27,58 +31,110 @@ def compute_sentence_meaning_score(total_original_words: int, errors: list[WordL
         consumed_original_slots += 1
         if error.error_type == "substitution" and error.sub_type == "phonetic_similar":
             phonetic_count += 1
-        elif error.is_semantic_similar is True:
-            semantic_count += 1
+        elif error.error_type == "substitution" and error.is_semantic_similar not in (None, 0):
+            semantic_partial_sum += error.is_semantic_similar / 3
+        # transposition은 내용은 맞았지만 순서 오류이므로 의미 보존율에서는 "그 외"(0.0)로 취급
+        # 하고, 순서 자체의 정확도는 order_accuracy_score로 별도 관리한다.
 
     correct_count = total_original_words - consumed_original_slots
     weighted_sum = (
         correct_count * WEIGHT_CORRECT
         + phonetic_count * WEIGHT_PHONETIC_SIMILAR
-        + semantic_count * WEIGHT_SEMANTIC_SIMILAR
+        + semantic_partial_sum * WEIGHT_SEMANTIC_SIMILAR
     )
     return weighted_sum / total_original_words
 
 
-# --- 청각 기억 점수 (스펙 7. MAIN) ---
-# 문장 의미 보존율 평균에, 오류가 문장 뒷부분에 몰릴수록(작업기억 버퍼 붕괴 패턴) 감점을 적용한다.
+def compute_order_accuracy_score(total_original_words: int, errors: list[WordLevelError]) -> float:
+    """스펙 5-5. 내용 정확도와 분리된 순서 정확도. 어순 도치로 태깅된 단어 수만 반영한다."""
+    if total_original_words <= 0:
+        return 0.0
+    transposed_count = sum(1 for e in errors if e.error_type == "transposition")
+    return max(0.0, (total_original_words - transposed_count) / total_original_words)
+
+
+# --- 6-2. 수행 변동성 ---
+def compute_variability_stats(
+    meaning_scores: list[float],
+    trial_durations: list[float],
+    response_delays: list[Optional[float]],
+) -> tuple[float, float, ResponseDelayStats]:
+    accuracy_sd = pstdev(meaning_scores) if len(meaning_scores) > 1 else 0.0
+    duration_sd = pstdev(trial_durations) if len(trial_durations) > 1 else 0.0
+
+    valid_delays = [d for d in response_delays if d is not None]
+    if valid_delays:
+        delay_stats = ResponseDelayStats(
+            mean=mean(valid_delays),
+            median=median(valid_delays),
+            sd=pstdev(valid_delays) if len(valid_delays) > 1 else 0.0,
+        )
+    else:
+        delay_stats = ResponseDelayStats(mean=0.0, median=0.0, sd=0.0)
+
+    return accuracy_sd, duration_sd, delay_stats
+
+
+# --- 청각 기억 점수 (스펙 8. MAIN) ---
+# 입력: 단어 정확도/의미 보존율(사용된 sentence_meaning_score), 순서 정확도(order_accuracy_score),
+# 문장 내 단어 위치 효과(후반부 오류 편중), 문장 길이 효과(길수록 오류가 느는 정도).
 MEMORY_SCORE_SCALE = 100.0
-MEMORY_LATE_POSITION_THRESHOLD = 0.5  # 이 비율보다 뒤쪽에서 오류가 나면 "후반 편중"으로 간주
-MEMORY_LATE_POSITION_PENALTY_WEIGHT = 40.0  # 후반 편중 정도(0~0.5) -> 최대 20점 감점
+MEMORY_MEANING_WEIGHT = 0.7
+MEMORY_ORDER_WEIGHT = 0.3
+MEMORY_EXPECTED_LATE_SHARE = 1 / 3  # 오류가 앞/중/뒤에 고르게 분포한다면 이 값과 비슷해야 함
+MEMORY_LATE_POSITION_PENALTY_WEIGHT = 60.0
+MEMORY_LENGTH_EFFECT_PENALTY_WEIGHT = 50.0
 
 
-def compute_memory_score(
-    sentence_meaning_scores: list[float],
-    error_position_ratios: list[float],
-) -> float:
-    """청각 기억 점수. error_position_ratios 는 세션 내 모든 문항의 오류들 중
-    relative_position_ratio 가 null 이 아닌 값들을 모아온 리스트(omission 제외)."""
-    if not sentence_meaning_scores:
+@dataclass
+class TrialMemoryInput:
+    sentence_meaning_score: float
+    order_accuracy_score: float
+    sentence_word_count: int
+    error_position_buckets: list[WordPositionBucket]  # 해당 문항의 omission/substitution 오류 위치
+
+
+def compute_memory_score(trials: list[TrialMemoryInput]) -> float:
+    if not trials:
         return 0.0
 
-    base = mean(sentence_meaning_scores) * MEMORY_SCORE_SCALE
+    mean_meaning = mean(t.sentence_meaning_score for t in trials)
+    mean_order = mean(t.order_accuracy_score for t in trials)
+    combined = (MEMORY_MEANING_WEIGHT * mean_meaning + MEMORY_ORDER_WEIGHT * mean_order) * MEMORY_SCORE_SCALE
 
-    if error_position_ratios:
-        avg_position = mean(error_position_ratios)
-        late_bias = max(0.0, avg_position - MEMORY_LATE_POSITION_THRESHOLD)
-        penalty = late_bias * MEMORY_LATE_POSITION_PENALTY_WEIGHT
+    all_buckets = [b for t in trials for b in t.error_position_buckets]
+    if all_buckets:
+        late_share = all_buckets.count("late") / len(all_buckets)
+        late_penalty = max(0.0, late_share - MEMORY_EXPECTED_LATE_SHARE) * MEMORY_LATE_POSITION_PENALTY_WEIGHT
     else:
-        penalty = 0.0
+        late_penalty = 0.0
 
-    return max(0.0, min(MEMORY_SCORE_SCALE, base - penalty))
+    length_penalty = _length_effect_penalty(trials)
+
+    return max(0.0, min(MEMORY_SCORE_SCALE, combined - late_penalty - length_penalty))
 
 
-# --- 청각 지속적 주의력 점수 (스펙 7) ---
-# 시간 경과(session_elapsed_time_sec)에 따라 오류율이 증가하는 추세(기울기)에 감점하고,
-# 문항별 소요시간(trial_duration_sec)의 변동성이 크면 추가 감점한다.
+def _length_effect_penalty(trials: list[TrialMemoryInput]) -> float:
+    lengths = [t.sentence_word_count for t in trials]
+    if len(set(lengths)) < 2:
+        return 0.0
+    error_rates = [1 - t.sentence_meaning_score for t in trials]
+    slope = float(np.polyfit(lengths, error_rates, 1)[0])  # 단어 수 1개당 오류율 증가폭
+    return max(0.0, slope) * MEMORY_LENGTH_EFFECT_PENALTY_WEIGHT
+
+
+# --- 청각 지속적 주의력 점수 (스펙 8) ---
+# 입력: 세션 경과 시간 대비 오류율 추세 + 수행 변동성(정확도/소요시간 흔들림) 두 축.
 SUSTAINED_ATTENTION_SCALE = 100.0
 SUSTAINED_ATTENTION_TREND_PENALTY_WEIGHT = 100.0
+SUSTAINED_ATTENTION_ACCURACY_VARIABILITY_PENALTY_WEIGHT = 60.0
 SUSTAINED_ATTENTION_DURATION_CV_PENALTY_WEIGHT = 20.0
 
 
 @dataclass
 class TrialAttentionPoint:
     session_elapsed_time_sec: float
-    error_rate: float  # 해당 문항의 (누락+추가+변형 단어 수) / 원문 단어 수
+    error_rate: float  # 해당 문항의 (누락+추가+변형+도치 단어 수) / 원문 단어 수
     trial_duration_sec: float
 
 
@@ -89,7 +145,11 @@ def _linear_slope(x: list[float], y: list[float]) -> float:
     return float(slope)
 
 
-def compute_sustained_attention_score(points: list[TrialAttentionPoint]) -> float:
+def compute_sustained_attention_score(
+    points: list[TrialAttentionPoint],
+    accuracy_variability_sd: float,
+    trial_duration_variability_sd: float,
+) -> float:
     if len(points) < 2:
         return SUSTAINED_ATTENTION_SCALE
 
@@ -97,14 +157,15 @@ def compute_sustained_attention_score(points: list[TrialAttentionPoint]) -> floa
     error_rates = [p.error_rate for p in points]
     durations = [p.trial_duration_sec for p in points]
 
-    slope = _linear_slope(elapsed, error_rates)  # 오류율/초
+    slope = _linear_slope(elapsed, error_rates)
     session_span = max(elapsed) - min(elapsed)
-    total_drift = max(0.0, slope) * session_span  # 세션 동안 오류율이 늘어난 총량(대략치)
-    trend_penalty = total_drift * SUSTAINED_ATTENTION_TREND_PENALTY_WEIGHT
+    trend_penalty = max(0.0, slope) * session_span * SUSTAINED_ATTENTION_TREND_PENALTY_WEIGHT
+
+    accuracy_var_penalty = accuracy_variability_sd * SUSTAINED_ATTENTION_ACCURACY_VARIABILITY_PENALTY_WEIGHT
 
     duration_mean = mean(durations)
-    duration_cv = (pstdev(durations) / duration_mean) if duration_mean > 0 else 0.0
+    duration_cv = (trial_duration_variability_sd / duration_mean) if duration_mean > 0 else 0.0
     duration_penalty = duration_cv * SUSTAINED_ATTENTION_DURATION_CV_PENALTY_WEIGHT
 
-    score = SUSTAINED_ATTENTION_SCALE - trend_penalty - duration_penalty
+    score = SUSTAINED_ATTENTION_SCALE - trend_penalty - accuracy_var_penalty - duration_penalty
     return max(0.0, min(SUSTAINED_ATTENTION_SCALE, score))
