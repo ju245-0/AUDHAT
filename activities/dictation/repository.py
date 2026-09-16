@@ -52,6 +52,20 @@ def load_session_summary(session_id: str, base_dir: Path = DEFAULT_SESSIONS_DIR)
         return SessionSummaryRecord.from_dict(json.load(f))
 
 
+def list_session_summaries_for_user(user_id: str, base_dir: Path = DEFAULT_SESSIONS_DIR) -> list[SessionSummaryRecord]:
+    """사용자의 전체 세션 요약을 세션ID(타임스탬프 포함) 오름차순으로 반환한다 (기간별 추이 화면용)."""
+    if not base_dir.exists():
+        return []
+
+    summaries = []
+    for path in sorted(base_dir.glob("*_summary.json")):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("user_id") == user_id:
+            summaries.append(SessionSummaryRecord.from_dict(data))
+    return summaries
+
+
 def apply_counselor_semantic_review(
     session_id: str,
     trial_index: int,
@@ -80,5 +94,11 @@ def apply_counselor_semantic_review(
 
     with open(_trials_path(session_id, base_dir), "w", encoding="utf-8") as f:
         json.dump([t.to_dict() for t in trials], f, ensure_ascii=False, indent=2)
+
+    # 지연 임포트: report.dictation_report가 이 모듈의 load_session_trials를 쓰므로
+    # 모듈 최상단에서 임포트하면 순환 참조가 생긴다.
+    from report.dictation_report import build_session_summary
+
+    save_session_summary(build_session_summary(session_id, trial.user_id, trials), base_dir)
 
     return trial
