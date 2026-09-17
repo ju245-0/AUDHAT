@@ -97,7 +97,9 @@ class SessionOverviewScreen(QWidget):
 
         info_note = render_observation(
             generate_info_processing_note(
-                phonetic_similar_count=round(report.substitution_phonetic_rate * 100),
+                phonetic_similar_count=round(
+                    (report.substitution_phonetic_rate + report.substitution_pronunciation_based_correct_rate) * 100
+                ),
                 semantic_similar_count=round(report.substitution_semantic_rate * 100),
             )
         )

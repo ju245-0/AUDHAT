@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 PosRole = Literal["modifier", "head_noun", "head_verb", "function"]
 ErrorType = Literal["omission", "insertion", "substitution", "transposition"]
-SubstitutionSubType = Literal["phonetic_similar", "semantic_similar", "unrelated"]
+SubstitutionSubType = Literal["phonetic_similar", "pronunciation_based_correct", "semantic_similar", "unrelated"]
 TranspositionType = Literal["adjacent", "non_adjacent"]
 WordPositionBucket = Literal["early", "middle", "late"]
 

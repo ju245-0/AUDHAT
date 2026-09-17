@@ -1,7 +1,7 @@
 from typing import Optional
 
 from activities.dictation.alignment import align_words
-from activities.dictation.phonetic import is_phonetically_similar
+from activities.dictation.phonetic import is_phonetically_similar, to_standard_pronunciation
 from activities.dictation.pos_tagging import estimate_pos_role
 from activities.dictation.schema import Sentence, SubstitutionSubType, WordLevelError, WordPositionBucket
 from activities.dictation.semantic import NullSemanticSimilarityJudge, SemanticSimilarityJudge
@@ -38,9 +38,19 @@ def classify_substitution(
     response_word: str,
     semantic_judge: SemanticSimilarityJudge,
 ) -> tuple[SubstitutionSubType, Optional[int]]:
-    """변형 오류 하위 분류 (스펙 5-3). a) 발음 유사 -> b) 의미 유사(0~3, 수동) -> c) 무관 순서."""
+    """변형 오류 하위 분류. a) 표기 기준 발음 유사 -> b) 연음 등 표준발음 정규화 후
+    발음 일치(표기는 다르지만 정답 취급) -> c) 의미 유사(0~3, 수동) -> d) 무관 순서.
+
+    b)는 예를 들어 "일은"과 "이른"처럼 표기는 전혀 다르지만 표준발음이 같은
+    경우를 잡기 위한 것 - a) 표기 기준 비교에서 걸러지지 않은 진짜 동음이의어만
+    이 경로로 들어온다. sub_type을 "pronunciation_based_correct"로 별도 표기해서
+    상담가가 "표기 유사"와 "발음만 같음"을 구분할 수 있게 한다.
+    """
     if is_phonetically_similar(original_word, response_word):
         return "phonetic_similar", None
+
+    if is_phonetically_similar(to_standard_pronunciation(original_word), to_standard_pronunciation(response_word)):
+        return "pronunciation_based_correct", None
 
     grade = semantic_judge.judge(original_word, response_word)
     if grade is not None and grade >= 1:

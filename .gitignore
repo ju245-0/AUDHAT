@@ -9,6 +9,10 @@ data/sessions/*.json
 # 상담가 메모 (민감 정보)
 notes/
 
+# 계정/기분체크/참여평가 등 사용자 개인 데이터 (민감 정보)
+data/accounts.json
+data/daily/
+
 # 편집기/OS
 .vscode/
 .DS_Store

@@ -13,6 +13,7 @@ from activities.dictation.schema import ResponseDelayStats, WordLevelError, Word
 # 도치)는 스펙이 명시한 대로 0.0 고정. 추후 상담가 태깅 데이터가 쌓이면 재산정한다.
 WEIGHT_CORRECT = 1.0
 WEIGHT_PHONETIC_SIMILAR = 1.0
+WEIGHT_PRONUNCIATION_BASED_CORRECT = 1.0  # 표기는 다르지만 표준발음(연음 등)이 같은 경우
 WEIGHT_SEMANTIC_SIMILAR = 1.0  # (grade/3) 에 곱해지는 계수
 
 
@@ -23,6 +24,7 @@ def compute_sentence_meaning_score(total_original_words: int, errors: list[WordL
 
     consumed_original_slots = 0  # omission + substitution + transposition (원문 단어 슬롯 소모)
     phonetic_count = 0
+    pronunciation_based_correct_count = 0
     semantic_partial_sum = 0.0
 
     for error in errors:
@@ -31,6 +33,8 @@ def compute_sentence_meaning_score(total_original_words: int, errors: list[WordL
         consumed_original_slots += 1
         if error.error_type == "substitution" and error.sub_type == "phonetic_similar":
             phonetic_count += 1
+        elif error.error_type == "substitution" and error.sub_type == "pronunciation_based_correct":
+            pronunciation_based_correct_count += 1
         elif error.error_type == "substitution" and error.is_semantic_similar not in (None, 0):
             semantic_partial_sum += error.is_semantic_similar / 3
         # transposition은 내용은 맞았지만 순서 오류이므로 의미 보존율에서는 "그 외"(0.0)로 취급
@@ -40,6 +44,7 @@ def compute_sentence_meaning_score(total_original_words: int, errors: list[WordL
     weighted_sum = (
         correct_count * WEIGHT_CORRECT
         + phonetic_count * WEIGHT_PHONETIC_SIMILAR
+        + pronunciation_based_correct_count * WEIGHT_PRONUNCIATION_BASED_CORRECT
         + semantic_partial_sum * WEIGHT_SEMANTIC_SIMILAR
     )
     return weighted_sum / total_original_words

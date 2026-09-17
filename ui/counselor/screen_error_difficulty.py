@@ -124,7 +124,9 @@ class ErrorDifficultyScreen(QWidget):
                 1
                 for t in block_trials
                 for e in t.word_level_errors
-                if e.error_type == "substitution" and e.sub_type != "phonetic_similar" and e.is_semantic_similar in (None, 0)
+                if e.error_type == "substitution"
+                and e.sub_type not in ("phonetic_similar", "pronunciation_based_correct")
+                and e.is_semantic_similar in (None, 0)
             )
             rates[block_index] = unrelated_count / total_words
         return rates

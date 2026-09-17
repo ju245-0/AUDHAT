@@ -15,6 +15,7 @@ _COLUMNS = [
     "누락",
     "추가",
     "발음유사",
+    "발음기반정답",
     "의미유사",
     "무관",
     "도치",
@@ -52,7 +53,15 @@ class TrialListScreen(QWidget):
         self.table.setRowCount(len(self._trials))
 
         for row, trial in enumerate(self._trials):
-            counts = {"omission": 0, "insertion": 0, "phonetic": 0, "semantic": 0, "unrelated": 0, "transposition": 0}
+            counts = {
+                "omission": 0,
+                "insertion": 0,
+                "phonetic": 0,
+                "pronunciation_based_correct": 0,
+                "semantic": 0,
+                "unrelated": 0,
+                "transposition": 0,
+            }
             has_low_confidence = False
             for error in trial.word_level_errors:
                 if error.low_confidence:
@@ -66,6 +75,8 @@ class TrialListScreen(QWidget):
                 elif error.error_type == "substitution":
                     if error.sub_type == "phonetic_similar":
                         counts["phonetic"] += 1
+                    elif error.sub_type == "pronunciation_based_correct":
+                        counts["pronunciation_based_correct"] += 1
                     elif error.is_semantic_similar not in (None, 0):
                         counts["semantic"] += 1
                     else:
@@ -80,6 +91,7 @@ class TrialListScreen(QWidget):
                 str(counts["omission"]),
                 str(counts["insertion"]),
                 str(counts["phonetic"]),
+                str(counts["pronunciation_based_correct"]),
                 str(counts["semantic"]),
                 str(counts["unrelated"]),
                 str(counts["transposition"]),

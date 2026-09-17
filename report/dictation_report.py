@@ -17,6 +17,7 @@ _ERROR_TYPE_PROFILE_KEYS = [
     "omission",
     "insertion",
     "substitution_phonetic",
+    "substitution_pronunciation_based_correct",
     "substitution_semantic",
     "substitution_unrelated",
     "transposition_adjacent",
@@ -38,6 +39,8 @@ def build_session_summary(session_id: str, user_id: str, trials: list[TrialRecor
             elif error.error_type == "substitution":
                 if error.sub_type == "phonetic_similar":
                     counts["substitution_phonetic"] += 1
+                elif error.sub_type == "pronunciation_based_correct":
+                    counts["substitution_pronunciation_based_correct"] += 1
                 elif error.is_semantic_similar not in (None, 0):
                     counts["substitution_semantic"] += 1
                 else:
@@ -95,6 +98,7 @@ class DictationSessionReport:
     insertion_rate: float
     substitution_rate: float
     substitution_phonetic_rate: float
+    substitution_pronunciation_based_correct_rate: float
     substitution_semantic_rate: float
     substitution_unrelated_rate: float
     transposition_rate: float
@@ -121,7 +125,7 @@ def summarize_session(session_id: str) -> DictationSessionReport:
 
     total_words = 0
     correct = omission = insertion = substitution = 0
-    phonetic = semantic = unrelated = 0
+    phonetic = pronunciation_based_correct = semantic = unrelated = 0
     transposition_adjacent = transposition_non_adjacent = 0
     order_scores: list[float] = []
     memory_inputs: list[TrialMemoryInput] = []
@@ -161,6 +165,8 @@ def summarize_session(session_id: str) -> DictationSessionReport:
                     trial_position_buckets.append(error.word_position_ratio)
                 if error.sub_type == "phonetic_similar":
                     phonetic += 1
+                elif error.sub_type == "pronunciation_based_correct":
+                    pronunciation_based_correct += 1
                 elif error.is_semantic_similar not in (None, 0):
                     semantic += 1
                 else:
@@ -217,6 +223,7 @@ def summarize_session(session_id: str) -> DictationSessionReport:
         insertion_rate=(insertion / total_words) if total_words else 0.0,
         substitution_rate=(substitution / total_words) if total_words else 0.0,
         substitution_phonetic_rate=phonetic / substitution_denominator,
+        substitution_pronunciation_based_correct_rate=pronunciation_based_correct / substitution_denominator,
         substitution_semantic_rate=semantic / substitution_denominator,
         substitution_unrelated_rate=unrelated / substitution_denominator,
         transposition_rate=(transposition_total / total_words) if total_words else 0.0,
@@ -225,7 +232,7 @@ def summarize_session(session_id: str) -> DictationSessionReport:
         order_accuracy_avg=(sum(order_scores) / len(order_scores)) if order_scores else 0.0,
         memory_score=compute_memory_score(memory_inputs),
         sustained_attention_score=compute_sustained_attention_score(attention_points, accuracy_sd, duration_sd),
-        info_processing_note=generate_info_processing_note(phonetic, semantic),
+        info_processing_note=generate_info_processing_note(phonetic + pronunciation_based_correct, semantic),
         response_delay_stats=delay_stats,
         response_delay_raw_sec=response_delays,
         accuracy_trend=meaning_scores,

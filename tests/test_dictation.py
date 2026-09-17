@@ -1,6 +1,11 @@
-from activities.dictation.error_classification import categorize_word_position, classify_trial_errors
+from activities.dictation.error_classification import (
+    categorize_word_position,
+    classify_substitution,
+    classify_trial_errors,
+)
 from activities.dictation.notes import generate_info_processing_note
-from activities.dictation.phonetic import is_phonetically_similar, levenshtein_distance
+from activities.dictation.phonetic import is_phonetically_similar, levenshtein_distance, to_standard_pronunciation
+from activities.dictation.semantic import NullSemanticSimilarityJudge
 from activities.dictation.pos_tagging import estimate_pos_role
 from activities.dictation.scoring import (
     TrialAttentionPoint,
@@ -51,6 +56,42 @@ def test_levenshtein_distance_basic():
 def test_phonetic_similarity():
     assert is_phonetically_similar("아이가", "아이") is True  # 조사 하나 차이
     assert is_phonetically_similar("아이가", "자동차") is False
+
+
+def test_to_standard_pronunciation_liaison():
+    assert to_standard_pronunciation("일은") == "이른"
+    assert to_standard_pronunciation("옷이") == "오시"
+    assert to_standard_pronunciation("곧아") == "고다"
+    assert to_standard_pronunciation("먹었다") == "머겄다"
+
+
+def test_to_standard_pronunciation_palatalization_takes_priority_over_plain_liaison():
+    # ㄷ/ㅌ받침 + "이"는 단순 연음("구디")이 아니라 구개음화("구지")가 맞다.
+    assert to_standard_pronunciation("굳이") == "구지"
+    assert to_standard_pronunciation("밭이") == "바치"
+
+
+def test_to_standard_pronunciation_skips_cluster_batchim():
+    # 겹받침(ㅄ 등)은 이번 범위에서 다루지 않으므로 원문 그대로 유지되어야 한다.
+    assert to_standard_pronunciation("값이") == "값이"
+
+
+def test_classify_substitution_falls_back_to_pronunciation_when_orthography_differs():
+    """표기 비교로는 임계값을 못 넘지만, 표준발음으로 정규화하면 일치하는 합성 케이스.
+    (실제 단어 조합은 아니고, 우선순위 로직(표기 -> 정규화발음 -> 의미) 자체를 검증하기 위한 것)."""
+    original, response = "먹은것은", "거것은"
+    assert is_phonetically_similar(original, response) is False  # 표기 기준으로는 무관 판정 나와야 함
+    assert is_phonetically_similar(to_standard_pronunciation(original), to_standard_pronunciation(response)) is True
+
+    sub_type, grade = classify_substitution(original, response, NullSemanticSimilarityJudge())
+    assert sub_type == "pronunciation_based_correct"
+    assert grade is None
+
+
+def test_classify_substitution_prefers_orthographic_match_when_both_qualify():
+    # 표기 기준으로 이미 유사하면(예: 아이가->아이) 기존과 동일하게 phonetic_similar를 유지한다.
+    sub_type, _ = classify_substitution("아이가", "아이", NullSemanticSimilarityJudge())
+    assert sub_type == "phonetic_similar"
 
 
 def test_word_position_bucket():
@@ -130,6 +171,16 @@ def test_sentence_meaning_score_semantic_grade_partial_credit():
     score = compute_sentence_meaning_score(sentence.word_count, errors)
     # correct=3 + semantic(2/3) = 3.667 / 5 = 0.7333...
     assert abs(score - (3 + 2 / 3) / 5) < 1e-9
+
+
+def test_sentence_meaning_score_pronunciation_based_correct_gets_full_credit():
+    sentence = _spec_example_sentence()
+    errors = classify_trial_errors(sentence, "모자를 쓴 아이 노란 뛰어간다")
+    substitution = next(e for e in errors if e.word_id == "w4")
+    substitution.sub_type = "pronunciation_based_correct"  # 표기는 다르지만 표준발음이 같다고 가정
+    score = compute_sentence_meaning_score(sentence.word_count, errors)
+    # correct=3 + pronunciation_based_correct=1(만점) = 4 / 5 = 0.8, phonetic_similar와 동일하게 만점 취급
+    assert score == 0.8
 
 
 def test_order_accuracy_score():

@@ -160,7 +160,9 @@ class TrialDetailScreen(QWidget):
         box.setLayout(grid)
 
         candidates = [
-            e for e in trial.word_level_errors if e.error_type == "substitution" and e.sub_type != "phonetic_similar"
+            e
+            for e in trial.word_level_errors
+            if e.error_type == "substitution" and e.sub_type not in ("phonetic_similar", "pronunciation_based_correct")
         ]
         if not candidates:
             grid.addWidget(QLabel("판정이 필요한 변형 오류가 없습니다."), 0, 0)

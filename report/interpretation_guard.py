@@ -82,9 +82,13 @@ def template_late_block_decline(first_block_accuracy: float, last_block_accuracy
 
 
 def template_dominant_error_type(error_type_profile: dict[str, float]) -> Optional[str]:
-    if not error_type_profile or max(error_type_profile.values(), default=0.0) <= 0:
+    # substitution_pronunciation_based_correct는 표기만 다를 뿐 정답으로 채점되는 항목이라
+    # "오류 유형" 경쟁에서 제외한다 (포함하면 "정답이 주요 오류로 나타남" 같은 말이 안 되는
+    # 문구가 나올 수 있음).
+    candidates = {k: v for k, v in error_type_profile.items() if k != "substitution_pronunciation_based_correct"}
+    if not candidates or max(candidates.values(), default=0.0) <= 0:
         return None
-    dominant_key = max(error_type_profile, key=error_type_profile.get)
+    dominant_key = max(candidates, key=candidates.get)
     label = _ERROR_TYPE_LABELS.get(dominant_key, dominant_key)
     return render_observation(f"{label} 오류가 주요 오류 유형으로 나타남")
 

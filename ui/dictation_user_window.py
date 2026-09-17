@@ -1,11 +1,14 @@
 import uuid
 from datetime import datetime
+from typing import Callable, Optional
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QStackedWidget, QVBoxLayout, QWidget
 
+from activities.dictation.config import BATCH_SIZE
 from activities.dictation.question_bank import load_question_bank
 from activities.dictation.schema import TrialRecord
+from activities.dictation.session_ordering import build_balanced_session_order
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
 from ui.dictation_screens import BlockCheckpointScreen, CompleteScreen, ListeningScreen, SpeakingScreen, StartScreen
 from ui.dictation_session_worker import DictationSessionWorker
@@ -20,11 +23,26 @@ class DictationUserWindow(QWidget):
     5개 상태를 QStackedWidget으로 오간다. 상태 전이 로직 자체는 DictationSessionWorker가
     담당하고, 이 클래스는 그 시그널을 받아 화면만 바꾼다(결합도를 낮추기 위함)."""
 
-    def __init__(self, tts, stt, user_id: str = "local_user", parent=None):
+    def __init__(
+        self,
+        tts,
+        stt,
+        user_id: str = "local_user",
+        session_id: Optional[str] = None,
+        block_count: Optional[int] = None,
+        on_session_completed: Optional[Callable[[list[TrialRecord]], None]] = None,
+        parent=None,
+    ):
+        """block_count/on_session_completed는 DailyFlowController처럼 이 창을 하루 흐름
+        안에 통합할 때만 넘긴다 - 기본값(None)이면 기존 단독 실행(python main.py) 동작이
+        그대로 유지된다 (문제 은행 전체 사용, 세션 종료 시 자체 COMPLETE 화면 표시)."""
         super().__init__(parent)
         self.tts = tts
         self.stt = stt
         self.user_id = user_id
+        self.session_id_override = session_id
+        self.block_count = block_count
+        self.on_session_completed_override = on_session_completed
         self.worker: DictationSessionWorker | None = None
 
         font_family = load_app_font_family()
@@ -65,13 +83,19 @@ class DictationUserWindow(QWidget):
         self.complete_screen.finish_clicked.connect(self._on_finish_clicked)
 
         self._sentences = load_question_bank()
+        if self.block_count is not None:
+            # 오늘의 활동에서 조절한 블록 수만큼만 수행하도록, 난이도 균형 순서를 미리
+            # 뽑아서 앞부분만 자른다 (Worker가 이 목록을 다시 셔플/블록화하지만
+            # 풀 자체가 이미 줄어들어 있으므로 총 블록 수는 요청한 값과 일치한다).
+            self._sentences = build_balanced_session_order(self._sentences)[: self.block_count * BATCH_SIZE]
+
         estimated_minutes = max(1, round(len(self._sentences) * AVG_SECONDS_PER_TRIAL_ESTIMATE / 60))
         self.start_screen.set_session_info(len(self._sentences), estimated_minutes)
 
         self.stack.setCurrentWidget(self.start_screen)
 
     def _on_start_clicked(self) -> None:
-        session_id = f"SESSION_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        session_id = self.session_id_override or f"SESSION_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
 
         self.worker = DictationSessionWorker(
             sentences=self._sentences,
@@ -95,6 +119,12 @@ class DictationUserWindow(QWidget):
             self.worker.continue_after_checkpoint()
 
     def _on_session_completed(self, trials: list[TrialRecord]) -> None:
+        if self.on_session_completed_override:
+            # 하루 흐름 통합 모드: (구) COMPLETE 화면을 건너뛰고 DailyFlowController가
+            # 다음 동작(음성 안내 -> 기분 체크)을 결정한다.
+            self.on_session_completed_override(trials)
+            return
+
         total = len(trials)
         accuracy_percent = (sum(t.sentence_meaning_score for t in trials) / total * 100) if total else 0.0
         self.complete_screen.set_summary(total, total, accuracy_percent)
