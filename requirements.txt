@@ -9,3 +9,5 @@ kiwipiepy
 matplotlib
 pytest
 webrtcvad-wheels
+edge-tts
+playsound3

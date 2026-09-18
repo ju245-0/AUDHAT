@@ -2,7 +2,7 @@ import sys
 
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
-from speech.pyttsx3_tts import Pyttsx3TTS
+from speech.edge_tts_engine import EdgeTTS
 from speech.qwen_stt import QwenSTT
 from speech.qwen_streaming_stt import QwenStreamingSTT
 from ui.dictation_user_window import DictationUserWindow
@@ -17,7 +17,7 @@ def main():
         QMessageBox.critical(None, "AUDHAT", str(error))
         sys.exit(1)
 
-    window = DictationUserWindow(tts=Pyttsx3TTS(), stt=stt)
+    window = DictationUserWindow(tts=EdgeTTS(), stt=stt)
     window.show()
     sys.exit(app.exec_())
 
