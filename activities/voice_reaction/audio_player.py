@@ -1,0 +1,65 @@
+import subprocess
+import threading
+import time
+from typing import Callable, Optional
+
+import numpy as np
+import sounddevice as sd
+
+from activities.voice_reaction.tts_prerender import _find_ffmpeg
+
+SAMPLE_RATE = 24000  # edge-tts mp3 원본 샘플레이트
+_MAX_PLAUSIBLE_DAC_DELTA_S = 1.0
+
+
+class AudioPlayer:
+    """발화 onset을 '오디오가 실제로 나오기 시작하는 시각'으로 얻기 위한 플레이어.
+    mp3를 미리 PCM으로 디코드해 두고 sounddevice 콜백으로 재생하며, 첫 콜백의
+    outputBufferDacTime(없으면 stream.latency)으로 첫 샘플이 스피커에 나오는 시각을
+    perf_counter 시계로 환산한다."""
+
+    def __init__(self):
+        self._ffmpeg = _find_ffmpeg("ffmpeg")
+        self._cache: dict[str, np.ndarray] = {}
+
+    def preload(self, path: str) -> None:
+        if path in self._cache:
+            return
+        raw = subprocess.run(
+            [self._ffmpeg, "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"],
+            check=True, capture_output=True,
+        ).stdout
+        self._cache[path] = np.frombuffer(raw, dtype=np.float32).copy()
+
+    def play(self, path: str, on_onset: Optional[Callable[[float], None]] = None) -> tuple[float, float]:
+        """재생이 끝날 때까지 블로킹. (onset_ts[perf_counter], 호출~onset 지연(초))를 반환한다."""
+        self.preload(path)
+        data = self._cache[path]
+        position = [0]
+        onset = [None]
+        done = threading.Event()
+        holder: dict = {}
+
+        def callback(outdata, frames, time_info, _status) -> None:
+            if onset[0] is None:
+                delta = time_info.outputBufferDacTime - time_info.currentTime
+                if not (0 <= delta < _MAX_PLAUSIBLE_DAC_DELTA_S):
+                    delta = holder["stream"].latency
+                onset[0] = time.perf_counter() + delta
+                if on_onset:
+                    on_onset(onset[0])
+            chunk = data[position[0] : position[0] + frames]
+            outdata[: len(chunk), 0] = chunk
+            if len(chunk) < frames:
+                outdata[len(chunk) :, 0] = 0
+                raise sd.CallbackStop
+            position[0] += frames
+
+        stream = sd.OutputStream(
+            samplerate=SAMPLE_RATE, channels=1, dtype="float32", callback=callback, finished_callback=done.set
+        )
+        holder["stream"] = stream
+        call_ts = time.perf_counter()
+        with stream:
+            done.wait()
+        return onset[0], onset[0] - call_ts

@@ -38,6 +38,9 @@ def _create_dictation_window(
 
 AVAILABLE_ACTIVITIES: list[ActivityDescriptor] = [
     ActivityDescriptor(activity_id="dictation", display_name="받아 말하기", create_window=_create_dictation_window),
+    # voice_reaction은 이번 범위(backend + 단독 활동 화면)라 아직 등록하지 않음 -
+    # voice_reaction_main.py로 단독 실행. 통합하려면 ActivityDescriptor 등록 한 줄이면 됨
+    # (단, PersonalizationStub이 모든 등록 활동을 매일 계획에 자동 포함하므로 먼저 검토 필요).
 ]
 
 

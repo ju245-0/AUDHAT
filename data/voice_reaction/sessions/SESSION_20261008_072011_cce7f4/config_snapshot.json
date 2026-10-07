@@ -1,0 +1,23 @@
+{
+  "session_id": "SESSION_20261008_072011_cce7f4",
+  "edge_tts_version": "7.2.8",
+  "voice_pool": [
+    "ko-KR-SunHiNeural",
+    "ko-KR-InJoonNeural",
+    "ko-KR-HyunsuMultilingualNeural"
+  ],
+  "mode": "3p",
+  "manifest_hash": "dc574d6b0ba6fc4f",
+  "config": {
+    "gap_ms": 500,
+    "normal_ms": 800,
+    "window_ms": 1000,
+    "between_problems_s": 5,
+    "problems_per_block": 2,
+    "blocks_per_session": 1,
+    "implausible_ms": 150,
+    "confirm_ramp_up_ms": 100,
+    "confirm_hold_ms": 100,
+    "confirm_fade_ms": 200
+  }
+}

@@ -1,0 +1,36 @@
+[
+  {
+    "session_id": "SESSION_20261008_060147_19a5ff",
+    "problem_index": 0,
+    "script_id": "proto_001",
+    "mode": "3p",
+    "speaker_voice_map": {
+      "A": "ko-KR-SunHiNeural",
+      "B": "ko-KR-HyunsuMultilingualNeural",
+      "C": "ko-KR-InJoonNeural"
+    },
+    "reference_speaker": "A",
+    "seed": 1719473597,
+    "n": 12,
+    "m": 5,
+    "quality_flags": [],
+    "difficulty_grade": null
+  },
+  {
+    "session_id": "SESSION_20261008_060147_19a5ff",
+    "problem_index": 1,
+    "script_id": "proto_002",
+    "mode": "3p",
+    "speaker_voice_map": {
+      "A": "ko-KR-SunHiNeural",
+      "B": "ko-KR-InJoonNeural",
+      "C": "ko-KR-HyunsuMultilingualNeural"
+    },
+    "reference_speaker": "C",
+    "seed": 799022167,
+    "n": 14,
+    "m": 6,
+    "quality_flags": [],
+    "difficulty_grade": null
+  }
+]

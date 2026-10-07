@@ -1,0 +1,151 @@
+import pytest
+from PyQt5.QtCore import Qt
+
+from activities.voice_reaction.attribution import ProblemAttributor
+from activities.voice_reaction.key_mapping import map_key_event
+from activities.voice_reaction.schema import Problem, ProblemUtterance
+
+DUR = 2000  # ms, 고정 발화 길이
+
+
+def _utt(index, speaker, prev, is_first, is_transition, correct_key):
+    return ProblemUtterance(
+        index=index, script_speaker=speaker, tts_voice_id=f"v_{speaker}", is_reference=(speaker == "A"),
+        prev_speaker=prev, is_first=is_first, is_transition=is_transition, correct_key=correct_key,
+        file=f"u{index}.mp3", duration_ms=DUR,
+    )
+
+
+def _problem():
+    utterances = [
+        _utt(0, "A", None, True, False, None),
+        _utt(1, "A", "A", False, False, None),
+        _utt(2, "B", "A", False, True, "J"),
+        _utt(3, "C", "B", False, True, "J"),
+    ]
+    return Problem(script_id="test", mode="3p", speaker_voice_map={"A": "vA", "B": "vB", "C": "vC"}, reference_speaker="A", seed=1, utterances=utterances, n=4, m=2)
+
+
+def _onsets(start=0.0):
+    # 발화 2.0s + 간격 0.5s = 2.5s 간격
+    return [start + i * 2.5 for i in range(4)]
+
+
+def _attributor(onsets=None):
+    return ProblemAttributor("S", 0, _problem(), onsets or _onsets())
+
+
+def test_correct_at_500ms():
+    a = _attributor()
+    a.record_press("J", a._windows[2].onset_ts + 0.5)
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Correct"
+    assert ev.first_rt_ms == pytest.approx(500, abs=30)
+
+
+def test_late_correct_at_900ms():
+    a = _attributor()
+    a.record_press("J", a._windows[2].onset_ts + 0.9)
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Late_Correct"
+
+
+def test_wrong_key_incorrect():
+    a = _attributor()
+    a.record_press("F", a._windows[2].onset_ts + 0.5)
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Incorrect"
+
+
+def test_miss():
+    a = _attributor()
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Miss"
+    assert ev.first_rt_ms is None
+
+
+def test_out_of_window_then_extra_press():
+    a = _attributor()
+    a.record_press("J", a._windows[2].onset_ts + 1.2)
+    a.record_press("F", a._windows[2].onset_ts + 1.3)
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Out_of_window_Incorrect"
+    assert len(ev.additional_errors) == 1
+    assert ev.additional_errors[0].context == "post_primary"
+    assert ev.additional_errors[0].key_relation == "other_key"
+
+
+def test_extra_press_after_primary_same_key():
+    a = _attributor()
+    a.record_press("J", a._windows[2].onset_ts + 0.5)
+    a.record_press("J", a._windows[2].onset_ts + 0.6)
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Correct"
+    assert len(ev.additional_errors) == 1
+    assert ev.additional_errors[0].key_relation == "same_key"
+
+
+def test_press_on_non_transition():
+    a = _attributor()
+    a.record_press("F", a._windows[1].onset_ts + 0.3)
+    ev = a.finalize()[1]
+    assert ev.is_transition is False
+    assert ev.is_first is False
+    assert len(ev.additional_errors) == 1
+    assert ev.additional_errors[0].context == "non_transition"
+    assert ev.correct_rejection is False
+
+
+def test_press_on_first_utterance():
+    a = _attributor()
+    a.record_press("F", a._windows[0].onset_ts + 0.3)
+    ev = a.finalize()[0]
+    assert ev.is_first is True
+    assert len(ev.additional_errors) == 1
+    assert ev.additional_errors[0].context == "first_utterance"
+
+
+def test_no_press_on_non_transition_is_correct_rejection():
+    a = _attributor()
+    ev = a.finalize()[1]
+    assert ev.correct_rejection is True
+    assert ev.additional_errors == []
+
+
+def test_gap_press_attributed_to_previous():
+    a = _attributor()
+    onset0, onset1 = a._windows[0].onset_ts, a._windows[1].onset_ts
+    gap_ts = onset0 + DUR / 1000 + 0.2  # 발화0 종료 후, 발화1 시작 전
+    assert onset0 + DUR / 1000 < gap_ts < onset1
+    press = a.record_press("F", gap_ts)
+    assert press.utterance_index == 0
+    assert press.in_gap is True
+
+
+def test_pre_onset_press_attributed_to_first():
+    onsets = _onsets(start=1.0)
+    a = _attributor(onsets)
+    press = a.record_press("J", 0.5)  # 첫 발화 onset(1.0) 이전
+    assert press.utterance_index == 0
+    assert press.pre_onset is True
+
+
+def test_rt_implausible_flag_kept():
+    a = _attributor()
+    press = a.record_press("J", a._windows[2].onset_ts + 0.05)  # 50ms, 150ms 미만
+    assert press.rt_implausible is True
+    ev = a.finalize()[2]
+    assert ev.primary_outcome in ("Correct", "Incorrect")  # 플래그만 달고 데이터는 유지
+
+
+def test_space_ignored_during_task():
+    assert map_key_event(Qt.Key_Space, False) is None
+
+
+def test_auto_repeat_ignored():
+    assert map_key_event(Qt.Key_F, True) is None
+
+
+def test_f_and_j_map_correctly():
+    assert map_key_event(Qt.Key_F, False) == "F"
+    assert map_key_event(Qt.Key_J, False) == "J"

@@ -1,0 +1,181 @@
+import random
+import threading
+import time
+from pathlib import Path
+
+import edge_tts
+import winsound
+from playsound3 import playsound
+from PyQt5.QtCore import QThread, pyqtSignal
+
+from activities.dictation.pipeline import SIGNAL_BEEP_DURATION_MS, SIGNAL_BEEP_FREQUENCY_HZ
+from activities.voice_reaction.attribution import ProblemAttributor
+from activities.voice_reaction.audio_player import AudioPlayer
+from activities.voice_reaction.config import (
+    BETWEEN_PROBLEMS_S,
+    BLOCKS_PER_SESSION,
+    CONFIRM_FADE_MS,
+    CONFIRM_HOLD_MS,
+    CONFIRM_RAMP_UP_MS,
+    GAP_MS,
+    IMPLAUSIBLE_MS,
+    MODE,
+    NORMAL_MS,
+    PROBLEMS_PER_BLOCK,
+    SCRIPT_IDS,
+    VOICE_POOL,
+    WINDOW_MS,
+)
+from activities.voice_reaction.manifest import load_manifest
+from activities.voice_reaction.problem_builder import build_problem
+from activities.voice_reaction.repository import save_session
+from activities.voice_reaction.schema import ProblemRecord, SessionConfigSnapshot
+from activities.voice_reaction.scripts_loader import load_scripts
+from ui.dictation_session_worker import BLOCK_ENCOURAGEMENT_TEMPLATES
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class VoiceReactionSessionWorker(QThread):
+    """받아말하기 DictationSessionWorker와 같은 패턴: TTS/오디오 재생은 블로킹이라
+    백그라운드 스레드에서 돌리고, 화면 전환 시점마다 시그널만 emit한다."""
+
+    guide_started = pyqtSignal()
+    cue_stage_started = pyqtSignal()
+    cue_playback_done = pyqtSignal()
+    beep_started = pyqtSignal()
+    utterance_started = pyqtSignal(int, int)  # index, duration_ms
+    utterance_ended = pyqtSignal()
+    problem_ended = pyqtSignal()
+    block_praise = pyqtSignal()
+    session_completed = pyqtSignal(list)  # list[UtteranceEvent]
+
+    def __init__(self, session_id: str, user_id: str, tts, on_session_completed=None, parent=None):
+        super().__init__(parent)
+        self.session_id = session_id
+        self.user_id = user_id
+        self.tts = tts
+        self.on_session_completed = on_session_completed
+        self.audio_player = AudioPlayer()
+
+        self.manifest = load_manifest()
+        self.scripts = load_scripts()
+
+        self._cue_event = threading.Event()
+        self._replay_requested = False
+        self._pending_presses: list[tuple[str, float, str, bool]] = []
+        self.listening = False  # 신호음~마지막 간격까지만 True (cue/안내/칭찬 중 입력은 버림)
+        self._start_latencies: list[float] = []
+
+        self._all_presses = []
+        self._all_events = []
+        self._all_problems = []
+
+    # --- 외부(GUI 스레드)에서 호출 ---
+    def continue_from_cue(self, replay: bool) -> None:
+        self._replay_requested = replay
+        self._cue_event.set()
+
+    def record_key(self, key: str, ts: float, event_type: str = "KeyPress", is_autorepeat: bool = False) -> None:
+        if self.listening:
+            self._pending_presses.append((key, ts, event_type, is_autorepeat))
+
+    # --- 스레드 본체 ---
+    def run(self) -> None:
+        total_problems = BLOCKS_PER_SESSION * PROBLEMS_PER_BLOCK
+        problems = []
+        for i in range(total_problems):
+            script_id = SCRIPT_IDS[i % len(SCRIPT_IDS)]
+            seed = random.randint(0, 2**31 - 1)
+            problems.append(build_problem(script_id, self.scripts[script_id], self.manifest, seed))
+
+        self.guide_started.emit()
+        ref_voice = problems[0].speaker_voice_map[problems[0].reference_speaker]
+        guide_entry = self.manifest.voice_line("guide", ref_voice)
+        playsound(str(_REPO_ROOT / guide_entry.file))
+
+        index = 0
+        for _block in range(BLOCKS_PER_SESSION):
+            for _ in range(PROBLEMS_PER_BLOCK):
+                self._run_problem(index, problems[index])
+                index += 1
+            phrase = random.choice(BLOCK_ENCOURAGEMENT_TEMPLATES).format(count=index)
+            self.block_praise.emit()
+            self.tts.speak(phrase)
+
+        snapshot = SessionConfigSnapshot(
+            session_id=self.session_id,
+            edge_tts_version=getattr(edge_tts, "__version__", "unknown"),
+            voice_pool=VOICE_POOL,
+            mode=MODE,
+            manifest_hash=self.manifest.hash(),
+            config={
+                "gap_ms": GAP_MS, "normal_ms": NORMAL_MS, "window_ms": WINDOW_MS,
+                "between_problems_s": BETWEEN_PROBLEMS_S, "problems_per_block": PROBLEMS_PER_BLOCK,
+                "blocks_per_session": BLOCKS_PER_SESSION, "implausible_ms": IMPLAUSIBLE_MS,
+                "confirm_ramp_up_ms": CONFIRM_RAMP_UP_MS, "confirm_hold_ms": CONFIRM_HOLD_MS,
+                "confirm_fade_ms": CONFIRM_FADE_MS,
+            },
+        )
+        save_session(self.session_id, self._all_presses, self._all_events, self._all_problems, snapshot)
+        latency_ms = [latency * 1000 for latency in self._start_latencies]
+        latency_summary = (
+            f"start_latency_ms_mean={sum(latency_ms) / len(latency_ms):.1f} "
+            f"start_latency_ms_max={max(latency_ms):.1f}"
+            if latency_ms else "start_latency_ms=unavailable"
+        )
+        print(f"[voice-reaction] session={self.session_id} presses={len(self._all_presses)} {latency_summary}")
+        self.session_completed.emit(self._all_events)
+        if self.on_session_completed:
+            self.on_session_completed(self._all_events)
+
+    def _run_problem(self, index: int, problem) -> None:
+        self._pending_presses = []
+        self._cue_event.clear()
+        self._replay_requested = False
+
+        ref_voice = problem.speaker_voice_map[problem.reference_speaker]
+        cue_entry = self.manifest.voice_line("cue", ref_voice)
+
+        self.cue_stage_started.emit()
+        playsound(str(_REPO_ROOT / cue_entry.file))
+        self.cue_playback_done.emit()  # 재생이 끝난 뒤에야 버튼이 보여야 함
+        self._cue_event.wait()
+        if self._replay_requested:
+            playsound(str(_REPO_ROOT / cue_entry.file))
+            # 재생 후 자동으로 진행(추가 대기 없음)
+
+        winsound.Beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
+        self.beep_started.emit()
+        self.listening = False
+
+        onsets_ts: list[float] = []
+        for u in problem.utterances:
+            def on_onset(onset_ts: float, utterance_index: int = u.index) -> None:
+                onsets_ts.append(onset_ts)
+                self.listening = True
+                self.utterance_started.emit(utterance_index, u.duration_ms)
+
+            _, start_latency = self.audio_player.play(str(_REPO_ROOT / u.file), on_onset=on_onset)
+            self._start_latencies.append(start_latency)
+            self.utterance_ended.emit()
+            time.sleep(GAP_MS / 1000)
+
+        self.listening = False
+        attributor = ProblemAttributor(self.session_id, index, problem, onsets_ts)
+        for key, ts, event_type, is_autorepeat in self._pending_presses:
+            attributor.record_press(key, ts, event_type, is_autorepeat)
+        events = attributor.finalize()
+
+        self._all_presses.extend(attributor.presses())
+        self._all_events.extend(events)
+        self._all_problems.append(
+            ProblemRecord(
+                session_id=self.session_id, problem_index=index, script_id=problem.script_id, mode=problem.mode,
+                speaker_voice_map=problem.speaker_voice_map, reference_speaker=problem.reference_speaker,
+                seed=problem.seed, n=problem.n, m=problem.m, quality_flags=problem.quality_flags,
+            )
+        )
+
+        self.problem_ended.emit()
+        time.sleep(BETWEEN_PROBLEMS_S)
