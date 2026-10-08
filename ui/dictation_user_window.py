@@ -32,6 +32,7 @@ class DictationUserWindow(QWidget):
         block_count: Optional[int] = None,
         on_session_completed: Optional[Callable[[list[TrialRecord]], None]] = None,
         parent=None,
+        batch_size: Optional[int] = None,
     ):
         """block_count/on_session_completed는 DailyFlowController처럼 이 창을 하루 흐름
         안에 통합할 때만 넘긴다 - 기본값(None)이면 기존 단독 실행(python main.py) 동작이
@@ -44,6 +45,8 @@ class DictationUserWindow(QWidget):
         self.block_count = block_count
         self.on_session_completed_override = on_session_completed
         self.worker: DictationSessionWorker | None = None
+        self.batch_size = batch_size if batch_size is not None else BATCH_SIZE  # 통합 모드에서 분량 config가 넘긴다
+        self._programmatic_stop = False
 
         font_family = load_app_font_family()
         self.setStyleSheet(app_stylesheet(font_family))
@@ -87,7 +90,7 @@ class DictationUserWindow(QWidget):
             # 오늘의 활동에서 조절한 블록 수만큼만 수행하도록, 난이도 균형 순서를 미리
             # 뽑아서 앞부분만 자른다 (Worker가 이 목록을 다시 셔플/블록화하지만
             # 풀 자체가 이미 줄어들어 있으므로 총 블록 수는 요청한 값과 일치한다).
-            self._sentences = build_balanced_session_order(self._sentences)[: self.block_count * BATCH_SIZE]
+            self._sentences = build_balanced_session_order(self._sentences)[: self.block_count * self.batch_size]
 
         estimated_minutes = max(1, round(len(self._sentences) * AVG_SECONDS_PER_TRIAL_ESTIMATE / 60))
         self.start_screen.set_session_info(len(self._sentences), estimated_minutes)
@@ -103,6 +106,7 @@ class DictationUserWindow(QWidget):
             stt=self.stt,
             session_id=session_id,
             user_id=self.user_id,
+            batch_size=self.batch_size,
         )
         self.worker.listening_started.connect(lambda: self.stack.setCurrentWidget(self.listening_screen))
         self.worker.speaking_started.connect(lambda: self.stack.setCurrentWidget(self.speaking_screen))
@@ -135,8 +139,16 @@ class DictationUserWindow(QWidget):
             self.worker.wait(100)
         self.close()
 
+    def stop_session(self, wait_ms: int = 3000) -> bool:
+        """프로그램이 부르는 중단(모달 확인창 없음). 워커가 끝났으면 True."""
+        self._programmatic_stop = True
+        if self.worker is None:
+            return True
+        self.worker.stop()
+        return self.worker.wait(wait_ms) if self.worker.isRunning() else True
+
     def closeEvent(self, event) -> None:
-        if self.worker and self.worker.isRunning():
+        if self.worker and self.worker.isRunning() and not self._programmatic_stop:
             confirm = QMessageBox.question(
                 self,
                 "훈련 종료",

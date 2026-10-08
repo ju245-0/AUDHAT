@@ -13,6 +13,7 @@ class TodayPlanScreen(QWidget):
     """3-2. 오늘의 활동. 추천 이유는 표시하지 않는다."""
 
     start_clicked = pyqtSignal(list)  # list[PlannedActivity]
+    preference_start_clicked = pyqtSignal(str)  # 통합 흐름: 오늘 가장 마음에 드는 활동의 activity_id
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -20,6 +21,8 @@ class TodayPlanScreen(QWidget):
         self._display_names: dict[str, str] = {}
         self._adjustment_group: QButtonGroup | None = None
         self._adjustment_delta = 0
+        self._preference_mode = False
+        self._chosen_activity_id: str | None = None
 
         self.layout_ = QVBoxLayout(self)
         self.layout_.setAlignment(Qt.AlignCenter)
@@ -99,7 +102,42 @@ class TodayPlanScreen(QWidget):
 
         return handler
 
+    def set_preference_plan(self, activity_ids: list[str], display_names: dict[str, str], selectable_ids: list[str]) -> None:
+        """오늘의 활동 이름만 보여 주고(추천 이유 없음) 가장 마음에 드는 활동 1개를 고르게 한다.
+        선택지에서 제외된 활동(쏠림 방지)도 오늘 수행하지만, 이유는 말하지 않고 목록에서만 뺀다."""
+        self._preference_mode = True
+        self._chosen_activity_id = None
+        self._plan_items = []
+        self.count_label.setText(f"오늘은 활동 {len(activity_ids)}개를 준비했어요")
+        self.activity_list_label.setText("\n".join(display_names.get(a, a) for a in activity_ids))
+        self.adjustment_caption.setText("오늘 가장 마음에 드는 활동을 골라주세요.")
+        while self.adjustment_row.count():
+            item = self.adjustment_row.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self._adjustment_group = QButtonGroup(self)
+        self.preference_radios = {}
+        for activity_id in selectable_ids:
+            radio = QRadioButton(display_names.get(activity_id, activity_id))
+            self._adjustment_group.addButton(radio)
+            radio.toggled.connect(self._make_choice_handler(activity_id))
+            self.adjustment_row.addWidget(radio)
+            self.preference_radios[activity_id] = radio
+        self.start_button.setEnabled(False)
+
+    def _make_choice_handler(self, activity_id: str):
+        def handler(checked: bool) -> None:
+            if checked:
+                self._chosen_activity_id = activity_id
+                self.start_button.setEnabled(True)
+
+        return handler
+
     def _on_start_clicked(self) -> None:
+        if self._preference_mode:
+            if self._chosen_activity_id:
+                self.preference_start_clicked.emit(self._chosen_activity_id)
+            return
         planned = []
         for i, item in enumerate(self._plan_items):
             delta = self._adjustment_delta if i == 0 else 0

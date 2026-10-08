@@ -30,6 +30,7 @@ ACTIVITY_NAME = "기억하고 답변하기"
 
 class RecallAnswerWindow(QWidget):
     activity_completed = pyqtSignal(list)
+    aborted = pyqtSignal(str)  # 통합 모드에서만: 완료 전에 창이 닫힘
 
     def __init__(
         self,
@@ -42,6 +43,7 @@ class RecallAnswerWindow(QWidget):
         question_bank: QuestionBank | None = None,
         sessions_dir: Path = SESSIONS_DIR,
         mood_data_dir: Path = DAILY_DATA_DIR,
+        integrated: bool = False,
     ):
         super().__init__(parent)
         if tts is None:
@@ -54,6 +56,8 @@ class RecallAnswerWindow(QWidget):
         self.question_bank = question_bank or load_question_bank()
         self.sessions_dir = sessions_dir
         self.mood_data_dir = mood_data_dir
+        self._integrated = integrated  # True면 자체 기분 체크·결과 화면을 건너뛴다(통합 흐름이 처리)
+        self._completed = False
         self.records: list[TrialRecord] = []
         self.score_results: list[ScoreResult] = []
 
@@ -111,10 +115,16 @@ class RecallAnswerWindow(QWidget):
         self.records.append(record)
 
     def _on_session_completed(self, _responses: list) -> None:
+        self._completed = True
+        if self._integrated:
+            self.activity_completed.emit(self.records)
+            return
         self.mood_screen.set_activity_name(ACTIVITY_NAME)
         self.stack.setCurrentWidget(self.mood_screen)
 
     def closeEvent(self, event) -> None:
+        if self._integrated and not self._completed:
+            self.aborted.emit("window closed before completion")
         if self.worker.isRunning():
             self.worker.stop()
             self.worker.wait(1000)

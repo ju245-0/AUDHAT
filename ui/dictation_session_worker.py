@@ -62,10 +62,21 @@ class DictationSessionWorker(QThread):
         self.semantic_judge = semantic_judge
 
         self._continue_event = threading.Event()
+        self._stop_event = threading.Event()
 
     def continue_after_checkpoint(self) -> None:
         """체크포인트 화면의 '계속하기' 버튼이 호출한다."""
         self._continue_event.set()
+
+    def stop(self) -> None:
+        """프로그램(통합 흐름)이 부르는 중단. 대기 중인 체크포인트와 듣기를 깨우고 다음 경계에서 끝낸다.
+        여러 번 불러도 안전하다. 중단된 trial은 저장하지 않는다."""
+        self._stop_event.set()
+        self._continue_event.set()
+
+    @property
+    def stop_requested(self) -> bool:
+        return self._stop_event.is_set()
 
     def run(self) -> None:
         ordered_sentences = build_balanced_session_order(self.sentences)
@@ -74,10 +85,14 @@ class DictationSessionWorker(QThread):
         session_timer = SessionTimer()
         trials: list[TrialRecord] = []
 
+        if self._stop_event.is_set():
+            return
         self.listening_started.emit()
         self.tts.speak(INTRO_ANNOUNCEMENT_TEXT)
 
         for trial_index, sentence in enumerate(ordered_sentences, start=1):
+            if self._stop_event.is_set():
+                return
             block_index = compute_block_index(trial_index, self.batch_size)
 
             trial = run_trial(
@@ -92,7 +107,10 @@ class DictationSessionWorker(QThread):
                 semantic_judge=self.semantic_judge,
                 on_listening_start=self.listening_started.emit,
                 on_speaking_start=self.speaking_started.emit,
+                abort_event=self._stop_event,
             )
+            if self._stop_event.is_set():
+                return  # 중단된 trial은 저장하지 않는다
             save_trial(trial)
             trials.append(trial)
             self.trial_completed.emit(trial)
@@ -110,3 +128,5 @@ class DictationSessionWorker(QThread):
                 self.block_checkpoint.emit(completed_block, total_blocks)
                 self.tts.speak(phrase)
                 self._continue_event.wait()
+                if self._stop_event.is_set():
+                    return

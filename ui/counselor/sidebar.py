@@ -3,20 +3,7 @@ from PyQt5.QtWidgets import QLabel, QListWidget, QListWidgetItem, QVBoxLayout, Q
 
 from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT
 
-NAV_ITEMS = [
-    "세션 개요",
-    "원문 보기",
-    "문항 목록",
-    "문항 상세",
-    "블록별 수행",
-    "오류 · 난이도 분석",
-    "청각 기억 세부",
-    "데이터 품질",
-    "기간별 추이",
-    "수행 특성 요약",
-    "상담가 메모",
-]
-DISABLED_ITEM_LABEL = "세션 간 비교 (준비 중)"
+from ui.counselor.labels import DISABLED_ITEM_LABEL, NAV_ITEMS  # noqa: E402  (이름은 labels.py 한 곳에서 관리)
 
 
 class CounselorSidebar(QWidget):

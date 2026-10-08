@@ -1,0 +1,32 @@
+# 통합 충돌·결정 기록
+
+각 항목: 충돌 → 적용한 기본값(없으면 가장 보수적인 선택) → 상태.
+
+1. **docs/ 문서 부재** (1단계): 프롬프트가 읽으라고 지시한 문서가 저장소에 없다. → 프롬프트 본문을 단일 근거로 하고, 활동 세부는 현재 코드와 기존 SPEC(청기백기 v1.1 등, recall 마스터 프롬프트)을 따른다. 문서를 넣어 주면 재검토. **상태: 사용자가 docs/에 추가했다고 했으나 2026-10-08 확인 시 docs/에는 audit·conflicts 2개 파일뿐이다(다른 위치에서도 이름이 같은 파일을 찾지 못함). 문서 대조는 6단계 전에 끝내야 하며, 문서가 올라오기 전에는 6~9단계를 시작하지 않는다.**
+2. **activity_id 불일치**: 프롬프트 D1은 `voice_response`, 코드와 폴더는 `voice_reaction`. → 레지스트리 키와 result.json은 `voice_response`, 별칭 `voice_reaction`(폴더 이름은 그대로). 사용자 확정. 2단계에서 `core/integration/contracts.py`의 ACTIVITY_ALIASES와 레지스트리 조회에 반영.
+3. **[해결] recall_answer 분량 해석 모순**: 6-1은 "1/2 = 블록당 이야기 1개 + 질문 2개", 7-2는 "질문 1 × 블록 2 = 2문항". 현재 코드는 이야기당 질문 2개 고정(총 질문 4개). → 사용자 확정: 이야기 1개(질문 2개 포함) × 블록 2개, 질문 총 4개. 현재 코드(이야기당 질문 2개 고정)와 검증기·워커·테스트는 수정하지 않는다. 분량 config에서 recall_answer의 item 단위는 "이야기"다. 질문을 총 2문항으로 줄이려면 `QUESTIONS_PER_BLOCK`을 1로 줄이는 코드 수정(검증기·워커·테스트)이 필요하다.
+4. **cheonggi_baekgi 4×2**: 현재 `TRIALS_PER_BLOCK=3`. → 6-1에 따라 4로 바꾸고 `BLOCK_COMPOSITION`을 items_per_block 인자 기반(긍정/부정 반반)으로 일반화한다. 상태: 8단계에서 적용.
+5. **stop() 계약**: dictation·voice_reaction 워커에 stop이 없다. → 3단계/9단계에서 최소 수정(stop 플래그 + 대기 이벤트 깨우기)으로 추가하고 보고한다. dictation의 모달 종료 확인창은 통합 모드(콜백 주입)에서는 띄우지 않게 한다.
+6. **recall_answer 통합 스위치 부재**: → 7단계에서 `on_session_completed` 선택 인자를 추가(기본 동작 유지)하고 보고한다.
+7. **분량 상수의 import 사본**: → 어댑터가 활동을 만들기 전에 원본 config와 사본(모듈 속성)을 함께 덮어쓴다. 사본이 많거나 덮어쓸 수 없는 곳만 최소 수정.
+8. **voice_reaction 기록의 식별자 부재**: → 활동 기록은 건드리지 않고 어댑터가 result.json/trials.json 사본에 user_id, activity_id, day_session_id를 채운다.
+9. **서비스 점유**: voice_reaction의 앱 전역 키 이벤트 필터는 위젯이 닫혀야 해제된다. → 어댑터 stop()에서 위젯을 close()해 해제하는 것을 우선하고, 안 되면 최소 수정.
+10. **문구 카탈로그 중복**: `core/integration/messages.json`의 블록 피드백 3문장은 `ui/dictation_session_worker.BLOCK_ENCOURAGEMENT_TEMPLATES`와 같은 문장을 복사한 것이다(core가 UI 모듈을 import하지 않게 하려는 것). 후속에서 한 곳으로 합치기를 제안한다([가정] 문구, 검토 필요).
+11. **분량 단위**: ACTIVITY_VOLUME의 item 단위는 dictation 문장, voice_response 문제, cheonggi 본 trial, recall_answer 이야기다. est_item_seconds는 [가정] 값(파일럿에서 실측).
+12. **공통 trial 스키마(통합 설계서 2-4)**: 문서가 없어 2단계에서 정의하지 않았다. 문서가 올라온 뒤 3단계(dictation 어댑터) 전에 정의한다.
+13. **[해결] 종료 음성 조사**: 4단계에서 문구 카탈로그가 `을/를` 자동 선택(core/integration/korean.py)을 쓴다. 기존 DailyFlow의 "활동을" 고정 문구는 제거(문서 11절 "받아 말하기를 마쳤습니다"와 일치).
+14. **홈/결과 화면의 종합 점수**: 기존 `DailySummary.overall_score_percent`(오늘의 결과: N점)는 활동 간 합산에 해당한다. 4단계에서 `activity_results`를 추가하고 홈·결과 화면은 활동별 "이름 + %"로 표시한다. `overall_score_percent`는 완료 활동이 1개일 때만 그 활동 점수, 그 외 0.0으로 저장(필드는 유지).
+15. **planner 주기 단위**: 주기는 "계획된 날 수(7)"로 센다(미수행일 무시, 보충 없음). 첫 주기 균등 비율 3:3:3:3 + 여유분 2는 4개 활동 기준이며 활동 수가 다르면 `EVEN_RATIO=3`을 활동 수만큼 쓴다. 문서(personalization_rules)가 없어 개인화 기본 전략과 순위 문턱(3.0)은 [가정].
+16. **[해결] dictation started_at**: 사용자 지시로 역산을 제거하고 어댑터가 start()를 호출한 시각을 started_at으로 기록한다(안내 음성 포함). 활동 코드는 수정하지 않았다. duration_sec도 이 시각 기준.
+17. **dictation scoring_version**: 활동 코드에 버전 문자열이 없어 통합 계층이 "dictation-v2"를 붙인다(점수 규칙이 바뀌면 올릴 것).
+18. **old registry**: `core/daily/activity_registry.py`(기존 ActivityDescriptor 목록)는 DailyFlow가 더 이상 쓰지 않지만 삭제하지 않았다(다른 호출부 확인 전까지 유지).
+19. **[가정] planner 하한선은 소수 유지**: 하한선 = 비율 x 1등분을 분량 단위(소수)로 유지한다(첫 주기 4개 활동: 3 x 1.5 = 4.5). `floor`는 일수로 환산해 보여 줄 때만 쓰는 구현 세부(`lower_bound_days`)다. 선정에는 소수 하한선("남은 하한선 = 하한선 - 계획된 횟수")을 그대로 써서, 하한선을 채운 뒤의 남는 칸도 같은 정렬 규칙(남은 하한선이 큰 순서 -> 전날 하지 않은 활동 -> 점수가 낮은 활동 -> 활동 번호)으로 채운다. 지시문의 "D3 선정 규칙"은 프롬프트 D3(main_domain)가 아니라 D8의 하루 선정 규칙으로 해석했다([가정]). 하한선과 비율은 활성 활동만 대상으로 계산한다(활성 활동이 2개면 첫 주기 3:3 + 여유분 2, 1등분 = 14 / 8). 개인화 문서(personalization_rules)가 없어 규칙 자체의 최종 확인은 대기.
+20. **recall_answer 기록 매핑의 빈칸**: (a) 질문 재생 시작 시각을 활동이 기록하지 않아 trial_duration_sec=null, stimulus_start_ms=null. t0(질문 음성 종료)는 stimulus_end_ms로 둔다. (b) review_reasons(검토 사유)는 TrialRecord에 저장되지 않아(ScoreResult.review_flags에만 있음) detail에 없다. needs_review는 있다. (c) key_events는 활동이 기록하지 않아 null. (d) 시각은 활동 내부 시계(time.monotonic_ns) 기준 세션 상대값(첫 trial의 t0 = 0). 활동 코드는 수정하지 않는다(사용자 지시). 상담가 화면(6단계)에서는 이 값들을 "기록 없음"으로 표시하는 방향으로 처리한다.
+21. **recall_answer 분량 덮어쓰기**: 블록 수는 활동 내부 BLOCKS_PER_SESSION의 import 사본 4곳(config, question_bank, session_worker, window)을 한 함수가 함께 덮어쓰고 stop() 때 복원한다(테스트로 모든 사본 일치 확인). 이야기당 질문 수는 활동이 2로 고정이라 items_per_block=1만 지원하며 그 외 값은 VolumeError.
+22. **recall_answer 통합 모드 수정 범위**: RecallAnswerWindow에 integrated=False(기본) 인자, 완료 전 닫힘 시그널 aborted(str), 완료 시 integrated면 activity_completed만 내고 기분 체크·결과 화면을 건너뛰는 분기만 추가했다. 활동에는 별도의 종료 음성이 없다(블록 보상 음성은 그대로).
+23. **[가정] 상담가 화면 구조(6단계, 문서 일부 미수령)**: 프롬프트 10절과 코드를 근거로 진행했다. 공통 화면 = 세션 개요, 원자료 보기, 문항 목록, 문항 상세(마스터-디테일), 블록별 수행, 오류·난이도 분석, 세부 분석, 데이터 품질, 기간별 추이, 수행 특성 요약, 상담가 메모. 활동은 ReportAdapter 훅(MetricSpec 선언, raw_table, trial_table, trial_detail_widget/custom_screen, block_cards, quality_cards/issues, observations, error_distribution, detail_panels, trend)만 제공한다. dictation의 문항 상세(단어 칩, 의미유사 0~3 판정 UI), 오류·난이도 분석, 세부 분석(청각 기억 세부)은 기존 화면 코드를 `DictationReportAdapter.custom_screen`이 그대로 불러 쓴다(출력 동일).
+24. **[가정] 텍스트/표시 규칙**: (a) 소표본 안내 문구는 "문항 수가 적어 참고용입니다(n=N). 수치는 경향을 보는 용도로만 참고하세요."이고 임계값은 SMALL_N_NOTICE_THRESHOLD(10). (b) evidence_level이 "자체 설계"/"근거 없음"인 지표는 라벨 뒤에 "[탐색적 지표]"를 붙이고 limitation_text는 개요 하단 접이식에 보여 준다. (c) 개요 카드 캡션 뒤에 "(n=N)"을 붙인다. (d) 값이 없으면 "해석 불가 · 이유"로 표시하고 값을 만들지 않는다. (e) 경고는 개요 최상단(제목 바로 아래)에 둔다. (f) 방향 표시는 3세션 이상일 때만, 변화량은 %p 숫자로만 보여 준다("개선/악화" 표현 없음). (g) 개요는 지난 세션을 현재 config가 아니라 기록된 완료/계획 블록 수로 표시한다(통합 이전 dictation 세션만 기존 방식 "블록 크기 / 전체 블록 수" 유지).
+25. **[가정] recall_answer 한계 문구는 관찰형으로 바꿔 씀**: 프롬프트의 고정 문구 "진단 도구가 아님"은 interpretation_guard 금지어("진단")에 걸려 화면에 나오지 못한다. 같은 뜻을 "선별·참고용 지표이며 임상적 결론을 대신하지 않음"으로 썼다. 나머지 4개는 의미 그대로. 가드 규칙은 바꾸지 않았다. recall_answer 상담가 어댑터는 기본형이며 **상담가 정정 입력(D15)과 reviews/ 저장은 아직 없다**. 경고 임계값 RECALL_AUTO_CUT_WARN_RATIO/RECALL_TIMEOUT_WARN_RATIO(0.5)는 [가정].
+26. **[수정] 같은 날 같은 활동의 두 번째 세션이 결과를 덮어쓰던 문제**: data/{user}/{date}/{activity}/ 한 곳에만 저장돼 하루에 같은 활동을 두 번 하면 첫 세션 결과가 사라졌다(상담가 추이 테스트에서 발견). 이제 두 번째 세션부터 data/{user}/{date}/{activity}-{session_id}/ 에 저장하고 ReportRepository가 둘 다 찾는다. §9의 경로 규칙에 대한 추가(첫 세션 경로는 그대로).
+27. **상담가 화면 미구현/보류**: (a) "전체" 탭은 10단계. (b) 리포트 인쇄 버튼은 없음(PDF 저장만, 문서 3절의 "저장/인쇄"). (c) cheonggi_baekgi, voice_response 탭은 해당 어댑터(8, 9단계)가 레지스트리에 등록되면 생긴다. (d) 통합 이전 dictation 세션은 활동 자체 저장소(data/sessions)에서 읽어 탭에 보여 준다(legacy). 이 세션의 공통 trial은 화면을 열 때 만든 사본이며 저장하지 않는다.
+28. **dictation 문서 대조 항목 처리 결과**: 상담가 문서 3-1(개요 블록 수) -> 기록값 사용, 3-8(품질 confidence) -> "미지원" 표시, 이름(D4) -> 원자료 보기/세부 분석, 활동 탭 하드코딩 -> 레지스트리, 리포트 인쇄 -> 보류(27b).

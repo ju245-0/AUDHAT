@@ -1,12 +1,20 @@
 import uuid
 from datetime import date, datetime
+from typing import Callable, Optional
 
+from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
-from core.daily.activity_registry import AVAILABLE_ACTIVITIES, available_activity_ids, get_activity_descriptor
 from core.daily.daily_repository import append_mood_check, save_daily_summary, save_participation_rating, save_today_plan
 from core.daily.daily_schema import DailySummary, MoodCheck, ParticipationRating, PlannedActivity, TodayPlan
-from core.daily.personalization import SimplePersonalizationStub
+from core.integration import config as integration_config
+from core.integration.bootstrap import build_registry, default_services
+from core.integration.plans import make_plan
+from core.integration.planner import Planner
+from core.integration.preference import PreferenceStore
+from core.integration.registry import ActivityRegistry
+from core.integration.services import ServiceContainer
+from core.integration.storage import IntegrationStore
 from ui.daily_flow.screen_home import HomeScreen
 from ui.daily_flow.screen_login import LoginScreen
 from ui.daily_flow.screen_mood_check import MoodCheckScreen
@@ -23,25 +31,44 @@ def _new_session_id() -> str:
 
 
 class DailyFlowController(QWidget):
-    """로그인 ~ 활동 반복 ~ 자기평가 ~ 결과 ~ 대시보드까지 하루 전체 흐름을 관장하는
-    최상위 컨트롤러 (스펙 2절). 개별 활동 화면(DictationUserWindow 등)은 이 컨트롤러가
-    QStackedWidget에 페이지로 끼워 넣는 방식으로 통합하고, 그 내부 상태 전이 로직은
-    건드리지 않는다.
+    """로그인 ~ 활동 반복 ~ 자기평가 ~ 결과 ~ 대시보드까지 하루 전체 흐름을 관장하는 최상위 컨트롤러.
+
+    활동은 레지스트리(ActivityRegistry)로만 접근한다(활동 이름 하드코딩 없음). 활동 위젯은 QStackedWidget의
+    페이지로 끼워 넣고, 활동이 끝나면 이전 runner.stop() 완료를 확인한 뒤 음성 -> 기분 체크 -> 다음 활동으로 간다.
+    활동 중간에는 점수·정답 화면이 어디에도 뜨지 않으며 결과는 참여 평가 제출 뒤에만 공개된다.
     """
 
-    def __init__(self, tts, stt, parent=None):
+    def __init__(
+        self,
+        tts,
+        stt,
+        parent=None,
+        *,
+        registry: Optional[ActivityRegistry] = None,
+        services: Optional[ServiceContainer] = None,
+        integration_store: Optional[IntegrationStore] = None,
+        today: Callable[[], date] = date.today,
+    ):
         super().__init__(parent)
         self.tts = tts
         self.stt = stt
-        self.personalization = SimplePersonalizationStub()
+        self.services = services or default_services(tts, stt)
+        self.integration_store = integration_store or IntegrationStore()
+        self.registry = registry or build_registry(store=self.integration_store)
+        self.planner = Planner(self.integration_store)
+        self.preferences = PreferenceStore(self.integration_store)
+        self._today = today
 
         self.user_id: str | None = None
         self.daily_session_id: str | None = None
         self.planned_activities: list[PlannedActivity] = []
         self.current_activity_index = 0
-        self.today_trials: list = []
+        self.results: list = []  # ActivitySessionResult (활동별)
+        self.errors: list[str] = []  # 정리 실패·aborted 등 기록
+        self._today_plan = None
         self._current_activity_instance_id: str | None = None
-        self._current_activity_descriptor = None
+        self._current_manifest = None
+        self._runner = None
         self._activity_window: QWidget | None = None
 
         font_family = load_app_font_family()
@@ -76,7 +103,7 @@ class DailyFlowController(QWidget):
             self.stack.addWidget(screen)
 
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
-        self.today_plan_screen.start_clicked.connect(self._on_plan_confirmed)
+        self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
         self.today_plan_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
         self.mood_check_screen.next_clicked.connect(self._on_mood_submitted)
         self.transition_screen.next_clicked.connect(self._on_transition_next)
@@ -95,64 +122,113 @@ class DailyFlowController(QWidget):
         self._go_to_today_plan()
 
     # --- 오늘의 활동 ---
+    def _display_names(self) -> dict[str, str]:
+        return {m.activity_id: m.display_name for m in self.registry.list(include_disabled=True)}
+
     def _go_to_today_plan(self) -> None:
-        plan_items = self.personalization.plan_today(self.user_id, available_activity_ids())
-        display_names = {d.activity_id: d.display_name for d in AVAILABLE_ACTIVITIES}
-        self.today_plan_screen.set_plan(plan_items, display_names)
+        enabled_ids = [m.activity_id for m in self.registry.list()]
+        self._today_plan = self.planner.plan_today(self.user_id, self._today().isoformat(), enabled_ids)
+        selectable = self.preferences.options(self.user_id, self._today_plan.activities)
+        self.today_plan_screen.set_preference_plan(self._today_plan.activities, self._display_names(), selectable)
         self.stack.setCurrentWidget(self.today_plan_screen)
 
-    def _on_plan_confirmed(self, planned_activities: list[PlannedActivity]) -> None:
-        self.planned_activities = planned_activities
+    def _on_preference_confirmed(self, preferred_activity_id: str) -> None:
+        today = self._today().isoformat()
+        # 선택과 그날의 선택지를 기록한다(참고 자료). 분량 가산은 PREFERENCE_ADJUSTS_VOLUME=False라 하지 않는다.
+        self.preferences.record(self.user_id, today, self._today_plan.activities, preferred_activity_id)
+        self.planned_activities = []
+        for activity_id in self._today_plan.activities:
+            blocks = self.registry.get(activity_id).manifest.block_spec.blocks_range[0]
+            self.planned_activities.append(PlannedActivity(activity_id=activity_id, system_blocks=blocks, user_adjusted_blocks=blocks))
         self.current_activity_index = 0
-        self.today_trials = []
+        self.results = []
         self.daily_session_id = _new_session_id()
-
-        save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=planned_activities))
+        save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=self.planned_activities))
         self._start_current_activity()
 
     # --- 활동 실행 ---
     def _start_current_activity(self) -> None:
         planned = self.planned_activities[self.current_activity_index]
-        descriptor = get_activity_descriptor(planned.activity_id)
-        self._current_activity_descriptor = descriptor
-        self._current_activity_instance_id = _new_session_id()
+        self._current_manifest = self.registry.get(planned.activity_id).manifest
+        plan = make_plan(planned.activity_id, self.daily_session_id, self.user_id, self._today_plan.day_index)
+        runner = self.registry.create(plan, self.services)
+        self._runner = runner
+        self._current_activity_instance_id = getattr(runner, "session_id", None) or _new_session_id()
 
-        window = descriptor.create_window(
-            self.user_id,
-            self._current_activity_instance_id,
-            planned.user_adjusted_blocks,
-            self.tts,
-            self.stt,
-            on_session_completed=self._on_activity_session_completed,
-        )
-
+        window = runner.widget()
         if self._activity_window is not None:
             self.stack.removeWidget(self._activity_window)
             self._activity_window.deleteLater()
         self._activity_window = window
         self.stack.addWidget(window)
         self.stack.setCurrentWidget(window)
+        runner.finished.connect(self._on_activity_finished)
+        runner.aborted.connect(self._on_activity_aborted)
+        runner.start()
+        self._give_focus(window)
 
-    def _on_activity_session_completed(self, trials: list) -> None:
-        # 스펙 0-1: (구) COMPLETE 화면을 건너뛰고 음성 안내 -> 기분 체크로 바로 연결한다.
-        self.today_trials.extend(trials)
-        descriptor = self._current_activity_descriptor
-        # 활동명에 따라 조사(을/를)가 달라지는 문제를 피하기 위해 "활동을"로 고정한다.
-        self.tts.speak(f"{descriptor.display_name} 활동을 마쳤습니다. 수고하셨습니다.")
-        self.mood_check_screen.set_activity_name(descriptor.display_name)
+    @staticmethod
+    def _give_focus(widget: QWidget) -> None:
+        widget.setFocus()
+        window = widget.window()
+        if window is not None:
+            window.activateWindow()
+
+    def _on_activity_finished(self, result) -> None:
+        self.results.append(result)
+        self._stop_runner_then(self._after_activity_finished)
+
+    def _on_activity_aborted(self, reason: str) -> None:
+        # 그때까지의 기록은 어댑터가 status=partial로 저장했다. 오류여도 멈추지 않고 다음 단계로 간다.
+        self.errors.append(f"{self._current_manifest.activity_id} aborted: {reason}")
+        runner_result = getattr(self._runner, "result", None)
+        if runner_result is not None:
+            self.results.append(runner_result)
+        self._stop_runner_then(self._advance_after_activity)
+
+    def _stop_runner_then(self, proceed: Callable[[], None]) -> None:
+        """이전 runner.stop()이 끝난 것을 확인한 뒤에만 다음으로 간다(최대 STOP_WAIT_SECONDS, 초과 시 오류 기록 후 진행)."""
+        runner = self._runner
+        state = {"done": False}
+
+        def go() -> None:
+            if state["done"]:
+                return
+            state["done"] = True
+            proceed()
+
+        if runner is None or runner.is_stopped:
+            go()
+            return
+        runner.stopped.connect(go)
+        QTimer.singleShot(int(integration_config.STOP_WAIT_SECONDS * 1000), lambda: self._stop_timeout(state, go))
+        runner.stop()
+
+    def _stop_timeout(self, state: dict, go: Callable[[], None]) -> None:
+        if not state["done"]:
+            self.errors.append(f"{self._current_manifest.activity_id} stop() did not finish in time")
+            go()
+
+    def _after_activity_finished(self) -> None:
+        # 활동 직후에는 점수 화면 없이 음성 안내 -> 기분 체크로 바로 연결한다.
+        manifest = self._current_manifest
+        self.tts.speak(self.services.messages.end(manifest.messages_key, manifest.display_name))
+        self.mood_check_screen.set_activity_name(manifest.display_name)
         self.stack.setCurrentWidget(self.mood_check_screen)
 
     # --- 기분 체크 ---
     def _on_mood_submitted(self, mood_rating: str) -> None:
         mood_check = MoodCheck(
             session_id=self.daily_session_id,
-            activity_id=self._current_activity_descriptor.activity_id,
+            activity_id=self._current_manifest.activity_id,
             activity_instance_id=self._current_activity_instance_id,
             mood_rating=mood_rating,
             timestamp=datetime.now().isoformat(),
         )
         append_mood_check(mood_check, self.user_id)
+        self._advance_after_activity()
 
+    def _advance_after_activity(self) -> None:
         self.current_activity_index += 1
         if self.current_activity_index < len(self.planned_activities):
             self._start_current_activity()
@@ -176,22 +252,27 @@ class DailyFlowController(QWidget):
         )
         save_participation_rating(record)
 
-        overall_score_percent = (
-            sum(t.sentence_meaning_score for t in self.today_trials) / len(self.today_trials) * 100
-            if self.today_trials
-            else 0.0
-        )
-        daily_summary = DailySummary(
-            session_id=self.daily_session_id,
-            user_id=self.user_id,
-            date=date.today().isoformat(),
-            completed_activity_count=len(self.planned_activities),
-            overall_score_percent=overall_score_percent,
-            timestamp=datetime.now().isoformat(),
-        )
-        save_daily_summary(daily_summary)
+        names = self._display_names()
+        completed = [r for r in self.results if r.status == "completed"]
+        activity_results = [
+            {"activity_id": r.activity_id, "display_name": names.get(r.activity_id, r.activity_id),
+             "allocation_score": r.allocation_score}
+            for r in completed
+        ]
+        # 기존 DailySummary 스키마의 overall_score_percent는 활동 1개일 때만 그 활동 점수를 쓰고, 그 외에는 0으로 둔다
+        # (활동 간 점수를 합산·평균하지 않는다). 화면은 activity_results를 활동별로 보여 준다.
+        single_score = completed[0].allocation_score if len(completed) == 1 and completed[0].allocation_score is not None else 0.0
+        save_daily_summary(DailySummary(
+            session_id=self.daily_session_id, user_id=self.user_id, date=self._today().isoformat(),
+            completed_activity_count=len(completed), overall_score_percent=single_score,
+            timestamp=datetime.now().isoformat(), activity_results=activity_results,
+        ))
+        self.planner.record_results(self.user_id, self._today().isoformat(), self.results)
 
-        self.result_screen.set_result(len(self.planned_activities), overall_score_percent)
+        self.result_screen.set_cards([
+            (r["display_name"], f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료")
+            for r in activity_results
+        ])
         self.stack.setCurrentWidget(self.result_screen)
 
     # --- 결과 공개 ---

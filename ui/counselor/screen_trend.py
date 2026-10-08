@@ -8,61 +8,71 @@ from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from activities.dictation.repository import list_session_summaries_for_user
-from ui.counselor_design_tokens import configure_matplotlib_for_korean
+from core.integration.report import ReportContext, ReportService
+from ui.counselor.screen_session_overview import card_widget
+from ui.counselor.report_adapter import CardSpec
 from ui.counselor.widgets_common import CaptionLabel, MetricCard, SectionTitle
+from ui.counselor_design_tokens import configure_matplotlib_for_korean
 
 _SESSION_ID_DATE_RE = re.compile(r"SESSION_(\d{8})_(\d{6})")
 
 
-def _parse_session_datetime(session_id: str) -> Optional[datetime]:
-    match = _SESSION_ID_DATE_RE.match(session_id)
-    if not match:
-        return None
-    return datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S")
+def session_datetime(ctx: ReportContext) -> Optional[datetime]:
+    if ctx.result and ctx.result.started_at:
+        try:
+            return datetime.fromisoformat(ctx.result.started_at)
+        except ValueError:
+            pass
+    match = _SESSION_ID_DATE_RE.match(ctx.session_id)
+    return datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S") if match else None
 
 
 class TrendScreen(QWidget):
-    """3-9. 기간별 추이 (여러 세션에 걸친 변화 - 블록별 수행은 세션 '내', 이 화면은 세션 '간')."""
+    """3-9. 기간별 추이(여러 세션에 걸친 변화). 같은 scoring_version의 세션끼리만 그린다(D14)."""
 
-    def __init__(self, user_id: str, parent=None):
+    def __init__(self, ctx: ReportContext, service: ReportService, parent=None):
         super().__init__(parent)
         configure_matplotlib_for_korean()
-        self.user_id = user_id
-
+        self.ctx = ctx
+        self.service = service
         layout = QVBoxLayout(self)
         layout.addWidget(SectionTitle("기간별 추이"))
         layout.addWidget(CaptionLabel("블록별 수행은 하나의 세션 안에서의 변화를, 이 화면은 여러 세션에 걸친 변화를 보여줌"))
-
+        self.version_note = CaptionLabel("")
+        layout.addWidget(self.version_note)
         self.canvas = FigureCanvasQTAgg(Figure(figsize=(6, 3)))
         layout.addWidget(self.canvas)
-
         self.cards_row = QHBoxLayout()
         layout.addLayout(self.cards_row)
         layout.addStretch(1)
-
         self.refresh()
 
     def refresh(self) -> None:
-        summaries = list_session_summaries_for_user(self.user_id)
-        by_week: dict[tuple, list] = defaultdict(list)
-        for summary in summaries:
-            dt = _parse_session_datetime(summary.session_id)
-            key = dt.isocalendar()[:2] if dt else (0, 0)
-            by_week[key].append(summary)
+        ctx, adapter = self.ctx, self.ctx.adapter
+        all_sessions = self.service.sessions(ctx.user_id, ctx.activity_id)
+        contexts = self.service.comparable_contexts(ctx.user_id, ctx.activity_id, ctx.scoring_version)
+        excluded = len(all_sessions) - len(contexts)
+        self.version_note.setText(
+            f"scoring_version {ctx.scoring_version or '기록 없음'} 세션 {len(contexts)}개 기준"
+            + (f" · 다른 scoring_version 세션 {excluded}개는 추이에서 제외됨" if excluded else ""))
 
-        weeks = sorted(by_week.keys())
-        week_accuracy = [mean(mean(s.accuracy_trend) for s in by_week[w] if s.accuracy_trend) for w in weeks]
-        week_omission = [mean(s.error_type_profile.get("omission", 0.0) for s in by_week[w]) for w in weeks]
-        week_delay = [mean(s.response_delay_stats.mean for s in by_week[w]) for w in weeks]
+        by_week: dict[tuple, list[ReportContext]] = defaultdict(list)
+        for context in contexts:
+            stamp = session_datetime(context)
+            by_week[stamp.isocalendar()[:2] if stamp else (0, 0)].append(context)
+        weeks = sorted(by_week)
+        values = []
+        for week in weeks:
+            scores = [v for v in (adapter.trend_value(c) for c in by_week[week]) if v is not None]
+            values.append(mean(scores) if scores else None)
 
         self.canvas.figure.clear()
         ax = self.canvas.figure.add_subplot(111)
-        if weeks:
-            xs = [f"{y}-W{w}" for y, w in weeks]
-            ax.plot(xs, [a * 100 for a in week_accuracy], marker="o", color="#3D8B85")
-        ax.set_title("주차별 평균 정확도")
-        ax.set_ylabel("정확도(%)")
+        plotted = [(f"{y}-W{w}", v) for (y, w), v in zip(weeks, values) if v is not None]
+        if plotted:
+            ax.plot([x for x, _ in plotted], [v for _, v in plotted], marker="o", color="#3D8B85")
+        ax.set_title(f"주차별 평균 {adapter.score_label}")
+        ax.set_ylabel(adapter.trend_ylabel())
         ax.set_ylim(0, 105)
         self.canvas.figure.tight_layout()
         self.canvas.draw()
@@ -71,20 +81,12 @@ class TrendScreen(QWidget):
             item = self.cards_row.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-
-        if weeks:
-            first_acc, last_acc = week_accuracy[0], week_accuracy[-1]
-            first_om, last_om = week_omission[0], week_omission[-1]
-            first_delay, last_delay = week_delay[0], week_delay[-1]
-
-            self.cards_row.addWidget(
-                MetricCard(f"{first_acc * 100:.0f}% → {last_acc * 100:.0f}%", "정확도 (1주차 → 마지막 주차)")
-            )
-            self.cards_row.addWidget(
-                MetricCard(f"{first_om * 100:.0f}% → {last_om * 100:.0f}%", "누락 오류율 (1주차 → 마지막 주차)")
-            )
-            self.cards_row.addWidget(
-                MetricCard(f"{first_delay:.2f}초 → {last_delay:.2f}초", "발화지연 (1주차 → 마지막 주차)", is_reference=True)
-            )
+        if len(plotted) >= 1:
+            first, last = plotted[0][1], plotted[-1][1]
+            self.cards_row.addWidget(MetricCard(f"{first:.0f}% → {last:.0f}%", f"{adapter.score_label} (1주차 → 마지막 주차)"))
+            for card in adapter.trend_cards([by_week[w] for w in weeks]):
+                self.cards_row.addWidget(card_widget(card))
+            if len(contexts) >= 3:  # 방향 표시는 3세션 이상일 때만, 변화량은 숫자(%p)로만
+                self.cards_row.addWidget(MetricCard(f"{last - first:+.0f}%p", f"{adapter.score_label} 변화량 (n={len(contexts)}세션)"))
         else:
             self.cards_row.addWidget(MetricCard("-", "아직 비교할 세션 데이터가 없음"))

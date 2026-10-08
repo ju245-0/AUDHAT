@@ -22,7 +22,9 @@ def todays_summary(user_id: str) -> Optional[dict]:
     today = date.today().isoformat()
     for summary in reversed(list_daily_summaries_for_user(user_id)):
         if summary.date == today:
-            return {"completed_activity_count": summary.completed_activity_count, "overall_score_percent": summary.overall_score_percent}
+            return {"completed_activity_count": summary.completed_activity_count,
+                    "overall_score_percent": summary.overall_score_percent,
+                    "activity_results": list(getattr(summary, "activity_results", []) or [])}
     return None
 
 

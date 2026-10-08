@@ -72,6 +72,8 @@ class DailySummary:
     completed_activity_count: int
     overall_score_percent: float
     timestamp: str
+    # 통합 흐름(additive): 활동별 결과. 활동 간 합산·평균은 만들지 않는다. [{activity_id, display_name, allocation_score}]
+    activity_results: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)

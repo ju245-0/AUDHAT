@@ -38,6 +38,11 @@ class ResultRevealScreen(QWidget):
         confirm_button.clicked.connect(self.confirmed.emit)
         outer.addWidget(confirm_button, alignment=Qt.AlignHCenter)
 
+    def set_cards(self, cards: list) -> None:
+        """활동별 결과 카드(활동 이름, 표시 문구). 활동 간 종합 점수는 만들지 않는다."""
+        self.summary_label.setText(f"{len(cards)}개의 활동을 완료했어요")
+        self.score_label.setText("\n".join(f"{name}: {text}" for name, text in cards))
+
     def set_result(self, completed_activity_count: int, overall_score_percent: float) -> None:
         self.summary_label.setText(f"{completed_activity_count}개의 활동을 완료했어요")
         self.score_label.setText(f"오늘의 결과: {overall_score_percent:.0f}점")

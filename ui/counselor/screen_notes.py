@@ -10,7 +10,8 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from activities.dictation.notes_repository import CounselorNote, load_all_notes_for_user, save_note
+from core.integration.notes import CounselorNote, load_all_notes_for_user, save_note
+from core.integration.report import ReportContext
 from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_CARD_BACKGROUND
 from ui.counselor.widgets_common import SectionTitle
 
@@ -32,10 +33,11 @@ class _TagChip(QPushButton):
 class NotesScreen(QWidget):
     """3-11. 상담가 메모."""
 
-    def __init__(self, user_id: str, session_id: str, parent=None):
+    def __init__(self, ctx: ReportContext, parent=None):
         super().__init__(parent)
-        self.user_id = user_id
-        self.session_id = session_id
+        self.ctx = ctx
+        self.user_id = ctx.user_id
+        self.session_id = ctx.session_id
 
         outer = QVBoxLayout(self)
         outer.addWidget(SectionTitle("상담가 메모"))

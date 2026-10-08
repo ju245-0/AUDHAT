@@ -1,0 +1,62 @@
+"""통합 계층 설정(분량 포함, 단일 출처). 활동 내부 상수는 어댑터가 활동을 만들기 전에 이 값으로 덮어쓴다.
+
+[가정] 값은 이 파일 맨 아래 ASSUMED_VALUES에 이름을 모아 두었다. 파일럿에서 실측하면 여기 한 곳만 바꾼다.
+문구 카탈로그(core/integration/messages.json)의 문장도 전부 [가정]이며 MESSAGES_ARE_ASSUMED로 표시한다.
+"""
+
+# 활동별 분량. 문항(item)의 단위는 활동 명세를 따른다:
+#   dictation=문장 1개, voice_response=문제 1개(기록 trial은 화자 전환 사건), cheonggi_baekgi=본 trial 1개,
+#   recall_answer=이야기 1개(질문 2개 포함; 사용자 확정: 이야기 1 x 블록 2, 질문 총 4개).
+ACTIVITY_VOLUME = {
+    "dictation": {"items_per_block": 2, "blocks": 3},
+    "voice_response": {"items_per_block": 2, "blocks": 1},
+    "recall_answer": {"items_per_block": 1, "blocks": 2},
+    "cheonggi_baekgi": {"items_per_block": 4, "blocks": 2, "practice_items": 2},
+}
+# 각 항목은 선택적으로 blocks_min / blocks_max(기본 = blocks)를 가질 수 있다.
+
+# [가정] 문항 1개당 예상 시간(초). 파일럿에서 실측해 교체한다.
+# recall_answer는 이야기 재생 시간을 포함해 "블록 단위"로 정의한다(est_block_seconds_override).
+EST_ITEM_SECONDS = {
+    "dictation": 12,  # 받아 말하기 창의 기존 추정치(AVG_SECONDS_PER_TRIAL_ESTIMATE)
+    "voice_response": 35,  # cue + 발화 재생 + 문제 사이 대기 5초
+    "recall_answer": None,
+    "cheonggi_baekgi": 13,  # ITI 1초 + 음성 약 6초 + 응답 5~6초
+}
+EST_BLOCK_SECONDS_OVERRIDE = {
+    "recall_answer": 60,  # 이야기(약 25초) + 질문 2개 + 입력(10초 x 2)
+}
+
+DAILY_BLOCK_WEIGHT_TOTAL = 10  # [가정] 하루 분량. 1블록 가중치 = 이 값 / 활동 블록 수
+
+# 분량 가산(선호 선택) 기능은 만들되 프로토타입에서는 기록만 한다.
+PREFERENCE_ADJUSTS_VOLUME = False
+
+# planner (D8)
+DAILY_ACTIVITY_COUNT = 3
+CYCLE_DAYS = 7
+RANK_RATIOS = [4, 4, 3, 2]  # [가정] 5개 활동용 4:4:3:2:2에서 마지막 2를 뺀 자체 설계
+SPARE_SHARE = 2  # [가정]
+PERSONALIZATION_ENABLED = False
+EVEN_RATIO = 3  # [가정] 첫 주기 균등 배분 비율(3:3:3:3 + 여유분 2)
+RANK_CHANGE_THRESHOLD = 3.0  # [가정] 개인화 순위 변경 문턱(점수 차)
+
+# 상담가 화면
+SMALL_N_NOTICE_THRESHOLD = 10  # 이 값 미만의 trial이면 "문항 수가 적어 참고용" 안내
+
+# 상담가 화면 경고 임계값 [가정]
+RECALL_AUTO_CUT_WARN_RATIO = 0.5  # 10초 자동 제출 비율이 이 값 이상이면 경고
+RECALL_TIMEOUT_WARN_RATIO = 0.5  # 키 입력 없는 timeout 비율이 이 값 이상이면 경고
+
+# allocation_score
+CHEONGGI_ALIGNMENT_FAILURE_NULL_THRESHOLD = 0.3  # 정렬 실패율이 이 값을 넘으면 allocation_score = null
+
+# 활동 stop() 완료 대기(초)
+STOP_WAIT_SECONDS = 3
+
+# ---- [가정] 값 모음: 파일럿에서 실측/확정하면 위 상수만 바꾼다 ----
+MESSAGES_ARE_ASSUMED = True
+ASSUMED_VALUES = (
+    "EST_ITEM_SECONDS", "EST_BLOCK_SECONDS_OVERRIDE", "DAILY_BLOCK_WEIGHT_TOTAL", "RANK_RATIOS", "SPARE_SHARE", "EVEN_RATIO", "RANK_CHANGE_THRESHOLD",
+    "SMALL_N_NOTICE_THRESHOLD", "RECALL_AUTO_CUT_WARN_RATIO", "RECALL_TIMEOUT_WARN_RATIO", "CHEONGGI_ALIGNMENT_FAILURE_NULL_THRESHOLD", "STOP_WAIT_SECONDS", "MESSAGES_ARE_ASSUMED",
+)

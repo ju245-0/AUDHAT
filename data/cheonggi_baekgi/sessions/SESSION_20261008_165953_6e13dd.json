@@ -1,0 +1,147 @@
+{
+  "userid": "local_user",
+  "sessionid": "SESSION_20261008_165953_6e13dd",
+  "dayindex": 1,
+  "activityid": "cheonggi_baekgi",
+  "config_snapshot_id": "214d7c53322cdc08",
+  "config_snapshot": {
+    "ACTIVITY_ID": "cheonggi_baekgi",
+    "BLOCKS": 2,
+    "TRIALS_PER_BLOCK": 3,
+    "PRACTICE_TRIALS": 2,
+    "PRACTICE_ITEMS": [
+      "F1,J2",
+      "~F1,J2"
+    ],
+    "KEYS": [
+      "F",
+      "J"
+    ],
+    "REPEAT_COUNTS": [
+      1,
+      2,
+      3
+    ],
+    "ACTION_COUNTS": [
+      2,
+      3
+    ],
+    "MAX_NEGATIONS": {
+      "2": 1,
+      "3": 2
+    },
+    "BLOCK_COMPOSITION": [
+      [
+        "positive",
+        2,
+        0,
+        1
+      ],
+      [
+        "negation",
+        2,
+        1,
+        1
+      ],
+      [
+        "negation",
+        3,
+        1,
+        1
+      ]
+    ],
+    "NEG_POSITION_MAX_DIFF": 1,
+    "BALANCE_MAX_DIFF": 2,
+    "ASSEMBLY_MAX_ATTEMPTS": 3000,
+    "PRACTICE_FEEDBACK": true,
+    "PRACTICE_FEEDBACK_MS": 3000,
+    "ITI_MS": 1000,
+    "MIN_RESPONSE_S": 5,
+    "END_IDLE_MS": 500,
+    "MAX_RESPONSE_S": 8,
+    "MARKER_WINDOW_MS": 200,
+    "RTV_MIN_N": 10,
+    "RT_CORRECT_ONLY": true,
+    "KEY_MAP_VERIFIED": true,
+    "KEY_MAP": {
+      "F": {
+        "scan": 33,
+        "vk": 70
+      },
+      "J": {
+        "scan": 36,
+        "vk": 74
+      },
+      "SPACE": {
+        "scan": 57,
+        "vk": 32
+      }
+    },
+    "TTS_VOICE": "ko-KR-InJoonNeural",
+    "TTS_RATE": "+0%",
+    "TTS_PITCH": "+0Hz",
+    "SCORING_VERSION": "cb-0.2"
+  },
+  "seed": 364435090,
+  "tts_settings": {
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "edge_tts_version": "7.2.8"
+  },
+  "manifest_hash": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287",
+  "output_device": "스피커(Bujeon Earphone)",
+  "keyboard_info": {
+    "input_method_disabled": true,
+    "layout_id": "0x0412"
+  },
+  "os_version": "Windows-10-10.0.19045-SP0",
+  "python_version": "3.13.3",
+  "pyqt_version": "5.15.11",
+  "mood_response": "neutral",
+  "end_reason": "completed",
+  "output_bluetooth_guess": false,
+  "aggregate": {
+    "n_trials": 6,
+    "trial_accuracy": 1.0,
+    "trial_responded_rate": 1.0,
+    "n_alignable": 6,
+    "alignment_failure_rate": 0.0,
+    "instruction_accuracy": 1.0,
+    "negation_accuracy": 1.0,
+    "negation_accuracy_responded": 1.0,
+    "rt_n": 10,
+    "rt_mean": 1604.0119899913668,
+    "rt_median": 1480.3953166604042,
+    "rt_sd": 274.3215627266658,
+    "rt_cv": 0.17102213975853275,
+    "by_position": {
+      "1/2": {
+        "acc": 1.0,
+        "n": 4,
+        "rt_mean": 1420.0861277679603
+      },
+      "1/3": {
+        "acc": 1.0,
+        "n": 2,
+        "rt_mean": 1845.8681749925017
+      },
+      "2/2": {
+        "acc": 1.0,
+        "n": 4,
+        "rt_mean": 1585.8383722106616
+      },
+      "2/3": {
+        "acc": 1.0,
+        "n": 2,
+        "rt_mean": 1665.3050249963999
+      },
+      "3/3": {
+        "acc": 1.0,
+        "n": 2,
+        "rt_mean": null
+      }
+    },
+    "label_counts": {}
+  }
+}

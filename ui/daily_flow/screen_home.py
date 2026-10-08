@@ -68,7 +68,15 @@ class HomeScreen(QWidget):
         summary = todays_summary(self.user_id)
         if summary:
             self.today_label.setText(f"오늘의 기록: 완료 활동 {summary['completed_activity_count']}개")
-            self.today_score_label.setText(f"오늘의 결과: {summary['overall_score_percent']:.0f}점")
+            if summary.get("activity_results"):
+                # 활동별로 따로 보여준다(활동 간 합산·평균 없음)
+                self.today_score_label.setText("\n".join(
+                    f"{r['display_name']} {r['allocation_score']:.0f}%" if r.get("allocation_score") is not None
+                    else f"{r['display_name']} 완료"
+                    for r in summary["activity_results"]
+                ))
+            else:
+                self.today_score_label.setText(f"오늘의 결과: {summary['overall_score_percent']:.0f}점")
         else:
             self.today_label.setText("아직 오늘 활동을 하지 않았어요")
             self.today_score_label.setText("")

@@ -1,9 +1,10 @@
-import re
-from datetime import datetime
+from datetime import date
 
 from PyQt5.QtGui import QPainter
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -13,42 +14,55 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from activities.dictation.repository import list_session_summaries_for_user
-from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, app_stylesheet, load_body_font_family
+from core.integration.report import ReportContext, ReportService
+from ui.counselor import labels
 from ui.counselor.screen_block_performance import BlockPerformanceScreen
 from ui.counselor.screen_characteristics_summary import CharacteristicsSummaryScreen
 from ui.counselor.screen_data_quality import DataQualityScreen
-from ui.counselor.screen_error_difficulty import ErrorDifficultyScreen
-from ui.counselor.screen_memory_detail import MemoryDetailScreen
+from ui.counselor.screen_generic import GenericAnalysisScreen, GenericDetailScreen, GenericTrialDetailScreen
 from ui.counselor.screen_notes import NotesScreen
-from ui.counselor.screen_raw_transcript import RawTranscriptScreen
+from ui.counselor.screen_raw_transcript import RawDataScreen
 from ui.counselor.screen_session_overview import SessionOverviewScreen
 from ui.counselor.screen_trend import TrendScreen
-from ui.counselor.screen_trial_detail import TrialDetailScreen
 from ui.counselor.screen_trial_list import TrialListScreen
 from ui.counselor.sidebar import CounselorSidebar
+from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, app_stylesheet, load_body_font_family
 
-ACTIVITY_TABS = ["받아 말하기", "목소리 반응하기", "기억하고 답변하기", "노래 속 단어 찾기", "청기 백기"]
-_TRIAL_DETAIL_SCREEN_INDEX = 3  # NAV_ITEMS 순서와 일치해야 함
+_TAB_STYLE = f"""
+    QPushButton {{ border-radius: 14px; padding: 6px 14px; background: #EFEAE2; color: {COLOR_CAPTION_TEXT}; }}
+    QPushButton:checked {{ background: {COLOR_ACCENT}; color: white; }}
+    QPushButton:disabled {{ color: #C7C0B4; }}
+"""
 
 
 class CounselorMainWindow(QWidget):
-    """상담가 모드 창. 좌측 고정 사이드바 + 우측 콘텐츠(QStackedWidget) 2분할 구조."""
+    """상담가 모드 창. 좌측 고정 사이드바 + 우측 콘텐츠(QStackedWidget).
 
-    def __init__(self, user_id: str, session_id: str, parent=None):
+    활동 pill 탭(레지스트리 기반)과 세션 선택기를 바꾸면 모든 화면이 해당 활동의 ReportAdapter로 다시 바인딩된다.
+    활동 이름을 코드에 하드코딩하지 않는다.
+    """
+
+    def __init__(self, user_id: str, session_id: str | None = None, service: ReportService | None = None,
+                 activity_id: str | None = None, parent=None):
         super().__init__(parent)
+        if service is None:
+            from core.integration.bootstrap import build_report_service
+
+            service = build_report_service()
+        self.service = service
         self.user_id = user_id
         self.session_id = session_id
+        self.activity_id: str | None = None
+        self.ctx: ReportContext | None = None
+        self.screens: list[QWidget] = []
 
-        body_font = load_body_font_family()
-        self.setStyleSheet(app_stylesheet(body_font))
+        self.setStyleSheet(app_stylesheet(load_body_font_family()))
         self.setWindowTitle("AUDHAT - 상담가 모드")
         self.resize(1200, 800)
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-
         self.sidebar = CounselorSidebar()
         root.addWidget(self.sidebar)
 
@@ -56,92 +70,166 @@ class CounselorMainWindow(QWidget):
         right.setContentsMargins(24, 20, 24, 20)
         root.addLayout(right, stretch=1)
 
+        self.info_label = QLabel("")
+        self.info_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; font-weight: bold;")
         right.addLayout(self._build_top_bar())
+        right.addLayout(self._build_tabs_row())
 
         self.stack = QStackedWidget()
         right.addWidget(self.stack, stretch=1)
-
-        self.trial_detail_screen = TrialDetailScreen(session_id)
-        self.screens = [
-            SessionOverviewScreen(session_id),
-            RawTranscriptScreen(session_id),
-            TrialListScreen(session_id, on_row_selected=self.go_to_trial_detail),
-            self.trial_detail_screen,
-            BlockPerformanceScreen(session_id),
-            ErrorDifficultyScreen(session_id),
-            MemoryDetailScreen(session_id, on_transposition_row_selected=self.go_to_trial_detail),
-            DataQualityScreen(session_id),
-            TrendScreen(user_id),
-            CharacteristicsSummaryScreen(session_id),
-            NotesScreen(user_id, session_id),
-        ]
-        for screen in self.screens:
-            self.stack.addWidget(screen)
-
         self.sidebar.navigate.connect(self.stack.setCurrentIndex)
 
+        self._tabs = self.service.tabs(user_id)
+        self._build_tab_buttons()
+        self._select_initial(session_id, activity_id)
+
+    # ------------------------------------------------------------ 상단 영역
     def _build_top_bar(self) -> QVBoxLayout:
         container = QVBoxLayout()
-
-        info_row = QHBoxLayout()
-        period_text = self._format_training_period()
-        info_label = QLabel(f"사용자: {self.user_id}   ·   훈련 기간: {period_text}")
-        info_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; font-weight: bold;")
-        info_row.addWidget(info_label)
-        info_row.addStretch(1)
-
+        row = QHBoxLayout()
+        row.addWidget(self.info_label)
+        row.addStretch(1)
         save_button = QPushButton("리포트 저장 (PDF)")
         save_button.setStyleSheet(f"background-color: {COLOR_ACCENT}; color: white; border-radius: 8px; padding: 8px 16px;")
         save_button.clicked.connect(self._on_save_report_clicked)
-        info_row.addWidget(save_button)
-        container.addLayout(info_row)
-
-        tabs_row = QHBoxLayout()
-        for label in ACTIVITY_TABS:
-            tab = QPushButton(label)
-            tab.setCheckable(True)
-            is_active = label == "받아 말하기"
-            tab.setChecked(is_active)
-            tab.setEnabled(is_active)
-            tab.setStyleSheet(
-                f"""
-                QPushButton {{ border-radius: 14px; padding: 6px 14px; background: #EFEAE2; color: {COLOR_CAPTION_TEXT}; }}
-                QPushButton:checked {{ background: {COLOR_ACCENT}; color: white; }}
-                QPushButton:disabled {{ color: #C7C0B4; }}
-                """
-            )
-            tabs_row.addWidget(tab)
-        tabs_row.addStretch(1)
-        container.addLayout(tabs_row)
-
+        row.addWidget(save_button)
+        container.addLayout(row)
         return container
 
-    def _format_training_period(self) -> str:
-        summaries = list_session_summaries_for_user(self.user_id)
-        dates = []
-        for summary in summaries:
-            match = re.match(r"SESSION_(\d{8})_", summary.session_id)
-            if match:
-                dates.append(datetime.strptime(match.group(1), "%Y%m%d").date())
-        if not dates:
-            return "-"
-        return f"{min(dates).isoformat()} ~ {max(dates).isoformat()}"
+    def _build_tabs_row(self) -> QVBoxLayout:
+        container = QVBoxLayout()
+        self.tabs_row = QHBoxLayout()
+        container.addLayout(self.tabs_row)
+        session_row = QHBoxLayout()
+        self.subtitle_label = QLabel("")
+        self.subtitle_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT};")
+        session_row.addWidget(self.subtitle_label)
+        session_row.addStretch(1)
+        session_row.addWidget(QLabel("세션"))
+        self.session_selector = QComboBox()
+        self.session_selector.currentIndexChanged.connect(self._on_session_changed)
+        session_row.addWidget(self.session_selector)
+        container.addLayout(session_row)
+        return container
+
+    def _build_tab_buttons(self) -> None:
+        self.tab_group = QButtonGroup(self)
+        self.tab_group.setExclusive(True)
+        self.tab_buttons: dict[str, QPushButton] = {}
+        for tab in self._tabs:
+            text = tab.display_name + (labels.COMING_SOON_SUFFIX if tab.coming_soon else "")
+            button = QPushButton(text)
+            button.setCheckable(True)
+            button.setEnabled(tab.enabled)  # 데이터가 있는 활동만 활성, 비활성 활동은 "준비 중"
+            button.setStyleSheet(_TAB_STYLE)
+            button.clicked.connect(lambda _checked, a=tab.activity_id: self.select_activity(a))
+            self.tab_group.addButton(button)
+            self.tabs_row.addWidget(button)
+            self.tab_buttons[tab.activity_id] = button
+        self.tabs_row.addStretch(1)
+
+    # ------------------------------------------------------------ 선택/바인딩
+    def _select_initial(self, session_id: str | None, activity_id: str | None) -> None:
+        enabled = [t for t in self._tabs if t.enabled]
+        target_activity = activity_id
+        if session_id and not target_activity:
+            for tab in enabled:
+                if any(c.session_id == session_id for c in self.service.sessions(self.user_id, tab.activity_id)):
+                    target_activity = tab.activity_id
+                    break
+        if target_activity is None and enabled:
+            target_activity = enabled[0].activity_id
+        if target_activity is None:
+            self._show_empty()
+            return
+        self.select_activity(target_activity, session_id)
+
+    def _show_empty(self) -> None:
+        self._clear_stack()
+        message = QLabel("이 사용자에게 표시할 세션 데이터가 없습니다.")
+        message.setStyleSheet(f"color: {COLOR_CAPTION_TEXT};")
+        self.stack.addWidget(message)
+        self.info_label.setText(f"사용자: {self.user_id}   ·   훈련 기간: -")
+
+    def select_activity(self, activity_id: str, session_id: str | None = None) -> None:
+        self.activity_id = activity_id
+        if activity_id in self.tab_buttons:
+            self.tab_buttons[activity_id].setChecked(True)
+        choices = self.service.sessions(self.user_id, activity_id)
+        self.session_selector.blockSignals(True)
+        self.session_selector.clear()
+        for choice in reversed(choices):  # 최근 세션이 위, 기본 선택은 가장 최근
+            suffix = "" if choice.status == "completed" else f" ({choice.status})"
+            self.session_selector.addItem(f"{choice.session_date or '-'} · {choice.session_id}{suffix}", userData=choice.session_id)
+        self.session_selector.blockSignals(False)
+        if not choices:
+            self._show_empty()
+            return
+        target = session_id if session_id and any(c.session_id == session_id for c in choices) else choices[-1].session_id
+        for i in range(self.session_selector.count()):
+            if self.session_selector.itemData(i) == target:
+                self.session_selector.blockSignals(True)
+                self.session_selector.setCurrentIndex(i)
+                self.session_selector.blockSignals(False)
+        self._update_info(choices)
+        self._bind(activity_id, target)
+
+    def _on_session_changed(self, index: int) -> None:
+        if index >= 0 and self.activity_id:
+            self._bind(self.activity_id, self.session_selector.itemData(index))
+
+    def _update_info(self, choices) -> None:
+        dates = sorted(c.session_date for c in choices if c.session_date)
+        period = f"{dates[0]} ~ {dates[-1]}" if dates else "-"
+        self.info_label.setText(f"사용자: {self.user_id}   ·   훈련 기간: {period}")
+
+    def _clear_stack(self) -> None:
+        while self.stack.count():
+            widget = self.stack.widget(0)
+            self.stack.removeWidget(widget)
+            widget.deleteLater()
+
+    def _bind(self, activity_id: str, session_id: str) -> None:
+        self.ctx = self.service.load(self.user_id, activity_id, session_id)
+        self.session_id = session_id
+        current = max(0, self.stack.currentIndex())
+        self._clear_stack()
+        ctx, adapter = self.ctx, self.ctx.adapter
+
+        def screen(name: str, generic):
+            return adapter.custom_screen(name, ctx, self) or generic()
+
+        self.trial_detail_screen = screen("trial_detail", lambda: GenericTrialDetailScreen(ctx))
+        self.screens = [
+            SessionOverviewScreen(ctx),
+            RawDataScreen(ctx),
+            TrialListScreen(ctx, on_row_selected=self.go_to_trial_detail),
+            self.trial_detail_screen,
+            BlockPerformanceScreen(ctx),
+            screen("analysis", lambda: GenericAnalysisScreen(ctx)),
+            screen("detail", lambda: GenericDetailScreen(ctx)),
+            DataQualityScreen(ctx),
+            TrendScreen(ctx, self.service),
+            CharacteristicsSummaryScreen(ctx),
+            NotesScreen(ctx),
+        ]
+        for widget in self.screens:
+            self.stack.addWidget(widget)
+        self.stack.setCurrentIndex(min(current, len(self.screens) - 1))
+        self.subtitle_label.setText(f"{ctx.manifest.display_name} · scoring_version {ctx.scoring_version or '기록 없음'}")
 
     def go_to_trial_detail(self, trial_index: int) -> None:
         self.trial_detail_screen.select_trial(trial_index)
-        self.stack.setCurrentIndex(_TRIAL_DETAIL_SCREEN_INDEX)
-        self.sidebar.select(_TRIAL_DETAIL_SCREEN_INDEX)
+        self.stack.setCurrentIndex(labels.IDX_TRIAL_DETAIL)
+        self.sidebar.select(labels.IDX_TRIAL_DETAIL)
 
     def _on_save_report_clicked(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "리포트 저장", f"{self.session_id}.pdf", "PDF Files (*.pdf)")
         if not path:
             return
-
         printer = QPrinter(QPrinter.HighResolution)
         printer.setOutputFormat(QPrinter.PdfFormat)
         printer.setOutputFileName(path)
-
-        current_screen = self.stack.currentWidget()
         painter = QPainter(printer)
-        current_screen.render(painter)
+        self.stack.currentWidget().render(painter)
         painter.end()

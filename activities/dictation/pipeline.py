@@ -40,6 +40,7 @@ def run_trial(
     semantic_judge: Optional[SemanticSimilarityJudge] = None,
     on_listening_start: Optional[Callable[[], None]] = None,
     on_speaking_start: Optional[Callable[[], None]] = None,
+    abort_event: Optional[threading.Event] = None,
 ) -> TrialRecord:
     """문항 1개를 처음부터 끝까지 수행한다.
 
@@ -100,7 +101,12 @@ def run_trial(
         blocksize=blocksize,
         callback=audio_callback,
     ):
-        stopped.wait(timeout=MAX_LISTEN_SEC)
+        if abort_event is None:
+            stopped.wait(timeout=MAX_LISTEN_SEC)
+        else:  # 통합 모드: 프로그램이 stop()을 부르면 듣기를 바로 끝낸다(마이크 스트림은 with 블록이 닫는다)
+            deadline = time.perf_counter() + MAX_LISTEN_SEC
+            while not stopped.is_set() and not abort_event.is_set() and time.perf_counter() < deadline:
+                stopped.wait(timeout=0.05)
 
     final_transcript = stt.end_stream()
 
