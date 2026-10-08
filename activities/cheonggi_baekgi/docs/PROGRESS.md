@@ -7,3 +7,4 @@
 - M4b: 완료. 15 passed (tts_and_playback). 실제 150개 생성: timing_ok 150/150, 실패 0, sha256 검증 통과.
 - M5a: 완료. 17 passed (controller: D-4 5건, 연습/블록/오디오오류/포커스/시각역전/중단/finalize). build_pool 이 연습 문항을 항상 포함(--merge --only-practice 로 추가 생성).
 - M5b: 완료. 23 passed (input_capture: scan/VK 0xE5 경로, auto-repeat, IME off, 포커스 이탈/복귀).
+- M6: 완료. 9 passed (ui: 안내 3문장, trial 마이크 아이콘만, 연습 확인, 블록 종료, 결과 S9, 기분->결과 순서, 콜백 모드, 중단 저장). 전체 327 passed.

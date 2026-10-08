@@ -1,0 +1,16 @@
+{
+  "intro_sentences": [
+    "문장 속 지시를 듣고 그대로 수행하세요.",
+    "지시와 지시 사이에는 스페이스바를 눌러 구분하세요.",
+    "음성이 시작되면 입력할 수 있습니다."
+  ],
+  "practice_notice": "먼저 연습을 두 번 해볼게요.",
+  "main_notice": "이제 본 활동을 시작합니다.",
+  "practice_input_label": "내 입력",
+  "practice_target_label": "정답",
+  "waiting_focus": "창을 한 번 클릭해 주세요.",
+  "complete_voice": "청기백기 활동을 마쳤습니다. 수고하셨습니다.",
+  "start_title": "청기백기",
+  "start_button": "시작하기",
+  "result_title": "청기백기 결과"
+}

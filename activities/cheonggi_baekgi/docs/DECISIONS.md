@@ -13,7 +13,7 @@
 12. 구간 시각(clauses)이 없는 item은 시각 지표(rt_clause_*, key_phase, space_latency_ms, violation_timing)를 null로 둔다.
 13. [M4a 결정] edge-tts는 ko-KR-InJoonNeural에서 WordBoundary(어절) 이벤트를 제공하지만(단위 100ns), 실제 오디오와 어긋난다: 첫 어절 offset이 ~100ms인데 오디오 에너지 발화 시작은 ~370ms, 지시 길이는 평균 445ms(SD 86) 더 길다. prefix 방식(접두 문장 별도 합성)은 에너지 측정 대비 지시 끝이 평균 +36ms(0~110ms, SD 36). 두 방식이 서로 ±50ms로 일치하지 않아 WordBoundary는 채택하지 않는다.
 14. [M4a 결정] 채택 방식 = 에너지+prefix 혼합: 지시 onset/offset은 최종 wav의 에너지 구간(쉼표 휴지로 분리, 구간 수가 지시 수와 같아야 함, 휴지 임계값을 순서대로 시도), predicate_onset은 "술어 직전까지의 접두 문장"을 따로 합성해 그 발화 끝을 쓰되 전체 음성의 첫 발화 시작과의 차이만큼 보정한다. 모든 항목은 manifest에 timing_quality="unverified"로 표시하고 수동 검수(10%, ±50ms)를 HANDOFF에 올린다. 구간 수가 안 맞는 item은 timing_ok=false로 표시하고 풀에서 제외한다.
-15. 안내/연습 안내 문구는 data/cheonggi_baekgi/texts.json(별도 파일)에 두고 주입된 tts.speak()로 재생한다(사전 생성 대상은 문항 음원뿐).
+15. 안내/연습 안내 문구는 activities/cheonggi_baekgi/texts.json(별도 파일, 추적 대상)에 두고 주입된 tts.speak()로 재생한다(사전 생성 대상은 문항 음원뿐).
 16. 포커스 이탈은 trial 시작(ITI 시작)부터 trial 종료까지 감시한다. 이탈 시 그 trial은 invalid("focus_lost", input_ok=false)로 저장하고, 포커스가 돌아오고 재생 중인 음원이 끝난 뒤에만 다음 trial(ITI)로 간다.
 17. 재생 시작 전 입력(ITI와 재생 요청~시작 사이)은 무시하고 해당 trial의 pre_onset_key_presses만 센다. F/J/Space 외 키는 other_key_presses로 센다(내용 비저장). 입력 허용은 playback started 신호부터이며, started 신호 시각이 입력 시각보다 늦어 RT가 음수가 될 수 있다.
 18. "이벤트 시각 역전"은 한 trial 안에서 이전 key event보다 시각이 작은 event가 들어온 경우로 정의하고 invalid("event_time_reversal")로 처리한다.
@@ -22,3 +22,7 @@
 21. 키 판정: scan code가 있으면 그것만으로 판정(F/J/Space가 아니면 "기타 키"), 가상 키 코드는 scan code가 0(얻지 못함)일 때만 보조로 쓴다. 자판 배열이 달라도 위치 기준을 유지하기 위한 가장 보수적 해석이다. 한글 모드 0xE5는 scan code로 판정되므로 영향 없음.
 22. auto-repeat은 press만 autorepeat_ignored로 센다(auto-repeat release는 조용히 버림). 진단 결과 이벤트 38건은 press+release 합이라 이 숫자와 직접 비교하지 않는다.
 23. 포커스 이탈 = 위젯 focusOut 또는 앱 상태가 Active가 아님. 복귀 = focusIn 또는 앱이 Active로 돌아와 setFocus 성공.
+24. 시작 화면은 받아 말하기 StartScreen과 같은 구성(아이콘+22pt 굵은 제목+알약형 "시작하기")으로 새로 만들었다. 기존 StartScreen은 제목·캡션이 받아 말하기 전용이라 그대로 재사용할 수 없다(수정 금지). 블록 종료 화면(BlockCheckpointScreen)·기분 묻기(MoodCheckScreen)·IconBadge·디자인 토큰·BLOCK_ENCOURAGEMENT_TEMPLATES는 import 재사용.
+25. 연습 안내 문구("먼저 연습을 두 번 해볼게요.")와 본 활동 안내 문구, 대기 화면 문구는 SPEC에 없어 texts.json에 임의로 둔 가정값이다(검토 필요). 본 활동 안내(main_notice)는 현재 재생하지 않고 연습 직후 곧바로 본 블록으로 넘어간다(SPEC 흐름에 없는 단계를 추가하지 않기 위해).
+26. 블록 종료는 칭찬 음성이 끝나고 "계속하기"를 눌러야 다음 블록으로 간다(받아 말하기와 동일, 둘 다 만족해야 진행). {count}에는 블록 trial 수(10)를 쓴다.
+27. on_session_completed 콜백이 주입되면 창은 기분 묻기를 호출하지 않고 session 기록은 mood_response=null로 finalize한 뒤 콜백에 records를 넘긴다. 하루 흐름 쪽에서 받은 기분 응답을 세션 JSON에 다시 쓰지 않는다(registry 미등록 상태라 실제 연동 없음).
