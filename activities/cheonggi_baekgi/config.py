@@ -21,6 +21,23 @@ RT_CORRECT_ONLY = True
 
 # 물리 키(위치) 기준. 입력 진단(2026-10-08, 한글·영문 모드)으로 scan code 일치 확인.
 # 가상 키 코드는 보조 판정(한글 모드 0xE5는 진단에서 관측되지 않음).
+# 문항 생성 규칙 (S4)
+KEYS = ("F", "J")
+REPEAT_COUNTS = (1, 2, 3)
+ACTION_COUNTS = (2, 3)
+MAX_NEGATIONS = {2: 1, 3: 2}  # 지시 수별 부정 지시 최대 개수 (긍정 지시는 항상 1개 이상)
+# 블록 구성 [가정]: (condition, num_actions, num_negations, trial 수)
+BLOCK_COMPOSITION = (
+    ("positive", 2, 0, 3),
+    ("positive", 3, 0, 2),
+    ("negation", 2, 1, 2),
+    ("negation", 3, 1, 2),
+    ("negation", 3, 2, 1),
+)
+NEG_POSITION_MAX_DIFF = 1  # 부정 지시 위치(1/2/3번째) 분포의 블록 간 최대 차이
+BALANCE_MAX_DIFF = 2  # F/J 비율, 횟수(1/2/3) 분포의 블록 간 최대 차이
+ASSEMBLY_MAX_ATTEMPTS = 3000
+
 KEY_MAP_VERIFIED = True  # 입력 진단 결과(한글·영문 모드 모두 scan code 일치)로 확인됨
 KEY_MAP = {
     "F": {"scan": 0x21, "vk": 0x46},
@@ -43,7 +60,8 @@ MANIFEST_PATH = REPO_ROOT / "data" / "cheonggi_baekgi" / "manifest.json"
 # snapshot/해시에 포함되는 설정 이름(경로는 환경 의존이라 제외).
 CONFIG_KEYS = (
     "ACTIVITY_ID", "BLOCKS", "TRIALS_PER_BLOCK", "PRACTICE_TRIALS", "PRACTICE_ITEMS",
-    "PRACTICE_FEEDBACK", "PRACTICE_FEEDBACK_MS", "ITI_MS", "MIN_RESPONSE_S", "END_IDLE_MS",
+    "KEYS", "REPEAT_COUNTS", "ACTION_COUNTS", "MAX_NEGATIONS", "BLOCK_COMPOSITION", "NEG_POSITION_MAX_DIFF",
+    "BALANCE_MAX_DIFF", "ASSEMBLY_MAX_ATTEMPTS", "PRACTICE_FEEDBACK", "PRACTICE_FEEDBACK_MS", "ITI_MS", "MIN_RESPONSE_S", "END_IDLE_MS",
     "MAX_RESPONSE_S", "MARKER_WINDOW_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
     "TTS_VOICE", "TTS_RATE", "TTS_PITCH", "SCORING_VERSION",
 )
@@ -85,7 +103,45 @@ def _key_map(value) -> bool:
     return len(set(scans)) == len(scans)
 
 
+def _int_tuple(value) -> bool:
+    return isinstance(value, tuple) and bool(value) and all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in value)
+
+
+def _key_tuple(value) -> bool:
+    return isinstance(value, tuple) and set(value) == {"F", "J"}
+
+
+def _max_negations(value) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(k, int) and isinstance(v, int) and 0 <= v < k for k, v in value.items()
+    )
+
+
+def _block_composition(value) -> bool:
+    if not isinstance(value, tuple) or not value:
+        return False
+    for row in value:
+        if not (isinstance(row, tuple) and len(row) == 4):
+            return False
+        condition, actions, negations, count = row
+        if condition not in ("positive", "negation") or not all(isinstance(v, int) for v in (actions, negations, count)):
+            return False
+        if count <= 0 or negations < 0 or negations >= actions:
+            return False
+        if (condition == "positive") != (negations == 0):
+            return False
+    return True
+
+
 _RULES = {
+    "KEYS": (_key_tuple, "tuple containing exactly F and J"),
+    "REPEAT_COUNTS": (_int_tuple, "tuple of positive ints"),
+    "ACTION_COUNTS": (_int_tuple, "tuple of positive ints"),
+    "MAX_NEGATIONS": (_max_negations, "dict {num_actions: max negations < num_actions}"),
+    "BLOCK_COMPOSITION": (_block_composition, "tuple of (condition, actions, negations, count)"),
+    "NEG_POSITION_MAX_DIFF": (lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0, "integer >= 0"),
+    "BALANCE_MAX_DIFF": (lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0, "integer >= 0"),
+    "ASSEMBLY_MAX_ATTEMPTS": (_positive_int, "positive integer"),
     "ACTIVITY_ID": (_non_empty_str, "non-empty string"),
     "BLOCKS": (_positive_int, "positive integer"),
     "TRIALS_PER_BLOCK": (_positive_int, "positive integer"),
@@ -123,6 +179,8 @@ def validate_config(overrides: dict | None = None) -> None:
             raise ValueError(f"config {name}={values[name]!r} is invalid (expected {expected})")
     if values["MIN_RESPONSE_S"] > values["MAX_RESPONSE_S"]:
         raise ValueError("config MIN_RESPONSE_S must not exceed MAX_RESPONSE_S")
+    if sum(row[3] for row in values["BLOCK_COMPOSITION"]) != values["TRIALS_PER_BLOCK"]:
+        raise ValueError("config BLOCK_COMPOSITION counts must sum to TRIALS_PER_BLOCK")
     if len(values["PRACTICE_ITEMS"]) != values["PRACTICE_TRIALS"]:
         raise ValueError("config PRACTICE_ITEMS length must equal PRACTICE_TRIALS")
 
@@ -144,5 +202,5 @@ def _jsonable(value):
     if isinstance(value, tuple):
         return [_jsonable(item) for item in value]
     if isinstance(value, dict):
-        return {key: _jsonable(item) for key, item in value.items()}
+        return {str(key): _jsonable(item) for key, item in value.items()}
     return value
