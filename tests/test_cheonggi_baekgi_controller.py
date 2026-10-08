@@ -5,6 +5,7 @@ import pytest
 from activities.cheonggi_baekgi import config
 from activities.cheonggi_baekgi.controller import SessionController, State
 from activities.cheonggi_baekgi.items import PlannedTrial, parse_dsl
+from activities.cheonggi_baekgi.scoring import ScoringConfig
 
 DURATION_MS = 4000  # onset 1000 -> offset 5000 (D-4와 같은 숫자)
 CLAUSES = ({"onset_ms": 0, "offset_ms": 1500, "predicate_onset_ms": 900},
@@ -80,7 +81,7 @@ def _item(dsl):
     return item.with_clauses(clauses)
 
 
-def _make(plan_spec):
+def _make(plan_spec, end_idle_ms=2000):
     """plan_spec: [(blockindex, trialindex, is_practice, dsl)]"""
     plan = [PlannedTrial(b, t, p, _item(d)) for b, t, p, d in plan_spec]
     clock = FakeTime()
@@ -88,6 +89,7 @@ def _make(plan_spec):
     controller = SessionController(
         plan=plan, manifest=_manifest({d for *_, d in plan_spec}), playback=playback, view=view, store=store,
         scheduler=clock, clock=clock, userid="u", sessionid="s1", dayindex=1, seed=42,
+        scoring_cfg=ScoringConfig.from_config(end_idle_ms=end_idle_ms),
     )
     return controller, clock, view, playback, store
 

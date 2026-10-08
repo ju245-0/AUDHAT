@@ -65,21 +65,11 @@ class StartScreen(QWidget):
 
 
 class GuideScreen(QWidget):
-    """안내 문구 표시(음성과 함께). 안내 3문장 / 연습 안내 / 본 활동 안내에 공용."""
+    """안내 화면: 문제 설명은 음성으로만 전달하므로 글자 없이 아이콘만 보여 준다."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._layout = _centered(self)
-        self._layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.line_labels: list[QLabel] = []
-
-    def set_lines(self, lines: list[str]) -> None:
-        for label in self.line_labels:
-            self._layout.removeWidget(label)
-            label.deleteLater()
-        self.line_labels = [_label(line, COLOR_BODY_TEXT, 14) for line in lines]
-        for label in self.line_labels:
-            self._layout.addWidget(label)
+        _centered(self).addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
 
 
 class TrialScreen(KeyCaptureWidget):

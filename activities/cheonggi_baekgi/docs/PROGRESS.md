@@ -12,3 +12,4 @@
 - 후속1: 검수 도구(scripts/cheonggi_baekgi_review_tool.py) 완료, 표본 15개 PNG+클릭음 wav 30개 생성.
 - 후속3: output_device(기본 출력장치 이름) + 블루투스 추정 + 세션 aggregate 저장 완료. 전체 테스트 통과.
 - 후속2: v1.3/v1.4 원문이 없어 trial_score/outcome_label/allocation_score(D-5, D-3 갱신), S12, M8 계약 파일은 미적용(원문 필요, 최종 보고 참고).
+- 후속4: 안내 음성 전용(글자 제거), END_IDLE_MS=500, BLOCKS=2/TRIALS_PER_BLOCK=3 적용. 전체 343 passed.

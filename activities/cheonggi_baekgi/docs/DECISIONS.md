@@ -28,3 +28,6 @@
 27. on_session_completed 콜백이 주입되면 창은 기분 묻기를 호출하지 않고 session 기록은 mood_response=null로 finalize한 뒤 콜백에 records를 넘긴다. 하루 흐름 쪽에서 받은 기분 응답을 세션 JSON에 다시 쓰지 않는다(registry 미등록 상태라 실제 연동 없음).
 28. output_device는 sounddevice 기본 출력장치 이름(MME 호스트 API 기준)을 기록한다. 블루투스 여부(output_bluetooth_guess)는 이름 추정만 한다: 소문자 이름에 bluetooth, 블루투스, hands-free, handsfree, a2dp, airpods, galaxy buds, buds, wh-1000, wf-1000 중 하나가 있으면 True, 없으면 False, 이름을 못 얻으면 null. 한계: 이름에 연결 방식이 없는 블루투스 장치(예: "스피커(모델명)")는 False로 오판할 수 있고, "buds" 같은 키워드는 드물게 유선 장치와 겹칠 수 있다. 정확한 판정이 필요하면 수동 입력이나 Windows 장치 API가 필요하다. 이 PC의 기본 장치는 "스피커(Bujeon Earphone)"로 False 판정이다.
 29. 세션 JSON에 aggregate(aggregate_session 결과, 연습·invalid 제외)와 output_bluetooth_guess 필드를 추가했다(SessionRecord). trial 필드(S7)는 바꾸지 않았다.
+30. [사용자 변경] 문제 설명(안내 3문장, 연습 안내)은 음성으로만 전달하고 안내 화면에는 글자를 표시하지 않는다(아이콘만). texts.json의 문장은 음성 재생용이다.
+31. [사용자 변경] END_IDLE_MS 2000 -> 500. 이 값에서는 마지막 입력이 음성 종료 후 4.5초 이전이면 항상 최소 응답 시간(5초)에 끝난다. D-4 SPEC 픽스처 테스트는 SPEC 기준값(2000)을 명시해 고정했다.
+32. [사용자 변경] 프로토타입은 BLOCKS=2, TRIALS_PER_BLOCK=3(config). 3문제 블록 구성은 SPEC에 없어 가정했다: 긍정 2-action 1 + 부정 2-action(부정1) 1 + 부정 3-action(부정1) 1. 긍정 3-action과 부정 2개 문항은 이 설정에서 나오지 않는다. 검토 필요(BLOCK_COMPOSITION).

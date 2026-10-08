@@ -4,8 +4,8 @@ from pathlib import Path
 
 ACTIVITY_ID = "cheonggi_baekgi"
 
-BLOCKS = 3
-TRIALS_PER_BLOCK = 10
+BLOCKS = 2  # 프로토타입: 블록 수
+TRIALS_PER_BLOCK = 3  # 프로토타입: 블록당 문제 수
 PRACTICE_TRIALS = 2
 PRACTICE_ITEMS = ("F1,J2", "~F1,J2")  # 고정 연습 문항(긍정, 부정). 본 풀에서는 제외
 
@@ -13,7 +13,7 @@ PRACTICE_FEEDBACK = True  # [가정]
 PRACTICE_FEEDBACK_MS = 3000  # [가정]
 ITI_MS = 1000  # [가정]
 MIN_RESPONSE_S = 5  # [가정]
-END_IDLE_MS = 2000  # [가정]
+END_IDLE_MS = 500  # 마지막 입력 후 종료까지 무입력 시간(사용자 지정, SPEC 가정값 2000에서 변경)
 MAX_RESPONSE_S = 8  # [가정]
 MARKER_WINDOW_MS = 200  # [가정]
 RTV_MIN_N = 10  # [가정]
@@ -26,13 +26,12 @@ KEYS = ("F", "J")
 REPEAT_COUNTS = (1, 2, 3)
 ACTION_COUNTS = (2, 3)
 MAX_NEGATIONS = {2: 1, 3: 2}  # 지시 수별 부정 지시 최대 개수 (긍정 지시는 항상 1개 이상)
-# 블록 구성 [가정]: (condition, num_actions, num_negations, trial 수)
+# 블록 구성 [가정]: (condition, num_actions, num_negations, trial 수). trial 수의 합 = TRIALS_PER_BLOCK.
+# (본 설계 10문제 구성: 긍정 2-action x3, 3-action x2 / 부정 2-action x2, 3-action(부정1) x2, 3-action(부정2) x1)
 BLOCK_COMPOSITION = (
-    ("positive", 2, 0, 3),
-    ("positive", 3, 0, 2),
-    ("negation", 2, 1, 2),
-    ("negation", 3, 1, 2),
-    ("negation", 3, 2, 1),
+    ("positive", 2, 0, 1),
+    ("negation", 2, 1, 1),
+    ("negation", 3, 1, 1),
 )
 NEG_POSITION_MAX_DIFF = 1  # 부정 지시 위치(1/2/3번째) 분포의 블록 간 최대 차이
 BALANCE_MAX_DIFF = 2  # F/J 비율, 횟수(1/2/3) 분포의 블록 간 최대 차이

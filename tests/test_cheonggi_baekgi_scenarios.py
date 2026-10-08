@@ -131,7 +131,7 @@ def test_scenario_2_all_no_input(tmp_path):
 
 def _mixed_presses(planned_index_item):
     index, item = planned_index_item
-    kind = index % 8
+    kind = (index + 6) % 8  # 연습 2개는 Wrong key/Order, 본 trial은 정답부터 차례로
     correct = correct_presses(item)
     keys_only = [p for p in correct if p[0] != "SPACE"]
     if kind == 0:
@@ -186,11 +186,11 @@ def test_scenario_3_mixed_responses(tmp_path):
         agg = aggregate_session(main, ScoringConfig.from_config())
         assert 0 < agg["trial_accuracy"] < 1
         assert agg["trial_accuracy"] == pytest.approx(sum(1 for r in main if r.trial_accuracy) / len(main))
-        for expected in ("No response", "Delimiter error", "Omission", "Insertion"):
-            assert expected in agg["label_counts"], expected
         assert agg["alignment_failure_rate"] > 0 and agg["trial_responded_rate"] < 1
-        for label in ("Wrong key", "Negation violation", "Order error"):  # D의 오류 유형 전부
-            assert label in agg["label_counts"], label
+        # D의 오류 유형 전부: 연습 trial까지 포함한 전체 기록에서 확인(본 trial은 문제 수가 적어 일부만 나온다)
+        seen = {label.split(":", 1)[1] for r in records for label in r.labels}
+        for label in ("No response", "Delimiter error", "Omission", "Insertion", "Wrong key", "Negation violation"):
+            assert label in seen, label  # Order error는 키가 섞인 문항에서만 가능해 D-1(id 7)에서 검증한다
     finally:
         window.close()
 
@@ -229,7 +229,7 @@ def test_scenario_4_missing_audio_invalidates_trials_and_session_continues(tmp_p
 def test_scenario_5_interruption_keeps_completed_trials_and_marks_current_invalid(tmp_path):
     window, ft, pb, _tts = make_window(tmp_path)
     start_session(window)
-    done = 2 + 12
+    done = 2 + config.TRIALS_PER_BLOCK + 1  # 연습 + 1블록 전체 + 2블록 첫 trial
     for planned in window.plan[:done]:
         next_trial(window, ft, pb, correct_presses(planned.item))
         if planned.blockindex == 1 and planned.trialindex == config.TRIALS_PER_BLOCK:

@@ -225,7 +225,7 @@ def test_aggregate_excludes_practice_and_invalid_trials():
     [(None, 10000, "idle"), (3000, 10000, "idle"), (5600, 10000, "idle"), (8500, 10500, "idle"), (12000, 13000, "max")],
 )
 def test_d4_trial_end_rules(last_press, t_end, reason):
-    assert trial_end(5000, last_press, ScoringConfig.from_config()) == (t_end, reason)
+    assert trial_end(5000, last_press, ScoringConfig.from_config(end_idle_ms=2000)) == (t_end, reason)  # SPEC D-4 기준값
 
 
 def test_scoring_module_is_pure():

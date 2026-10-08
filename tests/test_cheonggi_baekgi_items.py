@@ -88,7 +88,7 @@ def _check_plan(plan, pool_dsls):
         assert sorted((i.num_actions, i.num_negations) for i in items) == sorted(
             (a, n) for _c, a, n, count in config.BLOCK_COMPOSITION for _ in range(count)
         )
-        assert len(positive) == 5
+        assert len(positive) == sum(c for cond, _a, _n, c in config.BLOCK_COMPOSITION if cond == "positive")
     # 구조가 연속되지 않는다(연습 마지막 -> 본 첫 trial 포함)
     chain = [t.item.structure for t in plan]
     assert all(a != b for a, b in zip(chain, chain[1:]))

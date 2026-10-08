@@ -62,7 +62,9 @@ def _session(session_id="s_01"):
 
 def test_default_config_is_valid_and_matches_spec_values():
     config.validate_config()
-    assert (config.BLOCKS, config.TRIALS_PER_BLOCK, config.PRACTICE_TRIALS) == (3, 10, 2)
+    assert (config.BLOCKS, config.TRIALS_PER_BLOCK, config.PRACTICE_TRIALS) == (2, 3, 2)  # 프로토타입 값
+    assert config.END_IDLE_MS == 500
+    assert sum(row[3] for row in config.BLOCK_COMPOSITION) == config.TRIALS_PER_BLOCK
     assert config.SCORING_VERSION == "cb-0.2"
     assert config.KEY_MAP["F"]["scan"] == 0x21 and config.KEY_MAP["J"]["scan"] == 0x24 and config.KEY_MAP["SPACE"]["scan"] == 0x39
 
