@@ -19,3 +19,6 @@
 18. "이벤트 시각 역전"은 한 trial 안에서 이전 key event보다 시각이 작은 event가 들어온 경우로 정의하고 invalid("event_time_reversal")로 처리한다.
 19. 연습 trial의 trialindex는 1~2, blockindex=0. 블록 종료 칭찬 음성/보상 문구는 연습 뒤에는 나오지 않고, {count}는 그 블록의 trial 수(10)다. 연습 피드백은 invalid가 아닌 연습 trial 직후에만 표시한다.
 20. 음원 종료 신호(finished)는 trial 종료 시각과 무관하게 "다음 trial 재생 전 겹침 방지"에만 쓴다. audio_finished_signal_ms는 승인된 대로 항상 null.
+21. 키 판정: scan code가 있으면 그것만으로 판정(F/J/Space가 아니면 "기타 키"), 가상 키 코드는 scan code가 0(얻지 못함)일 때만 보조로 쓴다. 자판 배열이 달라도 위치 기준을 유지하기 위한 가장 보수적 해석이다. 한글 모드 0xE5는 scan code로 판정되므로 영향 없음.
+22. auto-repeat은 press만 autorepeat_ignored로 센다(auto-repeat release는 조용히 버림). 진단 결과 이벤트 38건은 press+release 합이라 이 숫자와 직접 비교하지 않는다.
+23. 포커스 이탈 = 위젯 focusOut 또는 앱 상태가 Active가 아님. 복귀 = focusIn 또는 앱이 Active로 돌아와 setFocus 성공.

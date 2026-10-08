@@ -6,3 +6,4 @@
 - M4a: 완료(probe 10문장). 결정은 DECISIONS 13~14: 에너지+prefix 혼합, timing_quality=unverified.
 - M4b: 완료. 15 passed (tts_and_playback). 실제 150개 생성: timing_ok 150/150, 실패 0, sha256 검증 통과.
 - M5a: 완료. 17 passed (controller: D-4 5건, 연습/블록/오디오오류/포커스/시각역전/중단/finalize). build_pool 이 연습 문항을 항상 포함(--merge --only-practice 로 추가 생성).
+- M5b: 완료. 23 passed (input_capture: scan/VK 0xE5 경로, auto-repeat, IME off, 포커스 이탈/복귀).
