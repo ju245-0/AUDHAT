@@ -3,3 +3,4 @@
 - M1: 완료. 23 passed (config/schema/repository). 전체 회귀 통과.
 - M2: 완료. 51 passed (items).
 - M3: 완료. 46 passed (D-1 27건, D-2, D-3 변형 포함, D-4 5건).
+- M4a: 완료(probe 10문장). 결정은 DECISIONS 13~14: 에너지+prefix 혼합, timing_quality=unverified.

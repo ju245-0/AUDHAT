@@ -52,6 +52,16 @@ TTS_PITCH = "+0Hz"
 
 SCORING_VERSION = "cb-0.2"
 
+# 사전 생성(build_pool) 전용 설정. 세션 snapshot에는 포함하지 않는다.
+BUILD_SAMPLE_RATE = 24000  # AudioPlayer.SAMPLE_RATE와 같아야 한다
+BUILD_TIMING_THRESHOLD_DB = -38  # 발화 에너지 임계값(피크 대비)
+BUILD_TIMING_MIN_PAUSE_TRIES_MS = (60, 50, 80, 100, 40, 120)  # 쉼표 휴지 판정 후보(순서대로 시도)
+BUILD_TTS_MAX_RETRIES = 3
+BUILD_TTS_RETRY_BASE_S = 1.5
+BUILD_TTS_CONCURRENCY = 4
+BUILD_SUBSET_N = 150
+BUILD_REVIEW_FRACTION = 0.10
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SESSIONS_DIR = REPO_ROOT / "data" / "cheonggi_baekgi" / "sessions"
 AUDIO_DIR = REPO_ROOT / "data" / "cheonggi_baekgi" / "audio"
