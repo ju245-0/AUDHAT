@@ -8,3 +8,6 @@
 7. 구조 연속 금지는 연습 마지막 문항(~F1,J2 = N-P)과 첫 본 trial, 블록 경계(마지막↔첫)까지 포함해 가장 보수적으로 적용한다.
 8. 부정 지시도 횟수(1~3)를 가진다(문장 표현용). 그래서 전수 풀은 1,620개 − 연습 2개 = 1,618개다.
 9. 층화 부분집합은 구조 10종(P-P, N-P, P-N, P-P-P, N-P-P, P-N-P, P-P-N, N-N-P, N-P-N, P-N-N)에 균등 배분하고 층 안에서는 첫 지시의 (키,횟수) 서명별 라운드 로빈으로 뽑는다.
+10. D-4 종료 규칙(trial_end)은 M3의 순수 함수(scoring.py)로 두고 M5a 컨트롤러가 호출한다. end_reason은 t_end == offset+max_response_s이면 "max", 그 외 "idle".
+11. key_phase/violation_timing/rt_clause_* 의 "해당 지시"는 press가 속한 Space 구분 segment 번호(k)로 정한다. 부정 지시 segment의 키는 key_phase에는 포함하고 rt_clause에서는 null.
+12. 구간 시각(clauses)이 없는 item은 시각 지표(rt_clause_*, key_phase, space_latency_ms, violation_timing)를 null로 둔다.
