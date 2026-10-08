@@ -1,0 +1,4960 @@
+{
+  "failures": {},
+  "generated_at": "2026-10-08T05:09:43.981377+00:00",
+  "items": {
+    "F1,F1": {
+      "audio_file": "cb_F1_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1590,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3450,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2855
+        }
+      ],
+      "duration_ms": 4608.0,
+      "item_id": "cb_F1_F1",
+      "sha256": "84a6b65a78b12b32eb64b8669b168c2d442e81925fd551b1b7aec636fd2ff13e",
+      "text": "에프를 한 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,F2": {
+      "audio_file": "cb_F1_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1595,
+          "onset_ms": 375,
+          "predicate_onset_ms": 1175
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3490,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2900
+        }
+      ],
+      "duration_ms": 4680.0,
+      "item_id": "cb_F1_F2",
+      "sha256": "154f17e4cbbce8d6dcbc2f98778ef4a61bd3fb1c53779e4eded1fc9c5b1841a5",
+      "text": "에프를 한 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J1": {
+      "audio_file": "cb_F1_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1625,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1190
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3525,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2965
+        }
+      ],
+      "duration_ms": 4704.0,
+      "item_id": "cb_F1_J1",
+      "sha256": "84b54b6a3a487214becd9eca4cf6fffc88a14e9f70b5432e2690c11a6b1860f8",
+      "text": "에프를 한 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J2": {
+      "audio_file": "cb_F1_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1595,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3495,
+          "onset_ms": 2100,
+          "predicate_onset_ms": 2945
+        }
+      ],
+      "duration_ms": 4656.0,
+      "item_id": "cb_F1_J2",
+      "sha256": "4e00a0ef42ec055c51afa7c3c854a70a7b8ced1a1fe9f6fcf4bc85a95dd7d6e1",
+      "text": "에프를 한 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J2,F1": {
+      "audio_file": "cb_F1_J2_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1155
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3250,
+          "onset_ms": 2060,
+          "predicate_onset_ms": 2930
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5115,
+          "onset_ms": 3780,
+          "predicate_onset_ms": 4580
+        }
+      ],
+      "duration_ms": 6312.0,
+      "item_id": "cb_F1_J2_F1",
+      "sha256": "c0a2816bc7ce46a639c0cccf3269deaac662b14c12e98c5b7a8d5e849f9bfb70",
+      "text": "에프를 한 번 누르고, 제이를 두 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J2,J3": {
+      "audio_file": "cb_F1_J2_J3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1565,
+          "onset_ms": 375,
+          "predicate_onset_ms": 1175
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3305,
+          "onset_ms": 2100,
+          "predicate_onset_ms": 2950
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5200,
+          "onset_ms": 3830,
+          "predicate_onset_ms": 4755
+        }
+      ],
+      "duration_ms": 6408.0,
+      "item_id": "cb_F1_J2_J3",
+      "sha256": "f51dfb06fb69dc6d0cd7032fede0f749be4337587dbdf729634e0551f4d7ad5e",
+      "text": "에프를 한 번 누르고, 제이를 두 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J2,~F1": {
+      "audio_file": "cb_F1_J2_nF1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3250,
+          "onset_ms": 2060,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5460,
+          "onset_ms": 3795,
+          "predicate_onset_ms": 4590
+        }
+      ],
+      "duration_ms": 6648.0,
+      "item_id": "cb_F1_J2_nF1",
+      "sha256": "0b77497bf290283371985da90764e10d4a50cafe3885ac226a092fe3e493d8fa",
+      "text": "에프를 한 번 누르고, 제이를 두 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J3,F3": {
+      "audio_file": "cb_F1_J3_F3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1540,
+          "onset_ms": 350,
+          "predicate_onset_ms": 1150
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3300,
+          "onset_ms": 2080,
+          "predicate_onset_ms": 2970
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5205,
+          "onset_ms": 3845,
+          "predicate_onset_ms": 4710
+        }
+      ],
+      "duration_ms": 6408.0,
+      "item_id": "cb_F1_J3_F3",
+      "sha256": "22564c611c9ce59fbdc092314f5f102ac3155ae469dd9ef310bd15d25f4f36ba",
+      "text": "에프를 한 번 누르고, 제이를 세 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,J3,~J1": {
+      "audio_file": "cb_F1_J3_nJ1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1575,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3365,
+          "onset_ms": 2110,
+          "predicate_onset_ms": 3000
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5590,
+          "onset_ms": 3925,
+          "predicate_onset_ms": 4670
+        }
+      ],
+      "duration_ms": 6816.0,
+      "item_id": "cb_F1_J3_nJ1",
+      "sha256": "e565dd0e773f8d4af5358d1d079622626b1415152e7354dbb2cb57e3d741a878",
+      "text": "에프를 한 번 누르고, 제이를 세 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~F2": {
+      "audio_file": "cb_F1_nF2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1575,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1185
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3815,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2910
+        }
+      ],
+      "duration_ms": 5016.0,
+      "item_id": "cb_F1_nF2",
+      "sha256": "ec81a63d1c77be54406f78dda3fd78b35388b0c5bb7ff9e4f77de7f622317c29",
+      "text": "에프를 한 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~F2,~J2": {
+      "audio_file": "cb_F1_nF2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1575,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3690,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2895
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5915,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 5020
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_F1_nF2_nJ2",
+      "sha256": "18af4c62444c5762922a2074129b4f958f54d64e272f69356946d9656448ed76",
+      "text": "에프를 한 번 누르고, 에프를 두 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~F3": {
+      "audio_file": "cb_F1_nF3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3795,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2965
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_F1_nF3",
+      "sha256": "8d2cd518b9a75c43385e41aca8716f54ccb6c66db49426a16fae2c6486c83c67",
+      "text": "에프를 한 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~F3,J1": {
+      "audio_file": "cb_F1_nF3_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3655,
+          "onset_ms": 2090,
+          "predicate_onset_ms": 2960
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5555,
+          "onset_ms": 4205,
+          "predicate_onset_ms": 4970
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_F1_nF3_J1",
+      "sha256": "e9513a0ce62b99533cd36651b2098eba48052fe16ca993dd630bb867896af336",
+      "text": "에프를 한 번 누르고, 에프를 세 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~F3,~J2": {
+      "audio_file": "cb_F1_nF3_nJ2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3700,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2965
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5915,
+          "onset_ms": 4230,
+          "predicate_onset_ms": 5005
+        }
+      ],
+      "duration_ms": 7128.0,
+      "item_id": "cb_F1_nF3_nJ2",
+      "sha256": "5514787d0befc1e650632da17b55a685525f99d6c797530d1560af1131329903",
+      "text": "에프를 한 번 누르고, 에프를 세 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~J1": {
+      "audio_file": "cb_F1_nJ1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1595,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1185
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3795,
+          "onset_ms": 2105,
+          "predicate_onset_ms": 2960
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_F1_nJ1",
+      "sha256": "b6a6aee8fe7d91d019948b6ad1248f89184ebf4f9614669d1e6c5bf6a625437d",
+      "text": "에프를 한 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F1,~J1,F3": {
+      "audio_file": "cb_F1_nJ1_F3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3665,
+          "onset_ms": 2110,
+          "predicate_onset_ms": 2955
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5530,
+          "onset_ms": 4175,
+          "predicate_onset_ms": 5025
+        }
+      ],
+      "duration_ms": 6720.0,
+      "item_id": "cb_F1_nJ1_F3",
+      "sha256": "4be36461d0b575a486214ce703a1c653473b6ee9f2374752c2a0571871a9d16a",
+      "text": "에프를 한 번 누르고, 제이를 한 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,F1,F1": {
+      "audio_file": "cb_F2_F1_F1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 345,
+          "predicate_onset_ms": 1115
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3250,
+          "onset_ms": 2065,
+          "predicate_onset_ms": 2840
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5100,
+          "onset_ms": 3790,
+          "predicate_onset_ms": 4535
+        }
+      ],
+      "duration_ms": 6288.0,
+      "item_id": "cb_F2_F1_F1",
+      "sha256": "e24dc409bc29f6183c85f2f6e8516262a3d015e438dece39b3c1f8d7d602cc68",
+      "text": "에프를 두 번 누르고, 에프를 한 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,F1,~F3": {
+      "audio_file": "cb_F2_F1_nF3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3275,
+          "onset_ms": 2095,
+          "predicate_onset_ms": 2860
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5440,
+          "onset_ms": 3825,
+          "predicate_onset_ms": 4600
+        }
+      ],
+      "duration_ms": 6648.0,
+      "item_id": "cb_F2_F1_nF3",
+      "sha256": "59b96c63ade5653cc427ee101f4b535019d201966b5c078e50c134084166f421",
+      "text": "에프를 두 번 누르고, 에프를 한 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,F2,F3": {
+      "audio_file": "cb_F2_F2_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1555,
+          "onset_ms": 350,
+          "predicate_onset_ms": 1120
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3290,
+          "onset_ms": 2090,
+          "predicate_onset_ms": 2835
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5170,
+          "onset_ms": 3825,
+          "predicate_onset_ms": 4600
+        }
+      ],
+      "duration_ms": 6384.0,
+      "item_id": "cb_F2_F2_F3",
+      "sha256": "4df3a6a201b9299a2cc66710e5b7db4d56b0a5a62ca3efb2be92898f11391c27",
+      "text": "에프를 두 번 누르고, 에프를 두 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,F2,~F3": {
+      "audio_file": "cb_F2_F2_nF3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1125
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3275,
+          "onset_ms": 2080,
+          "predicate_onset_ms": 2840
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5415,
+          "onset_ms": 3810,
+          "predicate_onset_ms": 4605
+        }
+      ],
+      "duration_ms": 6624.0,
+      "item_id": "cb_F2_F2_nF3",
+      "sha256": "dba4aa89333e2d9a833416a7c8077aa813376899b381af12d60735f5aa95d22c",
+      "text": "에프를 두 번 누르고, 에프를 두 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,J1": {
+      "audio_file": "cb_F2_J1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 375,
+          "predicate_onset_ms": 1145
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3480,
+          "onset_ms": 2095,
+          "predicate_onset_ms": 2940
+        }
+      ],
+      "duration_ms": 4680.0,
+      "item_id": "cb_F2_J1",
+      "sha256": "70139a17fc8c0f7aa83f8c110015081618057a99b8d824939a2dfcc8e4a64a8d",
+      "text": "에프를 두 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,J2": {
+      "audio_file": "cb_F2_J2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1150
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3495,
+          "onset_ms": 2105,
+          "predicate_onset_ms": 2955
+        }
+      ],
+      "duration_ms": 4680.0,
+      "item_id": "cb_F2_J2",
+      "sha256": "8b2ac6051dabcdc408409076d60e6a37ba4a3a61ae6eccf73574b00925b91f56",
+      "text": "에프를 두 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,J2,J3": {
+      "audio_file": "cb_F2_J2_J3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1565,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3275,
+          "onset_ms": 2080,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5145,
+          "onset_ms": 3790,
+          "predicate_onset_ms": 4690
+        }
+      ],
+      "duration_ms": 6336.0,
+      "item_id": "cb_F2_J2_J3",
+      "sha256": "1cb3ad3948ad94a15291d8fe67accd4d7b2fe3120ff0b62a76c814bd08e14746",
+      "text": "에프를 두 번 누르고, 제이를 두 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,J3": {
+      "audio_file": "cb_F2_J3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1565,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1150
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3440,
+          "onset_ms": 2050,
+          "predicate_onset_ms": 2955
+        }
+      ],
+      "duration_ms": 4632.0,
+      "item_id": "cb_F2_J3",
+      "sha256": "93a41e661ddedb3fc38a16f4016d8327fef73fd9ceffdb8f3dc5c54fee7e9de8",
+      "text": "에프를 두 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,J3,~F1": {
+      "audio_file": "cb_F2_J3_nF1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1555,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3295,
+          "onset_ms": 2075,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5490,
+          "onset_ms": 3835,
+          "predicate_onset_ms": 4565
+        }
+      ],
+      "duration_ms": 6696.0,
+      "item_id": "cb_F2_J3_nF1",
+      "sha256": "13cfceb9ea3d4f299d067da129da53c632f1e38a7e8c0af83d88839e8f2249b8",
+      "text": "에프를 두 번 누르고, 제이를 세 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~F1": {
+      "audio_file": "cb_F2_nF1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 375,
+          "predicate_onset_ms": 1145
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3845,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2870
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_F2_nF1",
+      "sha256": "6d33bc94c001482b8eff541b23f65e93354fadace7db58505111fea9f899c98c",
+      "text": "에프를 두 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~F1,~J2": {
+      "audio_file": "cb_F2_nF1_nJ2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1570,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3665,
+          "onset_ms": 2095,
+          "predicate_onset_ms": 2855
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4215,
+          "predicate_onset_ms": 4930
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_F2_nF1_nJ2",
+      "sha256": "ed09688dab15ede540a4ba88281077f72a5521175196f455b53acfbb32e1aad6",
+      "text": "에프를 두 번 누르고, 에프를 한 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~F2,~F1": {
+      "audio_file": "cb_F2_nF2_nF1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3655,
+          "onset_ms": 2085,
+          "predicate_onset_ms": 2850
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5845,
+          "onset_ms": 4180,
+          "predicate_onset_ms": 4905
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_F2_nF2_nF1",
+      "sha256": "ce43d333c91ab72c67dd691677d8cd6c0a61fcaafbe94dcf27d09f533bdd16ec",
+      "text": "에프를 두 번 누르고, 에프를 두 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~F3": {
+      "audio_file": "cb_F2_nF3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1140
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3780,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2935
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_F2_nF3",
+      "sha256": "2937b3105738344b145c620a8735b86e20e305f22168dcc202bd8dd6ac248060",
+      "text": "에프를 두 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~J1,F1": {
+      "audio_file": "cb_F2_nJ1_F1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1125
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3630,
+          "onset_ms": 2075,
+          "predicate_onset_ms": 2920
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5480,
+          "onset_ms": 4145,
+          "predicate_onset_ms": 4860
+        }
+      ],
+      "duration_ms": 6696.0,
+      "item_id": "cb_F2_nJ1_F1",
+      "sha256": "376ae097272f8acf2adf338e4ba75f536dbac5bf00aafae6ed866c6126758e31",
+      "text": "에프를 두 번 누르고, 제이를 한 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~J2,F2": {
+      "audio_file": "cb_F2_nJ2_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1565,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3620,
+          "onset_ms": 2055,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5540,
+          "onset_ms": 4150,
+          "predicate_onset_ms": 4940
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_F2_nJ2_F2",
+      "sha256": "d1f8a988ad80185267f852a62d6b8fd7c5a9821b685a39d34569986855164de3",
+      "text": "에프를 두 번 누르고, 제이를 두 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~J2,F3": {
+      "audio_file": "cb_F2_nJ2_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1550,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1125
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3605,
+          "onset_ms": 2055,
+          "predicate_onset_ms": 2930
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5465,
+          "onset_ms": 4140,
+          "predicate_onset_ms": 5010
+        }
+      ],
+      "duration_ms": 6648.0,
+      "item_id": "cb_F2_nJ2_F3",
+      "sha256": "1cb5bcccf663d9a244d3a379bcd8170a0845f2175a67e0e30529097c16d641e7",
+      "text": "에프를 두 번 누르고, 제이를 두 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F2,~J3,~J3": {
+      "audio_file": "cb_F2_nJ3_nJ3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1550,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3665,
+          "onset_ms": 2080,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5840,
+          "onset_ms": 4215,
+          "predicate_onset_ms": 5030
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_F2_nJ3_nJ3",
+      "sha256": "b23858a41750101fd45d7a08b8baea3efe0ac86d75ba472a8a474067017662d5",
+      "text": "에프를 두 번 누르고, 제이를 세 번 누르지 말고, 제이를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,F2": {
+      "audio_file": "cb_F3_F2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3475,
+          "onset_ms": 2135,
+          "predicate_onset_ms": 2895
+        }
+      ],
+      "duration_ms": 4656.0,
+      "item_id": "cb_F3_F2",
+      "sha256": "56fe5e758deccc6ca66c4e783680531761c96dfc06890b518aeb0e4d8b687d44",
+      "text": "에프를 세 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,F3,~F2": {
+      "audio_file": "cb_F3_F3_nF2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3340,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2990
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5515,
+          "onset_ms": 3885,
+          "predicate_onset_ms": 4620
+        }
+      ],
+      "duration_ms": 6696.0,
+      "item_id": "cb_F3_F3_nF2",
+      "sha256": "0262baaa9f15165ee8ee213e619ed0f76248b15688fde1341d1d8e267fe6f4a3",
+      "text": "에프를 세 번 누르고, 에프를 세 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,J1,J1": {
+      "audio_file": "cb_F3_J1_J1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 345,
+          "predicate_onset_ms": 1145
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3350,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2965
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5295,
+          "onset_ms": 3905,
+          "predicate_onset_ms": 4720
+        }
+      ],
+      "duration_ms": 6504.0,
+      "item_id": "cb_F3_J1_J1",
+      "sha256": "7cd1968038dcc55dcc54577a921f371b1bccce4ca18517c3f2503fb08e7a29b4",
+      "text": "에프를 세 번 누르고, 제이를 한 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,J1,J3": {
+      "audio_file": "cb_F3_J1_J3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1565,
+          "onset_ms": 345,
+          "predicate_onset_ms": 1145
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3325,
+          "onset_ms": 2105,
+          "predicate_onset_ms": 2965
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5265,
+          "onset_ms": 3855,
+          "predicate_onset_ms": 4760
+        }
+      ],
+      "duration_ms": 6480.0,
+      "item_id": "cb_F3_J1_J3",
+      "sha256": "9994778e93a06d1a36cbd6e2aabf10716ce705eb9af30b990f42658e60216bb4",
+      "text": "에프를 세 번 누르고, 제이를 한 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,J1,~J2": {
+      "audio_file": "cb_F3_J1_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1595,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3330,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2990
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5540,
+          "onset_ms": 3870,
+          "predicate_onset_ms": 4720
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_F3_J1_nJ2",
+      "sha256": "ef57eec65627e4710dbed36accf9b3657dc0c69a9c1b2c4e76a9b74bf0eb3ce9",
+      "text": "에프를 세 번 누르고, 제이를 한 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,J2,~F2": {
+      "audio_file": "cb_F3_J2_nF2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3265,
+          "onset_ms": 2090,
+          "predicate_onset_ms": 2950
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5465,
+          "onset_ms": 3825,
+          "predicate_onset_ms": 4605
+        }
+      ],
+      "duration_ms": 6672.0,
+      "item_id": "cb_F3_J2_nF2",
+      "sha256": "cbb1db967b6cc979292c08da4f549f1a464a817db563662f58ad32f284b87d5e",
+      "text": "에프를 세 번 누르고, 제이를 두 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,J3": {
+      "audio_file": "cb_F3_J3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1625,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3545,
+          "onset_ms": 2145,
+          "predicate_onset_ms": 3050
+        }
+      ],
+      "duration_ms": 4752.0,
+      "item_id": "cb_F3_J3",
+      "sha256": "39dda295b18bf145bf34e61d1b161fd8d221245c3358f4c42ed3f8be51f66f3e",
+      "text": "에프를 세 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~F2,~J2": {
+      "audio_file": "cb_F3_nF2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1575,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3680,
+          "onset_ms": 2100,
+          "predicate_onset_ms": 2895
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 5005
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_F3_nF2_nJ2",
+      "sha256": "5c96bfd86d4edab76afc18df2b9b91bb9e3b4c12547f74a1cf05c8a59fd6e633",
+      "text": "에프를 세 번 누르고, 에프를 두 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~F3": {
+      "audio_file": "cb_F3_nF3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1620,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3820,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 3010
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_F3_nF3",
+      "sha256": "775b7737010edb0cec7dce1e6aa207091d79083f99cf6f044bf05bd538dcda82",
+      "text": "에프를 세 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~J1,~J1": {
+      "audio_file": "cb_F3_nJ1_nJ1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3690,
+          "onset_ms": 2110,
+          "predicate_onset_ms": 2980
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4245,
+          "predicate_onset_ms": 4995
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_F3_nJ1_nJ1",
+      "sha256": "c4ba69334b7e4864911fa7647eb9c552c71de40d0bd6f84fd51cf3c5f8fd7557",
+      "text": "에프를 세 번 누르고, 제이를 한 번 누르지 말고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~J2": {
+      "audio_file": "cb_F3_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3835,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2960
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_F3_nJ2",
+      "sha256": "a67a14b7809a8c809ecfc75f34dcad56c7fbb96a3d11e3a6ebccd64150a0773a",
+      "text": "에프를 세 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~J2,F2": {
+      "audio_file": "cb_F3_nJ2_F2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1160
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3630,
+          "onset_ms": 2080,
+          "predicate_onset_ms": 2950
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5545,
+          "onset_ms": 4185,
+          "predicate_onset_ms": 4940
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_F3_nJ2_F2",
+      "sha256": "ec0ea5bd9b3b9ae618f5d26b014082e8ed445bba5da215f638c176ce385d5203",
+      "text": "에프를 세 번 누르고, 제이를 두 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~J3": {
+      "audio_file": "cb_F3_nJ3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3840,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 3040
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_F3_nJ3",
+      "sha256": "a5ed44ea3764315b76e1992bc77215e29933f45bd9e5a2bd9bc73a7211e60d15",
+      "text": "에프를 세 번 누르고, 제이를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "F3,~J3,J2": {
+      "audio_file": "cb_F3_nJ3_J2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3700,
+          "onset_ms": 2130,
+          "predicate_onset_ms": 3040
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5660,
+          "onset_ms": 4250,
+          "predicate_onset_ms": 5055
+        }
+      ],
+      "duration_ms": 6864.0,
+      "item_id": "cb_F3_nJ3_J2",
+      "sha256": "c0942888bf91252cbc1931695cd0dc7cb91a68b8d2b527e3b1e0fd4b16208be9",
+      "text": "에프를 세 번 누르고, 제이를 세 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,F2": {
+      "audio_file": "cb_J1_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1670,
+          "onset_ms": 405,
+          "predicate_onset_ms": 1245
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3540,
+          "onset_ms": 2165,
+          "predicate_onset_ms": 2995
+        }
+      ],
+      "duration_ms": 4728.0,
+      "item_id": "cb_J1_F2",
+      "sha256": "d0437cd02f09600afd40dd9b39d507938d4fe3bc38ffcea645e9903740159bb4",
+      "text": "제이를 한 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,F2,J2": {
+      "audio_file": "cb_J1_F2_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1195
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3375,
+          "onset_ms": 2130,
+          "predicate_onset_ms": 2945
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5265,
+          "onset_ms": 3880,
+          "predicate_onset_ms": 4720
+        }
+      ],
+      "duration_ms": 6432.0,
+      "item_id": "cb_J1_F2_J2",
+      "sha256": "f2609c44c79e83b9dfcaec4df4d0213b3412a1df293e9bcd1f552ac477bf8eb0",
+      "text": "제이를 한 번 누르고, 에프를 두 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,F2,~J1": {
+      "audio_file": "cb_J1_F2_nJ1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3365,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2970
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5530,
+          "onset_ms": 3880,
+          "predicate_onset_ms": 4705
+        }
+      ],
+      "duration_ms": 6696.0,
+      "item_id": "cb_J1_F2_nJ1",
+      "sha256": "6b66329ff91bcabd89f2be372379f05139a606769ced522352459b01a9495da6",
+      "text": "제이를 한 번 누르고, 에프를 두 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,J1": {
+      "audio_file": "cb_J1_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1675,
+          "onset_ms": 405,
+          "predicate_onset_ms": 1245
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3590,
+          "onset_ms": 2190,
+          "predicate_onset_ms": 2995
+        }
+      ],
+      "duration_ms": 4728.0,
+      "item_id": "cb_J1_J1",
+      "sha256": "18af7b7ee87010fe26163bdffc7429aafba41bca50d367f7b78ad5aec391f187",
+      "text": "제이를 한 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,J1,F2": {
+      "audio_file": "cb_J1_J1_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1630,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3350,
+          "onset_ms": 2155,
+          "predicate_onset_ms": 2970
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5255,
+          "onset_ms": 3880,
+          "predicate_onset_ms": 4750
+        }
+      ],
+      "duration_ms": 6408.0,
+      "item_id": "cb_J1_J1_F2",
+      "sha256": "2e59231b39584dc3201139b21783509f827dfdf94c967b3a77efa210c75e4f1b",
+      "text": "제이를 한 번 누르고, 제이를 한 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,J1,~J2": {
+      "audio_file": "cb_J1_J1_nJ2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1630,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3350,
+          "onset_ms": 2155,
+          "predicate_onset_ms": 2970
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5590,
+          "onset_ms": 3905,
+          "predicate_onset_ms": 4800
+        }
+      ],
+      "duration_ms": 6720.0,
+      "item_id": "cb_J1_J1_nJ2",
+      "sha256": "8e8945402c91e27204680dd8df703037fcb552b2017d9a202682263784e6748e",
+      "text": "제이를 한 번 누르고, 제이를 한 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,J3,F1": {
+      "audio_file": "cb_J1_J3_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1205
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3320,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2990
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5195,
+          "onset_ms": 3865,
+          "predicate_onset_ms": 4690
+        }
+      ],
+      "duration_ms": 6384.0,
+      "item_id": "cb_J1_J3_F1",
+      "sha256": "642b63269c1c37423292d8b578cade959abfa014f6b2c884c0beeb4c5588b18d",
+      "text": "제이를 한 번 누르고, 제이를 세 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,J3,~J2": {
+      "audio_file": "cb_J1_J3_nJ2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1630,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3375,
+          "onset_ms": 2150,
+          "predicate_onset_ms": 3005
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5595,
+          "onset_ms": 3920,
+          "predicate_onset_ms": 4785
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_J1_J3_nJ2",
+      "sha256": "225c6e98e2f87527b808a2af02236bae2a900a9fc588e9393a73e1af35ca2941",
+      "text": "제이를 한 번 누르고, 제이를 세 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~F1": {
+      "audio_file": "cb_J1_nF1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1665,
+          "onset_ms": 405,
+          "predicate_onset_ms": 1245
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3885,
+          "onset_ms": 2190,
+          "predicate_onset_ms": 2895
+        }
+      ],
+      "duration_ms": 5016.0,
+      "item_id": "cb_J1_nF1",
+      "sha256": "4dc26172d561ff0e5103862accb95485d18ada6644d2fee1ec107de381199374",
+      "text": "제이를 한 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~F1,~F1": {
+      "audio_file": "cb_J1_nF1_nF1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3715,
+          "onset_ms": 2145,
+          "predicate_onset_ms": 2870
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5905,
+          "onset_ms": 4255,
+          "predicate_onset_ms": 4940
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_J1_nF1_nF1",
+      "sha256": "717883473683aacb28d75111df91fe50cfdc7a0daf38ceb6dc49d52431a2dd1a",
+      "text": "제이를 한 번 누르고, 에프를 한 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~F2": {
+      "audio_file": "cb_J1_nF2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1650,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1230
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3855,
+          "onset_ms": 2170,
+          "predicate_onset_ms": 2980
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_J1_nF2",
+      "sha256": "401d1f6db4ac4dc5ed64028651055a3e446adee0bc52d63b87f98ce13ade87ee",
+      "text": "제이를 한 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~F3,F1": {
+      "audio_file": "cb_J1_nF3_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1575,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3655,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2985
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5505,
+          "onset_ms": 4190,
+          "predicate_onset_ms": 4935
+        }
+      ],
+      "duration_ms": 6672.0,
+      "item_id": "cb_J1_nF3_F1",
+      "sha256": "d51961ba829207f48c65b00c0b7a419b2d0044e2cace2c71e1cc94d295073c9d",
+      "text": "제이를 한 번 누르고, 에프를 세 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~F3,J1": {
+      "audio_file": "cb_J1_nF3_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1545,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1195
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3650,
+          "onset_ms": 2090,
+          "predicate_onset_ms": 2960
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5570,
+          "onset_ms": 4205,
+          "predicate_onset_ms": 4990
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_J1_nF3_J1",
+      "sha256": "1452b807232ce810f4753134f2357e07d52a095772c602f43d5f90be74f00936",
+      "text": "제이를 한 번 누르고, 에프를 세 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~J1,F2": {
+      "audio_file": "cb_J1_nJ1_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1645,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3715,
+          "onset_ms": 2160,
+          "predicate_onset_ms": 2970
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5620,
+          "onset_ms": 4240,
+          "predicate_onset_ms": 5010
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_J1_nJ1_F2",
+      "sha256": "70b85fe0162bcbc5169ae4f16fa0aa8c94f0ada626a79c0add3c7e43ce57df73",
+      "text": "제이를 한 번 누르고, 제이를 한 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~J2,~J2": {
+      "audio_file": "cb_J1_nJ2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3690,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 3000
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 5090
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_J1_nJ2_nJ2",
+      "sha256": "a5bfdcbc6ae6b584884d79767d4a099c0c85780698376b2b50e44228f40db0ce",
+      "text": "제이를 한 번 누르고, 제이를 두 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J1,~J3,~F1": {
+      "audio_file": "cb_J1_nJ3_nF1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1595,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3665,
+          "onset_ms": 2100,
+          "predicate_onset_ms": 3005
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5860,
+          "onset_ms": 4205,
+          "predicate_onset_ms": 4940
+        }
+      ],
+      "duration_ms": 7008.0,
+      "item_id": "cb_J1_nJ3_nF1",
+      "sha256": "f1f9be5429fa6e1f074e2ac298542afed61ad5c6df3f27903a3774ec32373cfe",
+      "text": "제이를 한 번 누르고, 제이를 세 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,F1": {
+      "audio_file": "cb_J2_F1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1665,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3495,
+          "onset_ms": 2165,
+          "predicate_onset_ms": 2935
+        }
+      ],
+      "duration_ms": 4704.0,
+      "item_id": "cb_J2_F1",
+      "sha256": "1eebc2921e00fda6990d9b12b444fd71ca91383a30583618f84cd571c7f58856",
+      "text": "제이를 두 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,F1,F3": {
+      "audio_file": "cb_J2_F1_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1295
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3315,
+          "onset_ms": 2130,
+          "predicate_onset_ms": 2915
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5190,
+          "onset_ms": 3855,
+          "predicate_onset_ms": 4675
+        }
+      ],
+      "duration_ms": 6384.0,
+      "item_id": "cb_J2_F1_F3",
+      "sha256": "ca56ae394928dec2a19c22e71f22b7768c4b4da578bf9a045e7df6ad0086f7d0",
+      "text": "제이를 두 번 누르고, 에프를 한 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,F2,J1": {
+      "audio_file": "cb_J2_F2_J1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1295
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3340,
+          "onset_ms": 2120,
+          "predicate_onset_ms": 2950
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5215,
+          "onset_ms": 3875,
+          "predicate_onset_ms": 4680
+        }
+      ],
+      "duration_ms": 6408.0,
+      "item_id": "cb_J2_F2_J1",
+      "sha256": "eb362ed767a07570623b046096582800d84d2ba18b74f713f679df521cf0de46",
+      "text": "제이를 두 번 누르고, 에프를 두 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,F3,~J1": {
+      "audio_file": "cb_J2_F3_nJ1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1580,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1270
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3320,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 2975
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5530,
+          "onset_ms": 3865,
+          "predicate_onset_ms": 4625
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_J2_F3_nJ1",
+      "sha256": "8874208ad961041bfab307a5974c5d76e2c4f89e55da323d0c7cdaf9a231f308",
+      "text": "제이를 두 번 누르고, 에프를 세 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,J1": {
+      "audio_file": "cb_J2_J1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1690,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3570,
+          "onset_ms": 2185,
+          "predicate_onset_ms": 3035
+        }
+      ],
+      "duration_ms": 4752.0,
+      "item_id": "cb_J2_J1",
+      "sha256": "0c2f287796fb7abf41165bb8b4753425c0e43a9a2bc7db9f6f1c795f74905c3b",
+      "text": "제이를 두 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,J3": {
+      "audio_file": "cb_J2_J3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1665,
+          "onset_ms": 395,
+          "predicate_onset_ms": 1310
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3535,
+          "onset_ms": 2175,
+          "predicate_onset_ms": 3045
+        }
+      ],
+      "duration_ms": 4728.0,
+      "item_id": "cb_J2_J3",
+      "sha256": "ea857164ce61670b22164bfb1aee2ed8719eba2282a4d33ec1ff377d994c0455",
+      "text": "제이를 두 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,J3,~J1": {
+      "audio_file": "cb_J2_J3_nJ1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1275
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3340,
+          "onset_ms": 2130,
+          "predicate_onset_ms": 3010
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5560,
+          "onset_ms": 3900,
+          "predicate_onset_ms": 4700
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_J2_J3_nJ1",
+      "sha256": "57be063455f77eefadc83b05dd706f4688abff35be43064c5a530b0423b8cb58",
+      "text": "제이를 두 번 누르고, 제이를 세 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~F1,J3": {
+      "audio_file": "cb_J2_nF1_J3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1275
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3690,
+          "onset_ms": 2125,
+          "predicate_onset_ms": 2895
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5615,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 5045
+        }
+      ],
+      "duration_ms": 6816.0,
+      "item_id": "cb_J2_nF1_J3",
+      "sha256": "a84be33defa804cb6e801323d5a1aa9cbeecf76f387ffb9876833f2ef6ee57a4",
+      "text": "제이를 두 번 누르고, 에프를 한 번 누르지 말고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~F1,~J2": {
+      "audio_file": "cb_J2_nF1_nJ2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1645,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1300
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3740,
+          "onset_ms": 2170,
+          "predicate_onset_ms": 2920
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5960,
+          "onset_ms": 4275,
+          "predicate_onset_ms": 5030
+        }
+      ],
+      "duration_ms": 7152.0,
+      "item_id": "cb_J2_nF1_nJ2",
+      "sha256": "d5b7775ead8217e140b64cf76f090f30bc9e608c6f5925dcf5214447f6dbf020",
+      "text": "제이를 두 번 누르고, 에프를 한 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~F2": {
+      "audio_file": "cb_J2_nF2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1675,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3865,
+          "onset_ms": 2205,
+          "predicate_onset_ms": 2970
+        }
+      ],
+      "duration_ms": 5064.0,
+      "item_id": "cb_J2_nF2",
+      "sha256": "f68ab137c7c6463fb3c1901ccfea84a35d2ffc99f893d32235d341ad3156a91f",
+      "text": "제이를 두 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~F2,J2": {
+      "audio_file": "cb_J2_nF2_J2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1630,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1300
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3740,
+          "onset_ms": 2155,
+          "predicate_onset_ms": 2955
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5665,
+          "onset_ms": 4265,
+          "predicate_onset_ms": 5070
+        }
+      ],
+      "duration_ms": 6864.0,
+      "item_id": "cb_J2_nF2_J2",
+      "sha256": "d139815386b125b84502830a1e904bdb02eae62789275ec0b76859cd83c9aee8",
+      "text": "제이를 두 번 누르고, 에프를 두 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~F3,F3": {
+      "audio_file": "cb_J2_nF3_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1295
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3695,
+          "onset_ms": 2130,
+          "predicate_onset_ms": 3000
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5635,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 5035
+        }
+      ],
+      "duration_ms": 6840.0,
+      "item_id": "cb_J2_nF3_F3",
+      "sha256": "3c9fee1067a174a9357859a21ffc4cf94965d0baf42c099eb6688ceba70938e4",
+      "text": "제이를 두 번 누르고, 에프를 세 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~J1": {
+      "audio_file": "cb_J2_nJ1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1675,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3835,
+          "onset_ms": 2175,
+          "predicate_onset_ms": 3035
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_J2_nJ1",
+      "sha256": "9e87e0bb6ea5900cbec360d977305194150231781bfa9d353f3480b14a0a3a27",
+      "text": "제이를 두 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~J2": {
+      "audio_file": "cb_J2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1655,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3860,
+          "onset_ms": 2155,
+          "predicate_onset_ms": 3035
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_J2_nJ2",
+      "sha256": "3a97fb89790336dfd356030e1f68479d72d0c25d0805d967edd594c51ad25f7a",
+      "text": "제이를 두 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J2,~J3,~F1": {
+      "audio_file": "cb_J2_nJ3_nF1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1625,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1295
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3665,
+          "onset_ms": 2115,
+          "predicate_onset_ms": 3030
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5865,
+          "onset_ms": 4215,
+          "predicate_onset_ms": 4960
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_J2_nJ3_nF1",
+      "sha256": "5e1b8015a656c9cd3d3d3adc3ef7e145d660da2ba3cea39d6b5b64df46f5b1e7",
+      "text": "제이를 두 번 누르고, 제이를 세 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,F1": {
+      "audio_file": "cb_J3_F1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1650,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1235
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3515,
+          "onset_ms": 2175,
+          "predicate_onset_ms": 2940
+        }
+      ],
+      "duration_ms": 4680.0,
+      "item_id": "cb_J3_F1",
+      "sha256": "d84c2f65cc06a62431a65b03dbc2b66a33a7626c493bded4f55153a72906bfc9",
+      "text": "제이를 세 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,F1,~F3": {
+      "audio_file": "cb_J3_F1_nF3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1655,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1235
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3375,
+          "onset_ms": 2185,
+          "predicate_onset_ms": 2940
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5540,
+          "onset_ms": 3935,
+          "predicate_onset_ms": 4745
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_J3_F1_nF3",
+      "sha256": "9ee5dcaa2cf4e87f679184e865abbd1356ffd994c90952450b0cb9a29b9f6ba2",
+      "text": "제이를 세 번 누르고, 에프를 한 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,F3": {
+      "audio_file": "cb_J3_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1670,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1235
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3570,
+          "onset_ms": 2195,
+          "predicate_onset_ms": 3065
+        }
+      ],
+      "duration_ms": 4776.0,
+      "item_id": "cb_J3_F3",
+      "sha256": "430cfad4a5e7b6d621ba1b21a994e35e1472b659d5b222835ba55b69a7280058",
+      "text": "제이를 세 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,J1,F3": {
+      "audio_file": "cb_J3_J1_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1630,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1210
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3370,
+          "onset_ms": 2170,
+          "predicate_onset_ms": 3010
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5290,
+          "onset_ms": 3915,
+          "predicate_onset_ms": 4755
+        }
+      ],
+      "duration_ms": 6480.0,
+      "item_id": "cb_J3_J1_F3",
+      "sha256": "91dbb276d7461252cbb08ecd3a859baac360054ea9e8743e3601c483f4beee26",
+      "text": "제이를 세 번 누르고, 제이를 한 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,J1,J2": {
+      "audio_file": "cb_J3_J1_J2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1625,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1215
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3375,
+          "onset_ms": 2155,
+          "predicate_onset_ms": 3015
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5330,
+          "onset_ms": 3915,
+          "predicate_onset_ms": 4785
+        }
+      ],
+      "duration_ms": 6528.0,
+      "item_id": "cb_J3_J1_J2",
+      "sha256": "5c469819f208d1ef43d2b03389ced8cd952586428ec19f55de6899afa3b3db88",
+      "text": "제이를 세 번 누르고, 제이를 한 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,J2,~F2": {
+      "audio_file": "cb_J3_J2_nF2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1620,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1210
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3305,
+          "onset_ms": 2125,
+          "predicate_onset_ms": 3000
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5470,
+          "onset_ms": 3850,
+          "predicate_onset_ms": 4670
+        }
+      ],
+      "duration_ms": 6672.0,
+      "item_id": "cb_J3_J2_nF2",
+      "sha256": "02edce2e3584cab0bd4c48027bd3d71882f3b8d1205e3a79f92063acefd870f0",
+      "text": "제이를 세 번 누르고, 제이를 두 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~F1": {
+      "audio_file": "cb_J3_nF1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1650,
+          "onset_ms": 395,
+          "predicate_onset_ms": 1240
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3865,
+          "onset_ms": 2190,
+          "predicate_onset_ms": 2945
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_J3_nF1",
+      "sha256": "823e6d0a2ee768c2177a50bd75105cae1fac9b9786d9e711987c171b68559b95",
+      "text": "제이를 세 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~F2,F1": {
+      "audio_file": "cb_J3_nF2_F1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1600,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1215
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3695,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2985
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5565,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 4915
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_J3_nF2_F1",
+      "sha256": "7c5c04f18962d6c88c89da1d333f7653bee4eff7edd68eb1f187c7838bb8a033",
+      "text": "제이를 세 번 누르고, 에프를 두 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~F2,J3": {
+      "audio_file": "cb_J3_nF2_J3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1615,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1205
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3720,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 2975
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5620,
+          "onset_ms": 4250,
+          "predicate_onset_ms": 5085
+        }
+      ],
+      "duration_ms": 6840.0,
+      "item_id": "cb_J3_nF2_J3",
+      "sha256": "4663b66a09e66d5ea67ebe7abb178224a366afa51f2507e0f1ba2b4991afbeef",
+      "text": "제이를 세 번 누르고, 에프를 두 번 누르지 말고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~J1": {
+      "audio_file": "cb_J3_nJ1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1690,
+          "onset_ms": 405,
+          "predicate_onset_ms": 1250
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3885,
+          "onset_ms": 2210,
+          "predicate_onset_ms": 3050
+        }
+      ],
+      "duration_ms": 5088.0,
+      "item_id": "cb_J3_nJ1",
+      "sha256": "5d2b13280572aa23ba86966a5a7eba7de64cea7ce365f501d864dfce1037b325",
+      "text": "제이를 세 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~J1,~F1": {
+      "audio_file": "cb_J3_nJ1_nF1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1650,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3715,
+          "onset_ms": 2165,
+          "predicate_onset_ms": 3025
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5870,
+          "onset_ms": 4255,
+          "predicate_onset_ms": 4965
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_J3_nJ1_nF1",
+      "sha256": "93f837019610c68029c59bd39cf91f272426548e36764b7ab085db73da952113",
+      "text": "제이를 세 번 누르고, 제이를 한 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~J1,~J2": {
+      "audio_file": "cb_J3_nJ1_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1605,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1205
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3690,
+          "onset_ms": 2125,
+          "predicate_onset_ms": 3005
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5885,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 5045
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_J3_nJ1_nJ2",
+      "sha256": "f1e6f03b883b86c5beada5c73a07b46e1df3b041171e121e79c206ca82620251",
+      "text": "제이를 세 번 누르고, 제이를 한 번 누르지 말고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "J3,~J3,~F1": {
+      "audio_file": "cb_J3_nJ3_nF1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 1640,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3675,
+          "onset_ms": 2140,
+          "predicate_onset_ms": 3060
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5840,
+          "onset_ms": 4215,
+          "predicate_onset_ms": 4970
+        }
+      ],
+      "duration_ms": 7032.0,
+      "item_id": "cb_J3_nJ3_nF1",
+      "sha256": "6d011bc67e37e50f501160c08afc9c6bc0a44dabf3f713a5547256badf8eb408",
+      "text": "제이를 세 번 누르고, 제이를 세 번 누르지 말고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,F1": {
+      "audio_file": "cb_nF1_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1950,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3850,
+          "onset_ms": 2455,
+          "predicate_onset_ms": 3220
+        }
+      ],
+      "duration_ms": 4968.0,
+      "item_id": "cb_nF1_F1",
+      "sha256": "3b695a5f2ad5bc55bbadf9ec9f0cfe2c7a4bba4b47917898c2d7acfe7821cd79",
+      "text": "에프를 한 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,F1,~J1": {
+      "audio_file": "cb_nF1_F1_nJ1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1930,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3680,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3220
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5900,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 5015
+        }
+      ],
+      "duration_ms": 7032.0,
+      "item_id": "cb_nF1_F1_nJ1",
+      "sha256": "40089d777e19649be5e03b2779442ec58e209d6a3142ff6a053a57315839ba11",
+      "text": "에프를 한 번 누르지 말고, 에프를 한 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,F2,~J3": {
+      "audio_file": "cb_nF1_F2_nJ3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1915,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3655,
+          "onset_ms": 2440,
+          "predicate_onset_ms": 3255
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5820,
+          "onset_ms": 4185,
+          "predicate_onset_ms": 5105
+        }
+      ],
+      "duration_ms": 7008.0,
+      "item_id": "cb_nF1_F2_nJ3",
+      "sha256": "dbffecb4f8aec960cde884d01a002fa14bf61785110d432b87ef6d48eec640ca",
+      "text": "에프를 한 번 누르지 말고, 에프를 두 번 누르고, 제이를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,F3": {
+      "audio_file": "cb_nF1_F3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1940,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3840,
+          "onset_ms": 2455,
+          "predicate_onset_ms": 3280
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_nF1_F3",
+      "sha256": "11dcc3e5e54cd7b2ca69b889b253cc9e508666d8030e3eaa3d9d584ca1cf36d6",
+      "text": "에프를 한 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,F3,F3": {
+      "audio_file": "cb_nF1_F3_F3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1890,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3640,
+          "onset_ms": 2410,
+          "predicate_onset_ms": 3270
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5540,
+          "onset_ms": 4185,
+          "predicate_onset_ms": 5070
+        }
+      ],
+      "duration_ms": 6720.0,
+      "item_id": "cb_nF1_F3_F3",
+      "sha256": "8e1413bf4a66b783d6f56466860c94a48b976e9ebc2e1bfd6aef149442756c73",
+      "text": "에프를 한 번 누르지 말고, 에프를 세 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,J1": {
+      "audio_file": "cb_nF1_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1945,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3855,
+          "onset_ms": 2455,
+          "predicate_onset_ms": 3240
+        }
+      ],
+      "duration_ms": 4968.0,
+      "item_id": "cb_nF1_J1",
+      "sha256": "4235aa6767d6f1a3fb9f31d2053cf943abc5900bc8c7f0cb8c776af811ec1488",
+      "text": "에프를 한 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,J1,F1": {
+      "audio_file": "cb_nF1_J1_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3615,
+          "onset_ms": 2430,
+          "predicate_onset_ms": 3225
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5500,
+          "onset_ms": 4150,
+          "predicate_onset_ms": 4895
+        }
+      ],
+      "duration_ms": 6624.0,
+      "item_id": "cb_nF1_J1_F1",
+      "sha256": "ccb48cbca7a19325f56a76115ff542a2eb4217784ab6ea6a08b84b93b5f1b1e6",
+      "text": "에프를 한 번 누르지 말고, 제이를 한 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,J2": {
+      "audio_file": "cb_nF1_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1945,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3890,
+          "onset_ms": 2455,
+          "predicate_onset_ms": 3280
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_nF1_J2",
+      "sha256": "160deae3ecf6e9d2d689b174184045f00d2c2b0005e55810c7466ec483fa1f6e",
+      "text": "에프를 한 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,J3,J1": {
+      "audio_file": "cb_nF1_J3_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1920,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3640,
+          "onset_ms": 2430,
+          "predicate_onset_ms": 3290
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5575,
+          "onset_ms": 4195,
+          "predicate_onset_ms": 5000
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_nF1_J3_J1",
+      "sha256": "de0001b2a507afb25331a1e86914ca11fc55804af3d62a9da298e929ddad00f0",
+      "text": "에프를 한 번 누르지 말고, 제이를 세 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,J3,~F2": {
+      "audio_file": "cb_nF1_J3_nF2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1915,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3645,
+          "onset_ms": 2410,
+          "predicate_onset_ms": 3290
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5865,
+          "onset_ms": 4205,
+          "predicate_onset_ms": 5075
+        }
+      ],
+      "duration_ms": 7008.0,
+      "item_id": "cb_nF1_J3_nF2",
+      "sha256": "a6f4dcf3bc27c2308d780aaa15ff2bfc6b00cdbd44de76ed0fd468fd06d175b0",
+      "text": "에프를 한 번 누르지 말고, 제이를 세 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,~F2,J3": {
+      "audio_file": "cb_nF1_nF2_J3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1895,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4015,
+          "onset_ms": 2435,
+          "predicate_onset_ms": 3255
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5945,
+          "onset_ms": 4520,
+          "predicate_onset_ms": 5410
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_nF1_nF2_J3",
+      "sha256": "63ea823ce45df581487862261de6729372e189162e913cdeb0259dbe1e62a28b",
+      "text": "에프를 한 번 누르지 말고, 에프를 두 번 누르지 말고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,~J1,J2": {
+      "audio_file": "cb_nF1_nJ1_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1155
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 4025,
+          "onset_ms": 2450,
+          "predicate_onset_ms": 3215
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5980,
+          "onset_ms": 4555,
+          "predicate_onset_ms": 5380
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nF1_nJ1_J2",
+      "sha256": "a3c5a9c0bafa757ae4cbc5af14fca572fc6bbb6f872e236142be85bedd09cd1c",
+      "text": "에프를 한 번 누르지 말고, 제이를 한 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F1,~J3,F2": {
+      "audio_file": "cb_nF1_nJ3_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1905,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 3975,
+          "onset_ms": 2425,
+          "predicate_onset_ms": 3290
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5915,
+          "onset_ms": 4520,
+          "predicate_onset_ms": 5350
+        }
+      ],
+      "duration_ms": 7008.0,
+      "item_id": "cb_nF1_nJ3_F2",
+      "sha256": "2d6acd78852f2c9f9a703acf2c8dee7071c480007c745589f34243b52f57c236",
+      "text": "에프를 한 번 누르지 말고, 제이를 세 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,F1,F3": {
+      "audio_file": "cb_nF2_F1_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1920,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3615,
+          "onset_ms": 2440,
+          "predicate_onset_ms": 3220
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5515,
+          "onset_ms": 4150,
+          "predicate_onset_ms": 5015
+        }
+      ],
+      "duration_ms": 6696.0,
+      "item_id": "cb_nF2_F1_F3",
+      "sha256": "7b2954ebcff8df240eafe858c337dd774534311f4d28708e2483a947ba6bf654",
+      "text": "에프를 두 번 누르지 말고, 에프를 한 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,F2": {
+      "audio_file": "cb_nF2_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1940,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3830,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3245
+        }
+      ],
+      "duration_ms": 4968.0,
+      "item_id": "cb_nF2_F2",
+      "sha256": "b60b37e926cdda056e513fa3a0488b4c067539323dd8f5d1ac3a79f0ca3879b5",
+      "text": "에프를 두 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,F3,J2": {
+      "audio_file": "cb_nF2_F3_J2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3690,
+          "onset_ms": 2465,
+          "predicate_onset_ms": 3300
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5605,
+          "onset_ms": 4200,
+          "predicate_onset_ms": 5050
+        }
+      ],
+      "duration_ms": 6792.0,
+      "item_id": "cb_nF2_F3_J2",
+      "sha256": "70664c162a8925d7629d040a0918874859ef9118409ac0e607217dd233385749",
+      "text": "에프를 두 번 누르지 말고, 에프를 세 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,F3,~J3": {
+      "audio_file": "cb_nF2_F3_nJ3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1900,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3630,
+          "onset_ms": 2420,
+          "predicate_onset_ms": 3300
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5785,
+          "onset_ms": 4165,
+          "predicate_onset_ms": 5110
+        }
+      ],
+      "duration_ms": 6984.0,
+      "item_id": "cb_nF2_F3_nJ3",
+      "sha256": "e8aa3272c6a8f1c147523085e974de5ef08c6f44711952b28e1fb61a2681a90f",
+      "text": "에프를 두 번 누르지 말고, 에프를 세 번 누르고, 제이를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,J1": {
+      "audio_file": "cb_nF2_J1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1125
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3825,
+          "onset_ms": 2435,
+          "predicate_onset_ms": 3235
+        }
+      ],
+      "duration_ms": 4968.0,
+      "item_id": "cb_nF2_J1",
+      "sha256": "096b68a9d5843c53651980dceb75f074704feccb03a9313aa3f112b9663b02c4",
+      "text": "에프를 두 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,J3,~J1": {
+      "audio_file": "cb_nF2_J3_nJ1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1900,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1135
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3640,
+          "onset_ms": 2415,
+          "predicate_onset_ms": 3260
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5845,
+          "onset_ms": 4190,
+          "predicate_onset_ms": 4970
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_nF2_J3_nJ1",
+      "sha256": "a8cfeb3f9492210fe633c004fdb6885f6b6ac2dcae9c1aeefd7de5603852d912",
+      "text": "에프를 두 번 누르지 말고, 제이를 세 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,~F1,J1": {
+      "audio_file": "cb_nF2_nF1_J1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4025,
+          "onset_ms": 2445,
+          "predicate_onset_ms": 3220
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5945,
+          "onset_ms": 4570,
+          "predicate_onset_ms": 5315
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_nF2_nF1_J1",
+      "sha256": "e59cd204dc075ac0350b17b6d34594e12cce887727e2adec0af3595944b96d01",
+      "text": "에프를 두 번 누르지 말고, 에프를 한 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F2,~J2,F2": {
+      "audio_file": "cb_nF2_nJ2_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1130
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 4000,
+          "onset_ms": 2430,
+          "predicate_onset_ms": 3295
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5930,
+          "onset_ms": 4545,
+          "predicate_onset_ms": 5280
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_nF2_nJ2_F2",
+      "sha256": "21ea6172e901134418ad744a8419ba3e148796a15b7bf1b8d31ef15e23553ba0",
+      "text": "에프를 두 번 누르지 말고, 제이를 두 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,F1": {
+      "audio_file": "cb_nF3_F1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1965,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3875,
+          "onset_ms": 2490,
+          "predicate_onset_ms": 3240
+        }
+      ],
+      "duration_ms": 5040.0,
+      "item_id": "cb_nF3_F1",
+      "sha256": "9003c574e1c87f8df92497c71a818b04dbdfde421bedc25b27064030e43a6a4f",
+      "text": "에프를 세 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,F2,~F3": {
+      "audio_file": "cb_nF3_F2_nF3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1940,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3640,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3300
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5815,
+          "onset_ms": 4190,
+          "predicate_onset_ms": 5085
+        }
+      ],
+      "duration_ms": 7008.0,
+      "item_id": "cb_nF3_F2_nF3",
+      "sha256": "c82ad47a61e37e4c9a9499a6d434291931a145522ade118f5f8d8b26063bad00",
+      "text": "에프를 세 번 누르지 말고, 에프를 두 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,F2,~J2": {
+      "audio_file": "cb_nF3_F2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1940,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3680,
+          "onset_ms": 2460,
+          "predicate_onset_ms": 3295
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5910,
+          "onset_ms": 4220,
+          "predicate_onset_ms": 5070
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nF3_F2_nJ2",
+      "sha256": "63dbb7c5c5f5badd03f630929fb362f70579ec6d0faeca39fd734de0be1cc4c1",
+      "text": "에프를 세 번 누르지 말고, 에프를 두 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,F3": {
+      "audio_file": "cb_nF3_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1955,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1180
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3870,
+          "onset_ms": 2465,
+          "predicate_onset_ms": 3345
+        }
+      ],
+      "duration_ms": 5064.0,
+      "item_id": "cb_nF3_F3",
+      "sha256": "b218f90c078958348b9290990f96254cb15654ffe954de618f997b44c917c16d",
+      "text": "에프를 세 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,J1,J3": {
+      "audio_file": "cb_nF3_J1_J3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1970,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3725,
+          "onset_ms": 2525,
+          "predicate_onset_ms": 3280
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5705,
+          "onset_ms": 4275,
+          "predicate_onset_ms": 5160
+        }
+      ],
+      "duration_ms": 6912.0,
+      "item_id": "cb_nF3_J1_J3",
+      "sha256": "8263a4c6d673be5fda9e7b5fc4c523555f3df9fbe4a59d7dafa5be9ea7d9653d",
+      "text": "에프를 세 번 누르지 말고, 제이를 한 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,J2,F3": {
+      "audio_file": "cb_nF3_J2_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1965,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3650,
+          "onset_ms": 2465,
+          "predicate_onset_ms": 3335
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5590,
+          "onset_ms": 4195,
+          "predicate_onset_ms": 5100
+        }
+      ],
+      "duration_ms": 6792.0,
+      "item_id": "cb_nF3_J2_F3",
+      "sha256": "129f9146a555a013cca33f0d56872212f37527486aaab3482481a679fb09fa72",
+      "text": "에프를 세 번 누르지 말고, 제이를 두 번 누르고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,J2,~J2": {
+      "audio_file": "cb_nF3_J2_nJ2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1965,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3700,
+          "onset_ms": 2475,
+          "predicate_onset_ms": 3335
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5910,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 5055
+        }
+      ],
+      "duration_ms": 7128.0,
+      "item_id": "cb_nF3_J2_nJ2",
+      "sha256": "69815064081b47a86bf6adbee0d503631d59d6f416f29c2ec29f933f2e64bb2e",
+      "text": "에프를 세 번 누르지 말고, 제이를 두 번 누르고, 제이를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,~F1,F3": {
+      "audio_file": "cb_nF3_nF1_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1965,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1170
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 3995,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3240
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5930,
+          "onset_ms": 4530,
+          "predicate_onset_ms": 5435
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nF3_nF1_F3",
+      "sha256": "01fadc97437e856805e28b976152ce7bfedf2eb25db61924c9f28a3fe53ee063",
+      "text": "에프를 세 번 누르지 말고, 에프를 한 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,~F2,F2": {
+      "audio_file": "cb_nF3_nF2_F2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1925,
+          "onset_ms": 365,
+          "predicate_onset_ms": 1165
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4020,
+          "onset_ms": 2445,
+          "predicate_onset_ms": 3295
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5970,
+          "onset_ms": 4580,
+          "predicate_onset_ms": 5420
+        }
+      ],
+      "duration_ms": 7152.0,
+      "item_id": "cb_nF3_nF2_F2",
+      "sha256": "a35b5bc74e2def7628281c9dd5162ce1e33b7955b41eebd014aa964e498a0dbb",
+      "text": "에프를 세 번 누르지 말고, 에프를 두 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~F3,~J3,F3": {
+      "audio_file": "cb_nF3_nJ3_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 1950,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1155
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 4040,
+          "onset_ms": 2475,
+          "predicate_onset_ms": 3355
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5965,
+          "onset_ms": 4580,
+          "predicate_onset_ms": 5430
+        }
+      ],
+      "duration_ms": 7152.0,
+      "item_id": "cb_nF3_nJ3_F3",
+      "sha256": "b40384153a4d114f4c8414d3bff5df3d9e61c6e02324a2062098e61046d41693",
+      "text": "에프를 세 번 누르지 말고, 제이를 세 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F1": {
+      "audio_file": "cb_nJ1_F1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1990,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1230
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3880,
+          "onset_ms": 2505,
+          "predicate_onset_ms": 3275
+        }
+      ],
+      "duration_ms": 4992.0,
+      "item_id": "cb_nJ1_F1",
+      "sha256": "8d8856520225378ff469f4edfb07ad37ca94a6664f88898d58a0e63f01369cd6",
+      "text": "제이를 한 번 누르지 말고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F1,J1": {
+      "audio_file": "cb_nJ1_F1_J1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1955,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3690,
+          "onset_ms": 2480,
+          "predicate_onset_ms": 3265
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5600,
+          "onset_ms": 4205,
+          "predicate_onset_ms": 5030
+        }
+      ],
+      "duration_ms": 6720.0,
+      "item_id": "cb_nJ1_F1_J1",
+      "sha256": "6116466ff5ca8fa0474d0542419dffcffdec14217b6c346d16023624f1c5d372",
+      "text": "제이를 한 번 누르지 말고, 에프를 한 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F1,~F1": {
+      "audio_file": "cb_nJ1_F1_nF1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1975,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1230
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3700,
+          "onset_ms": 2495,
+          "predicate_onset_ms": 3275
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5915,
+          "onset_ms": 4255,
+          "predicate_onset_ms": 4965
+        }
+      ],
+      "duration_ms": 7056.0,
+      "item_id": "cb_nJ1_F1_nF1",
+      "sha256": "df06d8cbfaf31d7b04b9284e6e9172f37438f4df974fe0ab2d9f2a3ab66617fd",
+      "text": "제이를 한 번 누르지 말고, 에프를 한 번 누르고, 에프를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F1,~J1": {
+      "audio_file": "cb_nJ1_F1_nJ1.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1965,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3680,
+          "onset_ms": 2475,
+          "predicate_onset_ms": 3265
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5890,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 5030
+        }
+      ],
+      "duration_ms": 7032.0,
+      "item_id": "cb_nJ1_F1_nJ1",
+      "sha256": "3106aa0a7147989a30db6df147a84cf0edd6f0bee82a81995fae00c6689937bf",
+      "text": "제이를 한 번 누르지 말고, 에프를 한 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F2": {
+      "audio_file": "cb_nJ1_F2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2000,
+          "onset_ms": 395,
+          "predicate_onset_ms": 1235
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3945,
+          "onset_ms": 2495,
+          "predicate_onset_ms": 3375
+        }
+      ],
+      "duration_ms": 5088.0,
+      "item_id": "cb_nJ1_F2",
+      "sha256": "daa61e51bb872320e31886caff1bdc803f54163d155359d783c6bd9e9438078e",
+      "text": "제이를 한 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,F3,J3": {
+      "audio_file": "cb_nJ1_F3_J3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1920,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1195
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3655,
+          "onset_ms": 2445,
+          "predicate_onset_ms": 3340
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5615,
+          "onset_ms": 4195,
+          "predicate_onset_ms": 5090
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_nJ1_F3_J3",
+      "sha256": "47e1147a6f575d7c21bbb49ca77cd7a765bfa27aabc4ca3382fb9cba341de297",
+      "text": "제이를 한 번 누르지 말고, 에프를 세 번 누르고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,J1,J2": {
+      "audio_file": "cb_nJ1_J1_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1980,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1210
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3705,
+          "onset_ms": 2480,
+          "predicate_onset_ms": 3300
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5655,
+          "onset_ms": 4230,
+          "predicate_onset_ms": 5095
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_nJ1_J1_J2",
+      "sha256": "e275bf3292f8de41141255a3d49fac8b0e93b4c7c982b713df39bf5fb2b22673",
+      "text": "제이를 한 번 누르지 말고, 제이를 한 번 누르고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,J1,~J3": {
+      "audio_file": "cb_nJ1_J1_nJ3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1970,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3690,
+          "onset_ms": 2510,
+          "predicate_onset_ms": 3315
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5905,
+          "onset_ms": 4235,
+          "predicate_onset_ms": 5145
+        }
+      ],
+      "duration_ms": 7032.0,
+      "item_id": "cb_nJ1_J1_nJ3",
+      "sha256": "00f275692ba1a43f8a8697bd1e250510e2788535f107416cca7af745c66ba9c7",
+      "text": "제이를 한 번 누르지 말고, 제이를 한 번 누르고, 제이를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,~F1,J2": {
+      "audio_file": "cb_nJ1_nF1_J2.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1950,
+          "onset_ms": 370,
+          "predicate_onset_ms": 1210
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4040,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3255
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5980,
+          "onset_ms": 4565,
+          "predicate_onset_ms": 5440
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_nJ1_nF1_J2",
+      "sha256": "843160988c3dc4b9eb1492942c9a250be5ab7a3d2831726d4058cfcd33c0c2b7",
+      "text": "제이를 한 번 누르지 말고, 에프를 한 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J1,~F2,J3": {
+      "audio_file": "cb_nJ1_nF2_J3.wav",
+      "clauses": [
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1950,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1220
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4065,
+          "onset_ms": 2475,
+          "predicate_onset_ms": 3360
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 6010,
+          "onset_ms": 4595,
+          "predicate_onset_ms": 5490
+        }
+      ],
+      "duration_ms": 7152.0,
+      "item_id": "cb_nJ1_nF2_J3",
+      "sha256": "2c4f6e7d08e40dd21cc33817ddf110192fa6262dbc39c79197e0592edd667203",
+      "text": "제이를 한 번 누르지 말고, 에프를 두 번 누르지 말고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,F1,F2": {
+      "audio_file": "cb_nJ2_F1_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2015,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1300
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3715,
+          "onset_ms": 2520,
+          "predicate_onset_ms": 3260
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5620,
+          "onset_ms": 4250,
+          "predicate_onset_ms": 5055
+        }
+      ],
+      "duration_ms": 6768.0,
+      "item_id": "cb_nJ2_F1_F2",
+      "sha256": "45f3990939d8f0b6ec2bbfa44a947e460728c20bd01b73dc588d66ce40f7c957",
+      "text": "제이를 두 번 누르지 말고, 에프를 한 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,F2,F1": {
+      "audio_file": "cb_nJ2_F2_F1.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1975,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1295
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3715,
+          "onset_ms": 2500,
+          "predicate_onset_ms": 3355
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5555,
+          "onset_ms": 4225,
+          "predicate_onset_ms": 4995
+        }
+      ],
+      "duration_ms": 6720.0,
+      "item_id": "cb_nJ2_F2_F1",
+      "sha256": "b189e108d7090e6e2211a68ee7212c05aeb6d17f8289f7ebc6005922d69496c8",
+      "text": "제이를 두 번 누르지 말고, 에프를 두 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,F3": {
+      "audio_file": "cb_nJ2_F3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2020,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3910,
+          "onset_ms": 2530,
+          "predicate_onset_ms": 3380
+        }
+      ],
+      "duration_ms": 5088.0,
+      "item_id": "cb_nJ2_F3",
+      "sha256": "80e32474e0120584284860cd52f90c8aa1d907f0a3af04cf714fc619bdeeabf5",
+      "text": "제이를 두 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,F3,~F3": {
+      "audio_file": "cb_nJ2_F3_nF3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1970,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1300
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3700,
+          "onset_ms": 2480,
+          "predicate_onset_ms": 3365
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4255,
+          "predicate_onset_ms": 5130
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nJ2_F3_nF3",
+      "sha256": "a5ecee6e4ee5468e16bd2127839f5ad7a9bbfcb6d4c8c6b7184556f8817ec0a7",
+      "text": "제이를 두 번 누르지 말고, 에프를 세 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,J1,F2": {
+      "audio_file": "cb_nJ2_J1_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2015,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1300
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3715,
+          "onset_ms": 2525,
+          "predicate_onset_ms": 3330
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5630,
+          "onset_ms": 4260,
+          "predicate_onset_ms": 5075
+        }
+      ],
+      "duration_ms": 6792.0,
+      "item_id": "cb_nJ2_J1_F2",
+      "sha256": "842ba4cfb49d648d2cd3d4073ce95cdbb4abd4d43c45235d0d580ba90ef43f1b",
+      "text": "제이를 두 번 누르지 말고, 제이를 한 번 누르고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,J1,~F2": {
+      "audio_file": "cb_nJ2_J1_nF2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2030,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1305
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3705,
+          "onset_ms": 2530,
+          "predicate_onset_ms": 3335
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5930,
+          "onset_ms": 4270,
+          "predicate_onset_ms": 5080
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nJ2_J1_nF2",
+      "sha256": "bf4e5e6787dc0ac66a5499c3b77e7375f7a1a1e8084fac57b9914511311e1f31",
+      "text": "제이를 두 번 누르지 말고, 제이를 한 번 누르고, 에프를 두 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,J2": {
+      "audio_file": "cb_nJ2_J2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2055,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3965,
+          "onset_ms": 2550,
+          "predicate_onset_ms": 3380
+        }
+      ],
+      "duration_ms": 5112.0,
+      "item_id": "cb_nJ2_J2",
+      "sha256": "32cb6866b57e0c72bc4d97c5c8d8d9e6659f7e1327bc7e5371b451570cad2f7a",
+      "text": "제이를 두 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,J3": {
+      "audio_file": "cb_nJ2_J3.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2030,
+          "onset_ms": 400,
+          "predicate_onset_ms": 1315
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3915,
+          "onset_ms": 2540,
+          "predicate_onset_ms": 3430
+        }
+      ],
+      "duration_ms": 5112.0,
+      "item_id": "cb_nJ2_J3",
+      "sha256": "625fa9972caa3ff51fdacf2b5addd560f4437cb307c97704c5954e8795e7cce2",
+      "text": "제이를 두 번 누르지 말고, 제이를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,~F1,F2": {
+      "audio_file": "cb_nJ2_nF1_F2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2005,
+          "onset_ms": 390,
+          "predicate_onset_ms": 1305
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4080,
+          "onset_ms": 2530,
+          "predicate_onset_ms": 3265
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5995,
+          "onset_ms": 4620,
+          "predicate_onset_ms": 5380
+        }
+      ],
+      "duration_ms": 7128.0,
+      "item_id": "cb_nJ2_nF1_F2",
+      "sha256": "f52688ad0d87c777a13d7b0d826b2f3d21e853eb4c09348d06634686fc45d171",
+      "text": "제이를 두 번 누르지 말고, 에프를 한 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J2,~J2,J2": {
+      "audio_file": "cb_nJ2_nJ2_J2.wav",
+      "clauses": [
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1990,
+          "onset_ms": 375,
+          "predicate_onset_ms": 1290
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 4065,
+          "onset_ms": 2480,
+          "predicate_onset_ms": 3355
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 6015,
+          "onset_ms": 4600,
+          "predicate_onset_ms": 5455
+        }
+      ],
+      "duration_ms": 7176.0,
+      "item_id": "cb_nJ2_nJ2_J2",
+      "sha256": "3480bd820e7a27c95d962b5f14606772acd03befd7ee594326cd529528972a00",
+      "text": "제이를 두 번 누르지 말고, 제이를 두 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,F2": {
+      "audio_file": "cb_nJ3_F2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2030,
+          "onset_ms": 395,
+          "predicate_onset_ms": 1240
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 3980,
+          "onset_ms": 2565,
+          "predicate_onset_ms": 3390
+        }
+      ],
+      "duration_ms": 5160.0,
+      "item_id": "cb_nJ3_F2",
+      "sha256": "ba5080c21209119ba61efb162a70143b9fe388bb05d92cc7a003bb5002960f9f",
+      "text": "제이를 세 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J1": {
+      "audio_file": "cb_nJ3_J1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2020,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1230
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3920,
+          "onset_ms": 2545,
+          "predicate_onset_ms": 3315
+        }
+      ],
+      "duration_ms": 5112.0,
+      "item_id": "cb_nJ3_J1",
+      "sha256": "73183ccb75384e5b589069d5d42994fabc9b3d55273ddceaad3c821ea7c5fe35",
+      "text": "제이를 세 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J2": {
+      "audio_file": "cb_nJ3_J2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2030,
+          "onset_ms": 395,
+          "predicate_onset_ms": 1240
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3940,
+          "onset_ms": 2550,
+          "predicate_onset_ms": 3435
+        }
+      ],
+      "duration_ms": 5112.0,
+      "item_id": "cb_nJ3_J2",
+      "sha256": "7667ddf79a1e7bca291cf716c18589d86db6e30491a1e27e61eeff126de49047",
+      "text": "제이를 세 번 누르지 말고, 제이를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J2,F1": {
+      "audio_file": "cb_nJ3_J2_F1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1995,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3675,
+          "onset_ms": 2500,
+          "predicate_onset_ms": 3420
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 5555,
+          "onset_ms": 4220,
+          "predicate_onset_ms": 4920
+        }
+      ],
+      "duration_ms": 6744.0,
+      "item_id": "cb_nJ3_J2_F1",
+      "sha256": "6b966683450e18dbbf351c57fbacf736650b92578e87cb458c5ddb3e9378a1b5",
+      "text": "제이를 세 번 누르지 말고, 제이를 두 번 누르고, 에프를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J2,~J1": {
+      "audio_file": "cb_nJ3_J2_nJ1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1990,
+          "onset_ms": 385,
+          "predicate_onset_ms": 1230
+        },
+        {
+          "count": 2,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3715,
+          "onset_ms": 2500,
+          "predicate_onset_ms": 3425
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 5895,
+          "onset_ms": 4265,
+          "predicate_onset_ms": 5040
+        }
+      ],
+      "duration_ms": 7080.0,
+      "item_id": "cb_nJ3_J2_nJ1",
+      "sha256": "fe44dd3926f5d55efb983e7f8cd7f8cb4e2ed1c8a8ecf633d0d5577a2e0df451",
+      "text": "제이를 세 번 누르지 말고, 제이를 두 번 누르고, 제이를 한 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J3,J1": {
+      "audio_file": "cb_nJ3_J3_J1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1975,
+          "onset_ms": 360,
+          "predicate_onset_ms": 1205
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3695,
+          "onset_ms": 2490,
+          "predicate_onset_ms": 3395
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5655,
+          "onset_ms": 4270,
+          "predicate_onset_ms": 5065
+        }
+      ],
+      "duration_ms": 6864.0,
+      "item_id": "cb_nJ3_J3_J1",
+      "sha256": "5ee005be84f31fe4d0f58ece62427611676167ecff5cd1cdac492a7caa94e7ff",
+      "text": "제이를 세 번 누르지 말고, 제이를 세 번 누르고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,J3,~F3": {
+      "audio_file": "cb_nJ3_J3_nF3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2015,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 3,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 3765,
+          "onset_ms": 2535,
+          "predicate_onset_ms": 3415
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 5930,
+          "onset_ms": 4315,
+          "predicate_onset_ms": 5155
+        }
+      ],
+      "duration_ms": 7104.0,
+      "item_id": "cb_nJ3_J3_nF3",
+      "sha256": "d0e667549cf7f759561ce0b5911971a9b9b7ec1537f574f93598544c44e718e4",
+      "text": "제이를 세 번 누르지 말고, 제이를 세 번 누르고, 에프를 세 번 누르지 마세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,~F1,F2": {
+      "audio_file": "cb_nJ3_nF1_F2.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1990,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4055,
+          "onset_ms": 2520,
+          "predicate_onset_ms": 3280
+        },
+        {
+          "count": 2,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 6005,
+          "onset_ms": 4610,
+          "predicate_onset_ms": 5375
+        }
+      ],
+      "duration_ms": 7200.0,
+      "item_id": "cb_nJ3_nF1_F2",
+      "sha256": "28bcf7b6ad437822a47c7d04d4bb65d9927348ba7f31dc043dcd1403590123e8",
+      "text": "제이를 세 번 누르지 말고, 에프를 한 번 누르지 말고, 에프를 두 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,~F1,J1": {
+      "audio_file": "cb_nJ3_nF1_J1.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 1950,
+          "onset_ms": 355,
+          "predicate_onset_ms": 1200
+        },
+        {
+          "count": 1,
+          "key": "F",
+          "neg": true,
+          "offset_ms": 4025,
+          "onset_ms": 2470,
+          "predicate_onset_ms": 3255
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": false,
+          "offset_ms": 5930,
+          "onset_ms": 4580,
+          "predicate_onset_ms": 5380
+        }
+      ],
+      "duration_ms": 7128.0,
+      "item_id": "cb_nJ3_nF1_J1",
+      "sha256": "c70a6b57298ee89a7859cb4bdfe696dea73feae6f9e07ea4612b5d3d84aceb1a",
+      "text": "제이를 세 번 누르지 말고, 에프를 한 번 누르지 말고, 제이를 한 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    },
+    "~J3,~J1,F3": {
+      "audio_file": "cb_nJ3_nJ1_F3.wav",
+      "clauses": [
+        {
+          "count": 3,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 2015,
+          "onset_ms": 380,
+          "predicate_onset_ms": 1225
+        },
+        {
+          "count": 1,
+          "key": "J",
+          "neg": true,
+          "offset_ms": 4070,
+          "onset_ms": 2535,
+          "predicate_onset_ms": 3310
+        },
+        {
+          "count": 3,
+          "key": "F",
+          "neg": false,
+          "offset_ms": 6005,
+          "onset_ms": 4620,
+          "predicate_onset_ms": 5445
+        }
+      ],
+      "duration_ms": 7200.0,
+      "item_id": "cb_nJ3_nJ1_F3",
+      "sha256": "f333587366fedc0830849f7aaed19c370a4d3b8ae4c87e785f356b01ab9eab71",
+      "text": "제이를 세 번 누르지 말고, 제이를 한 번 누르지 말고, 에프를 세 번 누르세요.",
+      "timing_method": "energy+prefix",
+      "timing_ok": true
+    }
+  },
+  "manifest_hash": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287",
+  "manifest_version": 1,
+  "sample_rate": 24000,
+  "timing_quality": "unverified",
+  "tts": {
+    "edge_tts_version": "7.2.8",
+    "pitch": "+0Hz",
+    "rate": "+0%",
+    "voice": "ko-KR-InJoonNeural"
+  }
+}
