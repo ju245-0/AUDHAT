@@ -4,3 +4,4 @@
 - M2: 완료. 51 passed (items).
 - M3: 완료. 46 passed (D-1 27건, D-2, D-3 변형 포함, D-4 5건).
 - M4a: 완료(probe 10문장). 결정은 DECISIONS 13~14: 에너지+prefix 혼합, timing_quality=unverified.
+- M4b: 완료. 15 passed (tts_and_playback). 실제 150개 생성: timing_ok 150/150, 실패 0, sha256 검증 통과.
