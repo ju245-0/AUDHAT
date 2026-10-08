@@ -8,3 +8,4 @@
 - M5a: 완료. 17 passed (controller: D-4 5건, 연습/블록/오디오오류/포커스/시각역전/중단/finalize). build_pool 이 연습 문항을 항상 포함(--merge --only-practice 로 추가 생성).
 - M5b: 완료. 23 passed (input_capture: scan/VK 0xE5 경로, auto-repeat, IME off, 포커스 이탈/복귀).
 - M6: 완료. 9 passed (ui: 안내 3문장, trial 마이크 아이콘만, 연습 확인, 블록 종료, 결과 S9, 기분->결과 순서, 콜백 모드, 중단 저장). 전체 327 passed.
+- M7: 완료. 5 passed (scenarios: 전부 정답 / 전부 무입력 / 혼합(D 오류 유형 전부) / 오디오 누락 / 도중 종료). 각 시나리오에서 JSONL·CSV=S7 필드, 저장 원자료 재채점=저장값, 결과화면=S9 일치 확인. 실기기 체크리스트는 HANDOFF.md.

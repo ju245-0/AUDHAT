@@ -116,13 +116,7 @@ def next_trial(window, ft, pb, presses=(), finish=True):
             break
         ft.advance_to(ft.now + 100)
     assert len(pb.played) == before + 1, "playback was not requested"
-    if pb.fail_with:  # 재생 오류는 play() 안에서 error 시그널로 이미 전달됨
-        if finish:
-            saved = len(controller.records)
-            for _ in range(600):
-                if len(controller.records) > saved:
-                    break
-                ft.advance_to(ft.now + 100)
+    if pb.fail_with:  # 재생 오류는 play() 안에서 error 시그널로 전달되어 trial이 이미 저장되었다
         return
     onset = ft.now + 10
     offset = onset + DURATION_MS
