@@ -7,4 +7,4 @@
   4. data/cheonggi_baekgi/audio/cb_nF1_F1.wav  (~F1,F1 첫 부정)
   5. data/cheonggi_baekgi/audio/cb_nF1_F1_nJ1.wav  (~F1,F1,~J1 부정 2개)
 - [수동 검수 목록] 문항의 10%(150개 중 15개) 구간 시각 표본: data/cheonggi_baekgi/probe/review_sample.json (item, audio_file, 지시별 onset/offset/predicate_onset ms). 오디오 편집기에서 ±50ms 이내인지 확인.
-- [생성물] 층화 부분집합 150개 음원은 data/cheonggi_baekgi/audio/, manifest는 data/cheonggi_baekgi/manifest.json (timing_ok 150/150, sha256 검증 통과, manifest 해시 95f096f5f111…). data/ 는 커밋하지 않았다(재생성: python -m activities.cheonggi_baekgi.build_pool --n 150 --seed 20261008).
+- [생성물] 층화 부분집합 150개 음원은 data/cheonggi_baekgi/audio/, manifest는 data/cheonggi_baekgi/manifest.json (timing_ok 150/150, sha256 검증 통과, manifest 해시는 manifest.json 의 manifest_hash 참고(연습 문항 2개 추가 후 152개)). data/ 는 커밋하지 않았다(재생성: python -m activities.cheonggi_baekgi.build_pool --n 150 --seed 20261008).

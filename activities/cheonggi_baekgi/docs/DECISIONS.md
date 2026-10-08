@@ -14,3 +14,8 @@
 13. [M4a 결정] edge-tts는 ko-KR-InJoonNeural에서 WordBoundary(어절) 이벤트를 제공하지만(단위 100ns), 실제 오디오와 어긋난다: 첫 어절 offset이 ~100ms인데 오디오 에너지 발화 시작은 ~370ms, 지시 길이는 평균 445ms(SD 86) 더 길다. prefix 방식(접두 문장 별도 합성)은 에너지 측정 대비 지시 끝이 평균 +36ms(0~110ms, SD 36). 두 방식이 서로 ±50ms로 일치하지 않아 WordBoundary는 채택하지 않는다.
 14. [M4a 결정] 채택 방식 = 에너지+prefix 혼합: 지시 onset/offset은 최종 wav의 에너지 구간(쉼표 휴지로 분리, 구간 수가 지시 수와 같아야 함, 휴지 임계값을 순서대로 시도), predicate_onset은 "술어 직전까지의 접두 문장"을 따로 합성해 그 발화 끝을 쓰되 전체 음성의 첫 발화 시작과의 차이만큼 보정한다. 모든 항목은 manifest에 timing_quality="unverified"로 표시하고 수동 검수(10%, ±50ms)를 HANDOFF에 올린다. 구간 수가 안 맞는 item은 timing_ok=false로 표시하고 풀에서 제외한다.
 15. 안내/연습 안내 문구는 data/cheonggi_baekgi/texts.json(별도 파일)에 두고 주입된 tts.speak()로 재생한다(사전 생성 대상은 문항 음원뿐).
+16. 포커스 이탈은 trial 시작(ITI 시작)부터 trial 종료까지 감시한다. 이탈 시 그 trial은 invalid("focus_lost", input_ok=false)로 저장하고, 포커스가 돌아오고 재생 중인 음원이 끝난 뒤에만 다음 trial(ITI)로 간다.
+17. 재생 시작 전 입력(ITI와 재생 요청~시작 사이)은 무시하고 해당 trial의 pre_onset_key_presses만 센다. F/J/Space 외 키는 other_key_presses로 센다(내용 비저장). 입력 허용은 playback started 신호부터이며, started 신호 시각이 입력 시각보다 늦어 RT가 음수가 될 수 있다.
+18. "이벤트 시각 역전"은 한 trial 안에서 이전 key event보다 시각이 작은 event가 들어온 경우로 정의하고 invalid("event_time_reversal")로 처리한다.
+19. 연습 trial의 trialindex는 1~2, blockindex=0. 블록 종료 칭찬 음성/보상 문구는 연습 뒤에는 나오지 않고, {count}는 그 블록의 trial 수(10)다. 연습 피드백은 invalid가 아닌 연습 trial 직후에만 표시한다.
+20. 음원 종료 신호(finished)는 trial 종료 시각과 무관하게 "다음 trial 재생 전 겹침 방지"에만 쓴다. audio_finished_signal_ms는 승인된 대로 항상 null.

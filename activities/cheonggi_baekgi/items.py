@@ -266,7 +266,8 @@ def assemble_session(seed: int, pool: list[Item] | list[str]) -> list[PlannedTri
             by_structure.setdefault(item.structure, []).append(item)
 
     rng = random.Random(seed)
-    practice_items = [parse_dsl(d) for d in practice_dsls()]
+    known = {item.dsl: item for item in items}
+    practice_items = [known.get(parse_dsl(d).dsl, parse_dsl(d)) for d in practice_dsls()]  # 구간 시각이 있으면 사용
     last_practice = practice_items[-1].structure if practice_items else None
 
     for _ in range(config.ASSEMBLY_MAX_ATTEMPTS):
