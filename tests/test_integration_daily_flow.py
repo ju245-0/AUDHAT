@@ -160,9 +160,16 @@ def test_full_flow_sequence_with_no_score_screen_during_activities(tmp_path, rec
     controller.participation_screen.submitted.emit(4, ["집중해서 참여했어요"], "")
 
     assert controller.stack.currentWidget() is controller.result_screen
-    text = controller.result_screen.score_label.text()
-    assert len(text.split(chr(10))) == 3 and "%" in text  # 활동별 카드(활동 이름 + 정수 %), 종합 점수 없음
-    assert "오늘의 결과" not in text
+    screen = controller.result_screen
+    assert len(screen.cards) == 3 and all(text.endswith("%") for _name, text in screen.cards)  # 이름 + 정수 %
+    shown = []
+    for step in range(3):  # 활동별 카드를 한 장씩 차례로 보여 준다(한 화면에 합쳐 보여 주지 않음)
+        shown.append(screen.score_label.text())
+        assert len(screen.score_label.text().split(chr(10))) == 1 and screen.next_button.text() == ("다음" if step < 2 else "확인")
+        if step < 2:
+            screen.next_button.click()
+    assert shown == [f"{name}: {text}" for name, text in screen.cards]
+    assert not any("오늘의 결과" in t or "종합" in t for t in shown)
     assert [m.activity_id for m in recorder.moods] == plan_ids and len(recorder.ratings) == 1
     summary = recorder.summaries[0]
     assert summary.completed_activity_count == 3 and summary.overall_score_percent == 0.0  # 합산·평균을 만들지 않는다
@@ -304,7 +311,7 @@ def test_home_shows_per_activity_results_even_for_a_single_activity(monkeypatch)
     assert screen.today_score_label.text() == "받아 말하기 82%"  # 활동 수와 관계없이 활동별 표시(예외 없음)
 
 
-def test_daily_flow_with_the_two_registered_activities_shows_both(tmp_path, recorder):
+def test_daily_flow_with_the_registered_real_adapters_shows_all_of_them(tmp_path, recorder):
     store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
     tts = FakeTTS()
     controller = DailyFlowController(tts, object(), registry=build_registry(store=store),
@@ -312,6 +319,6 @@ def test_daily_flow_with_the_two_registered_activities_shows_both(tmp_path, reco
                                      today=lambda: date(2026, 10, 8))
     controller._on_login_succeeded("u1")
 
-    assert controller.today_plan_screen.activity_list_label.text().split(chr(10)) == ["받아 말하기", "기억하고 답변하기"]
-    assert list(controller.today_plan_screen.preference_radios) == ["dictation", "recall_answer"]
+    assert controller.today_plan_screen.activity_list_label.text().split(chr(10)) == ["받아 말하기", "기억하고 답변하기", "청기백기"]
+    assert list(controller.today_plan_screen.preference_radios) == ["dictation", "recall_answer", "cheonggi_baekgi"]
     controller.close()

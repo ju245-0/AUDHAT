@@ -216,11 +216,35 @@ def _spread(values: list[int]) -> int:
     return max(values) - min(values)
 
 
-def _plan_structures(rng: random.Random) -> list[list[str]] | None:
+def block_composition(items_per_block: int) -> tuple[tuple[str, int, int, int], ...]:
+    """블록당 문항 수에서 구성 (condition, num_actions, num_negations, trial 수)을 만든다.
+
+    - 긍정/부정을 가능한 한 반반(긍정 = n // 2, 부정 = 나머지).
+    - 긍정은 2-action이 3-action보다 같거나 하나 많게(10문항: 3 + 2).
+    - 부정은 [2-action 부정1, 3-action 부정1, 3-action 부정2]에 돌아가며 균등 배분(10문항: 5 -> 2 + 2 + 1).
+    블록당 10일 때는 기존 고정 구성((2,0,3), (3,0,2), (2,1,2), (3,1,2), (3,2,1))과 같다.
+    """
+    if not isinstance(items_per_block, int) or items_per_block < 1:
+        raise ValueError("items_per_block must be a positive integer")
+    positives = items_per_block // 2
+    negations = items_per_block - positives
+    base, remainder = divmod(negations, 3)
+    neg_counts = [base + (1 if i < remainder else 0) for i in range(3)]
+    rows = [
+        ("positive", 2, 0, (positives + 1) // 2),
+        ("positive", 3, 0, positives // 2),
+        ("negation", 2, 1, neg_counts[0]),
+        ("negation", 3, 1, neg_counts[1]),
+        ("negation", 3, 2, neg_counts[2]),
+    ]
+    return tuple(row for row in rows if row[3] > 0)
+
+
+def _plan_structures(rng: random.Random, composition, blocks_count: int) -> list[list[str]] | None:
     blocks = []
-    for _ in range(config.BLOCKS):
+    for _ in range(blocks_count):
         structures = []
-        for condition, actions, negations, count in config.BLOCK_COMPOSITION:
+        for condition, actions, negations, count in composition:
             patterns = _structure_patterns(actions, negations)
             for _ in range(count):
                 structures.append(rng.choice(patterns))
@@ -256,8 +280,13 @@ def _balance_ok(blocks: list[list[Item]]) -> bool:
     return True
 
 
-def assemble_session(seed: int, pool: list[Item] | list[str]) -> list[PlannedTrial]:
-    """연습 2개(blockindex=0) + 3블록×10 trial. pool(= manifest에 있는 item)에서만 고른다."""
+def assemble_session(seed: int, pool: list[Item] | list[str], items_per_block: int | None = None,
+                     blocks: int | None = None) -> list[PlannedTrial]:
+    """연습 문항(blockindex=0) + blocks x items_per_block 본 trial. pool(= manifest에 있는 item)에서만 고른다.
+    items_per_block/blocks를 주지 않으면 activity config(TRIALS_PER_BLOCK, BLOCKS)를 쓴다. 연습 trial은 문항 수에 넣지 않는다."""
+    items_per_block = config.TRIALS_PER_BLOCK if items_per_block is None else items_per_block
+    blocks_count = config.BLOCKS if blocks is None else blocks
+    composition = block_composition(items_per_block)
     items = [parse_dsl(p) if isinstance(p, str) else p for p in pool]
     practice = {parse_dsl(d).dsl for d in practice_dsls()}
     by_structure: dict[str, list[Item]] = {}
@@ -271,7 +300,7 @@ def assemble_session(seed: int, pool: list[Item] | list[str]) -> list[PlannedTri
     last_practice = practice_items[-1].structure if practice_items else None
 
     for _ in range(config.ASSEMBLY_MAX_ATTEMPTS):
-        plan = _plan_structures(rng)
+        plan = _plan_structures(rng, composition, blocks_count)
         if plan is None:
             continue
         needed: dict[str, int] = {}
@@ -287,7 +316,7 @@ def assemble_session(seed: int, pool: list[Item] | list[str]) -> list[PlannedTri
                 break
             ordered.append(order)
             previous = order[-1]
-        if len(ordered) != config.BLOCKS:
+        if len(ordered) != blocks_count:
             continue
         for _ in range(50):
             used: set[str] = set()

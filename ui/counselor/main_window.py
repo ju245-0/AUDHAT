@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from core.integration.overall import build_overall
 from core.integration.report import ReportContext, ReportService
 from ui.counselor import labels
 from ui.counselor.screen_block_performance import BlockPerformanceScreen
@@ -21,6 +22,7 @@ from ui.counselor.screen_characteristics_summary import CharacteristicsSummarySc
 from ui.counselor.screen_data_quality import DataQualityScreen
 from ui.counselor.screen_generic import GenericAnalysisScreen, GenericDetailScreen, GenericTrialDetailScreen
 from ui.counselor.screen_notes import NotesScreen
+from ui.counselor.screen_overall import OverallScreen
 from ui.counselor.screen_raw_transcript import RawDataScreen
 from ui.counselor.screen_session_overview import SessionOverviewScreen
 from ui.counselor.screen_trend import TrendScreen
@@ -35,6 +37,10 @@ _TAB_STYLE = f"""
 """
 
 
+OVERALL_TAB_ID = "__overall__"
+OVERALL_TAB_NAME = "전체"
+
+
 class CounselorMainWindow(QWidget):
     """상담가 모드 창. 좌측 고정 사이드바 + 우측 콘텐츠(QStackedWidget).
 
@@ -43,7 +49,7 @@ class CounselorMainWindow(QWidget):
     """
 
     def __init__(self, user_id: str, session_id: str | None = None, service: ReportService | None = None,
-                 activity_id: str | None = None, parent=None):
+                 activity_id: str | None = None, parent=None, daily_dir=None, today: str | None = None):
         super().__init__(parent)
         if service is None:
             from core.integration.bootstrap import build_report_service
@@ -55,6 +61,8 @@ class CounselorMainWindow(QWidget):
         self.activity_id: str | None = None
         self.ctx: ReportContext | None = None
         self.screens: list[QWidget] = []
+        self.daily_dir = daily_dir
+        self.today = today or date.today().isoformat()
 
         self.setStyleSheet(app_stylesheet(load_body_font_family()))
         self.setWindowTitle("AUDHAT - 상담가 모드")
@@ -116,6 +124,13 @@ class CounselorMainWindow(QWidget):
         self.tab_group = QButtonGroup(self)
         self.tab_group.setExclusive(True)
         self.tab_buttons: dict[str, QPushButton] = {}
+        overall = QPushButton(OVERALL_TAB_NAME)  # 활동 탭 맨 앞
+        overall.setCheckable(True)
+        overall.setStyleSheet(_TAB_STYLE)
+        overall.clicked.connect(lambda _checked: self.select_activity(OVERALL_TAB_ID))
+        self.tab_group.addButton(overall)
+        self.tabs_row.addWidget(overall)
+        self.tab_buttons[OVERALL_TAB_ID] = overall
         for tab in self._tabs:
             text = tab.display_name + (labels.COMING_SOON_SUFFIX if tab.coming_soon else "")
             button = QPushButton(text)
@@ -151,7 +166,30 @@ class CounselorMainWindow(QWidget):
         self.stack.addWidget(message)
         self.info_label.setText(f"사용자: {self.user_id}   ·   훈련 기간: -")
 
+    def _show_overall(self) -> None:
+        """"전체" 탭: 한 화면. 활동별 세션 선택기와 11개 화면 사이드바는 해당이 없어 비활성화한다."""
+        self.activity_id = OVERALL_TAB_ID
+        self.ctx = None
+        self.tab_buttons[OVERALL_TAB_ID].setChecked(True)
+        self.session_selector.blockSignals(True)
+        self.session_selector.clear()
+        self.session_selector.blockSignals(False)
+        self.session_selector.setEnabled(False)
+        self.sidebar.setEnabled(False)
+        self._clear_stack()
+        self.overall_summary = build_overall(self.service, self.user_id, self.today, self.daily_dir)
+        self.overall_screen = OverallScreen(self.overall_summary)
+        self.screens = [self.overall_screen]
+        self.stack.addWidget(self.overall_screen)
+        self.info_label.setText(f"사용자: {self.user_id}   ·   전체 요약")
+        self.subtitle_label.setText("전체 · 활동 간 점수 합산·순위 없음")
+
     def select_activity(self, activity_id: str, session_id: str | None = None) -> None:
+        if activity_id == OVERALL_TAB_ID:
+            self._show_overall()
+            return
+        self.session_selector.setEnabled(True)
+        self.sidebar.setEnabled(True)
         self.activity_id = activity_id
         if activity_id in self.tab_buttons:
             self.tab_buttons[activity_id].setChecked(True)
@@ -175,7 +213,7 @@ class CounselorMainWindow(QWidget):
         self._bind(activity_id, target)
 
     def _on_session_changed(self, index: int) -> None:
-        if index >= 0 and self.activity_id:
+        if index >= 0 and self.activity_id and self.activity_id != OVERALL_TAB_ID:
             self._bind(self.activity_id, self.session_selector.itemData(index))
 
     def _update_info(self, choices) -> None:

@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Callable, Optional
 
 from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QVBoxLayout, QWidget
 
 from core.daily.daily_repository import append_mood_check, save_daily_summary, save_participation_rating, save_today_plan
 from core.daily.daily_schema import DailySummary, MoodCheck, ParticipationRating, PlannedActivity, TodayPlan
@@ -13,8 +13,10 @@ from core.integration.plans import make_plan
 from core.integration.planner import Planner
 from core.integration.preference import PreferenceStore
 from core.integration.registry import ActivityRegistry
+from core.integration.result_gate import ResultGate
 from core.integration.services import ServiceContainer
 from core.integration.storage import IntegrationStore
+from ui.daily_flow.gated_stack import GatedStack
 from ui.daily_flow.screen_home import HomeScreen
 from ui.daily_flow.screen_login import LoginScreen
 from ui.daily_flow.screen_mood_check import MoodCheckScreen
@@ -57,6 +59,7 @@ class DailyFlowController(QWidget):
         self.registry = registry or build_registry(store=self.integration_store)
         self.planner = Planner(self.integration_store)
         self.preferences = PreferenceStore(self.integration_store)
+        self.result_gate = ResultGate(self.integration_store)
         self._today = today
 
         self.user_id: str | None = None
@@ -70,6 +73,7 @@ class DailyFlowController(QWidget):
         self._current_manifest = None
         self._runner = None
         self._activity_window: QWidget | None = None
+        self._result_panels: dict[str, QWidget | None] = {}  # 활동 id -> 활동 자체 결과 화면(result_panel)
 
         font_family = load_app_font_family()
         self.setStyleSheet(app_stylesheet(font_family))
@@ -78,7 +82,7 @@ class DailyFlowController(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.stack = QStackedWidget()
+        self.stack = GatedStack()
         layout.addWidget(self.stack)
 
         self.login_screen = LoginScreen()
@@ -102,6 +106,13 @@ class DailyFlowController(QWidget):
         ):
             self.stack.addWidget(screen)
 
+        # 결과 게이트: 참여 평가가 저장되기 전에는 결과·홈·내 기록으로 어떤 경로로도 전환/표시되지 않는다
+        self.stack.protect(self.result_screen, self.home_screen, self.records_screen)
+        self.stack.is_locked = self.results_locked
+        self.stack.on_blocked = lambda name: self.errors.append(f"blocked: {name} before the participation rating was saved")
+        for gated in (self.result_screen, self.home_screen, self.records_screen):
+            gated.gate_check = self.results_locked
+
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
         self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
         self.today_plan_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
@@ -115,8 +126,13 @@ class DailyFlowController(QWidget):
         self.stack.setCurrentWidget(self.login_screen)
 
     # --- 로그인 ---
+    def results_locked(self) -> bool:
+        """참여 평가가 저장되기 전(하루 세션이 진행 중이거나 평가를 안 마친 채 끝난 경우)이면 True."""
+        return self.user_id is not None and self.result_gate.is_locked(self.user_id)
+
     def _on_login_succeeded(self, user_id: str) -> None:
         self.user_id = user_id
+        self.result_gate.bind(user_id)
         self.home_screen.set_user(user_id)
         self.records_screen.set_user(user_id)
         self._go_to_today_plan()
@@ -143,6 +159,8 @@ class DailyFlowController(QWidget):
         self.current_activity_index = 0
         self.results = []
         self.daily_session_id = _new_session_id()
+        self._result_panels = {}
+        self.result_gate.begin(self.user_id, self.daily_session_id)  # 평가 저장 전까지 결과 화면을 잠근다
         save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=self.planned_activities))
         self._start_current_activity()
 
@@ -176,6 +194,9 @@ class DailyFlowController(QWidget):
 
     def _on_activity_finished(self, result) -> None:
         self.results.append(result)
+        panel = self._runner.result_panel() if self._runner is not None else None
+        if panel is not None:
+            self._result_panels[result.activity_id] = panel  # 결과 공개 단계에서만 보여 준다
         self._stop_runner_then(self._after_activity_finished)
 
     def _on_activity_aborted(self, reason: str) -> None:
@@ -251,6 +272,7 @@ class DailyFlowController(QWidget):
             timestamp=datetime.now().isoformat(),
         )
         save_participation_rating(record)
+        self.result_gate.release(self.user_id, self.daily_session_id)  # 저장이 끝난 뒤에만 결과가 열린다
 
         names = self._display_names()
         completed = [r for r in self.results if r.status == "completed"]
@@ -269,8 +291,10 @@ class DailyFlowController(QWidget):
         ))
         self.planner.record_results(self.user_id, self._today().isoformat(), self.results)
 
-        self.result_screen.set_cards([
-            (r["display_name"], f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료")
+        # 활동별 카드를 차례로 보여 준다(정수 %, 점수가 없으면 "완료"). result_panel이 있는 활동은 그 화면을 함께 쓴다.
+        self.result_screen.set_activities([
+            (r["display_name"], f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료",
+             self._result_panels.get(r["activity_id"]))
             for r in activity_results
         ])
         self.stack.setCurrentWidget(self.result_screen)
@@ -283,6 +307,9 @@ class DailyFlowController(QWidget):
 
     # --- 하단 내비게이션 ---
     def _on_bottom_nav(self, tab_id: str) -> None:
+        if tab_id in ("home", "records") and self.results_locked():
+            self.errors.append(f"blocked: {tab_id} navigation before the participation rating was saved")
+            return
         if tab_id == "home":
             self.home_screen.refresh()
             self.stack.setCurrentWidget(self.home_screen)

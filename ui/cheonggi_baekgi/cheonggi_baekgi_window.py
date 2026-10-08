@@ -108,6 +108,7 @@ class CheonggiBaekgiWindow(QWidget):
     이 창에서 호출하지 않고(하루 흐름이 호출), 없을 때만 자체 MoodCheckScreen을 쓴다."""
 
     activity_completed = pyqtSignal(list)
+    session_aborted = pyqtSignal(str)  # 완료 전에 중단됨(통합 흐름용)
 
     def __init__(
         self,
@@ -128,6 +129,8 @@ class CheonggiBaekgiWindow(QWidget):
         clock=None,
         seed: int | None = None,
         output_device_info: dict | None = None,
+        blocks: int | None = None,
+        items_per_block: int | None = None,
     ):
         super().__init__(parent)
         self.tts = tts
@@ -173,7 +176,9 @@ class CheonggiBaekgiWindow(QWidget):
         self.manifest = manifest if manifest is not None else load_manifest()
         self.pool = pool_from_manifest(self.manifest)
         self.seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
-        self.plan = assemble_session(self.seed, self.pool)
+        self.blocks = config.BLOCKS if blocks is None else blocks  # 통합 흐름에서는 분량 config가 넘긴다
+        self.items_per_block = config.TRIALS_PER_BLOCK if items_per_block is None else items_per_block
+        self.plan = assemble_session(self.seed, self.pool, self.items_per_block, self.blocks)
         self.playback = playback or ItemPlayback(self.manifest, audio_dir)
         self.speech = SpeechRunner(tts, self)
         self.speech.done.connect(self._on_speech_done)
@@ -249,7 +254,7 @@ class CheonggiBaekgiWindow(QWidget):
 
     def show_block_end(self, block_index: int, trial_count: int) -> None:
         self.trial_screen.stop_monitoring()
-        self.checkpoint_screen.set_progress(block_index, config.BLOCKS)
+        self.checkpoint_screen.set_progress(block_index, self.blocks)
         self.stack.setCurrentWidget(self.checkpoint_screen)
         self._block_praise_done = self._block_continue_clicked = False
         phrase = random.choice(BLOCK_ENCOURAGEMENT_TEMPLATES).format(count=trial_count)
@@ -279,6 +284,14 @@ class CheonggiBaekgiWindow(QWidget):
     def session_ended(self, reason: str) -> None:
         self.trial_screen.stop_monitoring()
         self._finalize(None)
+        self.session_aborted.emit(reason)
+
+    def stop_session(self) -> None:
+        """프로그램이 부르는 중단. controller.interrupt()를 쓰고 여러 번 불러도 안전하다(모달 없음)."""
+        if self._started:
+            self.controller.interrupt()
+            self._finalize(None)
+        self.trial_screen.stop_monitoring()
 
     # ------------------------------------------------------------ 종료 흐름
     def _show_mood(self) -> None:

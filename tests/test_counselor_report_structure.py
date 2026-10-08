@@ -91,10 +91,13 @@ def test_tabs_come_from_the_registry_and_are_enabled_only_with_data(tmp_path, di
     win, store, service = _window(tmp_path)
     try:
         names = {a: b.text() for a, b in win.tab_buttons.items()}
-        assert names == {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기",
-                         "song_word": "노래 속 단어 찾기 (준비 중)"}  # 이름은 manifest에서 온다
+        assert list(names)[0] == "__overall__" and names.pop("__overall__") == "전체"  # "전체" 탭은 맨 앞, 항상 열린다
+        assert names == {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "청기백기",
+                         "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기 (준비 중)"}  # 이름은 manifest에서 온다
         assert win.tab_buttons["dictation"].isEnabled()
         assert not win.tab_buttons["recall_answer"].isEnabled()  # 이 사용자는 recall 데이터가 없다
+        assert not win.tab_buttons["cheonggi_baekgi"].isEnabled()
+        assert not win.tab_buttons["voice_response"].isEnabled()
         assert not win.tab_buttons["song_word"].isEnabled()
         assert win.activity_id == "dictation" and win.ctx.legacy  # 통합 이전 기록도 탭에서 열린다
         assert win.subtitle_label.text().startswith("받아 말하기")
@@ -145,7 +148,8 @@ def test_window_without_any_session_data_shows_a_message(tmp_path, monkeypatch):
     monkeypatch.setattr("ui.counselor.adapters.dictation.list_session_summaries_for_user", lambda user_id, *a, **k: [])
     win, _, _ = _window(tmp_path, user="nobody")
     try:
-        assert not any(b.isEnabled() for b in win.tab_buttons.values())
+        assert not any(b.isEnabled() for a, b in win.tab_buttons.items() if a != "__overall__")
+        assert win.tab_buttons["__overall__"].isEnabled()
         assert win.stack.count() == 1 and "데이터가 없습니다" in win.stack.currentWidget().text()
     finally:
         win.close()

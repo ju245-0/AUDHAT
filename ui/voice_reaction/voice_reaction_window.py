@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from PyQt5.QtCore import QEvent, Qt
+from PyQt5.QtCore import QEvent, QThread, Qt, pyqtSignal
 from PyQt5.QtWidgets import QApplication, QStackedWidget, QVBoxLayout, QWidget
 
 from activities.voice_reaction.key_mapping import map_key_event
@@ -22,7 +22,13 @@ ACTIVITY_DISPLAY_NAME = "목소리 반응하기"
 
 class VoiceReactionWindow(QWidget):
     """목소리 반응하기 사용자 화면. 받아말하기 DictationUserWindow와 동일한 통합 계약
-    (block_count 무시 - 이 활동은 config 고정 구조, on_session_completed 콜백 주입)을 따른다."""
+    (block_count 무시 - 이 활동은 config 고정 구조, on_session_completed 콜백 주입)을 따른다.
+
+    integrated=True(통합 모드): 기분 체크·종료 화면 없이 세션이 끝나면 activity_completed(list)만 내보낸다.
+    완료 전에 닫히거나 stop_session()이 불리면 aborted(str)를 한 번 내보낸다. 두 시그널은 GUI 스레드에서 나간다."""
+
+    activity_completed = pyqtSignal(list)
+    aborted = pyqtSignal(str)
 
     def __init__(
         self,
@@ -33,8 +39,17 @@ class VoiceReactionWindow(QWidget):
         block_count: Optional[int] = None,
         on_session_completed: Optional[Callable[[list], None]] = None,
         parent=None,
+        integrated: bool = False,
+        sessions_dir=None,
+        worker_kwargs: Optional[dict] = None,
     ):
         super().__init__(parent)
+        self.integrated = integrated
+        self.sessions_dir = sessions_dir
+        self.worker_kwargs = dict(worker_kwargs or {})
+        self._filter_installed = False
+        self._session_done = False
+        self._aborted_emitted = False
         self.tts = tts
         self.user_id = user_id
         self.session_id_override = session_id
@@ -68,6 +83,7 @@ class VoiceReactionWindow(QWidget):
 
         self.stack.setCurrentWidget(self.entry_screen)
         QApplication.instance().installEventFilter(self)
+        self._filter_installed = True
 
     def _on_start_clicked(self) -> None:
         if self._session_start_requested:
@@ -79,7 +95,13 @@ class VoiceReactionWindow(QWidget):
     def _start_session(self) -> None:
         session_id = self.session_id_override or f"SESSION_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
 
-        self.worker = VoiceReactionSessionWorker(session_id, self.user_id, self.tts, on_session_completed=self._on_worker_completed)
+        callback = None if self.integrated else self._on_worker_completed
+        self.worker = VoiceReactionSessionWorker(
+            session_id, self.user_id, self.tts, on_session_completed=callback, sessions_dir=self.sessions_dir,
+            **self.worker_kwargs)
+        if self.integrated:
+            # 워커 스레드에서 emit -> GUI 스레드 슬롯으로 큐잉된다(콜백을 직접 부르면 워커 스레드에서 위젯을 만지게 된다)
+            self.worker.session_completed.connect(self._on_integrated_completed)
         self.worker.cue_stage_started.connect(self._on_cue_stage_started)
         self.worker.cue_playback_done.connect(self._on_cue_playback_done)
         self.worker.beep_started.connect(self._on_beep_started)
@@ -109,6 +131,31 @@ class VoiceReactionWindow(QWidget):
         self.problem_screen.set_cue_buttons_visible(False)
         if self.worker:
             self.worker.continue_from_cue(replay)
+
+    def _on_integrated_completed(self, events: list) -> None:
+        if self._session_done or self._aborted_emitted:
+            return
+        self._session_done = True
+        self._remove_event_filter()
+        self.activity_completed.emit(list(events))
+
+    def _remove_event_filter(self) -> None:
+        app = QApplication.instance()
+        if app and self._filter_installed:
+            app.removeEventFilter(self)
+        self._filter_installed = False
+
+    def stop_session(self, wait_ms: int = 3000) -> None:
+        """통합 모드의 중단. 앱 전역 키 필터를 제거하고 워커를 멈춘다. 여러 번 불러도 안전하다."""
+        self._remove_event_filter()
+        worker = self.worker
+        if worker is not None:
+            worker.stop()
+            if worker.isRunning() and QThread.currentThread() is not worker:
+                worker.wait(wait_ms)
+        if not self._session_done and not self._aborted_emitted:
+            self._aborted_emitted = True
+            self.aborted.emit("stopped before completion")
 
     def _on_worker_completed(self, events: list) -> None:
         if self.on_session_completed_override:
@@ -148,7 +195,10 @@ class VoiceReactionWindow(QWidget):
         return super().eventFilter(obj, event)
 
     def closeEvent(self, event) -> None:
-        app = QApplication.instance()
-        if app:
-            app.removeEventFilter(self)
+        self._remove_event_filter()
+        if self.integrated and not self._session_done and not self._aborted_emitted:
+            if self.worker is not None:
+                self.worker.stop()
+            self._aborted_emitted = True
+            self.aborted.emit("window closed before completion")
         super().closeEvent(event)

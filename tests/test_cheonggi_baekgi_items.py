@@ -3,6 +3,7 @@ import pytest
 from activities.cheonggi_baekgi import config
 from activities.cheonggi_baekgi.items import (
     assemble_session,
+    block_composition,
     enumerate_pool,
     is_valid_item,
     parse_dsl,
@@ -71,13 +72,16 @@ def test_tts_sentences_follow_spec_wording():
     assert tts_sentence(parse_dsl("F2,J1,~F3")) == "에프를 두 번 누르고, 제이를 한 번 누르고, 에프를 세 번 누르지 마세요."
 
 
-def _check_plan(plan, pool_dsls):
+def _check_plan(plan, pool_dsls, items_per_block=None, blocks_count=None):
+    items_per_block = config.TRIALS_PER_BLOCK if items_per_block is None else items_per_block
+    blocks_count = config.BLOCKS if blocks_count is None else blocks_count
+    composition = block_composition(items_per_block)
     practice = [t for t in plan if t.is_practice]
     main = [t for t in plan if not t.is_practice]
     assert [t.item.dsl for t in practice] == ["F1,J2", "~F1,J2"]
     assert all(t.blockindex == 0 for t in practice)
-    blocks = [[t for t in main if t.blockindex == b] for b in range(1, config.BLOCKS + 1)]
-    assert [len(b) for b in blocks] == [config.TRIALS_PER_BLOCK] * config.BLOCKS
+    blocks = [[t for t in main if t.blockindex == b] for b in range(1, blocks_count + 1)]
+    assert [len(b) for b in blocks] == [items_per_block] * blocks_count  # 연습 trial은 문항 수에 들어가지 않는다
     dsls = [t.item.dsl for t in main]
     assert len(set(dsls)) == len(dsls)  # 세션 안 중복 없음
     assert set(dsls) <= set(pool_dsls)
@@ -86,9 +90,12 @@ def _check_plan(plan, pool_dsls):
         items = [t.item for t in block]
         positive = [i for i in items if i.condition == "positive"]
         assert sorted((i.num_actions, i.num_negations) for i in items) == sorted(
-            (a, n) for _c, a, n, count in config.BLOCK_COMPOSITION for _ in range(count)
+            (a, n) for _c, a, n, count in composition for _ in range(count)
         )
-        assert len(positive) == sum(c for cond, _a, _n, c in config.BLOCK_COMPOSITION if cond == "positive")
+        assert len(positive) == sum(c for cond, _a, _n, c in composition if cond == "positive")
+        for item in items:  # 결정 시트 2-3 제약: 2-action 부정 <= 1, 3-action 부정 <= 2, 긍정 지시 >= 1
+            assert item.num_actions in (2, 3) and item.num_positive_actions >= 1
+            assert item.num_negations <= {2: 1, 3: 2}[item.num_actions]
     # 구조가 연속되지 않는다(연습 마지막 -> 본 첫 trial 포함)
     chain = [t.item.structure for t in plan]
     assert all(a != b for a, b in zip(chain, chain[1:]))
@@ -145,3 +152,67 @@ def test_stratified_subset_is_balanced_across_structures_and_deterministic():
 def test_assembly_fails_clearly_when_pool_is_too_small():
     with pytest.raises(ValueError):
         assemble_session(1, stratified_subset(10, seed=1))
+
+
+def test_block_composition_for_ten_items_is_the_previous_fixed_composition():
+    assert block_composition(10) == (
+        ("positive", 2, 0, 3), ("positive", 3, 0, 2), ("negation", 2, 1, 2), ("negation", 3, 1, 2), ("negation", 3, 2, 1))
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12])
+def test_block_composition_sums_to_the_requested_size_and_splits_positive_negative_evenly(n):
+    composition = block_composition(n)
+    positive = sum(c for cond, _a, _n, c in composition if cond == "positive")
+    negation = sum(c for cond, _a, _n, c in composition if cond == "negation")
+
+    assert positive + negation == n and positive == n // 2
+    assert 0 <= negation - positive <= 1
+    assert all(count > 0 for *_rest, count in composition)
+
+
+def test_block_composition_for_four_is_two_positive_and_two_negation():
+    assert block_composition(4) == (
+        ("positive", 2, 0, 1), ("positive", 3, 0, 1), ("negation", 2, 1, 1), ("negation", 3, 1, 1))
+    with pytest.raises(ValueError):
+        block_composition(0)
+
+
+def _golden():
+    import json
+    from pathlib import Path
+
+    return json.loads((Path(__file__).parent / "fixtures" / "cheonggi_plan_golden_10.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 3, 4])
+@pytest.mark.parametrize("pool_name", ["full", "subset150"])
+def test_ten_items_per_block_reproduces_the_previous_plans_exactly(pool_name, seed):
+    """회귀: 일반화 전(블록 3 x 10, 고정 구성)에 같은 seed/pool로 만든 계획과 완전히 같아야 한다."""
+    pool = enumerate_pool() if pool_name == "full" else stratified_subset(150, seed=3)
+
+    plan = assemble_session(seed, pool, items_per_block=10, blocks=3)
+
+    assert [[t.blockindex, t.trialindex, t.is_practice, t.item.dsl] for t in plan] == _golden()[f"{pool_name}:{seed}"]
+
+
+@pytest.mark.parametrize("seed", list(range(20)))
+def test_four_items_per_block_satisfies_the_decision_sheet_constraints(seed):
+    pool = stratified_subset(150, seed=3)
+    plan = assemble_session(seed, pool, items_per_block=4, blocks=2)
+
+    _check_plan(plan, [i.dsl for i in pool], items_per_block=4, blocks_count=2)
+    main = [t for t in plan if not t.is_practice]
+    assert len(main) == 8 and len([t for t in plan if t.is_practice]) == 2  # 본 8 + 연습 2(문항 수에 미포함)
+    for block in (1, 2):
+        items = [t.item for t in main if t.blockindex == block]
+        assert sum(1 for i in items if i.condition == "positive") == 2  # 블록당 긍정 2 · 부정 2
+        assert sorted(i.num_actions for i in items if i.condition == "positive") == [2, 3]
+        assert sorted((i.num_actions, i.num_negations) for i in items if i.condition == "negation") == [(2, 1), (3, 1)]
+
+
+def test_default_arguments_follow_the_activity_config():
+    pool = stratified_subset(150, seed=3)
+
+    plan = assemble_session(1, pool)
+
+    assert len([t for t in plan if not t.is_practice]) == config.BLOCKS * config.TRIALS_PER_BLOCK == 8

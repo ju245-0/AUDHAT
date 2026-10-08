@@ -51,3 +51,25 @@
 - 수정 `counselor_main.py`(서비스/탭 기반 시작), `core/integration/bootstrap.py`(리포트 어댑터 등록, build_report_service), `core/integration/adapters/dictation.py`·`recall_answer.py`(report_adapter 인자, 세션 폴더 충돌 회피), `core/integration/storage.py`(같은 날 세션 덮어쓰기 방지), `core/integration/config.py`(RECALL_* 경고 임계값)
 - 신규 `core/integration/report.py`(ReportContext, ReportService, MetricValue), `core/integration/notes.py`, `ui/counselor/labels.py`, `ui/counselor/report_adapter.py`, `ui/counselor/screen_generic.py`, `ui/counselor/adapters/{__init__,dictation,recall_answer}.py`
 - 신규 테스트 `tests/test_counselor_dictation_parity.py`(리팩터링 전 골든과 비교), `tests/test_counselor_report_structure.py`, `tests/counselor_fixtures.py`, `tests/capture_counselor_golden.py`(일회성), `tests/fixtures/counselor_dictation_golden.json`, `tests/test_integration_storage.py`(추가 1건)
+
+## 8단계 — cheonggi_baekgi 어댑터
+- **활동 코드 수정(청기백기, 본인 구현)**: `activities/cheonggi_baekgi/items.py`(block_composition 신설, assemble_session(seed, pool, items_per_block, blocks)), `activities/cheonggi_baekgi/config.py`(TRIALS_PER_BLOCK=4, BLOCKS=2, BLOCK_COMPOSITION 제거), `ui/cheonggi_baekgi/cheonggi_baekgi_window.py`(blocks/items_per_block 인자, session_aborted 시그널, stop_session)
+- 수정 `core/integration/volume.py`(청기백기 실현 가능성 검사), `core/integration/bootstrap.py`(등록), `core/integration/config.py`(임계값)
+- 신규 `core/integration/adapters/cheonggi_baekgi.py`, `ui/counselor/adapters/cheonggi_baekgi.py`
+- 신규 테스트 `tests/test_integration_cheonggi_adapter.py`, `tests/test_counselor_cheonggi_adapter.py`, `tests/fixtures/cheonggi_plan_golden_10.json`
+- 수정 테스트: test_cheonggi_baekgi_items/config_and_storage/scenarios, test_integration_contracts/daily_flow/planner, test_counselor_report_structure
+- 수정 `ui/counselor/adapters/recall_answer.py`(한계 문구 금지어 치환)
+
+## 9단계 — voice_response 어댑터
+- **활동 코드 수정(추가형)**: `ui/voice_reaction/session_worker.py`(stop, 읽기 속성, 주입 인자, 중단 점검), `ui/voice_reaction/voice_reaction_window.py`(integrated, 시그널, stop_session, 필터 제거 한 번만)
+- 수정 `core/integration/bootstrap.py`(등록), `core/integration/config.py`(VOICE_* 임계값)
+- 신규 `core/integration/adapters/voice_response.py`, `ui/counselor/adapters/voice_response.py`
+- 신규 테스트 `tests/test_integration_voice_adapter.py`, `tests/test_counselor_voice_adapter.py`, `tests/test_integration_four_activities_flow.py`, `tests/voice_response_helpers.py`
+- 수정 테스트 `tests/test_counselor_report_structure.py`, `tests/test_integration_planner.py`(활동 4개)
+
+## 10단계 — 결과 게이트 · 결과 공개 · "전체" 탭
+- **활동 코드 수정: 없음**
+- 신규 `core/integration/result_gate.py`, `core/integration/overall.py`, `ui/daily_flow/gated_stack.py`, `ui/counselor/screen_overall.py`
+- 수정 `ui/daily_flow/daily_flow_controller.py`(GatedStack, 게이트 begin/release, result_panel 확보, 차례 공개), `ui/daily_flow/screen_result_reveal.py`(활동별 카드 차례 공개, set_result 제거, 잠금), `ui/daily_flow/screen_home.py`, `ui/daily_flow/screen_my_records.py`(잠금), `ui/counselor/main_window.py`("전체" 탭)
+- 신규 테스트 `tests/test_result_gate_and_reveal.py`, `tests/test_counselor_overall_tab.py`
+- 수정 테스트 `tests/test_integration_daily_flow.py`(차례 공개), `tests/test_counselor_report_structure.py`("전체" 탭), `tests/test_integration_four_activities_flow.py`(실제 어댑터 4개 + 차례 공개/패널), `tests/test_integration_planner.py`(활동 4개 별도 테스트), `docs/manual_check.md`(E: 8·9단계 항목)

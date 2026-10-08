@@ -135,12 +135,37 @@ def _probe_recall_answer(volume: VolumeSpec) -> list[str]:
     return errors
 
 
-# cheonggi_baekgi는 8단계에서 블록 구성 함수를 일반화한 뒤 여기에 프로브를 등록한다(그 전에는 unchecked로 보고).
+def _probe_cheonggi_baekgi(volume: VolumeSpec) -> list[str]:
+    """문항 구성 함수가 items_per_block x blocks개를 제약(결정 시트 2-3)을 지키며 만들 수 있는지 시험 조립한다."""
+    from activities.cheonggi_baekgi import config as activity_config
+    from activities.cheonggi_baekgi.items import assemble_session
+    from activities.cheonggi_baekgi.manifest import load_manifest, pool_from_manifest
+
+    try:
+        manifest = load_manifest()
+    except FileNotFoundError:
+        return ["cheonggi_baekgi: item audio manifest is missing (run python -m activities.cheonggi_baekgi.build_pool)"]
+    errors = []
+    missing = [d for d in activity_config.PRACTICE_ITEMS
+               if d not in manifest["items"] or not manifest["items"][d].get("timing_ok")]
+    if missing:
+        errors.append(f"cheonggi_baekgi: practice items are not in the audio manifest: {missing}")
+    pool = pool_from_manifest(manifest)
+    for seed in (0, 1, 2):
+        try:
+            assemble_session(seed, pool, volume.items_per_block, volume.blocks)
+        except ValueError as error:
+            errors.append(f"cheonggi_baekgi: {volume.items_per_block} items x {volume.blocks} blocks cannot be built "
+                          f"within the constraints ({error})")
+            break
+    return errors
+
+
 PROBES: dict[str, Probe | None] = {
     "dictation": _probe_dictation,
     "voice_response": _probe_voice_response,
     "recall_answer": _probe_recall_answer,
-    "cheonggi_baekgi": None,
+    "cheonggi_baekgi": _probe_cheonggi_baekgi,
 }
 
 

@@ -50,17 +50,23 @@ class VoiceReactionSessionWorker(QThread):
     block_praise = pyqtSignal()
     session_completed = pyqtSignal(list)  # list[UtteranceEvent]
 
-    def __init__(self, session_id: str, user_id: str, tts, on_session_completed=None, parent=None):
+    def __init__(self, session_id: str, user_id: str, tts, on_session_completed=None, parent=None,
+                 sessions_dir=None, audio_player=None, play_sound=None, beep=None):
         super().__init__(parent)
         self.session_id = session_id
         self.user_id = user_id
         self.tts = tts
         self.on_session_completed = on_session_completed
-        self.audio_player = AudioPlayer()
+        self.audio_player = audio_player or AudioPlayer()
+        # 통합 계층/테스트가 저장 위치와 재생 장치를 바꿔 끼울 수 있게 하는 선택 인자(기본값은 기존 동작)
+        self.sessions_dir = sessions_dir
+        self._play_sound = play_sound or playsound
+        self._beep = beep or winsound.Beep
 
         self.manifest = load_manifest()
         self.scripts = load_scripts()
 
+        self._stop_event = threading.Event()
         self._cue_event = threading.Event()
         self._replay_requested = False
         self._pending_presses: list[tuple[str, float, str, bool]] = []
@@ -72,6 +78,33 @@ class VoiceReactionSessionWorker(QThread):
         self._all_problems = []
 
     # --- 외부(GUI 스레드)에서 호출 ---
+    @property
+    def stop_requested(self) -> bool:
+        return self._stop_event.is_set()
+
+    @property
+    def presses(self) -> list:
+        return list(self._all_presses)
+
+    @property
+    def events(self) -> list:
+        return list(self._all_events)
+
+    @property
+    def problems(self) -> list:
+        return list(self._all_problems)
+
+    @property
+    def start_latencies(self) -> list[float]:
+        return list(self._start_latencies)
+
+    def stop(self) -> None:
+        """통합 모드의 중단 요청. 여러 번 불러도 안전하다. 재생 중인 한 발화/안내가 끝나는 즈음에
+        다음 단계로 넘어가지 않고 스레드가 끝나며, 중단된 세션은 저장·완료 알림을 하지 않는다."""
+        self._stop_event.set()
+        self.listening = False
+        self._cue_event.set()
+
     def continue_from_cue(self, replay: bool) -> None:
         self._replay_requested = replay
         self._cue_event.set()
@@ -94,15 +127,21 @@ class VoiceReactionSessionWorker(QThread):
             for u in problem.utterances:
                 self.audio_player.preload(str(_REPO_ROOT / u.file))
 
+        if self._stop_event.is_set():
+            return
         self.guide_started.emit()
         ref_voice = problems[0].speaker_voice_map[problems[0].reference_speaker]
         guide_entry = self.manifest.voice_line("guide", ref_voice)
-        playsound(str(_REPO_ROOT / guide_entry.file))
+        self._play_sound(str(_REPO_ROOT / guide_entry.file))
 
         index = 0
         for _block in range(BLOCKS_PER_SESSION):
             for _ in range(PROBLEMS_PER_BLOCK):
+                if self._stop_event.is_set():
+                    return
                 self._run_problem(index, problems[index])
+                if self._stop_event.is_set():
+                    return
                 index += 1
             phrase = random.choice(BLOCK_ENCOURAGEMENT_TEMPLATES).format(count=index)
             self.block_praise.emit()
@@ -122,7 +161,13 @@ class VoiceReactionSessionWorker(QThread):
                 "confirm_fade_ms": CONFIRM_FADE_MS,
             },
         )
-        save_session(self.session_id, self._all_presses, self._all_events, self._all_problems, snapshot)
+        if self._stop_event.is_set():
+            return
+        if self.sessions_dir is None:
+            save_session(self.session_id, self._all_presses, self._all_events, self._all_problems, snapshot)
+        else:
+            save_session(self.session_id, self._all_presses, self._all_events, self._all_problems, snapshot,
+                         base_dir=str(self.sessions_dir))
         latency_ms = [latency * 1000 for latency in self._start_latencies]
         latency_summary = (
             f"start_latency_ms_mean={sum(latency_ms) / len(latency_ms):.1f} "
@@ -143,14 +188,20 @@ class VoiceReactionSessionWorker(QThread):
         cue_entry = self.manifest.voice_line("cue", ref_voice)
 
         self.cue_stage_started.emit()
-        playsound(str(_REPO_ROOT / cue_entry.file))
+        self._play_sound(str(_REPO_ROOT / cue_entry.file))
+        if self._stop_event.is_set():
+            return
         self.cue_playback_done.emit()  # 재생이 끝난 뒤에야 버튼이 보여야 함
         self._cue_event.wait()
+        if self._stop_event.is_set():
+            return
         if self._replay_requested:
-            playsound(str(_REPO_ROOT / cue_entry.file))
+            self._play_sound(str(_REPO_ROOT / cue_entry.file))
             # 재생 후 자동으로 진행(추가 대기 없음)
+            if self._stop_event.is_set():
+                return
 
-        winsound.Beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
+        self._beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
         self.beep_started.emit()
         self.listening = True  # 신호음 직후부터 입력을 받는다(첫 발화 onset 전 입력은 pre_onset)
 
@@ -164,6 +215,9 @@ class VoiceReactionSessionWorker(QThread):
             self._start_latencies.append(start_latency)
             self.utterance_ended.emit()
             time.sleep(GAP_MS / 1000)
+            if self._stop_event.is_set():
+                self.listening = False
+                return
 
         self.listening = False
         attributor = ProblemAttributor(self.session_id, index, problem, onsets_ts)
@@ -182,4 +236,4 @@ class VoiceReactionSessionWorker(QThread):
         )
 
         self.problem_ended.emit()
-        time.sleep(BETWEEN_PROBLEMS_S)
+        self._stop_event.wait(BETWEEN_PROBLEMS_S)  # 정상 진행에서는 sleep과 같고, 중단 요청이면 바로 깨어난다

@@ -250,4 +250,35 @@ def test_two_active_activities_both_appear_every_day_in_the_daily_flow(tmp_path)
     active = [m.activity_id for m in registry.list()]
     plan = Planner(_store(tmp_path)).plan_today("u1", "2026-10-05", active)
 
-    assert active[:2] == ["dictation", "recall_answer"] and set(plan.activities) == set(active)
+    # 활동이 늘어도 코드 수정 없이 맞는다: 활성 활동이 4개가 되면 하루에 3개를 고른다
+    assert active == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response"]
+    assert len(plan.activities) == 3 and set(plan.activities) <= set(active)
+
+
+def test_daily_count_and_lower_bounds_are_unchanged_when_the_active_set_grows_from_two_to_four(tmp_path):
+    """활동 수가 2 -> 3 -> 4로 늘어도 하루 3개 선정(DAILY_ACTIVITY_COUNT)과 하한선 규칙은 그대로다.
+    기대값은 config 값과 규칙 공식에서 직접 계산한다(실제 선정 결과를 베껴 오지 않는다)."""
+    from core.integration.bootstrap import build_registry
+
+    registry_ids = [m.activity_id for m in build_registry(store=_store(tmp_path)).list()]
+    assert registry_ids == ACTIVITIES  # 비활성 song_word는 선정 대상이 아니다
+    daily, cycle = integration_config.DAILY_ACTIVITY_COUNT, integration_config.CYCLE_DAYS
+    assert (daily, cycle) == (3, 7)
+
+    for n_active in (2, 3, 4):
+        active = registry_ids[:n_active]
+        planner = Planner(_store(tmp_path / f"n{n_active}"))
+        per_day = min(daily, n_active)
+        total = per_day * cycle
+        bounds = lower_bounds(even_ratios(n_active), integration_config.SPARE_SHARE, total)
+        counts = {a: 0 for a in active}
+        for day in _days():
+            plan = planner.plan_today("u1", day, active)
+            assert len(plan.activities) == per_day and len(set(plan.activities)) == per_day
+            for activity in plan.activities:
+                counts[activity] += 1
+        assert sum(counts.values()) == total
+        for activity, bound in zip(active, bounds):
+            assert counts[activity] >= lower_bound_days(bound), (n_active, activity, counts, bounds)
+        # 하루에 고르는 수가 활동 수보다 적을 때만 활동별 횟수가 갈린다(균등 첫 주기: 최대-최소 <= 1)
+        assert max(counts.values()) - min(counts.values()) <= 1, counts

@@ -259,11 +259,30 @@ def test_service_container_requires_only_what_an_activity_asks_for():
     assert services.messages is not None and services.design_tokens is not None
 
 
-def test_feasibility_passes_for_the_current_data_and_marks_cheonggi_unchecked():
+def test_feasibility_passes_for_the_current_data_including_cheonggi(monkeypatch):
+    from cheonggi_baekgi_helpers import make_manifest
+
+    monkeypatch.setattr("activities.cheonggi_baekgi.manifest.load_manifest", lambda *a, **k: make_manifest())
     report = check_feasibility()
 
     assert report.ok, report.errors
-    assert report.unchecked == ["cheonggi_baekgi"]  # 8단계에서 블록 구성 함수 일반화 후 프로브 등록
+    assert report.unchecked == []  # 4개 활동 모두 실현 가능성 검사 대상
+
+
+def test_cheonggi_feasibility_reports_missing_manifest_and_impossible_volume(monkeypatch):
+    from cheonggi_baekgi_helpers import make_manifest
+
+    def missing(*a, **k):
+        raise FileNotFoundError("manifest not found")
+
+    monkeypatch.setattr("activities.cheonggi_baekgi.manifest.load_manifest", missing)
+    report = check_feasibility(probes={"cheonggi_baekgi": PROBES["cheonggi_baekgi"]})
+    assert not report.ok and "manifest is missing" in report.errors[0]
+
+    monkeypatch.setattr("activities.cheonggi_baekgi.manifest.load_manifest", lambda *a, **k: make_manifest())
+    table = dict(integration_config.ACTIVITY_VOLUME, cheonggi_baekgi={"items_per_block": 40, "blocks": 6, "practice_items": 2})
+    report = check_feasibility(table, probes={"cheonggi_baekgi": PROBES["cheonggi_baekgi"]})
+    assert not report.ok and any("cannot be built" in e for e in report.errors)
 
 
 @pytest.mark.parametrize(

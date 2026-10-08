@@ -1,3 +1,5 @@
+from typing import Callable, Optional
+
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -14,6 +16,7 @@ class HomeScreen(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.user_id: str | None = None
+        self.gate_check: Optional[Callable[[], bool]] = None  # True면 참여 평가 전이라 점수를 그리지 않는다
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 12)
@@ -65,8 +68,11 @@ class HomeScreen(QWidget):
         if not self.user_id:
             return
 
-        summary = todays_summary(self.user_id)
-        if summary:
+        summary = None if (self.gate_check and self.gate_check()) else todays_summary(self.user_id)
+        if self.gate_check and self.gate_check():
+            self.today_label.setText("참여 평가를 마친 뒤에 오늘의 기록을 볼 수 있어요")
+            self.today_score_label.setText("")
+        elif summary:
             self.today_label.setText(f"오늘의 기록: 완료 활동 {summary['completed_activity_count']}개")
             if summary.get("activity_results"):
                 # 활동별로 따로 보여준다(활동 간 합산·평균 없음)

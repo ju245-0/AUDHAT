@@ -12,3 +12,6 @@
 - 6, 8, 9단계: 문서 도착 후 진행(대기).
 - 후속 5: planner 하한선 소수 유지 + 활성 활동 기준 테스트(활동 1~5개), docs/change_log.md 작성.
 - 6단계 상담가 화면: 완료 (dictation 골든 비교 12 passed, 구조 테스트 16 passed, 전체 464 passed). 문서 일부 미수령 상태로 프롬프트 10절 기준 진행([가정]은 conflicts 23~28).
+- 8단계 cheonggi_baekgi 어댑터: 완료 (어댑터 11 + 상담가 5 passed, 전체 525 passed). 활동 코드 수정은 청기백기 본인 코드(items/config/window).
+- 9단계 voice_response 어댑터: 완료 (어댑터 12 + 상담가 5 + 4활동 흐름 1, 전체 543 passed).
+- 10단계 결과 게이트·결과 공개·전체 탭: 완료.

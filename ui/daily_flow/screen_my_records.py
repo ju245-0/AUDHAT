@@ -1,3 +1,5 @@
+from typing import Callable, Optional
+
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PyQt5.QtCore import Qt
@@ -18,6 +20,7 @@ class MyRecordsScreen(QWidget):
         super().__init__(parent)
         configure_matplotlib_for_korean()
         self.user_id: str | None = None
+        self.gate_check: Optional[Callable[[], bool]] = None  # True면 참여 평가 전이라 점수·추이를 그리지 않는다
         self._period = "week"
 
         outer = QVBoxLayout(self)
@@ -70,6 +73,13 @@ class MyRecordsScreen(QWidget):
 
     def refresh(self) -> None:
         if not self.user_id:
+            return
+
+        if self.gate_check and self.gate_check():
+            self.canvas.figure.clear()
+            self.canvas.draw()
+            self.participation_list.clear()
+            self.participation_list.addItem(QListWidgetItem("참여 평가를 마친 뒤에 내 기록을 볼 수 있어요"))
             return
 
         points = accuracy_trend(self.user_id, self._period)

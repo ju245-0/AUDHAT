@@ -4,8 +4,8 @@ from pathlib import Path
 
 ACTIVITY_ID = "cheonggi_baekgi"
 
-BLOCKS = 2  # 프로토타입: 블록 수
-TRIALS_PER_BLOCK = 3  # 프로토타입: 블록당 문제 수
+BLOCKS = 2  # 프로토타입: 블록 수(통합 흐름에서는 core/integration/config.py ACTIVITY_VOLUME이 정한다)
+TRIALS_PER_BLOCK = 4  # 프로토타입: 블록당 본 문항 수(연습 trial 제외)
 PRACTICE_TRIALS = 2
 PRACTICE_ITEMS = ("F1,J2", "~F1,J2")  # 고정 연습 문항(긍정, 부정). 본 풀에서는 제외
 
@@ -26,13 +26,7 @@ KEYS = ("F", "J")
 REPEAT_COUNTS = (1, 2, 3)
 ACTION_COUNTS = (2, 3)
 MAX_NEGATIONS = {2: 1, 3: 2}  # 지시 수별 부정 지시 최대 개수 (긍정 지시는 항상 1개 이상)
-# 블록 구성 [가정]: (condition, num_actions, num_negations, trial 수). trial 수의 합 = TRIALS_PER_BLOCK.
-# (본 설계 10문제 구성: 긍정 2-action x3, 3-action x2 / 부정 2-action x2, 3-action(부정1) x2, 3-action(부정2) x1)
-BLOCK_COMPOSITION = (
-    ("positive", 2, 0, 1),
-    ("negation", 2, 1, 1),
-    ("negation", 3, 1, 1),
-)
+# 블록 구성은 items.block_composition(items_per_block)가 만든다(긍정/부정 반반, 지시 수와 부정 수 분포 균등).
 NEG_POSITION_MAX_DIFF = 1  # 부정 지시 위치(1/2/3번째) 분포의 블록 간 최대 차이
 BALANCE_MAX_DIFF = 2  # F/J 비율, 횟수(1/2/3) 분포의 블록 간 최대 차이
 ASSEMBLY_MAX_ATTEMPTS = 3000
@@ -69,7 +63,7 @@ MANIFEST_PATH = REPO_ROOT / "data" / "cheonggi_baekgi" / "manifest.json"
 # snapshot/해시에 포함되는 설정 이름(경로는 환경 의존이라 제외).
 CONFIG_KEYS = (
     "ACTIVITY_ID", "BLOCKS", "TRIALS_PER_BLOCK", "PRACTICE_TRIALS", "PRACTICE_ITEMS",
-    "KEYS", "REPEAT_COUNTS", "ACTION_COUNTS", "MAX_NEGATIONS", "BLOCK_COMPOSITION", "NEG_POSITION_MAX_DIFF",
+    "KEYS", "REPEAT_COUNTS", "ACTION_COUNTS", "MAX_NEGATIONS", "NEG_POSITION_MAX_DIFF",
     "BALANCE_MAX_DIFF", "ASSEMBLY_MAX_ATTEMPTS", "PRACTICE_FEEDBACK", "PRACTICE_FEEDBACK_MS", "ITI_MS", "MIN_RESPONSE_S", "END_IDLE_MS",
     "MAX_RESPONSE_S", "MARKER_WINDOW_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
     "TTS_VOICE", "TTS_RATE", "TTS_PITCH", "SCORING_VERSION",
@@ -126,28 +120,11 @@ def _max_negations(value) -> bool:
     )
 
 
-def _block_composition(value) -> bool:
-    if not isinstance(value, tuple) or not value:
-        return False
-    for row in value:
-        if not (isinstance(row, tuple) and len(row) == 4):
-            return False
-        condition, actions, negations, count = row
-        if condition not in ("positive", "negation") or not all(isinstance(v, int) for v in (actions, negations, count)):
-            return False
-        if count <= 0 or negations < 0 or negations >= actions:
-            return False
-        if (condition == "positive") != (negations == 0):
-            return False
-    return True
-
-
 _RULES = {
     "KEYS": (_key_tuple, "tuple containing exactly F and J"),
     "REPEAT_COUNTS": (_int_tuple, "tuple of positive ints"),
     "ACTION_COUNTS": (_int_tuple, "tuple of positive ints"),
     "MAX_NEGATIONS": (_max_negations, "dict {num_actions: max negations < num_actions}"),
-    "BLOCK_COMPOSITION": (_block_composition, "tuple of (condition, actions, negations, count)"),
     "NEG_POSITION_MAX_DIFF": (lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0, "integer >= 0"),
     "BALANCE_MAX_DIFF": (lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0, "integer >= 0"),
     "ASSEMBLY_MAX_ATTEMPTS": (_positive_int, "positive integer"),
@@ -188,8 +165,6 @@ def validate_config(overrides: dict | None = None) -> None:
             raise ValueError(f"config {name}={values[name]!r} is invalid (expected {expected})")
     if values["MIN_RESPONSE_S"] > values["MAX_RESPONSE_S"]:
         raise ValueError("config MIN_RESPONSE_S must not exceed MAX_RESPONSE_S")
-    if sum(row[3] for row in values["BLOCK_COMPOSITION"]) != values["TRIALS_PER_BLOCK"]:
-        raise ValueError("config BLOCK_COMPOSITION counts must sum to TRIALS_PER_BLOCK")
     if len(values["PRACTICE_ITEMS"]) != values["PRACTICE_TRIALS"]:
         raise ValueError("config PRACTICE_ITEMS length must equal PRACTICE_TRIALS")
 

@@ -129,9 +129,9 @@ def test_scenario_2_all_no_input(tmp_path):
         window.close()
 
 
-def _mixed_presses(planned_index_item):
+def _mixed_presses(planned_index_item, forced_kind=None):
     index, item = planned_index_item
-    kind = (index + 6) % 8  # 연습 2개는 Wrong key/Order, 본 trial은 정답부터 차례로
+    kind = (index + 6) % 8 if forced_kind is None else forced_kind  # 연습 2개는 Wrong key/Order, 본 trial은 정답부터 차례로
     correct = correct_presses(item)
     keys_only = [p for p in correct if p[0] != "SPACE"]
     if kind == 0:
@@ -167,12 +167,15 @@ def _mixed_presses(planned_index_item):
 def test_scenario_3_mixed_responses(tmp_path):
     window, ft, pb, _tts = make_window(tmp_path)
     try:
-        counter = {"n": 0}
+        counter = {"n": 0, "negation_done": False}
 
         def presses_for(planned):
             index = counter["n"]
             counter["n"] += 1
-            return _mixed_presses((index, planned.item))
+            forced = None
+            if not planned.is_practice and planned.item.num_negations and not counter["negation_done"]:
+                forced, counter["negation_done"] = 5, True  # 부정 지시가 있는 첫 본 문항에서 부정 키를 누른다
+            return _mixed_presses((index, planned.item), forced)
 
         run_full_session(window, ft, pb, presses_for=presses_for)
         window.mood_screen.next_clicked.emit("bad")
