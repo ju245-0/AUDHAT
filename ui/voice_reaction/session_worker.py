@@ -89,6 +89,11 @@ class VoiceReactionSessionWorker(QThread):
             seed = random.randint(0, 2**31 - 1)
             problems.append(build_problem(script_id, self.scripts[script_id], self.manifest, seed))
 
+        # 재생 직전 디코딩으로 발화 간격이 500ms보다 늘어나지 않도록 미리 전부 디코드해 둔다.
+        for problem in problems:
+            for u in problem.utterances:
+                self.audio_player.preload(str(_REPO_ROOT / u.file))
+
         self.guide_started.emit()
         ref_voice = problems[0].speaker_voice_map[problems[0].reference_speaker]
         guide_entry = self.manifest.voice_line("guide", ref_voice)
@@ -147,13 +152,12 @@ class VoiceReactionSessionWorker(QThread):
 
         winsound.Beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
         self.beep_started.emit()
-        self.listening = False
+        self.listening = True  # 신호음 직후부터 입력을 받는다(첫 발화 onset 전 입력은 pre_onset)
 
         onsets_ts: list[float] = []
         for u in problem.utterances:
             def on_onset(onset_ts: float, utterance_index: int = u.index) -> None:
                 onsets_ts.append(onset_ts)
-                self.listening = True
                 self.utterance_started.emit(utterance_index, u.duration_ms)
 
             _, start_latency = self.audio_player.play(str(_REPO_ROOT / u.file), on_onset=on_onset)

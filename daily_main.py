@@ -17,7 +17,7 @@ def main():
         QMessageBox.critical(None, "AUDHAT", str(error))
         sys.exit(1)
 
-    window = DailyFlowController(tts=EdgeTTS(), stt=stt)
+    window = DailyFlowController(tts=EdgeTTS(voice="ko-KR-InJoonNeural"), stt=stt)
     window.show()
     sys.exit(app.exec_())
 

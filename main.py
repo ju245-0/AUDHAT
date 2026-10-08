@@ -17,7 +17,7 @@ def main():
         QMessageBox.critical(None, "AUDHAT", str(error))
         sys.exit(1)
 
-    window = DictationUserWindow(tts=EdgeTTS(), stt=stt)
+    window = DictationUserWindow(tts=EdgeTTS(voice="ko-KR-InJoonNeural"), stt=stt)
     window.show()
     sys.exit(app.exec_())
 

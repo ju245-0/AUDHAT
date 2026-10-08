@@ -149,3 +149,51 @@ def test_auto_repeat_ignored():
 def test_f_and_j_map_correctly():
     assert map_key_event(Qt.Key_F, False) == "F"
     assert map_key_event(Qt.Key_J, False) == "J"
+
+
+def test_single_physical_press_recorded_once_through_widget_hierarchy():
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication
+
+    from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+
+    class FakeWorker:
+        listening = True
+
+        def __init__(self):
+            self.recorded = []
+
+        def record_key(self, key, ts, event_type="KeyPress", is_autorepeat=False):
+            self.recorded.append((key, ts))
+
+    win = VoiceReactionWindow(tts=None)
+    win.worker = FakeWorker()
+    win.stack.setCurrentWidget(win.problem_screen)
+    QTest.keyClick(win.problem_screen.f_card, Qt.Key_J)
+    QTest.keyClick(win.problem_screen.start_now_button, Qt.Key_F)
+    assert [k for k, _ in win.worker.recorded] == ["J", "F"]
+    win.close()
+
+
+def test_press_at_500ms_after_onset_is_correct_with_rt_about_500():
+    a = _attributor(_onsets(start=100.0))
+    a.record_press("J", 100.0 + 5.0 + 0.5)  # 전환 발화(인덱스 2) onset + 500ms
+    ev = a.finalize()[2]
+    assert ev.primary_outcome == "Correct"
+    assert abs(ev.first_rt_ms - 500) <= 30
+
+
+def test_first_utterance_is_transition_and_accepts_pre_onset_press():
+    from activities.voice_reaction.scripts_loader import load_scripts
+
+    first = load_scripts()["proto_001"][0]
+    assert first.is_first is True and first.is_transition is True
+
+    a = _attributor(_onsets(start=1.0))
+    press = a.record_press("F", 0.6)  # 신호음 이후, 첫 발화 onset(1.0) 이전
+    assert press.pre_onset is True
+    ev = a.finalize()[0]
+    assert ev.is_transition is False  # 이 테스트용 문제의 0번은 수동 구성(비전환)이라 additional로 기록
+    assert len(ev.additional_errors) == 1

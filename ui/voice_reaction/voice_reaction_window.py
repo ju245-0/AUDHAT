@@ -128,16 +128,23 @@ class VoiceReactionWindow(QWidget):
             subprocess.Popen([sys.executable, str(script), self.worker.session_id])
 
     def eventFilter(self, obj, event) -> bool:
-        if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
-            if self._awaiting_cue_choice and event.key() == Qt.Key_Space:
-                self._on_cue_choice(True)
-                return True
-        if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
-            key = map_key_event(event.key(), event.isAutoRepeat())
-            if key and self.worker and self.worker.listening:
-                press_ts = time.perf_counter()
-                self.worker.record_key(key, press_ts, "KeyPress", event.isAutoRepeat())
-                self.problem_screen.confirm_dot.pulse()
+        if event.type() != QEvent.KeyPress:
+            return super().eventFilter(obj, event)
+
+        press_ts = time.perf_counter()
+        # 앱 전역 필터는 같은 키 이벤트가 부모로 전파될 때 수신 위젯마다 호출된다(1회 입력이
+        # 위젯 계층 수만큼 중복 기록됨). 윈도우가 수신자일 때 딱 한 번만 처리한다.
+        if obj is not self or event.isAutoRepeat():
+            return super().eventFilter(obj, event)
+
+        if self._awaiting_cue_choice and event.key() == Qt.Key_Space:
+            self._on_cue_choice(True)
+            return True
+
+        key = map_key_event(event.key(), event.isAutoRepeat())
+        if key and self.worker and self.worker.listening:
+            self.worker.record_key(key, press_ts, "KeyPress", False)
+            self.problem_screen.confirm_dot.pulse()
         return super().eventFilter(obj, event)
 
     def closeEvent(self, event) -> None:
