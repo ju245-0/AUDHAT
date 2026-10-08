@@ -14,7 +14,7 @@ from activities.cheonggi_baekgi import config
 from activities.cheonggi_baekgi.items import PlannedTrial
 from activities.cheonggi_baekgi.manifest import duration_ms
 from activities.cheonggi_baekgi.schema import SessionRecord, TrialRecord, environment_versions
-from activities.cheonggi_baekgi.scoring import ScoringConfig, score_trial, trial_end
+from activities.cheonggi_baekgi.scoring import ScoringConfig, aggregate_session, score_trial, trial_end
 
 GAME_KEYS = ("F", "J", "SPACE")
 
@@ -63,6 +63,7 @@ class SessionController:
         self, *, plan: list[PlannedTrial], manifest: dict, playback, view, store, scheduler, clock,
         userid: str, sessionid: str, dayindex: int, seed: int, scoring_cfg: ScoringConfig | None = None,
         keyboard_info: dict | None = None, output_device: str | None = None,
+        output_bluetooth_guess: bool | None = None,
     ):
         self.plan = plan
         self.manifest = manifest
@@ -75,6 +76,7 @@ class SessionController:
         self.cfg = scoring_cfg or ScoringConfig.from_config()
         self.keyboard_info = keyboard_info or {}
         self.output_device = output_device
+        self.output_bluetooth_guess = output_bluetooth_guess
         self.snapshot_id = config.config_snapshot_id()
         self.records: list[TrialRecord] = []
         self.state = State.IDLE
@@ -301,6 +303,8 @@ class SessionController:
                           **{k: v for k, v in self.manifest.get("tts", {}).items() if k == "edge_tts_version"}},
             manifest_hash=self.manifest.get("manifest_hash"), output_device=self.output_device,
             keyboard_info=self.keyboard_info, mood_response=mood_response, end_reason=reason,
+            output_bluetooth_guess=self.output_bluetooth_guess,
+            aggregate=aggregate_session(self.records, self.cfg),
             **environment_versions(),
         )
         self.store.finalize_session(session)

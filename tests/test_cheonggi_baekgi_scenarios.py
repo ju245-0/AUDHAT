@@ -102,7 +102,10 @@ def test_scenario_1_all_correct(tmp_path):
         main = [r for r in records if not r.is_practice]
         agg = aggregate_session(main, ScoringConfig.from_config())
         assert agg["trial_accuracy"] == 1.0 and agg["n_trials"] == MAIN_TRIALS and agg["label_counts"] == {}
-        assert load_session("S_TEST", tmp_path / "sessions").end_reason == "completed"
+        session = load_session("S_TEST", tmp_path / "sessions")
+        assert session.end_reason == "completed"
+        assert session.aggregate == agg  # 세션 파일에 aggregate_session 결과가 저장된다
+        assert session.output_device == "Test Speaker" and session.output_bluetooth_guess is False
     finally:
         window.close()
 

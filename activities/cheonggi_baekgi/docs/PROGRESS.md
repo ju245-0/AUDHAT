@@ -9,3 +9,6 @@
 - M5b: 완료. 23 passed (input_capture: scan/VK 0xE5 경로, auto-repeat, IME off, 포커스 이탈/복귀).
 - M6: 완료. 9 passed (ui: 안내 3문장, trial 마이크 아이콘만, 연습 확인, 블록 종료, 결과 S9, 기분->결과 순서, 콜백 모드, 중단 저장). 전체 327 passed.
 - M7: 완료. 5 passed (scenarios: 전부 정답 / 전부 무입력 / 혼합(D 오류 유형 전부) / 오디오 누락 / 도중 종료). 각 시나리오에서 JSONL·CSV=S7 필드, 저장 원자료 재채점=저장값, 결과화면=S9 일치 확인. 실기기 체크리스트는 HANDOFF.md.
+- 후속1: 검수 도구(scripts/cheonggi_baekgi_review_tool.py) 완료, 표본 15개 PNG+클릭음 wav 30개 생성.
+- 후속3: output_device(기본 출력장치 이름) + 블루투스 추정 + 세션 aggregate 저장 완료. 전체 테스트 통과.
+- 후속2: v1.3/v1.4 원문이 없어 trial_score/outcome_label/allocation_score(D-5, D-3 갱신), S12, M8 계약 파일은 미적용(원문 필요, 최종 보고 참고).

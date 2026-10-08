@@ -26,3 +26,5 @@
 25. 연습 안내 문구("먼저 연습을 두 번 해볼게요.")와 본 활동 안내 문구, 대기 화면 문구는 SPEC에 없어 texts.json에 임의로 둔 가정값이다(검토 필요). 본 활동 안내(main_notice)는 현재 재생하지 않고 연습 직후 곧바로 본 블록으로 넘어간다(SPEC 흐름에 없는 단계를 추가하지 않기 위해).
 26. 블록 종료는 칭찬 음성이 끝나고 "계속하기"를 눌러야 다음 블록으로 간다(받아 말하기와 동일, 둘 다 만족해야 진행). {count}에는 블록 trial 수(10)를 쓴다.
 27. on_session_completed 콜백이 주입되면 창은 기분 묻기를 호출하지 않고 session 기록은 mood_response=null로 finalize한 뒤 콜백에 records를 넘긴다. 하루 흐름 쪽에서 받은 기분 응답을 세션 JSON에 다시 쓰지 않는다(registry 미등록 상태라 실제 연동 없음).
+28. output_device는 sounddevice 기본 출력장치 이름(MME 호스트 API 기준)을 기록한다. 블루투스 여부(output_bluetooth_guess)는 이름 추정만 한다: 소문자 이름에 bluetooth, 블루투스, hands-free, handsfree, a2dp, airpods, galaxy buds, buds, wh-1000, wf-1000 중 하나가 있으면 True, 없으면 False, 이름을 못 얻으면 null. 한계: 이름에 연결 방식이 없는 블루투스 장치(예: "스피커(모델명)")는 False로 오판할 수 있고, "buds" 같은 키워드는 드물게 유선 장치와 겹칠 수 있다. 정확한 판정이 필요하면 수동 입력이나 Windows 장치 API가 필요하다. 이 PC의 기본 장치는 "스피커(Bujeon Earphone)"로 False 판정이다.
+29. 세션 JSON에 aggregate(aggregate_session 결과, 연습·invalid 제외)와 output_bluetooth_guess 필드를 추가했다(SessionRecord). trial 필드(S7)는 바꾸지 않았다.

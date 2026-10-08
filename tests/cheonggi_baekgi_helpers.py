@@ -91,7 +91,8 @@ def make_window(tmp_path, **kwargs):
     window = CheonggiBaekgiWindow(
         tts=tts, manifest=kwargs.pop("manifest", None) or make_manifest(), playback=pb, scheduler=ft, clock=ft,
         sessions_dir=tmp_path / "sessions", mood_data_dir=tmp_path / "mood", seed=kwargs.pop("seed", 7),
-        session_id=kwargs.pop("session_id", "S_TEST"), **kwargs,
+        session_id=kwargs.pop("session_id", "S_TEST"),
+        output_device_info=kwargs.pop("output_device_info", {"name": "Test Speaker", "bluetooth_guess": False}), **kwargs,
     )
     return window, ft, pb, tts
 

@@ -19,6 +19,7 @@ from activities.cheonggi_baekgi.playback import ItemPlayback
 from activities.cheonggi_baekgi.texts import load_texts
 from core.daily.daily_repository import DAILY_DATA_DIR, append_mood_check
 from core.daily.daily_schema import MoodCheck
+from ui.cheonggi_baekgi.audio_device import default_output_device
 from ui.cheonggi_baekgi.input_capture import keyboard_info, perf_counter_ms
 from ui.cheonggi_baekgi.screens import (
     GuideScreen,
@@ -126,6 +127,7 @@ class CheonggiBaekgiWindow(QWidget):
         scheduler=None,
         clock=None,
         seed: int | None = None,
+        output_device_info: dict | None = None,
     ):
         super().__init__(parent)
         self.tts = tts
@@ -175,11 +177,13 @@ class CheonggiBaekgiWindow(QWidget):
         self.playback = playback or ItemPlayback(self.manifest, audio_dir)
         self.speech = SpeechRunner(tts, self)
         self.speech.done.connect(self._on_speech_done)
+        device = output_device_info if output_device_info is not None else default_output_device()
         self.controller = SessionController(
             plan=self.plan, manifest=self.manifest, playback=self.playback, view=self,
             store=_RepositoryStore(sessions_dir), scheduler=scheduler or QtScheduler(self), clock=clock or _Clock(),
             userid=user_id, sessionid=self.session_id, dayindex=dayindex, seed=self.seed,
-            keyboard_info=keyboard_info(),
+            keyboard_info=keyboard_info(), output_device=device["name"],
+            output_bluetooth_guess=device["bluetooth_guess"],
         )
         self._connect()
 

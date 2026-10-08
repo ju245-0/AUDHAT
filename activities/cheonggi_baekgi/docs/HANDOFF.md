@@ -6,6 +6,7 @@
   3. data/cheonggi_baekgi/audio/cb_F1_nF3_J1.wav  (F1,~F3,J1 3-action 가운데 부정)
   4. data/cheonggi_baekgi/audio/cb_nF1_F1.wav  (~F1,F1 첫 부정)
   5. data/cheonggi_baekgi/audio/cb_nF1_F1_nJ1.wav  (~F1,F1,~J1 부정 2개)
+- [검수 도구] python scripts/cheonggi_baekgi_review_tool.py 를 실행하면 표본 15개의 파형 PNG(지시별 onset 초록/predicate 파랑/offset 빨강 세로선)와 시점마다 클릭음을 얹은 wav(onset 1200Hz, predicate 800Hz, offset 400Hz)가 data/cheonggi_baekgi/probe/review/ 에 만들어져 있다(30개 파일). 클릭이 소리 경계와 ±50ms 안에서 맞는지 듣고 알려줄 것.
 - [수동 검수 목록] 문항의 10%(150개 중 15개) 구간 시각 표본: data/cheonggi_baekgi/probe/review_sample.json (item, audio_file, 지시별 onset/offset/predicate_onset ms). 오디오 편집기에서 ±50ms 이내인지 확인.
 - [생성물] 층화 부분집합 150개 음원은 data/cheonggi_baekgi/audio/, manifest는 data/cheonggi_baekgi/manifest.json (timing_ok 150/150, sha256 검증 통과, manifest 해시는 manifest.json 의 manifest_hash 참고(연습 문항 2개 추가 후 152개)). data/ 는 커밋하지 않았다(재생성: python -m activities.cheonggi_baekgi.build_pool --n 150 --seed 20261008).
 
@@ -23,6 +24,11 @@
 10. [ ] 세션 도중 창을 닫으면 data/cheonggi_baekgi/sessions/<session_id>.jsonl 에 직전 trial까지 남고 현재 trial은 interrupted invalid로 저장된다.
 11. [ ] 저장 파일 3개(<session_id>.json/.jsonl/.csv)가 생기고 CSV가 엑셀에서 열린다.
 12. [ ] 음원 길이/체감 타이밍: 소리가 끝난 뒤 최소 5초는 입력을 받는다(마지막 입력 후 2초 무입력이면 종료, 최대 8초).
+   종료 규칙 예시(음성이 끝난 시각 = 0초): 종료 시각 = min(8초, max(5초, 마지막 입력 + 2초)).
+   - 입력 없음 -> 음성 종료 + 5초에 끝난다(최소 응답 시간).
+   - 4.5초에 마지막 입력 -> 4.5 + 2 = 6.5이므로 음성 종료 + 6.5초에 끝난다.
+   - 7.5초에 마지막 입력 -> 7.5 + 2 = 9.5이지만 상한 8초에 걸려 음성 종료 + 8초에 끝난다(end_reason=max).
+   - 참고: 3초에 입력해도 3 + 2 = 5이므로 + 5초에 끝난다. 입력이 계속 이어지면 그때마다 종료가 2초씩 미뤄지되 8초를 넘지 않는다.
 
 ## 그 밖에 사람이 확인할 일
 - [텍스트 검토] activities/cheonggi_baekgi/texts.json 의 연습 안내("먼저 연습을 두 번 해볼게요."), 대기 문구, 완료 음성은 SPEC에 없어 임의로 둔 가정값이다. main_notice는 만들어 두었지만 재생하지 않는다.

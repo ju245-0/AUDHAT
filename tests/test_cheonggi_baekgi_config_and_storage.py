@@ -36,6 +36,7 @@ violation_timing audio_ok input_ok invalid invalid_reason scoring_version config
 SPEC_SESSION_FIELDS = """
 userid sessionid dayindex activityid config_snapshot_id config_snapshot seed tts_settings manifest_hash
 output_device keyboard_info os_version python_version pyqt_version mood_response end_reason
+output_bluetooth_guess aggregate
 """.split()
 
 

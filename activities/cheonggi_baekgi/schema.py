@@ -98,6 +98,8 @@ class SessionRecord:
     pyqt_version: str
     mood_response: str | None = None  # 자기평가(기분 묻기) 응답
     end_reason: str | None = None  # completed | interrupted
+    output_bluetooth_guess: bool | None = None  # 장치 이름 기반 추정(None = 알 수 없음)
+    aggregate: dict | None = None  # aggregate_session 결과(연습·invalid 제외)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
