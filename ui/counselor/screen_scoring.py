@@ -172,12 +172,16 @@ class ScoringScreen(QWidget):
         if params.get("late_tolerance_temporary"):
             marks.append("늦은 구간 폭")
         text = (f"반응 창 {params.get('window_ms')} ms · 늦은 구간 폭 {params.get('late_tol_ms')} ms · 마지막 반응 대기 {params.get('grace_ms')} ms · "
-                f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '확인 안 됨(verified: false)'})")
+                f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '목표 시각: 직접 측정한 값(검증 전), verified: false'})")
         self.song_params_label = CaptionLabel(text)
         self.body_layout.addWidget(self.song_params_label)
         if marks:
             self.temporary_label = CaptionLabel(f"임시값(미확정): {', '.join(marks)} — 확정되면 같은 기록을 다시 계산해야 합니다.")
             self.body_layout.addWidget(self.temporary_label)
+        auto = pack.get("nontarget") or {}
+        if auto.get("generated"):
+            self.nontarget_label = CaptionLabel(f"비목표 기회 자동 생성, 칸 {auto['step_ms']:g}ms, 총 {auto['count']}개")
+            self.body_layout.addWidget(self.nontarget_label)
         if pack.get("placeholder"):
             self.body_layout.addWidget(CaptionLabel("임시 값, 점수 의미 없음"))
 

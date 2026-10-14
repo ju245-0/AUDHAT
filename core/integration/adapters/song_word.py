@@ -71,7 +71,8 @@ class SongWordRunner(ActivityRunner):
     def _settings_snapshot(self) -> dict:
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
-            "pack": self.pack.identity(), "target_word": self.pack.target_word, "config": config_info(self.cfg),
+            "pack": {**self.pack.identity(), "nontarget": self.pack.nontarget_info()}, "target_word": self.pack.target_word,
+            "config": config_info(self.cfg),
             "window_ms": self.params["windowMs"], "late_tol_ms": self.params["lateTolMs"], "grace_ms": self.params["graceMs"],
             "response_window_temporary": self.params["response_window_temporary"], "late_tolerance_temporary": self.params["late_tolerance_temporary"],
             "temporary": bool(self.params["response_window_temporary"] or self.params["late_tolerance_temporary"]),

@@ -142,7 +142,7 @@ class SongWordWindow(QWidget):
             if self.pack.placeholder:
                 notes.append(PLACEHOLDER_NOTICE)
             elif not self.pack.verified:
-                notes.append("개발용 음원이에요(시각을 사람이 확인하지 않았어요). 이 기록은 테스트 세션으로 저장돼요.")
+                notes.append("목표 시각은 직접 측정한 값(검증 전)이에요. 이 기록은 테스트 세션으로 저장돼요.")
             if self.pack.errors:
                 notes.append("이 음원 팩은 검증에 실패해 점수를 계산하지 않아요: " + "; ".join(self.pack.errors))
             self.notice_label.setText("\n".join(notes))

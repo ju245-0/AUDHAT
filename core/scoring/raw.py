@@ -112,7 +112,9 @@ def song_raw(pack, params: dict, presses: Iterable[dict], report: dict) -> dict:
                   "targets": list(pack.target_onsets_ms), "nontargets": list(pack.nontarget_opportunities_ms), "presses": space,
                   "reported": report.get("reported"), "actualCount": pack.actual_count},
         "presses_all": all_presses, "other_keys": [p for p in all_presses if p["key"] != "SPACE"],
-        "report": dict(report), "pack": {**pack.identity(), "target_word": pack.target_word, "placeholder": pack.placeholder},
+        "report": dict(report),
+        "pack": {**pack.identity(), "target_word": pack.target_word, "placeholder": pack.placeholder,
+                 "nontarget": pack.nontarget_info() if hasattr(pack, "nontarget_info") else None},  # 비목표 기회 자동 생성 여부·칸·개수
         "pack_errors": list(pack.errors),
         "params": {"window_ms": params["windowMs"], "late_tol_ms": params["lateTolMs"], "grace_ms": params.get("graceMs"),
                    "response_window_temporary": params.get("response_window_temporary", False),

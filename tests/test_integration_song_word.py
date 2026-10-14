@@ -350,3 +350,29 @@ def test_verified_session_enters_the_weekly_summary_with_exposure_corrected_rati
     assert weekly["rt"]["song_word"]["median"] == pytest.approx(400) and weekly["rt"]["song_word"]["cv"] is None  # 최소 시행 수 미확정 -> 자료 부족
     assert all(isinstance(weekly["elements"][k], dict) for k in ("SEL", "SUS", "PRO", "MEM"))  # 노출(기회 수)로 보정한 비율
     assert weekly["L"]["MEM"] == 0 and weekly["excluded"]["INP"] == 0
+
+
+def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_path):
+    runner, store = make_runner(tmp_path, ON_TIME, verified=False, nontarget_opportunities_ms=[], nontarget_auto={"step_ms": 1200})
+    count = len(runner.pack.nontarget_opportunities_ms)
+    assert runner.pack.nontarget_generated and count > 0
+    window = run_to_report(runner)
+    assert "직접 측정한 값(검증 전)" in window.notice_label.text()
+    finish(runner, window, "5")
+    runner.stop()
+    record = records.load_record(_folder(store, runner))
+    assert record["raw"]["pack"]["nontarget"] == {"generated": True, "step_ms": 1200.0, "count": count}
+    assert record["raw"]["input"]["nontargets"] == runner.pack.nontarget_opportunities_ms
+    assert runner.result.settings_snapshot["pack"]["nontarget"]["count"] == count
+    expected = f"비목표 기회 자동 생성, 칸 1200ms, 총 {count}개"
+    from scoring_helpers import ctx_for
+
+    screen = ScoringScreen(ctx_for(USER, "song_word", runner.session_id), ReportRepository(store, include_test=True))
+    assert screen.nontarget_label.text() == expected
+    service = build_report_service(build_registry(store=store), store, include_test=True)
+    win = CounselorMainWindow(USER, None, service=service, test_mode=True, daily_dir=tmp_path / "d")
+    try:
+        win.select_activity("song_word")
+        assert expected in widget_texts(win.stack.widget(0))["labels"] or any(expected in t for t in widget_texts(win.stack.widget(0))["labels"])
+    finally:
+        win.close()

@@ -3,6 +3,9 @@
 팩 폴더: audio_packs/song_word/<pack_id>/ 아래 meta.json (+ 음원). meta.json 필드:
 pack_id, version, duration_ms, target_word, target_onsets_ms(목표 단어가 들리기 시작하는 시각, t0 기준, 사람이 확인),
 nontarget_opportunities_ms(사전에 정의한 비목표 기회 시각), actual_count, verified, (audio_file: 팩 폴더 기준 상대 경로 또는 null).
+선택 필드 nontarget_auto({"step_ms": N}): nontarget_opportunities_ms가 비어 있을 때만 로더가 비목표 기회를 자동으로 만든다.
+  0ms부터 step_ms 간격으로 시각을 만들고, 목표 반응 창과 겹치는 시각과 음원 길이를 넘는 시각은 뺀다. step_ms가 없으면
+  response_window_ms + late_hit.tolerance_ms(config). 직접 값이 들어 있으면 그것을 우선 쓰고 자동 생성은 하지 않는다.
 
 검증에 실패한 팩(errors가 있음)은 점수 계산에 쓰지 않고, 이유를 화면/로그에 보여 준다.
 반응 창 길이와 늦은 구간 폭은 config에서 읽는다(여기서 값을 만들지 않는다).
@@ -40,6 +43,12 @@ class SongPack:
     meta: dict = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    nontarget_generated: bool = False  # 비목표 기회를 로더가 자동 생성했는지
+    nontarget_step_ms: float | None = None
+
+    def nontarget_info(self) -> dict:
+        """기록(scoring.json)과 상담가 화면에 남기는 비목표 기회 출처."""
+        return {"generated": self.nontarget_generated, "step_ms": self.nontarget_step_ms, "count": len(self.nontarget_opportunities_ms)}
 
     @property
     def ok(self) -> bool:
@@ -108,6 +117,21 @@ def validate(meta: dict, window_ms, tolerance_ms, audio_path: Path | None, audio
     return errors, warnings
 
 
+def generate_nontargets(targets: list[float], duration_ms: float, window_ms: float, tolerance_ms: float, step_ms: float) -> list[float]:
+    """0ms부터 step_ms 간격의 시각 중, 목표 반응 창과 겹치는 것과 음원 길이를 넘는 것을 뺀다.
+
+    겹침 기준은 로더 검증과 같다: 목표 t에 대해 [t, t + 창 + 늦은 구간 폭] 안(목표 뒤)과, 비목표 반응 창이 목표 시각을 덮는
+    [t - 창, t](목표 앞)을 모두 뺀다. 그래서 자동 생성한 기회는 검증을 그대로 통과한다."""
+    out: list[float] = []
+    k = 0
+    while k * step_ms <= duration_ms:
+        n = k * step_ms
+        if not any(t - window_ms <= n <= t + window_ms + tolerance_ms for t in targets):
+            out.append(n)
+        k += 1
+    return out
+
+
 def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
     """팩을 읽고 검증한다. meta.json이 없으면 PackNotFound, 검증 실패는 pack.errors에 담아 돌려준다(점수 계산 금지)."""
     root = Path(root) if root else PACK_ROOT
@@ -119,12 +143,30 @@ def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
     act = cfg["activities"]["song_word"]
     window, tolerance = act.get("response_window_ms"), (act.get("late_hit") or {}).get("tolerance_ms")
     declared = meta.get("audio_file") is not None
+    generated, step_ms, gen_errors, gen_warnings = False, None, [], []
+    auto = meta.get("nontarget_auto")
+    direct = meta.get("nontarget_opportunities_ms")
+    if auto is not None and not direct:  # 직접 값이 있으면 그것을 우선 쓰고 자동 생성은 하지 않는다
+        targets, duration = _numbers(meta.get("target_onsets_ms")), meta.get("duration_ms")
+        step = auto.get("step_ms") if isinstance(auto, dict) else None
+        if step is None and window is not None and tolerance is not None:
+            step = window + tolerance  # 기본 칸 = 반응 창 + 늦은 구간 폭(config)
+        if window is None or tolerance is None:
+            gen_warnings.append("반응 창 길이 또는 늦은 구간 폭이 config에서 미확정(null)이라 비목표 기회를 자동 생성하지 못함")
+        elif targets is None or not isinstance(duration, (int, float)) or isinstance(duration, bool):
+            gen_errors.append("비목표 기회 자동 생성에 필요한 target_onsets_ms / duration_ms가 올바르지 않음")
+        elif isinstance(step, bool) or not isinstance(step, (int, float)) or step <= 0:
+            gen_errors.append("nontarget_auto.step_ms는 0보다 큰 숫자여야 함")
+        else:
+            meta = {**meta, "nontarget_opportunities_ms": generate_nontargets(targets, float(duration), window, tolerance, step)}
+            generated, step_ms = True, float(step)
     audio_path = None
     if declared:
         candidate = (folder / meta["audio_file"]).resolve()
         if root.resolve() in candidate.parents:  # 팩 폴더 밖(앱 코드 등)을 가리키는 경로는 허용하지 않는다
             audio_path = candidate
     errors, warnings = validate(meta, window, tolerance, audio_path, declared)
+    errors, warnings = gen_errors + errors, gen_warnings + warnings
     if declared and audio_path is None and not any("음원 파일" in e for e in errors):
         errors.append("audio_file이 audio_packs/song_word 밖을 가리킴")
     return SongPack(
@@ -133,7 +175,7 @@ def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
         nontarget_opportunities_ms=[float(v) for v in (_numbers(meta.get("nontarget_opportunities_ms")) or [])],
         actual_count=meta.get("actual_count") if isinstance(meta.get("actual_count"), int) else 0, verified=meta.get("verified") is True,
         audio_path=audio_path, placeholder=bool(meta.get("placeholder")), title=str(meta.get("title", "")), meta=meta,
-        errors=errors, warnings=warnings)
+        errors=errors, warnings=warnings, nontarget_generated=generated, nontarget_step_ms=step_ms)
 
 
 def available_pack_ids(root: Path | None = None) -> list[str]:

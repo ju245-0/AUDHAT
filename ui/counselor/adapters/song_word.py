@@ -100,6 +100,9 @@ class SongWordReportAdapter(CounselorReportAdapter):
         settings = ctx.settings()
         if settings.get("temporary"):
             warnings.append(f"임시값(미확정): {TEMPORARY_NOTICE}. 반응 창 {settings.get('window_ms')} ms · 늦은 구간 폭 {settings.get('late_tol_ms')} ms")
+        auto = (settings.get("pack") or {}).get("nontarget") or {}
+        if auto.get("generated"):
+            warnings.append(f"비목표 기회 자동 생성, 칸 {auto['step_ms']:g}ms, 총 {auto['count']}개")
         if ctx.result and ctx.result.test_mode:
             warnings.append("테스트 세션: 주간 집계와 보고서에서 제외됩니다")
         warnings += [w for w in (ctx.result.quality.warnings if ctx.result else []) if w.startswith("음원 팩 검증 실패")]
