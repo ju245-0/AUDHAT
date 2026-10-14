@@ -102,14 +102,14 @@ class ReportService:
         tabs = []
         for manifest in self.registry.list(include_disabled=True):
             has_data = False
-            if manifest.enabled:
+            adapter = self._adapter(manifest.activity_id)
+            if manifest.enabled or adapter is not None:  # 일일 계획에 없는 활동(노래 속 단어 찾기)도 기록이 있으면 탭이 열린다
                 has_data = self.repository.has_data(user_id, manifest.activity_id)
-                adapter = self._adapter(manifest.activity_id)
                 if not has_data and adapter is not None:
                     has_data = bool(adapter.legacy_sessions(user_id))
             tabs.append(TabInfo(manifest.activity_id, manifest.display_name,
-                                enabled=manifest.enabled and has_data, has_data=has_data,
-                                coming_soon=not manifest.enabled))
+                                enabled=(manifest.enabled or adapter is not None) and has_data, has_data=has_data,
+                                coming_soon=not manifest.enabled and not has_data))
         return tabs
 
     def sessions(self, user_id: str, activity_id: str) -> list[SessionChoice]:

@@ -12,7 +12,9 @@ def test_fallback_parser_reads_the_real_config_structure():
     assert cfg["version"] == "0.1.0" and cfg["elements"]["RT"] == {"name": "청각적 반응 시간", "weighted": False}
     assert cfg["activities"]["memory_answer"]["weights"]["WRG:fact"]["MEM"] == 0.7  # 따옴표 키
     assert cfg["activities"]["flag_game"]["rt"]["min_rt_ms"] == 10
-    assert cfg["activities"]["song_word"]["audio_pack"] is None and cfg["activities"]["song_word"]["response_window_ms"] is None
+    song = cfg["activities"]["song_word"]
+    assert song["audio_pack"] is None and song["response_window_ms"] == 800 and song["response_window_temporary"] is True  # 임시값
+    assert song["late_hit"]["tolerance_ms"] == 400 and song["late_hit"]["temporary"] is True
     assert cfg["activities"]["voice_react"]["problem"]["speakers"] == [2, 3]
     assert cfg["report"]["disclaimer"].endswith("점수에서 제외했습니다.\n")  # 접힌 블록 스칼라
 

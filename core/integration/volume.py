@@ -161,11 +161,23 @@ def _probe_cheonggi_baekgi(volume: VolumeSpec) -> list[str]:
     return errors
 
 
+def _probe_song_word(volume: VolumeSpec) -> list[str]:
+    """기본으로 쓰일 음원 팩이 있고 검증을 통과하는지(통과하지 못해도 활동은 열리지만 점수를 계산하지 않는다)."""
+    from activities.song_word.pack import default_pack_id, load_pack
+    from core.scoring.engine import load_config
+
+    pack_id = default_pack_id()
+    if pack_id is None:
+        return ["song_word: no audio pack found under audio_packs/song_word"]
+    return [f"song_word: pack {pack_id}: {error}" for error in load_pack(pack_id, load_config()).errors]
+
+
 PROBES: dict[str, Probe | None] = {
     "dictation": _probe_dictation,
     "voice_response": _probe_voice_response,
     "recall_answer": _probe_recall_answer,
     "cheonggi_baekgi": _probe_cheonggi_baekgi,
+    "song_word": _probe_song_word,
 }
 
 

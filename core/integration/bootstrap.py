@@ -4,7 +4,9 @@ from __future__ import annotations
 from core.integration.adapters.dictation import register_dictation
 from core.integration.adapters.cheonggi_baekgi import register_cheonggi_baekgi
 from core.integration.adapters.recall_answer import register_recall_answer
+from core.integration.adapters.song_word import register_song_word
 from core.integration.adapters.voice_response import register_voice_response
+from core.integration import config as integration_config
 from core.integration.manifests import build_manifest
 from core.integration.registry import ActivityRegistry
 from core.integration.services import ServiceContainer, build_services
@@ -12,7 +14,7 @@ from core.integration.services import ServiceContainer, build_services
 
 def build_registry(volume_table: dict | None = None, *, store=None, dictation: dict | None = None,
                    recall_answer: dict | None = None, cheonggi_baekgi: dict | None = None,
-                   voice_response: dict | None = None) -> ActivityRegistry:
+                   voice_response: dict | None = None, song_word: dict | None = None, song_word_daily: bool | None = None) -> ActivityRegistry:
     """활동 번호(타이브레이크 순서)는 등록 순서다. dictation, recall_answer, cheonggi_baekgi, voice_response 순이며 song_word는 비활성 자리표시.
     store는 모든 어댑터가 공유하는 IntegrationStore, dictation/recall_answer는 활동별 추가 인자(예: sessions_dir)."""
     registry = ActivityRegistry()
@@ -20,6 +22,7 @@ def build_registry(volume_table: dict | None = None, *, store=None, dictation: d
     from ui.counselor.adapters.dictation import DictationReportAdapter
     from ui.counselor.adapters.recall_answer import RecallAnswerReportAdapter
     from ui.counselor.adapters.cheonggi_baekgi import CheonggiBaekgiReportAdapter
+    from ui.counselor.adapters.song_word import SongWordReportAdapter
     from ui.counselor.adapters.voice_response import VoiceResponseReportAdapter
 
     register_dictation(registry, volume_table, DictationReportAdapter(), **{**common, **(dictation or {})})
@@ -27,7 +30,9 @@ def build_registry(volume_table: dict | None = None, *, store=None, dictation: d
     register_cheonggi_baekgi(registry, volume_table, CheonggiBaekgiReportAdapter(),
                              **{**common, **(cheonggi_baekgi or {})})
     register_voice_response(registry, volume_table, VoiceResponseReportAdapter(), **{**common, **(voice_response or {})})
-    registry.register(build_manifest("song_word"))  # 비활성 자리표시
+    # 노래 속 단어 찾기: 기본은 오늘의 활동 선정에서 제외(비활성 매니페스트). 러너와 상담가 어댑터는 등록해 두어 기록이 있으면 탭이 열린다.
+    daily = integration_config.SONG_WORD_IN_DAILY_PLAN if song_word_daily is None else song_word_daily
+    register_song_word(registry, volume_table, SongWordReportAdapter(), daily_plan=daily, **{**common, **(song_word or {})})
     return registry
 
 

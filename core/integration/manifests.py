@@ -38,9 +38,9 @@ _STATIC = {
 SONG_WORD_DISPLAY_NAME = "노래 속 단어 찾기"
 
 
-def build_manifest(activity_id: str, volume_table: dict | None = None) -> ActivityManifest:
+def build_manifest(activity_id: str, volume_table: dict | None = None, *, enabled: bool = False) -> ActivityManifest:
     if activity_id == "song_word":
-        return song_word_manifest()
+        return song_word_manifest(enabled, volume_table)
     if activity_id not in _STATIC:
         raise KeyError(f"unknown activity_id: {activity_id}")
     volume = volume_for(activity_id, volume_table)
@@ -54,8 +54,17 @@ def build_manifest(activity_id: str, volume_table: dict | None = None) -> Activi
     return ActivityManifest(activity_id=activity_id, block_spec=block_spec, **_STATIC[activity_id])
 
 
-def song_word_manifest() -> ActivityManifest:
-    """이번 범위에서는 구현하지 않는다. 비활성 자리표시(오늘의 활동 선정 제외, 상담가 탭 "준비 중")."""
+def song_word_manifest(enabled: bool = False, volume_table: dict | None = None) -> ActivityManifest:
+    """기본은 비활성(오늘의 활동 선정 제외, 데이터가 없으면 상담가 탭 "준비 중"). enabled=True이면 일일 계획에 들어간다."""
+    if enabled:
+        volume = volume_for("song_word", volume_table)
+        return ActivityManifest(
+            activity_id="song_word", display_name=SONG_WORD_DISPLAY_NAME, main_domain=None, secondary_domains=(), input_modes=("key",),
+            uses_stt=False, uses_mic=False, messages_key="song_word",
+            allocation_score_spec={"basis": "activity_summary_score", "scale": "0-100", "formula": "audhat_config.yaml 활동 요약 점수(참고용 초안)"},
+            block_spec=BlockSpec(blocks_range=(volume.blocks_min, volume.blocks_max), trials_per_block=volume.items_per_block,
+                                 block_weight=volume.block_weight, est_block_seconds=volume.est_block_seconds,
+                                 est_session_seconds=volume.est_session_seconds), enabled=True)
     return ActivityManifest(
         activity_id="song_word", display_name=SONG_WORD_DISPLAY_NAME, main_domain=None, secondary_domains=(),
         input_modes=(), uses_stt=False, uses_mic=False,

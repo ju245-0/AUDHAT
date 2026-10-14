@@ -12,7 +12,11 @@ ACTIVITY_VOLUME = {
     "voice_response": {"items_per_block": 2, "blocks": 1},
     "recall_answer": {"items_per_block": 1, "blocks": 2},
     "cheonggi_baekgi": {"items_per_block": 4, "blocks": 2, "practice_items": 2},
+    "song_word": {"items_per_block": 1, "blocks": 1},  # 노래 1곡 = 블록 1개. 일일 계획에는 아직 넣지 않는다(SONG_WORD_IN_DAILY_PLAN)
 }
+
+# 오늘의 활동 선정에 노래 속 단어 찾기를 넣을지. 실제 음원 팩(verified: true)이 준비되기 전에는 False.
+SONG_WORD_IN_DAILY_PLAN = False
 # 각 항목은 선택적으로 blocks_min / blocks_max(기본 = blocks)를 가질 수 있다.
 
 # [가정] 문항 1개당 예상 시간(초). 파일럿에서 실측해 교체한다.
@@ -22,6 +26,7 @@ EST_ITEM_SECONDS = {
     "voice_response": 35,  # cue + 발화 재생 + 문제 사이 대기 5초
     "recall_answer": None,
     "cheonggi_baekgi": 13,  # ITI 1초 + 음성 약 6초 + 응답 5~6초
+    "song_word": 60,  # 노래 1곡(개발용 음원 약 41초) + 마지막 반응 대기 + 사후 보고 [가정]
 }
 EST_BLOCK_SECONDS_OVERRIDE = {
     "recall_answer": 60,  # 이야기(약 25초) + 질문 2개 + 입력(10초 x 2)
