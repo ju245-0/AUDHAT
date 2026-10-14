@@ -17,7 +17,8 @@ from core.integration.preference import PreferenceStore
 from core.integration.registry import ActivityRegistry
 from core.integration.result_gate import ResultGate
 from core.integration.services import ServiceContainer
-from core.integration.storage import IntegrationStore
+from core.integration.storage import IntegrationStore, ReportRepository
+from core.scoring.user_view import activity_card
 from core.integration import test_mode as test_mode_module
 from ui.daily_flow.gated_stack import GatedStack
 from ui.daily_flow.screen_home import HomeScreen
@@ -418,9 +419,18 @@ class DailyFlowController(QWidget):
 
         names = self._display_names()
         completed = [r for r in self.results if r.status == "completed"]
+        repository = ReportRepository(self.integration_store, include_test=self.test_mode)
+        cards = {}
+        for r in completed:  # 새 채점 체계의 사용자용 값(맞은 횟수, 참고 점수, 지난주 값). 기록이 없으면 None
+            try:
+                cards[r.activity_id] = activity_card(repository, self.user_id, r.activity_id, r.session_id, self._today())
+            except Exception as error:  # noqa: BLE001 - 요약 실패가 결과 공개를 막으면 안 된다
+                self.errors.append(f"{r.activity_id}: user summary not built ({error})")
+                cards[r.activity_id] = None
         activity_results = [
             {"activity_id": r.activity_id, "display_name": names.get(r.activity_id, r.activity_id),
-             "allocation_score": r.allocation_score}
+             "allocation_score": r.allocation_score,
+             "display_percent": (cards.get(r.activity_id) or {}).get("percent")}
             for r in completed
         ]
         # 기존 DailySummary 스키마의 overall_score_percent는 활동 1개일 때만 그 활동 점수를 쓰고, 그 외에는 0으로 둔다
@@ -438,8 +448,10 @@ class DailyFlowController(QWidget):
             self._show_test_results()  # 중간에 끝낸 테스트 기록도 "(테스트·부분)"으로 함께 보여 준다
             return
         self.result_screen.set_activities([
-            (r["display_name"], f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료",
-             self._result_panels.get(r["activity_id"]))
+            (r["display_name"],
+             f"{r['display_percent']}%" if r["display_percent"] is not None
+             else (f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료"),
+             self._result_panels.get(r["activity_id"]), (cards.get(r["activity_id"]) or {}).get("lines", []))
             for r in activity_results
         ])
         self.stack.setCurrentWidget(self.result_screen)

@@ -38,6 +38,12 @@ class ResultRevealScreen(QWidget):
         self.score_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 14px;")
         outer.addWidget(self.score_label)
 
+        self.detail_label = QLabel("")  # 활동별 맞은 횟수 같은 원자료 요약(사용자에게 보여줄 값만)
+        self.detail_label.setAlignment(Qt.AlignHCenter)
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 12px;")
+        outer.addWidget(self.detail_label)
+
         self._panel_holder = QVBoxLayout()
         outer.addLayout(self._panel_holder)
 
@@ -50,6 +56,7 @@ class ResultRevealScreen(QWidget):
         self.gate_check: Optional[Callable[[], bool]] = None
         self.cards: list[tuple[str, str]] = []  # (활동 이름, 표시 문구) 순서대로
         self._panels: list[Optional[QWidget]] = []
+        self._details: list[list[str]] = []
         self._index = 0
         self._current_panel: Optional[QWidget] = None
 
@@ -61,19 +68,21 @@ class ResultRevealScreen(QWidget):
         return bool(self.gate_check and self.gate_check())
 
     def _show_locked(self) -> None:
-        self.cards, self._panels, self._index = [], [], 0
+        self.cards, self._panels, self._details, self._index = [], [], [], 0
+        self.detail_label.setText("")
         self._set_panel(None)
         self.summary_label.setText("")
         self.score_label.setText(self.LOCKED_TEXT)
         self.next_button.setText("확인")
 
     def set_activities(self, items: list) -> None:
-        """items: (활동 이름, 표시 문구, 결과 화면 또는 None)를 보여 줄 순서대로. 활동 간 종합 점수는 만들지 않는다."""
+        """items: (활동 이름, 표시 문구, 결과 화면 또는 None[, 설명 문장 목록])를 보여 줄 순서대로. 활동 간 종합 점수는 만들지 않는다."""
         if self._locked():
             self._show_locked()
             return
-        self.cards = [(name, text) for name, text, _panel in items]
-        self._panels = [panel for _name, _text, panel in items]
+        self.cards = [(item[0], item[1]) for item in items]
+        self._panels = [item[2] for item in items]
+        self._details = [list(item[3]) if len(item) > 3 else [] for item in items]
         self._index = 0
         self.summary_label.setText(f"{len(items)}개의 활동을 완료했어요")
         self._render()
@@ -85,11 +94,13 @@ class ResultRevealScreen(QWidget):
     def _render(self) -> None:
         if not self.cards:
             self.score_label.setText("")
+            self.detail_label.setText("")
             self._set_panel(None)
             self.next_button.setText("확인")
             return
         name, text = self.cards[self._index]
         self.score_label.setText(f"{name}: {text}")
+        self.detail_label.setText("\n".join(self._details[self._index]))
         self._set_panel(self._panels[self._index])
         self.next_button.setText("다음" if self._index < len(self.cards) - 1 else "확인")
 

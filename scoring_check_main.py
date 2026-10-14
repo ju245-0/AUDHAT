@@ -1,0 +1,21 @@
+"""기록 저장(검증) 화면 실행: python scoring_check_main.py --dev  (또는 AUDHAT_DEV=1). 개발 모드가 아니면 열리지 않는다."""
+import sys
+
+from PyQt5.QtWidgets import QApplication, QMessageBox
+
+from core.scoring.dev_check import is_dev_mode
+from ui.dev.scoring_check_window import DEV_ONLY_TEXT, ScoringCheckWindow
+
+
+def main():
+    app = QApplication(sys.argv)
+    if not is_dev_mode():
+        QMessageBox.information(None, "AUDHAT", DEV_ONLY_TEXT)
+        sys.exit(0)
+    window = ScoringCheckWindow()
+    window.show()
+    sys.exit(app.exec_())
+
+
+if __name__ == "__main__":
+    main()

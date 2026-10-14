@@ -88,7 +88,8 @@ class HomeScreen(QWidget):
             if summary.get("activity_results"):
                 # 활동별로 따로 보여준다(활동 간 합산·평균 없음)
                 self.today_score_label.setText("\n".join(
-                    f"{r['display_name']} {r['allocation_score']:.0f}%" if r.get("allocation_score") is not None
+                    f"{r['display_name']} {r['display_percent']}%" if r.get("display_percent") is not None
+                    else f"{r['display_name']} {r['allocation_score']:.0f}%" if r.get("allocation_score") is not None
                     else f"{r['display_name']} 완료"
                     for r in summary["activity_results"]
                 ))

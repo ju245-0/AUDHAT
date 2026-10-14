@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
 )
 
 from core.integration.overall import build_overall
+from core.scoring.dev_check import is_dev_mode
 from core.integration.test_mode import BANNER_TEXT, record_label
 from core.integration.report import ReportContext, ReportService
 from ui.counselor import labels
@@ -111,6 +112,10 @@ class CounselorMainWindow(QWidget):
         save_button.setStyleSheet(f"background-color: {COLOR_ACCENT}; color: white; border-radius: 8px; padding: 8px 16px;")
         save_button.clicked.connect(self._on_save_report_clicked)
         row.addWidget(save_button)
+        self.dev_check_button = QPushButton("기록 저장(검증)")  # 개발 모드(--dev / AUDHAT_DEV=1)에서만 보인다
+        self.dev_check_button.clicked.connect(self._open_dev_check)
+        self.dev_check_button.setVisible(is_dev_mode())
+        row.addWidget(self.dev_check_button)
         container.addLayout(row)
         return container
 
@@ -272,6 +277,12 @@ class CounselorMainWindow(QWidget):
         self.trial_detail_screen.select_trial(trial_index)
         self.stack.setCurrentIndex(labels.IDX_TRIAL_DETAIL)
         self.sidebar.select(labels.IDX_TRIAL_DETAIL)
+
+    def _open_dev_check(self) -> None:
+        from ui.dev.scoring_check_window import ScoringCheckWindow
+
+        self.dev_check_window = ScoringCheckWindow(self)
+        self.dev_check_window.show()
 
     def _on_save_report_clicked(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "리포트 저장", f"{self.session_id}.pdf", "PDF Files (*.pdf)")

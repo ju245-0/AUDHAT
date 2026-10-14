@@ -26,7 +26,19 @@ _TRUE = {"1", "true", "yes", "on"}
 def is_test_mode(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> bool:
     argv = sys.argv if argv is None else argv
     env = os.environ if env is None else env
-    return TEST_MODE_FLAG in argv or str(env.get(TEST_MODE_ENV, "")).strip().lower() in _TRUE
+    if TEST_MODE_FLAG in argv or str(env.get(TEST_MODE_ENV, "")).strip().lower() in _TRUE:
+        return True
+    return _config_enabled()
+
+
+def _config_enabled() -> bool:
+    """채점 config(audhat_config.yaml)의 test_mode.enabled가 true면 켠다(설계안: 테스트 모드는 config에서 켜고 끔)."""
+    try:
+        from core.scoring.engine import load_config
+
+        return bool((load_config().get("test_mode") or {}).get("enabled"))
+    except Exception:  # noqa: BLE001 - config를 못 읽으면 일반 모드
+        return False
 
 
 def default_test_root() -> Path:
