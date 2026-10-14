@@ -2,6 +2,29 @@
 
 > 맨 위 요약은 작업 마지막에 채운다. 아래 "시간순 기록"은 진행하면서 계속 추가한다.
 
+# ■ 노래 속 단어 찾기 구현 (브랜치 `feature/song-word`, 기준 `feature/audhat-scoring`)
+
+## 요약 (마지막에 작성)
+(작업 중)
+
+## 이해한 내용 · 구현 계획 (시작 시점)
+**목표**: 노래를 들으며 목표 단어가 들릴 때 Space를 누르는 실시간 반응 + 노래가 끝난 뒤 목표 단어가 몇 번 나왔는지 숫자로 답하는 사후 보고(기억). 두 자료는 분리 저장. 보고 제출 전에는 정답 횟수·반응 결과를 보여주지 않는다. 진단·능력 평가로 읽히는 문구 금지.
+**기준**: 이미 있는 분류기·점수(`core/scoring`, JS 엔진과 일치 테스트 있음)를 그대로 쓴다. 규칙 5개 파일은 바꾸지 않는다. 예외는 사용자가 지시한 **임시값 기입** 하나뿐: config의 `song_word.response_window_ms: 800`(+`response_window_temporary: true`), `late_hit.tolerance_ms: 400`(+`temporary: true`).
+**기존 구조를 따라가기**: 목소리 반응하기와 같은 패턴 — QThread 워커가 `AudioPlayer`(오디오 실제 시작 시각 onset)로 재생, 창이 앱 전역 키 필터로 입력 수집(자동 반복 무시), `ActivityRunner` 어댑터가 `scoring.json`·result.json 저장, `ReportAdapter`가 상담가 화면, `user_view`가 사용자 결과 카드.
+**계획(커밋 단위)**
+1. config 임시값 + 로그(이 커밋)
+2. 음원 팩 로더·검증(`activities/song_word/pack.py`) + 개발용 팩 2개(`dev_rabbit_play`, `dev_placeholder`) + 테스트
+3. 사후 보고 파싱(VALID/NO_RESPONSE/INVALID) · 원자료 조립(`core/scoring/raw.py: song_raw`) · 점수 연결 보완(팩 검증 실패, 기타 키 UNA, 임시값 표시) + 사용자가 준 표 기반 테스트(JS=파이썬)
+4. 활동 화면(안내 → 재생+Space 수집 → graceMs → 사후 보고 → 마침) + 러너 어댑터 + 저장
+5. 상담가 어댑터/화면(원자료 건수 먼저, 시행별 판정, R·N, 임시값·테스트 세션 표시), 사용자 결과 카드, 주간 집계 연결, 개발 검증 화면에서 수집 기록 불러오기
+6. 문서·로그 요약
+**판단(가정)**
+- 오늘의 활동(일일 계획) 선정에는 넣지 않는다: 매니페스트는 비활성(`enabled=False`) 그대로 두고 러너·상담가 어댑터만 등록한다. 활동 자체는 단독 실행(`song_word_main.py`)과 테스트로 쓸 수 있고, 일일 계획에 넣는 스위치는 `build_registry(song_word_daily=True)`로 열어 둔다. 이유: 실제 음원 팩이 준비되기 전(`verified: false`)에 일반 사용자 일일 계획에 임시 활동이 섞이면 안 되고, 기존 계획/집계 테스트(활동 4개 기준)를 바꾸지 않기 위해서.
+- `verified: false` 팩의 기록은 자동으로 테스트 세션(`test_mode`)으로 저장 → 일반 모드 조회·주간 집계·보고서에서 제외, 테스트 모드 상담가 화면에서만 "(테스트)" 라벨로 보인다.
+- 연습 시행: 다른 활동의 연습 기능과 같은 방식이 song_word에는 필요 없다고 보고(config `practice_trials`도 null) 만들지 않는다.
+
+---
+
 ## 요약
 
 브랜치 `feature/audhat-scoring` (push 안 함). 채점 규칙 파일(`audhat_config.yaml`, `audhat_engine.js`, `audhat_score.py`)은 **수정하지 않았다**.

@@ -105,9 +105,10 @@ activities:
     response_mode: button_single      # 목표 단어일 때만 누름
     unit: opportunity                 # 목표 기회(N_T) + 사전 정의된 비목표 기회(N_N)
     rt: { enabled: true, start: target_word_onset, end: button_press, min_trials: null }   # min_trials = 변동성을 계산하는 최소 정답 시행 수   # 시작 = 음원에서 단어가 실제 시작되는 시점(검수 완료 값)
-    response_window_ms: null          # 목표 단어 시작 후 정상 구간 (미확정)
+    response_window_ms: 800           # 목표 단어 시작 후 정상 구간 (미확정). 임시값(temporary): 예비 테스트 후 확정
+    response_window_temporary: true   # true인 동안 상담가 화면·로그에 "임시값(미확정)"으로 표시한다
     rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1500, weight: 0.2 }   # 점수 반영: HIT·LAT 반응시간 중앙값. 후보값(ceiling은 반응 창 확정 후 맞춤), 검증 전
-    late_hit: { code: LAT, in_hit: false, size: 0.5, tolerance_ms: null }   # 정상 구간 뒤 허용 구간(미확정) 안의 입력. COM과 겹쳐 세지 않음
+    late_hit: { code: LAT, in_hit: false, size: 0.5, tolerance_ms: 400, temporary: true }   # 정상 구간 뒤 허용 구간(미확정) 안의 입력. COM과 겹쳐 세지 않음
     nontarget_opportunities: predefined   # 음원 팩에 목록·반응 창을 사전 정의. 목표 반응 창과 겹치지 않게 구성
     unassigned_input: record_only         # 어느 기회에도 속하지 않는 입력(UNA): 기록만, 점수 제외
     invalid_opportunity: exclude_with_reason   # 재생·타임스탬프 기술 오류만 분모에서 제외하고 사유 기록. 무반응은 제외 사유 아님
