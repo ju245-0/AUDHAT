@@ -1,0 +1,263 @@
+# AUDHAT 점수·활동 설정 (config)
+# - 점수 계산에 쓰는 모든 값은 이 파일에서만 바꾼다. 코드는 수정하지 않는다.
+# - null = 아직 확정 전(예비 테스트 후 결정). 값을 넣으면 바로 적용된다.
+# - 가중치는 근거 없는 가설값이다. 보고서에도 "초안"으로 표기한다.
+
+version: "0.1.0"
+status: draft          # draft | pilot | released
+language: ko
+
+# ---------------------------------------------------------------
+# 1. 관찰 대상 기능·수행 요소
+#    weighted: true  = 오류 가중치 합산에 포함
+#    weighted: false = 별도 지표로만 보고 (RT는 변동성 지표)
+# ---------------------------------------------------------------
+elements:
+  SEL: { name: 청각적 선택적 주의, weighted: true }
+  SUS: { name: 청각적 지속적 주의, weighted: true }
+  PRO: { name: 청각적 정보 처리,   weighted: true }
+  MEM: { name: 청각적 기억,        weighted: true }
+  RT:  { name: 청각적 반응 시간,   weighted: false }
+
+# ---------------------------------------------------------------
+# 2. 오류 유형 정의 (코드는 활동 설정에서 참조)
+#    in_score: false = 점수에서 제외하고 품질 플래그로만 표시
+# ---------------------------------------------------------------
+error_types:
+  OMI: { label: 누락,      in_score: true,  definition: 목표 자극 제시 후 반응 창 안에 반응이 없음 (청기백기는 횟수 태그, 지시에 한 번도 누르지 않음) }
+  COM: { label: 오경보,    in_score: true,  definition: 비목표 자극 또는 지시 없는 구간에 반응함 }
+  WRG: { label: 오반응,    in_score: true,  definition: 반응했으나 규칙·정답과 다름 (청기백기는 키 태그, 요구한 키가 아닌 키를 누름) }
+  DEL: { label: 탈락,      in_score: true,  definition: 재현 결과에서 원문의 단어가 빠짐 (다른 단어로 바뀐 경우도 빠진 원문 단어는 DEL) }
+  ADD: { label: 첨가,      in_score: true,  definition: 원문에 없는 단어가 추가됨 (다른 단어로 바뀐 경우 들어간 응답 단어는 ADD) }
+  ORD: { label: 도치,     in_score: true,  definition: 단어는 맞지만 순서가 바뀜 (도치) }
+  SHT: { label: 모자람(청기백기), in_score: true,  definition: 횟수 태그, 한 번 이상 눌렀지만 총 횟수가 요구보다 적음 }
+  LAT: { label: 지연 정반응,     in_score: true,  definition: 정답 키이지만 늦은 구간(800~1000ms)의 반응. HIT이 아니며 반응 속도 페널티 유형 }
+  INS: { label: 넘침(청기백기),   in_score: true,  definition: 횟수 태그, 눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함, 오경보 계열) }
+  NEG: { label: 부정 위반(청기백기), in_score: true, definition: 부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열) }
+  TDL: { label: 구분 오류(청기백기), in_score: false, definition: 구분 키 개수·위치가 정답과 다름. 설명용 }
+  ALN: { label: 정렬 실패,        in_score: false, definition: 구분 키로 나눈 조각 수가 지시 수와 다름. 분석 불가 }
+  NRS: { label: 무응답,    in_score: true,  definition: 제한 시간 안에 응답이 없음 }
+  CNT: { label: 등장 횟수 보고 오차, in_score: true,  definition: 노래 종료 후 보고한 목표 단어 등장 횟수 R이 실제 횟수 N과 다름. 오류 크기는 R과 N의 절대 차이를 N으로 나눈 값(최대 1) }
+  UNA: { label: 미배정 입력,      in_score: false, definition: 어느 목표·비목표 기회의 반응 창에도 속하지 않는 입력 (기록만) }
+  INP: { label: 입력·장치 오류, in_score: false, definition: 중복 입력, 장치 지연 등으로 판단된 기록 }
+  STT: { label: STT 불일치,     in_score: false, definition: 실제 발화와 인식 결과가 다를 가능성 (사람 검토 플래그) }
+
+# ---------------------------------------------------------------
+# 3. 엔진별 공통 설정
+#    버튼 반응 활동 3개(목소리 반응하기, 노래 속 단어 찾기, 청기백기)는
+#    같은 엔진을 쓰고 자극 내용과 반응 규칙만 다르다.
+# ---------------------------------------------------------------
+engines:
+  detect_respond:               # 버튼 반응
+    response_window_ms: null    # 자극 시작 후 반응 허용 시간
+    practice_trials: null       # 본 시행 전 연습 시행 수 (기록은 점수 제외)
+    segments: 2                 # 지속 주의 구간 수 (2 = 초반/후반). 값만 바꾸면 적용
+    segment_metrics: [accuracy, omission_rate]
+  voice_answer:                 # 음성 응답
+    response_timeout_ms: null   # 응답 제한 시간 (넘으면 NRS)
+    practice_trials: null
+    stt:
+      provider: null
+      language: ko
+      store_raw_audio: false    # 동의·보관 정책 확인 전에는 false
+      review_flag_threshold: null   # 인식 신뢰도가 이 값 미만이면 STT 플래그
+      confidence_tiers: { auto_score_min: 0.9, review_min: 0.7 }   # 임시 후보. 0.9 이상 자동 채점, 0.7~0.9 판정 보류, 미만은 재시도·제외. 예비 테스트로 보정
+    matching:
+      normalize: [strip_punct, lowercase, collapse_space]
+      word_level_alignment: true    # 받아 말하기: 단어 단위 정렬로 DEL/ADD/ORD 판정
+
+# ---------------------------------------------------------------
+# 4. 활동 정의
+#    rt.start / rt.end : 반응시간을 재는 시작·종료 이벤트
+#    weights : 오류 유형 → 요소별 가중치 (가중 요소만, 각 행의 합 = 1.0)
+#              키에 ':' 가 있으면 문항 속성별 가중치 (예: WRG:fact)
+# ---------------------------------------------------------------
+activities:
+
+  voice_react:                  # 목소리 반응하기: 화자 전환 판단 (F=기준 목소리로 바뀜, J=다른 목소리로 바뀜, 안 바뀌면 누르지 않음)
+    label: 목소리 반응하기
+    engine: detect_respond
+    response_mode: key_choice_transition
+    keys: { to_reference: F, to_other: J }
+    unit: utterance                       # 기회: 전환 시행(반응해야 함) + 비전환 시행(첫 발화 포함, 누르지 않아야 함)
+    rt: { enabled: true, start: speaker_audio_onset, end: key_press, implausible_ms: 150 }   # 시작=오디오 실제 시작 시각. 150ms 미만은 예기 반응 플래그
+    response_window_ms: 1000
+    rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1000, weight: 0.2 }   # 점수 반영: 정답 키 반응(HIT·LAT) 중앙값을 floor~ceiling으로 0~1 환산. 후보값, 검증 전              # 전환 발화 시작 후, 1000 초과는 구간 밖(OMI 처리)
+    late_hit_start_ms: 800                # 800~1000 늦은 정반응, 정반응으로 세고 별도 비율 표시
+    late_hit: { code: LAT, in_hit: false, size: 0.5 }   # HIT이 아니라 반응 속도 페널티 유형. 오류 크기는 scoring.severity.LAT
+    input_attribution: sounding_utterance # 간격 입력은 직전 발화, 첫 발화 전 입력은 첫 발화에 귀속
+    duplicate_press_ms: 1                 # 같은 발화에서 이 시간 이내 같은 키 반복은 INP
+    extra_press_after_first: record_only  # 첫 반응 이후 추가 입력은 점수 제외, 건수만 기록
+    out_of_window_press: omi_and_record
+    problem: { speakers: [2, 3], gap_ms: 500, problem_gap_s: 5, problems_per_block: 2, blocks_per_session: 1, reference_replay_allowed: true }
+    condition_tags: [speaker_gender_pair, n_transitions, utterance_length, tts_voice_id, reference_speaker]
+    segments_enabled: true
+    error_types: [WRG, OMI, COM, LAT]
+    weights:
+      LAT: { SEL: 0.2, SUS: 0.5, PRO: 0.3, MEM: 0.0 }
+      OMI: { SEL: 0.4, SUS: 0.5, PRO: 0.1, MEM: 0.0 }
+      COM: { SEL: 0.5, SUS: 0.3, PRO: 0.2, MEM: 0.0 }
+      WRG: { SEL: 0.3, SUS: 0.1, PRO: 0.6, MEM: 0.0 }
+
+  song_word:                    # 노래 속 단어 찾기 (음원은 나중에 등록)
+    label: 노래 속 단어 찾기
+    engine: detect_respond
+    response_mode: button_single      # 목표 단어일 때만 누름
+    unit: opportunity                 # 목표 기회(N_T) + 사전 정의된 비목표 기회(N_N)
+    rt: { enabled: true, start: target_word_onset, end: button_press, min_valid: null }   # 시작 = 음원에서 단어가 실제 시작되는 시점(검수 완료 값)
+    response_window_ms: null          # 목표 단어 시작 후 정상 구간 (미확정)
+    rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1500, weight: 0.2 }   # 점수 반영: HIT·LAT 반응시간 중앙값. 후보값(ceiling은 반응 창 확정 후 맞춤), 검증 전
+    late_hit: { code: LAT, in_hit: false, size: 0.5, tolerance_ms: null }   # 정상 구간 뒤 허용 구간(미확정) 안의 입력. COM과 겹쳐 세지 않음
+    nontarget_opportunities: predefined   # 음원 팩에 목록·반응 창을 사전 정의. 목표 반응 창과 겹치지 않게 구성
+    unassigned_input: record_only         # 어느 기회에도 속하지 않는 입력(UNA): 기록만, 점수 제외
+    invalid_opportunity: exclude_with_reason   # 재생·타임스탬프 기술 오류만 분모에서 제외하고 사유 기록. 무반응은 제외 사유 아님
+    score_method: target_nontarget    # 목표 쪽 오류율과 비목표 쪽 오류율을 따로 정규화한 뒤 합산
+    score_side_weights: { target: 0.4, nontarget: 0.4, report: 0.2 }   # 잠정값 (검증 전). 사후 보고가 없으면 보고 쪽을 빼고 나머지를 다시 나눔
+    error_sides: { OMI: target, LAT: target, COM: nontarget, CNT: report }
+    post_report:                      # 노래 종료 후 목표 단어가 총 몇 번 나왔는지 숫자로 답함
+      enabled: true
+      question_before_feedback: true  # 실시간 반응 결과나 정답 횟수를 보여 주기 전에 질문
+      actual_count_source: audio_pack # 정답 = 음원 팩에 검수해 둔 실제 목표 단어 수 N
+      size: relative_abs_error        # 크기 = min(1, |R-N| / N)
+      size_cap: 1.0
+      no_response: exclude_side       # 보고가 없거나 숫자가 아니면 보고 쪽을 점수에서 빼고 사유 기록 (후보)
+      store_separately: true          # 실시간 입력 자료와 사후 보고 자료를 분리 저장
+      derived_record_only: [signed_error, abs_error, press_minus_report, abs_press_minus_report]   # R-N, |R-N|, B-R, |B-R|: 기록만, 점수 제외
+    segments_enabled: true
+    segment_report: [n_target, n_nontarget, hit_rate, omi_rate, com_rate, rt_median, rt_variability]   # 구간별 분모 함께 표시
+    audio_pack: null                  # 음원 팩 경로. 비워 두면 개발용 임시 음원 사용
+    audio_pack_fields: [audio_file, actual_target_count, lyric_timestamps, target_words_onsets, onset_verified, nontarget_list, duration, bpm, target_gap, clarity_review, similarity_note, familiarity_survey, version]
+    audio_pack_checks: [window_overlap]   # 반응 창 중첩 검사
+    error_types: [OMI, LAT, COM, CNT]
+    weights:
+      OMI: { SEL: 0.4, SUS: 0.4, PRO: 0.2, MEM: 0.0 }
+      LAT: { SEL: 0.2, SUS: 0.5, PRO: 0.3, MEM: 0.0 }
+      COM: { SEL: 0.5, SUS: 0.2, PRO: 0.3, MEM: 0.0 }
+      CNT: { SEL: 0.0, SUS: 0.1, PRO: 0.2, MEM: 0.7 }
+
+  flag_game:                    # 청기백기: 문장 1개 = 지시 1~3개, 채점은 지시 단위
+    label: 청기백기
+    engine: detect_respond
+    response_mode: button_choice_sequence   # 청/백 버튼 + 구분 키. 지시마다 응답 조각
+    unit: instruction                       # 유효 기회 = 지시 수 (정렬 성공 + 무응답 시행)
+    instructions_per_item: [1, 3]
+    rt: { enabled: true, start: instruction_end, end: first_press, positive_correct_only: true, min_valid: 10 }
+    segments_enabled: true                  # 지속 주의: 전체 시행 초반/후반
+    split_error_size: true                  # 한 지시의 키 태그(WRG)와 횟수 태그(OMI 무입력 | SHT 모자람 | INS 넘침)를 따로 판정, 합이 1이 되도록 나눔
+    order_error: false                      # 지시를 듣는 대로 하나씩 응답하므로 순서 오류 없음
+    memory_load: false                      # 앞 지시를 기억할 필요 없음 (MEM 가중치 0)
+    nrs_size: per_instruction               # 무응답 크기 = 시행의 지시 수
+    alignment_fail_max: 0.3                 # 초과하면 활동 점수 산출 안 함 (자료 부족)
+    negation_only_no_input: correct         # 부정 지시만 있는 시행의 무입력 = 정답
+    error_types: [OMI, SHT, INS, NEG, WRG, NRS]
+    weights:
+      OMI: { SEL: 0.1, SUS: 0.5, PRO: 0.4, MEM: 0.0 }
+      SHT: { SEL: 0.1, SUS: 0.4, PRO: 0.5, MEM: 0.0 }
+      INS: { SEL: 0.2, SUS: 0.3, PRO: 0.5, MEM: 0.0 }
+      NEG: { SEL: 0.2, SUS: 0.2, PRO: 0.6, MEM: 0.0 }
+      WRG: { SEL: 0.1, SUS: 0.1, PRO: 0.8, MEM: 0.0 }
+      NRS: { SEL: 0.1, SUS: 0.6, PRO: 0.3, MEM: 0.0 }
+
+  repeat_say:                   # 받아 말하기: 주어진 문장을 그대로 말함
+    label: 받아 말하기
+    engine: voice_answer
+    response_mode: voice_sentence
+    report_metrics: [word_accuracy, sentence_exact, wer_pooled, wer_sentence_mean]   # WER은 표시용, 점수는 문장당 최대 1 공식
+    semantic_preservation: { enabled: false, key_units: null }   # 핵심 의미 단위는 문항 데이터에 사전 정의, 검증 후 사용
+    ord_priority: true            # 이동 단어는 ORD로 먼저 판정하고 DEL·ADD에서 제외
+    stt_hold_label: 판정 보류      # STT 오류와 실제 발화 차이를 가리기 어려운 문장
+    rt: { enabled: true, start: stimulus_end, end: speech_onset, record_only: true }   # 발화 시작 지연은 기록만, 점수·요소·주간에 쓰지 않음
+    segments_enabled: false
+    error_types: [DEL, ADD, ORD, NRS]
+    weights:
+      DEL: { SEL: 0.0, SUS: 0.1, PRO: 0.2, MEM: 0.7 }
+      ADD: { SEL: 0.0, SUS: 0.0, PRO: 0.5, MEM: 0.5 }
+      ORD: { SEL: 0.0, SUS: 0.0, PRO: 0.2, MEM: 0.8 }
+      NRS: { SEL: 0.0, SUS: 0.3, PRO: 0.2, MEM: 0.5 }
+
+  memory_answer:                # 기억하고 답변하기: 질문 하나, 답은 단어 하나
+    label: 기억하고 답변하기
+    engine: voice_answer
+    response_mode: voice_word
+    rt: { enabled: true, start: beep_end, end: speech_onset, record_only: true }   # 질문 종료 → 신호음 → 신호음 이후 발화 시작까지. 기록·관찰 지표만
+    beep_after_question: true
+    mic_open: after_beep                # 신호음이 끝날 때까지 음성 입력을 받지 않음
+    contains_match_min_len: 2           # 조사 포함 판정에서 허용 답변 최소 글자 수
+    tags: [pronunciation_similar]       # 발음 유사는 태그만, 오류 코드·가중치 없음
+    counselor_correction: true          # 상담자 정정은 원 채점 보존, 별도 필드
+    segments_enabled: false
+    question_attribute: question_type   # 문항 데이터의 이 필드로 가중치를 고름 (fact | inference)
+    error_types: [WRG, NRS]
+    weights:
+      "WRG:fact":      { SEL: 0.0, SUS: 0.0, PRO: 0.3, MEM: 0.7 }
+      "WRG:inference": { SEL: 0.0, SUS: 0.0, PRO: 0.7, MEM: 0.3 }
+      NRS:             { SEL: 0.0, SUS: 0.2, PRO: 0.3, MEM: 0.5 }
+
+# ---------------------------------------------------------------
+# 5. 점수 계산 설정
+# ---------------------------------------------------------------
+scoring:
+  severity:                     # 오류 1건의 크기. 기본 1.0, 바꾸면 바로 적용
+    default: 1.0
+    LAT: 0.5                    # 지연 정반응(목소리 반응하기)
+    # 예: ADD: 0.5
+  weight_sum_tolerance: 0.001   # 가중치 행 합이 1.0에서 벗어나도 허용하는 오차
+  activity_score:
+    scale: 100                  # S = scale * (1 - min(1, B))
+    clamp: true
+  element_profile:
+    exposure_correction: true   # R_k = 요소 부담 / 최대 가능 부담
+    min_opportunities: null     # 이 값 미만이면 요소별 값을 숨기고 "자료 부족" 표시
+  mapping_types:                # 활동-요소 매핑 유형 (평균 가중치 기준)
+    primary_min: 0.5            # ● 주요: 이상
+    secondary_min: 0.2          # ○ 보조: 이상 ~ primary_min 미만
+    reference_include_in_score: true   # △ 참고(0.2 미만)를 점수에 포함할지
+  repeat_say:
+    word_level_size: true       # 오류 크기 = 1/문장 단어 수, 문장당 최대 1
+    nrs_size: 1.0
+  rt_metric:
+    statistic: cv               # cv(표준편차/평균) | sd | median_only
+    correct_trials_only: true
+    min_trials: null            # 변동성을 계산하는 최소 정답 시행 수
+    outlier_rule: null          # 예: { method: mad, k: 3 }
+
+# ---------------------------------------------------------------
+# 5-1. 테스트 모드 (개발·검수용. 일반 모드에서는 모두 꺼짐)
+# ---------------------------------------------------------------
+test_mode:
+  enabled: false
+  allow_abort: true               # 어느 시행·활동에서든 즉시 중단
+  allow_skip_activity: true       # 중단하고 다음 활동으로 넘기기
+  allow_view_records: true        # 방금 한 시행의 지시별 판정·태그·RT를 화면에서 확인
+  show_trial_judgement: true
+  aborted_trial_handling: exclude_from_scoring   # aborted 표시, 채점·집계 제외
+  exclude_session_from_weekly: true              # 테스트 세션은 주간 결산·보고서 제외
+  keep_raw_data: true
+  hotkeys: { abort: null, next_activity: null, records: null }
+
+# ---------------------------------------------------------------
+# 5-2. 주간 요소별 결산
+# ---------------------------------------------------------------
+weekly:
+  method: exposure_weighted     # R_k = sum L / sum (N * 평균 가중치)
+  show_performance_index: true  # 100*(1-R_k), 오류 비율 다음에 보조 표시
+  min_valid_opportunities: null # 미만이면 "자료 부족"
+  activity_multiplier: { voice_react: 1.0, song_word: 1.0, flag_game: 1.0, repeat_say: 1.0, memory_answer: 1.0 }
+  difficulty_adjustment: null   # 기본 없음. 문항 세트가 다르면 비교하지 않음
+  sus_drift: { enabled: true, statistic: median }
+  rt_report: per_activity       # 버튼 반응 활동만 (누름 기준). 음성 활동 지연은 기록만
+  compare_previous_week: values_only   # 향상/악화/치료 효과 문구 금지
+  show: [valid_trials, excluded_trials, days_done, days_missing]
+
+# ---------------------------------------------------------------
+# 6. 보고서 문구 (코드 밖에서 수정)
+# ---------------------------------------------------------------
+report:
+  profile_label: 요소별 오류 분포 (참고용 초안)
+  disclaimer: >
+    이 자료는 활동 중 기록된 오류를 확정되지 않은 기준에 따라 관련 요소별로 나눈
+    참고용 정보이며, 진단이나 능력 평가가 아닙니다. 하나의 오류가 여러 원인과
+    관련될 수 있어 가중치로 나누어 반영했고, 입력·장치 오류와 STT 불일치는
+    점수에서 제외했습니다.
+  insufficient_data_label: 자료 부족
+  show_raw_counts_first: true

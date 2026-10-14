@@ -1,0 +1,348 @@
+/* AUDHAT 오류 자동 분류 + 점수 계산 엔진 (config 기반, 브라우저·Node 공용)
+ * 점수 규칙은 코드에 넣지 않고 cfg(audhat_config.yaml을 JSON으로 바꾼 것)에서 읽는다.
+ * 분류기: songWord / voiceReact / flagGame / repeatSay / memoryAnswer
+ * 점수: scoreActivity / profile / weekly (audhat_score.py와 같은 규칙)
+ */
+(function (root) {
+  "use strict";
+
+  const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const pstdev = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  const num = (s) => { const v = parseFloat(String(s).replace(/,/g, "")); return Number.isFinite(v) ? v : null; };
+  const evt = (code, extra) => Object.assign({ code, c: undefined, attr: undefined, detail: "", orig: code }, extra || {});
+
+  /* ---------------- 점수 ---------------- */
+  function weightRow(act, code, attr) {
+    const k = attr && act.weights[code + ":" + attr] ? code + ":" + attr : code;
+    return act.weights[k];
+  }
+  function elems(cfg) { return Object.keys(cfg.elements).filter((k) => cfg.elements[k].weighted); }
+  // target_nontarget: 기회가 있는 쪽(목표, 비목표, 사후 보고)만 남기고 가중치를 다시 나눔
+  function activeSides(act, d) {
+    const cnt = { target: d.n || 0, nontarget: d.n_nt || 0, report: d.n_rep || 0 };
+    const w = {}; let tot = 0;
+    Object.keys(act.score_side_weights).forEach((k) => { if (cnt[k] > 0) { w[k] = act.score_side_weights[k]; tot += w[k]; } });
+    const out = {}; Object.keys(w).forEach((k) => (out[k] = { n: cnt[k], w: tot ? w[k] / tot : 0 }));
+    return out;
+  }
+  function nEff(act, d) {
+    if (act.score_method !== "target_nontarget") return d.n;
+    return Object.values(activeSides(act, d)).reduce((s, x) => s + x.n, 0);
+  }
+  function sideFactor(act, d, code) {
+    if (act.score_method !== "target_nontarget") return 1;
+    const side = (act.error_sides || {})[code] || "target", sd = activeSides(act, d)[side];
+    if (!sd) return 0;
+    return sd.w * nEff(act, d) / sd.n;
+  }
+  function maxBurden(act, d, E) {
+    const N = nEff(act, d), X = {};
+    if (act.score_method !== "target_nontarget") {
+      const rows = Object.values(act.weights); E.forEach((k) => (X[k] = N * mean(rows.map((r) => r[k])))); return X;
+    }
+    E.forEach((k) => (X[k] = 0));
+    const sides = activeSides(act, d);
+    Object.keys(sides).forEach((side) => {
+      const codes = Object.keys(act.error_sides).filter((c) => act.error_sides[c] === side);
+      const rows = Object.entries(act.weights).filter(([key]) => codes.includes(key.split(":")[0])).map(([, r]) => r);
+      if (rows.length) E.forEach((k) => (X[k] += N * sides[side].w * mean(rows.map((r) => r[k]))));
+    });
+    return X;
+  }
+
+  function scoreActivity(cfg, aid, d) {
+    const act = cfg.activities[aid], E = elems(cfg), sev = cfg.scoring.severity;
+    const L = {}; E.forEach((k) => (L[k] = 0));
+    const rows = [];
+    d.errors.forEach((e) => {
+      const def = cfg.error_types[e.code];
+      if (!def || !def.in_score) return;
+      if (!act.weights[e.code] && !(e.attr && act.weights[e.code + ":" + e.attr])) return;   // 이 활동에서 쓰지 않는 코드(정정 오입력)
+      const base = e.c !== undefined ? e.c : (sev[e.code] !== undefined ? sev[e.code] : sev.default);
+      const c = base * sideFactor(act, d, e.code);
+      const row = weightRow(act, e.code, e.attr);
+      E.forEach((k) => (L[k] += c * row[k]));
+    });
+    const N = nEff(act, d);
+    const sc = cfg.scoring.activity_score;
+    let B = N ? E.reduce((s, k) => s + L[k], 0) / N : null;
+    let S = B === null ? null : sc.scale * (1 - (sc.clamp ? Math.min(1, B) : B));
+    const X = maxBurden(act, d, E);
+    // 반응 시간
+    const rtCfg = act.rt || {};
+    const scored = rtCfg.enabled && !rtCfg.record_only;
+    const rts = d.rt || [];
+    let rt = null;
+    if (rts.length) {
+      const m = cfg.scoring.rt_metric, minN = rtCfg.min_valid !== undefined && rtCfg.min_valid !== null ? rtCfg.min_valid : m.min_trials;
+      rt = { n: rts.length, median: median(rts), min: Math.min(...rts), max: Math.max(...rts), record_only: !!rtCfg.record_only };
+      if (!rtCfg.record_only && minN !== null && minN !== undefined && rts.length >= minN) {
+        rt[m.statistic] = m.statistic === "cv" ? pstdev(rts) / mean(rts) : pstdev(rts);
+      } else if (!rtCfg.record_only) rt.note = "최소 시행 수 미확정 또는 미달: 변동성 미산출";
+      else if (rts.length >= 2) rt.cv = pstdev(rts) / mean(rts);
+    }
+    let rtPen = null, S_err = S;
+    const rs = act.rt_scoring;
+    if (rs && rs.enabled && rts.length && scored && B !== null && [rs.floor_ms, rs.ceiling_ms, rs.weight].every((v) => v !== null && v !== undefined)) {
+      rtPen = clamp01((median(rts) - rs.floor_ms) / (rs.ceiling_ms - rs.floor_ms));
+      const Bt = (1 - rs.weight) * Math.min(1, B) + rs.weight * rtPen;
+      S = sc.scale * (1 - Bt);
+    }
+    // 자료 부족 판정
+    let insufficient = null;
+    if (act.alignment_fail_max !== undefined && d.aln_rate !== undefined && d.aln_rate > act.alignment_fail_max) insufficient = "정렬 실패 비율 " + (d.aln_rate * 100).toFixed(0) + "% > " + (act.alignment_fail_max * 100) + "%";
+    if (!N) insufficient = "유효 기회 없음";
+    return { L, X, N, B, S, S_err, rt, rtPen, insufficient };
+  }
+
+  function profile(cfg, items) {   // items: [{aid, data}]
+    const E = elems(cfg), tL = {}, tX = {}; E.forEach((k) => { tL[k] = 0; tX[k] = 0; });
+    items.forEach(({ aid, data }) => {
+      const r = scoreActivity(cfg, aid, data);
+      const m = (cfg.weekly.activity_multiplier || {})[aid] || 1;
+      E.forEach((k) => { tL[k] += m * r.L[k]; tX[k] += m * r.X[k]; });
+    });
+    const minOpp = cfg.weekly.min_valid_opportunities;
+    const out = {};
+    E.forEach((k) => {
+      if (!tX[k] || (minOpp !== null && minOpp !== undefined && tX[k] < minOpp)) out[k] = null;
+      else { const r = tL[k] / tX[k]; out[k] = { R: r, index: 100 * (1 - Math.min(1, r)), L: tL[k], X: tX[k] }; }
+    });
+    return out;
+  }
+
+  /* ---------------- 분류기: 버튼 활동 ---------------- */
+  function splitSegments(opps, duration) {
+    const half = duration / 2, seg = [{ name: "초반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }, { name: "후반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }];
+    opps.forEach((o) => {
+      const s = seg[o.t < half ? 0 : 1];
+      if (o.kind === "T") { s.T++; if (o.res === "HIT") { s.hit++; s.rt.push(o.rt); } else if (o.res === "LAT") { s.lat++; s.rt.push(o.rt); } else s.omi++; }
+      else { s.N++; if (o.res === "COM") s.com++; }
+    });
+    return seg.map((s) => ({ name: s.name, 목표기회: s.T, 비목표기회: s.N, HIT율: s.T ? s.hit / s.T : null, 누락률: s.T ? s.omi / s.T : null, COM율: s.N ? s.com / s.N : null, RT중앙값: median(s.rt) }));
+  }
+
+  function songWord(cfg, inp) {
+    const W = inp.windowMs, tol = inp.lateTolMs, implaus = (cfg.activities.song_word.rt || {}).implausible_ms || 150;
+    const opps = [];
+    inp.targets.forEach((t) => opps.push({ kind: "T", t, press: null, extra: [] }));
+    inp.nontargets.forEach((t) => opps.push({ kind: "N", t, press: null, extra: [] }));
+    opps.sort((a, b) => a.t - b.t);
+    const notes = [], unassigned = [], inpErr = [];
+    // 반응 창 중첩 검사
+    for (let i = 0; i < opps.length - 1; i++) if (opps[i + 1].t < opps[i].t + W) notes.push("반응 창 중첩: " + opps[i].t + " ms와 " + opps[i + 1].t + " ms (음원 팩 검증에서 걸러야 함)");
+    const presses = [...inp.presses].sort((a, b) => a - b);
+    let prev = null;
+    presses.forEach((p) => {
+      if (prev !== null && p - prev <= 1) { inpErr.push(p); prev = p; return; }
+      prev = p;
+      let hit = opps.find((o) => o.kind === "T" && p >= o.t && p <= o.t + W);
+      let zone = "normal";
+      if (!hit) { hit = opps.find((o) => o.kind === "T" && p > o.t + W && p <= o.t + W + tol); zone = "late"; }
+      if (!hit) { hit = opps.find((o) => o.kind === "N" && p >= o.t && p <= o.t + W); zone = "non"; }
+      if (!hit) { unassigned.push(p); return; }
+      if (hit.press !== null) { hit.extra.push(p); return; }
+      hit.press = p; hit.zone = zone;
+    });
+    const errors = [], rt = [], rows = []; let hits = 0, lats = 0;
+    opps.forEach((o) => {
+      if (o.kind === "T") {
+        if (o.press === null) { o.res = "OMI"; errors.push(evt("OMI", { detail: "목표 " + o.t + " ms" })); }
+        else if (o.zone === "normal") { o.res = "HIT"; o.rt = o.press - o.t; hits++; rt.push(o.rt); }
+        else { o.res = "LAT"; o.rt = o.press - o.t; lats++; rt.push(o.rt); errors.push(evt("LAT", { detail: "목표 " + o.t + " ms, RT " + o.rt + " ms" })); }
+      } else {
+        if (o.press !== null) { o.res = "COM"; o.rt = o.press - o.t; errors.push(evt("COM", { detail: "비목표 " + o.t + " ms에서 입력 " + o.press + " ms" })); }
+        else o.res = "정상 거부";
+      }
+      rows.push({ 기회: o.kind === "T" ? "목표" : "비목표", 시각: o.t, 입력: o.press, 판정: o.res, RT: o.rt !== undefined && o.kind === "T" ? o.rt : null, 비고: o.extra.length ? "추가 입력 " + o.extra.length + "회(기록만)" : (o.rt !== undefined && o.kind === "T" && o.rt < implaus ? "RT " + implaus + " ms 미만: 예기 반응 의심" : "") });
+    });
+    unassigned.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "UNA", RT: null, 비고: "어느 기회에도 속하지 않음(점수 제외)" }));
+    inpErr.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "INP", RT: null, 비고: "중복 입력(점수 제외)" }));
+    const T = inp.targets.length, Nn = inp.nontargets.length;
+    // 사후 보고: 노래 종료 후 보고한 목표 단어 횟수 R vs 실제 횟수 N (실시간 입력과 분리해 기록)
+    const pr = cfg.activities.song_word.post_report || { enabled: false };
+    let report = null, nRep = 0;
+    if (pr.enabled) {
+      const Nact = inp.actualCount !== undefined && inp.actualCount !== null ? inp.actualCount : T;
+      const Bcnt = presses.length - inpErr.length;
+      if (inp.reported === null || inp.reported === undefined || !Number.isFinite(inp.reported)) {
+        report = { N: Nact, R: null, B: Bcnt, status: "보고 없음: 보고 쪽을 점수에서 뺌" };
+      } else {
+        nRep = Nact > 0 ? 1 : 0;
+        const R = inp.reported, diff = R - Nact, size = Nact > 0 ? Math.min(pr.size_cap || 1, Math.abs(diff) / Nact) : null;
+        report = { N: Nact, R, B: Bcnt, signed: diff, abs: Math.abs(diff), press_minus_report: Bcnt - R, abs_press_minus_report: Math.abs(Bcnt - R), size, status: diff === 0 ? "정확" : (diff > 0 ? "실제보다 많이 보고" : "실제보다 적게 보고") };
+        if (size) errors.push(evt("CNT", { c: size, detail: "보고 " + R + "회 / 실제 " + Nact + "회 (" + (diff > 0 ? "+" : "") + diff + ")" }));
+        else if (Nact <= 0) notes.push("실제 목표 단어 수가 0이라 사후 보고를 채점하지 않음");
+      }
+    }
+    const dur = inp.durationMs || Math.max(...opps.map((o) => o.t + W), 1);
+    return { n: T, n_nt: Nn, n_rep: nRep, report, errors, rt, rows, notes, counts: { HIT: hits, LAT: lats, OMI: errors.filter((e) => e.code === "OMI").length, COM: errors.filter((e) => e.code === "COM").length, UNA: unassigned.length, INP: inpErr.length },
+      rates: { hit: T ? hits / T : null, lat: T ? lats / T : null, omi: T ? errors.filter((e) => e.code === "OMI").length / T : null, com: Nn ? errors.filter((e) => e.code === "COM").length / Nn : null },
+      segments: splitSegments(opps, dur) };
+  }
+
+  function voiceReact(cfg, inp) {
+    const W = inp.windowMs, LE = inp.lateEndMs, ut = inp.utterances, implaus = (cfg.activities.voice_react.rt || {}).implausible_ms || 150;
+    const per = ut.map((u, i) => ({ i, spk: u.spk, t: u.t, trans: i > 0 && ut[i - 1].spk !== u.spk, presses: [] }));
+    const notes = [], inpErr = [];
+    const sorted = [...inp.presses].sort((a, b) => a.t - b.t);
+    let prev = null;
+    sorted.forEach((p) => {
+      if (prev !== null && p.t - prev.t <= 1 && p.key === prev.key) { inpErr.push(p); prev = p; return; }
+      prev = p;
+      let idx = 0; per.forEach((u) => { if (u.t <= p.t) idx = u.i; });
+      per[idx].presses.push(p);
+    });
+    const errors = [], rt = [], rows = []; let hits = 0, lats = 0, oms = 0, coms = 0, wrgs = 0, trans = 0, nont = 0;
+    per.forEach((u) => {
+      const exp = u.spk === inp.refSpeaker ? "F" : "J";
+      const first = u.presses[0], extra = Math.max(0, u.presses.length - 1);
+      let res, note = "", rtv = null;
+      if (u.trans) {
+        trans++;
+        if (!first) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + " (" + u.spk + ")" })); }
+        else {
+          const dt = first.t - u.t; rtv = dt;
+          if (dt > LE) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + ": 구간 밖 입력 " + dt + " ms(기록)" })); note = "1000 ms 초과 입력은 OMI + 기록"; rtv = null; }
+          else if (first.key !== exp) { res = "WRG"; wrgs++; errors.push(evt("WRG", { detail: "발화 " + (u.i + 1) + ": 정답 " + exp + ", 입력 " + first.key })); }
+          else if (dt <= W) { res = "HIT"; hits++; rt.push(dt); }
+          else { res = "LAT"; lats++; rt.push(dt); errors.push(evt("LAT", { detail: "발화 " + (u.i + 1) + ": " + dt + " ms" })); }
+          if (rtv !== null && rtv < implaus) note += (note ? "; " : "") + "RT " + implaus + " ms 미만: 예기 반응 의심";
+        }
+      } else {
+        nont++;
+        if (first) { res = "COM"; coms++; errors.push(evt("COM", { detail: "발화 " + (u.i + 1) + (u.i === 0 ? "(첫 발화)" : "") + ": 전환 없음인데 " + first.key + " 입력" })); }
+        else res = "정상 거부";
+      }
+      rows.push({ 발화: u.i + 1, 화자: u.spk, 시각: u.t, 전환: u.trans ? "전환" : (u.i === 0 ? "첫 발화" : "비전환"), 정답키: u.trans ? exp : "—", 입력: first ? first.key + " @" + first.t : "—", 판정: res, RT: rtv, 비고: (extra ? "추가 입력 " + extra + "회(기록만)" : "") + (note ? (extra ? "; " : "") + note : "") });
+    });
+    inpErr.forEach((p) => rows.push({ 발화: "—", 화자: "—", 시각: p.t, 전환: "—", 정답키: "—", 입력: p.key, 판정: "INP", RT: null, 비고: "중복 입력(점수 제외)" }));
+    return { n: ut.length, errors, rt, rows, notes, counts: { 전환: trans, 비전환: nont, HIT: hits, LAT: lats, OMI: oms, WRG: wrgs, COM: coms, INP: inpErr.length },
+      rates: { hit: trans ? hits / trans : null, lat: trans ? lats / trans : null, omi: trans ? oms / trans : null, wrg: trans ? wrgs / trans : null, com: nont ? coms / nont : null } };
+  }
+
+  /* ---------------- 분류기: 청기백기 ---------------- */
+  function parseFlagLine(line) {
+    // 형식: "청2 !백 > 청청/ @640"   (지시 > 응답 @RT)
+    let rtv = null, s = line.trim();
+    const m = s.match(/@\s*(\d+(?:\.\d+)?)\s*$/); if (m) { rtv = parseFloat(m[1]); s = s.slice(0, m.index).trim(); }
+    const parts = s.split(">"); const instrTxt = parts[0].trim(), resp = (parts[1] || "").replace(/\s+/g, "");
+    const instr = instrTxt.split(/\s+/).filter(Boolean).map((tok) => {
+      const neg = tok.startsWith("!"); const body = neg ? tok.slice(1) : tok;
+      const key = body[0], cnt = parseInt(body.slice(1), 10);
+      return neg ? { type: "neg", key } : { type: "pos", key, count: Number.isFinite(cnt) ? cnt : 1 };
+    });
+    return { instr, resp, rt: rtv, text: line.trim() };
+  }
+
+  function flagGame(cfg, trials) {
+    const act = cfg.activities.flag_game, minRt = (act.rt || {}).min_valid;
+    const errors = [], rt = [], rows = []; let n = 0, aln = 0, nrs = 0, valid = 0;
+    trials.forEach((tr, ti) => {
+      const k = tr.instr.length, hasPos = tr.instr.some((x) => x.type === "pos");
+      const instrTxt = tr.instr.map((x) => (x.type === "neg" ? "!" + x.key : x.key + x.count)).join(" ");
+      if (!tr.resp) {
+        if (!hasPos) { n += k; valid++; rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: "(없음)", 지시별: "부정 지시만 있음: 무입력이 정답", 태그: "—" }); return; }
+        n += k; valid++; nrs++; errors.push(evt("NRS", { c: k, detail: "시행 " + (ti + 1) + ": 무응답(지시 " + k + "개)" }));
+        rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: "(없음)", 지시별: "긍정 지시가 있는데 입력 없음", 태그: "NRS ×" + k }); return;
+      }
+      const pieces = tr.resp.split("/");
+      if (pieces.length !== k) { aln++; rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: tr.resp, 지시별: "응답 조각 " + pieces.length + "개 ≠ 지시 " + k + "개", 태그: "ALN(분석 제외)" }); return; }
+      n += k; valid++;
+      const cells = [], tagTxt = []; let allOk = true;
+      tr.instr.forEach((x, i) => {
+        const chars = [...pieces[i]]; const cnt = chars.length; const tags = [];
+        if (x.type === "pos") {
+          if (cnt === 0) tags.push("OMI");
+          else {
+            if (chars.some((ch) => ch !== x.key)) tags.push("WRG");
+            if (cnt < x.count) tags.push("SHT"); else if (cnt > x.count) tags.push("INS");
+          }
+        } else {
+          if (chars.some((ch) => ch === x.key)) tags.push("NEG");
+          if (chars.some((ch) => ch !== x.key)) tags.push("INS");
+        }
+        const size = tags.length ? 1 / tags.length : 0;
+        tags.forEach((t) => errors.push(evt(t, { c: size, detail: "시행 " + (ti + 1) + " 지시 " + (i + 1) + " (" + (x.type === "neg" ? "!" + x.key : x.key + x.count) + ", 응답 '" + pieces[i] + "')" })));
+        if (tags.length) allOk = false;
+        cells.push((x.type === "neg" ? "!" + x.key : x.key + x.count) + " ← '" + pieces[i] + "' " + (tags.length ? tags.join("+") + (tags.length > 1 ? " (각 " + size + ")" : "") : "정답"));
+        tagTxt.push(tags.join("+") || "정답");
+      });
+      if (allOk && tr.rt !== null && hasPos && (minRt === null || minRt === undefined || tr.rt >= minRt)) rt.push(tr.rt);
+      rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: tr.resp, 지시별: cells.join("  |  "), 태그: tagTxt.join(", ") });
+    });
+    const alnRate = trials.length ? aln / trials.length : 0;
+    const notes = []; if (alnRate > act.alignment_fail_max) notes.push("정렬 실패(ALN) 비율이 " + (act.alignment_fail_max * 100) + "%를 넘어 활동 점수를 산출하지 않음(자료 부족)");
+    const cnt = (c) => errors.filter((e) => e.code === c).length;
+    return { n, errors, rt, rows, notes, aln_rate: alnRate, counts: { 시행: trials.length, ALN: aln, 무응답: nrs, OMI: cnt("OMI"), SHT: cnt("SHT"), INS: cnt("INS"), NEG: cnt("NEG"), WRG: cnt("WRG") } };
+  }
+
+  /* ---------------- 분류기: 받아 말하기 ---------------- */
+  const norm = (s) => s.toLowerCase().replace(/[.,!?'"~…·]/g, " ").trim().split(/\s+/).filter(Boolean);
+  function lcsAlign(a, b) {
+    const m = a.length, n = b.length, dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const ma = new Array(m).fill(false), mb = new Array(n).fill(false); let i = 0, j = 0;
+    while (i < m && j < n) { if (a[i] === b[j]) { ma[i] = mb[j] = true; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
+    return { ma, mb, len: dp[0][0] };
+  }
+  function repeatSay(cfg, rows) {
+    const tiers = cfg.engines.voice_answer.stt.confidence_tiers || { auto_score_min: 0.9, review_min: 0.7 };
+    const errors = [], out = [], rtl = [], holds = []; let N = 0, sumK = 0, sumN = 0, matched = 0, exact = 0, werList = [];
+    rows.forEach((r, idx) => {
+      const ref = norm(r.ref), resp = norm(r.resp), nRef = ref.length;
+      const conf = r.conf === null || r.conf === undefined ? 1 : r.conf;
+      let status = "자동 채점";
+      if (conf < tiers.review_min) status = "제외(재시도)"; else if (conf < tiers.auto_score_min) status = cfg.activities.repeat_say.stt_hold_label || "판정 보류";
+      if (r.rt !== null && r.rt !== undefined) rtl.push(r.rt);
+      if (status !== "자동 채점") { holds.push(idx + 1); out.push({ 문장: idx + 1, 원문: r.ref, 응답: r.resp, 신뢰도: conf, 상태: status, DEL: "—", ADD: "—", ORD: "—", 크기: "—", 비고: "점수 제외(STT)" }); return; }
+      N++;
+      if (!resp.length) { errors.push(evt("NRS", { c: cfg.scoring.repeat_say.nrs_size, detail: "문장 " + (idx + 1) + ": 발화 없음" })); out.push({ 문장: idx + 1, 원문: r.ref, 응답: "(없음)", 신뢰도: conf, 상태: status, DEL: "—", ADD: "—", ORD: "—", 크기: cfg.scoring.repeat_say.nrs_size, 비고: "NRS" }); sumN += nRef; sumK += nRef; werList.push(1); return; }
+      const al = lcsAlign(ref, resp);
+      let del = ref.filter((_, i) => !al.ma[i]), add = resp.filter((_, j) => !al.mb[j]); const ord = [];
+      if (cfg.activities.repeat_say.ord_priority) {
+        del = del.slice(); add = add.slice();
+        [...del].forEach((w) => { const j = add.indexOf(w); if (j >= 0) { ord.push(w); add.splice(j, 1); del.splice(del.indexOf(w), 1); } });
+      }
+      const k = del.length + add.length + ord.length;
+      sumK += k; sumN += nRef; matched += al.len; werList.push(nRef ? k / nRef : 0); if (k === 0) exact++;
+      const size = k ? Math.min(1, k / nRef) : 0;
+      const each = k ? size / k : 0;
+      del.forEach((w) => errors.push(evt("DEL", { c: each, detail: "문장 " + (idx + 1) + ": '" + w + "' 탈락" })));
+      add.forEach((w) => errors.push(evt("ADD", { c: each, detail: "문장 " + (idx + 1) + ": '" + w + "' 첨가" })));
+      ord.forEach((w) => errors.push(evt("ORD", { c: each, detail: "문장 " + (idx + 1) + ": '" + w + "' 도치" })));
+      out.push({ 문장: idx + 1, 원문: r.ref, 응답: r.resp, 신뢰도: conf, 상태: status, DEL: del.join(", ") || "—", ADD: add.join(", ") || "—", ORD: ord.join(", ") || "—", 크기: k ? size.toFixed(2) : 0, 비고: k ? "k=" + k + " ÷ 단어 " + nRef : "일치" });
+    });
+    return { n: N, errors, rt: [], rt_latency: rtl, rows: out, notes: holds.length ? ["STT 신뢰도로 점수에서 빠진 문장: " + holds.join(", ")] : [],
+      counts: { 채점문장: N, 보류_제외: holds.length, DEL: errors.filter((e) => e.code === "DEL").length, ADD: errors.filter((e) => e.code === "ADD").length, ORD: errors.filter((e) => e.code === "ORD").length, NRS: errors.filter((e) => e.code === "NRS").length },
+      metrics: { 단어정확도: sumN ? matched / sumN : null, 문장완전일치율: N ? exact / N : null, "WER(합산, 맞춤)": sumN ? sumK / sumN : null, "WER(문장 평균, 맞춤)": werList.length ? mean(werList) : null } };
+  }
+
+  /* ---------------- 분류기: 기억하고 답변하기 ---------------- */
+  function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...new Array(n).fill(0)]); for (let j = 0; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+  function memoryAnswer(cfg, rows) {
+    const act = cfg.activities.memory_answer, minLen = act.contains_match_min_len || 2;
+    const errors = [], out = [], rtl = []; let ok = 0;
+    rows.forEach((r, i) => {
+      const acc = r.accepted.map((s) => s.replace(/\s+/g, "")).filter(Boolean), resp = (r.resp || "").replace(/[\s.,!?]/g, "");
+      if (r.rt !== null && r.rt !== undefined) rtl.push(r.rt);
+      let res, tag = "", note = "";
+      if (!resp) { res = "NRS"; errors.push(evt("NRS", { detail: "질문 " + (i + 1) + ": 무응답" })); }
+      else if (acc.includes(resp)) { res = "정답"; ok++; }
+      else if (acc.some((a) => a.length >= minLen && resp.includes(a))) { res = "정답"; ok++; note = "조사 등이 붙은 정답(포함 판정, 플래그)"; }
+      else {
+        res = "WRG"; errors.push(evt("WRG", { attr: r.qtype, detail: "질문 " + (i + 1) + ": '" + resp + "' (질문 유형 " + r.qtype + ")" }));
+        const sim = Math.max(0, ...acc.map((a) => 1 - lev(a, resp) / Math.max(a.length, resp.length)));
+        if (sim >= 0.5) tag = "발음 유사(태그만)";
+        if (r.review) note = "의미 유사 → 오답 + 상담가 검토 필요";
+      }
+      out.push({ 질문: i + 1, 유형: r.qtype, 허용답: r.accepted.join(", "), 응답: r.resp || "(없음)", 판정: res, 태그: tag, 비고: note });
+    });
+    return { n: rows.length, errors, rt: [], rt_latency: rtl, rows: out, notes: [], counts: { 질문: rows.length, 정답: ok, WRG: errors.filter((e) => e.code === "WRG").length, NRS: errors.filter((e) => e.code === "NRS").length } };
+  }
+
+  root.AUDHAT = { scoreActivity, profile, elems, songWord, voiceReact, flagGame, parseFlagLine, repeatSay, memoryAnswer, median, mean, pstdev, num };
+  if (typeof module !== "undefined") module.exports = root.AUDHAT;
+})(typeof window !== "undefined" ? window : globalThis);
