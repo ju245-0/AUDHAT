@@ -4,8 +4,46 @@
 
 # ■ 노래 속 단어 찾기 구현 (브랜치 `feature/song-word`, 기준 `feature/audhat-scoring`)
 
-## 요약 (마지막에 작성)
-(작업 중)
+## 요약
+
+### 한 일
+- **음원 팩 로더·검증**(`activities/song_word/pack.py`): `audio_packs/song_word/<pack_id>/meta.json`을 읽고 시각 범위·정렬·반응 창 겹침·actual_count·음원 파일을 검증한다. 실패한 팩은 점수를 계산하지 않고 이유를 화면(안내 화면, 상담가 화면, 기록 경고)에 보인다. 개발용 팩 2개: `dev_rabbit_play`(사용자 제공 mp3, 놀이, verified: false), `dev_placeholder`(음원 없음, "임시 값, 점수 의미 없음").
+- **활동 화면**(`ui/song_word/song_word_window.py`): 안내(목표 단어 + 안내 문구) → 노래 재생 + Space 수집(중간 피드백 없음) → 노래가 끝난 뒤 graceMs 더 수집 → 사후 보고("목표 단어가 몇 번 나왔나요?", 0 이상 정수 + "모르겠어요 / 건너뛰기") → 마침. t0는 `AudioPlayer`의 오디오 실제 시작 시각(onset). 키 반복·수정 키 무시, Space 외 키는 미배정 입력(UNA), 중복 입력(INP)은 엔진이 판별. 정답 횟수·반응 결과는 보고 제출 전에 어디에도 안 나온다(테스트로 확인).
+- **점수 연결**: 엔진(`songWord`)/`audhat_score.py`를 그대로 사용. `windowMs`·`lateTolMs`·graceMs(둘의 합, 기본 1200)는 config에서 읽는다. 사후 보고 상태 VALID/NO_RESPONSE/INVALID(`activities/song_word/report.py`)는 엔진에 `reported: null`로 넘기고 보고 쪽을 점수에서 제외, INVALID는 기록·경고에 남긴다. R−N, |R−N|, B−R, |B−R|은 기록·표시만.
+- **저장**(`core/integration/adapters/song_word.py`, `scoring.json`): pack_id/version/verified, config 버전·해시, 사용한 window_ms·late_tol_ms·graceMs와 temporary 표시, presses[](t_ms, key), 보고(`raw.report`, 실시간 입력 `raw.input.presses`와 분리), actual_count, 엔진 자동 분류 원본(`auto`), 점수·요소별 값(평가 시 계산), 품질 플래그(INP/UNA), 테스트 세션 여부. 상담가 정정은 별도 파일(`scoring_corrections.json`, 항목 키 `T<ms>`/`N<ms>`).
+- **테스트 세션 자동 표시**: `verified: false` 팩의 기록은 자동으로 `test_mode`로 저장 → 일반 조회·주간 집계·보고서에서 제외.
+- **상담가 화면**(`ui/counselor/adapters/song_word.py` + "채점 결과(참고용 초안)" 화면 보완): 원자료 건수(HIT/LAT/OMI/COM/CNT, UNA/INP)가 먼저, Hit rate·False alarm rate·누락률·지연 반응률·보고·반응 시간 카드, 오류 분포, 요소별 값, 시행별 판정(목표/비목표 기회마다), 보고 R·N·R−N·B−R, **임시값(미확정)** 표시와 사용한 값, 음원 팩 정보, 테스트 세션 표시. 일일 계획 밖 활동이라 데이터가 없으면 탭은 "(준비 중)".
+- **사용자 결과 화면**: 목표 단어를 알맞게 누른 횟수 → 오경보 횟수 → (보고 낸 경우) 내가 센 횟수·실제 횟수 → 지난주 값 나란히. 진단·평가·향상/악화 표현 없음(테스트).
+- **주간 집계**: 기존 방식(노출 보정 요소 비율)에 song_word 포함, 테스트 세션 제외, RT는 활동별 별도.
+- **개발 검증 화면**: 노래 속 단어 탭에 [최근 수집 기록 불러오기] 추가 → 앱이 실제로 수집한 기록을 같은 형식으로 보고 JS 엔진과 비교.
+- **단독 실행**: `python song_word_main.py [--pack ID] [--user ID]` (`--test-mode` 지원).
+
+### 임시값 사용 여부와 위치
+- **사용함.** `docs/audhat_scoring/audhat_config.yaml` 한 곳: `song_word.response_window_ms: 800` + `response_window_temporary: true`, `song_word.late_hit.tolerance_ms: 400` + `temporary: true`. 이 값을 바꾸면 앱 전체가 따라간다(코드에 하드코딩 없음). 두 값이 다시 null이 되면 분류·점수를 계산하지 않고 "자료 부족"이며, 입력은 그대로 보존된다.
+- 상담가 화면(개요 경고, 채점 결과 화면 "임시값(미확정)" 줄)과 기록 경고(`quality.warnings`), 로그에 표시한다.
+- 개발용 팩의 시각(목표/비목표)도 임시 값이다(`verified: false`). `dev_rabbit_play`의 시각은 실제 음원 가사와 맞춘 것이 아니라 화면 흐름 시험용이다.
+
+### 아직 못 한 것 · 내가 확인할 것
+1. **실제 음원 팩 준비**: 곡 선정/저작권 확인 후 `audio_packs/song_word/<id>/`에 음원 + `meta.json`을 넣고, 목표 단어 시작 시각(`target_onsets_ms`)과 비목표 기회(`nontarget_opportunities_ms`)를 **사람이 확인한 뒤 `verified: true`로** 바꿔야 한다. 그 전까지의 기록은 모두 테스트 세션이다. `meta.json`에 `audio_file`(팩 폴더 기준 상대 경로) 필드를 쓴다(사용자 제공 mp3가 팩 폴더 밖에 있어 `../dev_rabbit_play.mp3`로 가리키게 했고, 파일은 옮기지 않았다).
+2. **오늘의 활동(일일 계획)에는 넣지 않았다**: 실제 팩이 준비되기 전에 사용자 일일 계획에 임시 활동이 섞이지 않게, 매니페스트를 비활성으로 두었다. 열려면 `core/integration/config.py`의 `SONG_WORD_IN_DAILY_PLAN = True`(또는 `build_registry(song_word_daily=True)`). 열면 일일 계획이 5개 활동 기준이 되므로 계획/결과 테스트를 다시 확인해야 한다.
+3. 실제 소리 재생(스피커)은 이 환경에서 들어 볼 수 없었다. mp3 디코딩과 길이(41.39초)는 `AudioPlayer`로 확인했고 재생은 다른 버튼 활동과 같은 코드 경로다. 사람 손으로 한 번 실행해 볼 것(`python song_word_main.py`, [docs/manual_check.md](../manual_check.md) 참고).
+4. 연습 시행은 만들지 않았다(config `practice_trials` null, 다른 활동의 연습도 이 활동에는 맞지 않는다고 판단).
+5. 사후 보고 입력창은 숫자 3자리까지만 받는다(0~999). INVALID는 코드·테스트상 처리되지만 화면 입력으로는 만들어지지 않는다.
+6. 비목표 기회 샘플링 방식·구간 수·가중치는 설계안/config 그대로(미확정 항목 건드리지 않음).
+
+### 테스트 결과
+- 전체 `pytest`: **673 passed, 1 skipped**(PyYAML 없는 PC에서 건너뛰는 대체 파서 대조 테스트). 노래 속 단어 관련 새 테스트 약 70개: `test_song_word_pack`(팩 검증 17), `test_song_word_scoring`(사용자 표의 모든 시나리오 + JS=파이썬 8개), `test_integration_song_word`(화면 흐름·저장·테스트 세션·중단·상담가/사용자 화면·주간·개발 화면 14).
+- 사용자 표 대응: 목표 5개 모두 HIT / LAT 1(+HIT 4) / OMI 1 / 비목표 COM 1 / 창 밖 Space UNA(품질 플래그, 점수 불변) / 보고 5=정답 5 → CNT 0 / 보고 3 → CNT 0.4, R−N=−2 / 보고 없음(건너뜀·비움·해석 불가) → 보고 쪽 제외 / `response_window_ms` null → 점수 "자료 부족" / `verified: false` → 테스트 세션.
+
+### 만든/바꾼 파일
+- 새로: `activities/song_word/{__init__,pack,report}.py`, `ui/song_word/{__init__,song_word_window}.py`, `core/integration/adapters/song_word.py`, `ui/counselor/adapters/song_word.py`, `song_word_main.py`, `audio_packs/song_word/dev_rabbit_play/meta.json`, `audio_packs/song_word/dev_placeholder/meta.json`, `tests/test_song_word_{pack,scoring}.py`, `tests/test_integration_song_word.py`
+- 바꿈: `docs/audhat_scoring/audhat_config.yaml`(임시값 3줄만), `core/integration/{bootstrap,config,manifests,report,volume}.py`, `core/scoring/{classifiers,dev_check,engine,hook,raw,session,user_view,weekly}.py`, `ui/counselor/screen_scoring.py`, `ui/dev/scoring_check_window.py`, 기존 테스트 3개(`test_scoring_dev_check`, `test_counselor_scoring_screen`, `test_scoring_yaml`: 반응 창이 null이 아니게 되어 기대값 수정)
+
+### 기존 `feature/audhat-scoring`와 충돌했거나 어댑터로 푼 곳
+- 설계안·엔진 규칙은 변경 없음(`audhat_engine.js`, `audhat_score.py` diff 없음, config는 임시값 3줄만).
+- 기존 코드가 "song_word = 비활성 자리표시(준비 중)"를 전제하던 곳: 매니페스트는 비활성 그대로 두고 **러너·상담가 어댑터만 등록**하는 방식으로 풀었다(일일 계획/집계/기존 테스트 불변). 대신 `ReportService.tabs()`가 "어댑터가 있으면 기록이 있을 때 탭을 연다"로 바뀌었다(기록이 없으면 이전처럼 "(준비 중)").
+- `ACTIVITY_VOLUME`에 `song_word`(1곡=1블록)와 `EST_ITEM_SECONDS`(60초 [가정])를 추가하고 `volume.py`에 실현 가능성 검사(기본 팩 로드) 추가.
+- 분류기 포트가 `windowMs`/`lateTolMs`가 `None`이면 JS처럼 0으로 계산하게 했지만, 앱 쪽(`session.classify`)은 null이면 분류를 호출하지 않고 "자료 부족"으로 보류한다.
 
 ## 이해한 내용 · 구현 계획 (시작 시점)
 **목표**: 노래를 들으며 목표 단어가 들릴 때 Space를 누르는 실시간 반응 + 노래가 끝난 뒤 목표 단어가 몇 번 나왔는지 숫자로 답하는 사후 보고(기억). 두 자료는 분리 저장. 보고 제출 전에는 정답 횟수·반응 결과를 보여주지 않는다. 진단·능력 평가로 읽히는 문구 금지.
