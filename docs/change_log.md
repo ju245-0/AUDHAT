@@ -73,3 +73,10 @@
 - 수정 `ui/daily_flow/daily_flow_controller.py`(GatedStack, 게이트 begin/release, result_panel 확보, 차례 공개), `ui/daily_flow/screen_result_reveal.py`(활동별 카드 차례 공개, set_result 제거, 잠금), `ui/daily_flow/screen_home.py`, `ui/daily_flow/screen_my_records.py`(잠금), `ui/counselor/main_window.py`("전체" 탭)
 - 신규 테스트 `tests/test_result_gate_and_reveal.py`, `tests/test_counselor_overall_tab.py`
 - 수정 테스트 `tests/test_integration_daily_flow.py`(차례 공개), `tests/test_counselor_report_structure.py`("전체" 탭), `tests/test_integration_four_activities_flow.py`(실제 어댑터 4개 + 차례 공개/패널), `tests/test_integration_planner.py`(활동 4개 별도 테스트), `docs/manual_check.md`(E: 8·9단계 항목)
+
+## 결과 게이트 잠금 변경 + 테스트 모드
+- **활동 코드 수정: 없음**
+- 신규 `core/integration/test_mode.py`, `tests/test_test_mode.py`
+- 수정 `core/integration/result_gate.py`(날짜·단계), `core/integration/contracts.py`(test_mode/partial/completed_trials), `core/integration/storage.py`(표지 저장, include_test 필터), `core/integration/report.py`, `core/integration/overall.py`, `core/integration/bootstrap.py`
+- 수정 `ui/daily_flow/daily_flow_controller.py`(테스트 모드, 컨트롤 패널, 띠, 게이트 범위), `screen_home.py`(미평가 안내), `screen_my_records.py`(대기 날짜만 가림), `ui/counselor/main_window.py`(띠, 라벨), `ui/counselor/screen_overall.py`, `daily_main.py`, `counselor_main.py`
+- 수정 테스트: `tests/test_result_gate_and_reveal.py`(잠금 범위 변경에 맞게 게이트 테스트 재작성; 10단계에서 추가한 파일)

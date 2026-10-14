@@ -1,8 +1,11 @@
-"""10단계: 결과 게이트(참여 평가 저장 전에는 어떤 경로로도 결과·점수 화면에 접근 불가)와 활동별 결과 공개."""
+"""결과 게이트: 오늘 세션이 끝났는데 참여 평가가 저장되지 않은 동안에는 오늘 결과·점수에 어떤 경로로도 접근할 수 없다.
+과거 날짜 기록(홈, 내 기록)은 항상 열려 있고, 대기 중인 날짜의 자료만 가려진다. 그리고 활동별 결과 공개."""
+from datetime import date
+
 import pytest
 from PyQt5.QtWidgets import QLabel, QWidget
 
-from core.integration.result_gate import ResultGate
+from core.integration.result_gate import AWAITING_RATING, IN_PROGRESS, ResultGate
 from core.integration.storage import IntegrationStore
 from test_integration_daily_flow import FakeRunner, _controller, _login_and_start, _registry, recorder  # noqa: F401
 from ui.daily_flow import daily_flow_controller as dfc
@@ -22,87 +25,111 @@ def _finish_all_activities(controller, scores=None):
     return ids
 
 
-def _protected(controller):
-    return {"결과": controller.result_screen, "홈": controller.home_screen, "내 기록": controller.records_screen}
+def _point(day, accuracy):
+    return type("P", (), {"session_date": day, "accuracy": accuracy})()
+
+
+def _records_list(controller):
+    widget = controller.records_screen.participation_list
+    return [widget.item(i).text() for i in range(widget.count())]
 
 
 # ------------------------------------------------------------------ 게이트 자체
 
-def test_gate_is_persisted_and_only_the_matching_session_releases_it(tmp_path):
+def test_gate_is_persisted_with_date_and_phase_and_only_the_matching_session_releases_it(tmp_path):
     gate = ResultGate(_store(tmp_path))
-    assert not gate.is_locked("u1")
-    gate.begin("u1", "S1")
-    assert gate.is_locked("u1") and ResultGate(_store(tmp_path)).is_locked("u1")  # 앱을 다시 켜도 유지
+    assert not gate.is_locked("u1") and gate.pending_date("u1") is None and gate.phase("u1") is None
+    gate.begin("u1", "S1", "2026-10-08")
+    reopened = ResultGate(_store(tmp_path))  # 앱을 다시 켜도 유지
+    assert reopened.is_locked("u1") and reopened.pending_date("u1") == "2026-10-08" and reopened.phase("u1") == IN_PROGRESS
+    assert not gate.mark_ended("u1", "OTHER") and gate.phase("u1") == IN_PROGRESS
+    assert gate.mark_ended("u1", "S1") and ResultGate(_store(tmp_path)).phase("u1") == AWAITING_RATING
     assert not gate.release("u1", "OTHER") and gate.is_locked("u1")
     assert gate.release("u1", "S1") and not gate.is_locked("u1") and not ResultGate(_store(tmp_path)).is_locked("u1")
     assert not gate.release("u1", "S1")  # 이미 풀렸다
 
 
-# ------------------------------------------------------------------ 모든 경로 차단
+# ------------------------------------------------------------------ 오늘 결과는 막고 과거 기록은 연다
 
-def test_no_path_reaches_results_scores_before_the_rating_is_saved(tmp_path, recorder, monkeypatch):
-    # 점수가 있는 것처럼 데이터를 준비해 두고, 그래도 잠긴 동안은 그려지지 않는지 본다
+def test_today_results_are_unreachable_before_the_rating_but_past_days_stay_open(tmp_path, recorder, monkeypatch):
+    today = date(2026, 10, 8)
+    # 과거(10/7)와 오늘(10/8) 점수가 모두 있는 것처럼 준비한다
+    monkeypatch.setattr(screen_my_records, "accuracy_trend", lambda user_id, period: [
+        _point(date(2026, 10, 7), 0.5), _point(today, 0.9)])
+    monkeypatch.setattr(screen_my_records, "participation_days_in_period", lambda user_id, period: [])
     monkeypatch.setattr(screen_home, "todays_summary", lambda user_id: {
         "completed_activity_count": 3, "overall_score_percent": 0.0,
         "activity_results": [{"display_name": "받아 말하기", "allocation_score": 91.0}]})
-    points = [type("P", (), {"session_date": __import__("datetime").date(2026, 10, 8), "accuracy": 0.9})()]
-    monkeypatch.setattr(screen_my_records, "accuracy_trend", lambda user_id, period: points)
-    monkeypatch.setattr(screen_my_records, "participation_days_in_period", lambda user_id, period: [])
-    controller, _tts = _controller(tmp_path, _registry())
+    monkeypatch.setattr(screen_home, "date", type("D", (), {"today": staticmethod(lambda: today)}))
+    controller, _tts = _controller(tmp_path, _registry(), today=lambda: today)
     _login_and_start(controller)
-    assert controller.results_locked()
+    assert controller.results_locked() and controller.records_hidden_date() == "2026-10-08"
 
-    def assert_unchanged(action, label):
-        before = controller.stack.currentWidget()
+    def result_stays_closed(action, label):
         action()
-        assert controller.stack.currentWidget() is before, label
-        for name, screen in _protected(controller).items():
-            assert controller.stack.currentWidget() is not screen, (label, name)
+        assert controller.stack.currentWidget() is not controller.result_screen, label
 
-    stages = []  # (단계 이름, 그 단계로 가는 함수)
-    ids = [p.activity_id for p in controller.planned_activities]
-
-    def attempt_everything(stage):
-        stages.append(stage)
-        nav_home, nav_records = controller.home_screen.bottom_nav, controller.records_screen.bottom_nav
-        assert_unchanged(lambda: controller._on_bottom_nav("home"), f"{stage}: nav home")
-        assert_unchanged(lambda: controller._on_bottom_nav("records"), f"{stage}: nav records")
-        assert_unchanged(lambda: nav_home.tab_selected.emit("records"), f"{stage}: home->records signal")
-        assert_unchanged(lambda: nav_records.tab_selected.emit("home"), f"{stage}: records->home signal")
-        assert_unchanged(lambda: controller.today_plan_screen.bottom_nav.tab_selected.emit("home"), f"{stage}: plan nav")
-        for name, screen in _protected(controller).items():  # 스택에 직접 전환을 요청하는 경우
-            assert_unchanged(lambda s=screen: controller.stack.setCurrentWidget(s), f"{stage}: setCurrentWidget {name}")
-            assert_unchanged(lambda s=screen: controller.stack.setCurrentIndex(controller.stack.indexOf(s)),
-                             f"{stage}: setCurrentIndex {name}")
-        assert_unchanged(controller._on_result_confirmed, f"{stage}: result confirmed")
-        # 화면 객체를 직접 불러도 점수·추이를 그리지 않는다
-        controller.home_screen.refresh()
-        assert "%" not in controller.home_screen.today_score_label.text() and "91" not in controller.home_screen.today_label.text()
-        assert "마친 뒤" in controller.home_screen.today_label.text()
-        controller.records_screen.refresh()
-        assert controller.records_screen.canvas.figure.axes == []
-        assert [controller.records_screen.participation_list.item(i).text()
-                for i in range(controller.records_screen.participation_list.count())] == ["참여 평가를 마친 뒤에 내 기록을 볼 수 있어요"]
+    def check_stage(stage):
+        # 결과 공개 화면은 어떤 경로로도 열리지 않는다
+        result_stays_closed(lambda: controller.stack.setCurrentWidget(controller.result_screen), f"{stage}: setCurrentWidget")
+        result_stays_closed(lambda: controller.stack.setCurrentIndex(controller.stack.indexOf(controller.result_screen)),
+                            f"{stage}: setCurrentIndex")
         controller.result_screen.set_cards([("받아 말하기", "91%")])
         controller.result_screen.set_activities([("받아 말하기", "91%", None)])
-        assert controller.result_screen.cards == [] and "91" not in controller.result_screen.score_label.text()
-        assert controller.result_screen.score_label.text() == controller.result_screen.LOCKED_TEXT
-        controller.result_screen.next_button.click()  # 잠긴 동안은 확인을 눌러도 진행하지 않는다
+        assert controller.result_screen.cards == [] and controller.result_screen.score_label.text() == controller.result_screen.LOCKED_TEXT
+        controller.result_screen.next_button.click()
+        # 과거 날짜 기록은 열려 있다: 내비게이션이 동작하고, 오늘(대기 중) 점수만 빠진다
+        controller._on_bottom_nav("records")
+        assert controller.stack.currentWidget() is controller.records_screen, stage
+        ax = controller.records_screen.canvas.figure.axes[0]
+        assert [round(y) for y in ax.lines[0].get_ydata()] == [50], stage  # 10/7만, 10/8(90)은 빠짐
+        controller._on_bottom_nav("home")
+        assert controller.stack.currentWidget() is controller.home_screen, stage
+        assert "%" not in controller.home_screen.today_score_label.text() and "91" not in controller.home_screen.today_label.text()
+        assert "참여 평가를 마친 뒤" in controller.home_screen.today_label.text(), stage
 
-    attempt_everything("활동 시작 직후")
+    ids = [p.activity_id for p in controller.planned_activities]
+    controller._on_bottom_nav("today")  # 진행 화면으로 돌아가기 위해 현재 활동 화면을 기억해 둔다
+    controller.stack.setCurrentWidget(controller._activity_window)
+    check_stage("활동 시작 직후")
     for index, _ in enumerate(ids):
+        controller.stack.setCurrentWidget(controller._activity_window)
         controller._runner.complete(score=80.0 + index)
-        attempt_everything(f"활동 {index + 1} 종료 후")
+        check_stage(f"활동 {index + 1} 종료 후")
+        controller.stack.setCurrentWidget(controller.mood_check_screen)
         controller.mood_check_screen.next_clicked.emit("good")
-    attempt_everything("전환 안내")
+    assert controller.result_gate.phase("u1") == AWAITING_RATING
+    check_stage("전환 안내")
     controller._on_transition_next()
-    attempt_everything("참여 평가 화면")
-    assert controller.errors and all(e.startswith("blocked") or "aborted" in e for e in controller.errors)
+    check_stage("참여 평가 화면")
+    assert any(e.startswith("blocked") for e in controller.errors)
 
     controller.participation_screen.submitted.emit(4, [], "")  # 저장 후에만 열린다
-    assert not controller.results_locked()
+    assert not controller.results_locked() and controller.records_hidden_date() is None
     assert controller.stack.currentWidget() is controller.result_screen
     assert controller.result_screen.cards and "%" in controller.result_screen.score_label.text()
+    controller.close()
+
+
+def test_home_shows_the_unrated_session_notice_only_while_a_session_waits_for_its_rating(tmp_path, recorder):
+    controller, _tts = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 8))
+    controller._on_login_succeeded("u1")
+    controller.home_screen.refresh()
+    assert not controller.home_screen.unrated_label.isVisibleTo(controller.home_screen)  # 대기 세션 없음
+
+    list(controller.today_plan_screen.preference_radios.values())[0].setChecked(True)
+    controller.today_plan_screen.start_button.click()
+    controller.home_screen.refresh()
+    assert not controller.unrated_notice()  # 진행 중인 세션은 "미평가"가 아니다
+    _finish_all_activities(controller)
+    assert controller.result_gate.phase("u1") == AWAITING_RATING and controller.unrated_notice()
+    controller._on_bottom_nav("home")
+    assert controller.home_screen.unrated_label.isVisibleTo(controller.home_screen)
+    assert "참여 평가" in controller.home_screen.unrated_label.text()
+    controller._on_transition_next()
+    controller.participation_screen.submitted.emit(4, [], "")
+    controller.result_screen.confirmed.emit()
+    assert not controller.unrated_notice() and not controller.home_screen.unrated_label.isVisibleTo(controller.home_screen)
     controller.close()
 
 
@@ -125,36 +152,40 @@ def test_when_saving_the_rating_fails_the_results_stay_locked(tmp_path, recorder
     controller.close()
 
 
-def test_an_unrated_session_stays_locked_after_restart_until_the_next_rating(tmp_path, recorder):
-    first, _tts = _controller(tmp_path, _registry())
+def test_an_unrated_session_stays_pending_after_restart_with_a_notice_and_past_days_open(tmp_path, recorder):
+    first, _tts = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 8))
     _login_and_start(first)
     _finish_all_activities(first)  # 참여 평가 없이 앱 종료
     first.close()
 
-    second, _tts = _controller(tmp_path, _registry())
+    second, _tts = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 9))
     second._on_login_succeeded("u1")
-    assert second.results_locked()
+    assert second.results_locked() and second.unrated_notice() and second.records_hidden_date() == "2026-10-08"
     second._on_bottom_nav("records")
-    assert second.stack.currentWidget() is not second.records_screen
+    assert second.stack.currentWidget() is second.records_screen  # 과거 기록은 열려 있다
+    second._on_bottom_nav("home")
+    assert second.stack.currentWidget() is second.home_screen and second.home_screen.unrated_label.isVisibleTo(second.home_screen)
+    second.stack.setCurrentWidget(second.result_screen)
+    assert second.stack.currentWidget() is not second.result_screen  # 결과 공개만 막힌다
     second.close()
 
     # 이어서 새 세션을 끝까지 하고 평가를 저장하면 열린다
-    third, _tts = _controller(tmp_path, _registry())
+    third, _tts = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 9))
     _login_and_start(third)
+    assert third.records_hidden_date() == "2026-10-09"  # 대기 세션이 새 세션으로 바뀐다
     _finish_all_activities(third)
     third._on_transition_next()
     third.participation_screen.submitted.emit(3, [], "")
     assert not third.results_locked() and third.stack.currentWidget() is third.result_screen
     third.result_screen.confirmed.emit()
     assert third.stack.currentWidget() is third.home_screen
-    third._on_bottom_nav("records")
-    assert third.stack.currentWidget() is third.records_screen
     third.close()
 
 
-def test_starting_a_new_day_session_locks_the_results_again(tmp_path, recorder):
-    from datetime import date
-
+def test_starting_a_new_day_session_hides_only_that_day(tmp_path, recorder, monkeypatch):
+    monkeypatch.setattr(screen_my_records, "accuracy_trend", lambda user_id, period: [
+        _point(date(2026, 10, 8), 0.8), _point(date(2026, 10, 9), 0.6)])
+    monkeypatch.setattr(screen_my_records, "participation_days_in_period", lambda user_id, period: [])
     controller, _tts = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 8))
     _login_and_start(controller)
     _finish_all_activities(controller)
@@ -162,15 +193,19 @@ def test_starting_a_new_day_session_locks_the_results_again(tmp_path, recorder):
     controller.participation_screen.submitted.emit(5, [], "")
     controller.result_screen.confirmed.emit()
     assert not controller.results_locked()
+    controller._on_bottom_nav("records")
+    assert [round(y) for y in controller.records_screen.canvas.figure.axes[0].lines[0].get_ydata()] == [80, 60]  # 평가 끝: 모두 보임
 
     controller._today = lambda: date(2026, 10, 9)
     controller._go_to_today_plan()
     list(controller.today_plan_screen.preference_radios.values())[0].setChecked(True)
     controller.today_plan_screen.start_button.click()
     assert controller.results_locked()
-    controller._on_bottom_nav("home")
-    assert controller.stack.currentWidget() is not controller.home_screen
+    controller._on_bottom_nav("records")
+    assert controller.stack.currentWidget() is controller.records_screen
+    assert [round(y) for y in controller.records_screen.canvas.figure.axes[0].lines[0].get_ydata()] == [80]  # 10/9만 가려진다
     controller.close()
+
 
 
 # ------------------------------------------------------------------ 결과 공개

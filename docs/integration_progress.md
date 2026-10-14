@@ -15,3 +15,4 @@
 - 8단계 cheonggi_baekgi 어댑터: 완료 (어댑터 11 + 상담가 5 passed, 전체 525 passed). 활동 코드 수정은 청기백기 본인 코드(items/config/window).
 - 9단계 voice_response 어댑터: 완료 (어댑터 12 + 상담가 5 + 4활동 흐름 1, 전체 543 passed).
 - 10단계 결과 게이트·결과 공개·전체 탭: 완료.
+- 결과 게이트 잠금 범위 변경 + 테스트 모드: 완료 (전체 566 passed).

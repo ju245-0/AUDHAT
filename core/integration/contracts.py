@@ -90,6 +90,10 @@ class ActivitySessionResult:
     summary_path: str | None
     settings_snapshot: dict
     scoring_version: str | None
+    # 테스트 모드 기록 표지(일반 모드 기록은 기본값 그대로): 저장 시 IntegrationStore가 채운다
+    test_mode: bool = False
+    partial: bool = False
+    completed_trials: int | None = None
 
     def __post_init__(self) -> None:
         if self.status not in RESULT_STATUSES:

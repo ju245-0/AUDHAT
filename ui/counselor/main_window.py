@@ -1,5 +1,6 @@
 from datetime import date
 
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPainter
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (
@@ -15,6 +16,7 @@ from PyQt5.QtWidgets import (
 )
 
 from core.integration.overall import build_overall
+from core.integration.test_mode import BANNER_TEXT, record_label
 from core.integration.report import ReportContext, ReportService
 from ui.counselor import labels
 from ui.counselor.screen_block_performance import BlockPerformanceScreen
@@ -49,7 +51,8 @@ class CounselorMainWindow(QWidget):
     """
 
     def __init__(self, user_id: str, session_id: str | None = None, service: ReportService | None = None,
-                 activity_id: str | None = None, parent=None, daily_dir=None, today: str | None = None):
+                 activity_id: str | None = None, parent=None, daily_dir=None, today: str | None = None,
+                 test_mode: bool = False):
         super().__init__(parent)
         if service is None:
             from core.integration.bootstrap import build_report_service
@@ -62,6 +65,7 @@ class CounselorMainWindow(QWidget):
         self.ctx: ReportContext | None = None
         self.screens: list[QWidget] = []
         self.daily_dir = daily_dir
+        self.test_mode = test_mode
         self.today = today or date.today().isoformat()
 
         self.setStyleSheet(app_stylesheet(load_body_font_family()))
@@ -80,6 +84,11 @@ class CounselorMainWindow(QWidget):
 
         self.info_label = QLabel("")
         self.info_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; font-weight: bold;")
+        self.test_banner = QLabel(BANNER_TEXT)
+        self.test_banner.setAlignment(Qt.AlignCenter)
+        self.test_banner.setStyleSheet("background: #B45A3C; color: white; font-weight: bold; padding: 4px;")
+        self.test_banner.setVisible(test_mode)  # 테스트 모드에서만 모든 화면 상단에 띠를 보인다
+        right.addWidget(self.test_banner)
         right.addLayout(self._build_top_bar())
         right.addLayout(self._build_tabs_row())
 
@@ -197,7 +206,8 @@ class CounselorMainWindow(QWidget):
         self.session_selector.blockSignals(True)
         self.session_selector.clear()
         for choice in reversed(choices):  # 최근 세션이 위, 기본 선택은 가장 최근
-            suffix = "" if choice.status == "completed" else f" ({choice.status})"
+            label = record_label(choice.test_mode, choice.partial)
+            suffix = f" {label}" if label else ("" if choice.status == "completed" else f" ({choice.status})")
             self.session_selector.addItem(f"{choice.session_date or '-'} · {choice.session_id}{suffix}", userData=choice.session_id)
         self.session_selector.blockSignals(False)
         if not choices:

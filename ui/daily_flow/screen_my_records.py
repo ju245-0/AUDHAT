@@ -20,7 +20,7 @@ class MyRecordsScreen(QWidget):
         super().__init__(parent)
         configure_matplotlib_for_korean()
         self.user_id: str | None = None
-        self.gate_check: Optional[Callable[[], bool]] = None  # True면 참여 평가 전이라 점수·추이를 그리지 않는다
+        self.hidden_date: Optional[Callable[[], Optional[str]]] = None  # 참여 평가 대기 중인 세션의 날짜. 과거 날짜는 항상 보여 준다
         self._period = "week"
 
         outer = QVBoxLayout(self)
@@ -75,14 +75,10 @@ class MyRecordsScreen(QWidget):
         if not self.user_id:
             return
 
-        if self.gate_check and self.gate_check():
-            self.canvas.figure.clear()
-            self.canvas.draw()
-            self.participation_list.clear()
-            self.participation_list.addItem(QListWidgetItem("참여 평가를 마친 뒤에 내 기록을 볼 수 있어요"))
-            return
-
+        hidden = self.hidden_date() if self.hidden_date else None
         points = accuracy_trend(self.user_id, self._period)
+        if hidden is not None:  # 평가 대기 중인 날짜의 점수만 가린다(그 전 날짜는 그대로)
+            points = [p for p in points if p.session_date.isoformat() != hidden]
         self.canvas.figure.clear()
         ax = self.canvas.figure.add_subplot(111)
         if points:

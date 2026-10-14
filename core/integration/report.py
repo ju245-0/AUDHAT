@@ -34,6 +34,8 @@ class SessionChoice:
     status: str
     started_at: str
     legacy: bool = False
+    test_mode: bool = False
+    partial: bool = False
 
 
 @dataclass
@@ -112,7 +114,8 @@ class ReportService:
 
     def sessions(self, user_id: str, activity_id: str) -> list[SessionChoice]:
         activity_id = canonical_activity_id(activity_id)
-        choices = [SessionChoice(ref.activity_id, ref.session_id, ref.session_date, ref.status, ref.started_at)
+        choices = [SessionChoice(ref.activity_id, ref.session_id, ref.session_date, ref.status, ref.started_at, False,
+                                 ref.test_mode, ref.partial)
                    for ref in self.repository.list_sessions(user_id, activity_id)]
         known = {c.session_id for c in choices}
         adapter = self._adapter(activity_id)

@@ -96,6 +96,14 @@ class IntegrationStore:
         self, session_date: str, result: ActivitySessionResult, trials: list[CommonTrial],
         summary: CommonSessionSummary | None,
     ) -> Path:
+        if result.settings_snapshot.get("test_mode") or result.test_mode:
+            # 테스트 모드 기록: 끝난 시행까지만 집계한 부분 기록으로 aborted로 저장하고 표지를 남긴다
+            result.test_mode = True
+            result.completed_trials = sum(1 for t in trials if not t.invalid)
+            result.partial = result.status != "completed"
+            if result.partial:
+                result.status = "aborted"
+            result.settings_snapshot = {**result.settings_snapshot, "test_mode": True}
         folder = self.session_dir(result.user_id, session_date, result.activity_id, result.session_id)
         _write_json(folder / "trials.json", [t.to_dict() for t in trials])
         _write_json(folder / "summary.json", summary.to_dict() if summary else None)
@@ -137,6 +145,8 @@ class SessionRef:
     session_date: str
     status: str
     started_at: str
+    test_mode: bool = False
+    partial: bool = False
 
 
 @dataclass
@@ -150,8 +160,10 @@ class LoadedSession:
 class ReportRepository:
     """상담가 화면이 쓰는 유일한 조회 창구."""
 
-    def __init__(self, store: IntegrationStore | None = None):
+    def __init__(self, store: IntegrationStore | None = None, include_test: bool = False):
         self.store = store or IntegrationStore()
+        # 테스트 모드 기록은 기본적으로 어떤 조회에도 나오지 않는다(상담가 리포트, 전체 탭, 추이, 내보내기 공통).
+        self.include_test = include_test
 
     def _activity_folders(self, user_id: str, activity_id: str):
         user_dir = self.store.data_dir / safe_user_id(user_id)
@@ -162,6 +174,8 @@ class ReportRepository:
             candidates = [date_dir / activity] + sorted(p for p in date_dir.glob(f"{activity}-*") if p.is_dir())
             for folder in candidates:
                 if (folder / "result.json").exists():
+                    if not self.include_test and _read_json(folder / "result.json").get("test_mode"):
+                        continue
                     yield date_dir.name, folder
 
     def list_sessions(self, user_id: str, activity_id: str) -> list[SessionRef]:
@@ -169,7 +183,8 @@ class ReportRepository:
         for session_date, folder in self._activity_folders(user_id, activity_id):
             result = _read_json(folder / "result.json")
             refs.append(SessionRef(user_id, canonical_activity_id(activity_id), result["session_id"], session_date,
-                                   result["status"], result["started_at"]))
+                                   result["status"], result["started_at"], bool(result.get("test_mode")),
+                                   bool(result.get("partial"))))
         return sorted(refs, key=lambda ref: ref.started_at)
 
     def has_data(self, user_id: str, activity_id: str) -> bool:

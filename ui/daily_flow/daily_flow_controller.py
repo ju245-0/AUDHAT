@@ -2,8 +2,10 @@ import uuid
 from datetime import date, datetime
 from typing import Callable, Optional
 
-from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import QVBoxLayout, QWidget
+from pathlib import Path
+
+from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.daily.daily_repository import append_mood_check, save_daily_summary, save_participation_rating, save_today_plan
 from core.daily.daily_schema import DailySummary, MoodCheck, ParticipationRating, PlannedActivity, TodayPlan
@@ -16,6 +18,7 @@ from core.integration.registry import ActivityRegistry
 from core.integration.result_gate import ResultGate
 from core.integration.services import ServiceContainer
 from core.integration.storage import IntegrationStore
+from core.integration import test_mode as test_mode_module
 from ui.daily_flow.gated_stack import GatedStack
 from ui.daily_flow.screen_home import HomeScreen
 from ui.daily_flow.screen_login import LoginScreen
@@ -50,13 +53,30 @@ class DailyFlowController(QWidget):
         services: Optional[ServiceContainer] = None,
         integration_store: Optional[IntegrationStore] = None,
         today: Callable[[], date] = date.today,
+        test_mode: bool = False,
+        test_root: Optional[Path] = None,
+        registry_builder: Optional[Callable] = None,
     ):
+        """test_mode=True(--test-mode 또는 AUDHAT_TEST_MODE): 모든 기록을 data/test_mode/ 아래 별도 위치에 저장하고, 결과 게이트와
+        참여 평가 대기를 건너뛰며, 활동 중 컨트롤 패널과 상단 "테스트 모드" 띠를 보여 준다. 일반 모드 저장소는 건드리지 않는다."""
         super().__init__(parent)
         self.tts = tts
         self.stt = stt
+        self.test_mode = test_mode
+        self.test_root = Path(test_root) if test_root else test_mode_module.default_test_root()
         self.services = services or default_services(tts, stt)
-        self.integration_store = integration_store or IntegrationStore()
-        self.registry = registry or build_registry(store=self.integration_store)
+        if test_mode:
+            self.integration_store = integration_store or test_mode_module.test_store(self.test_root)
+            self.daily_dir = test_mode_module.daily_dir(self.test_root)
+            builder = registry_builder or (lambda store: test_mode_module.build_test_registry(store, self.test_root))
+            self.registry = registry or builder(self.integration_store)
+        else:
+            self.integration_store = integration_store or IntegrationStore()
+            self.daily_dir = None
+            self.registry = registry or build_registry(store=self.integration_store)
+        self._daily_kw = {"base_dir": self.daily_dir} if test_mode else {}
+        self._test_leaving = False
+        self.counselor_windows: list = []
         self.planner = Planner(self.integration_store)
         self.preferences = PreferenceStore(self.integration_store)
         self.result_gate = ResultGate(self.integration_store)
@@ -82,8 +102,16 @@ class DailyFlowController(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.test_banner = QLabel(test_mode_module.BANNER_TEXT)  # 모든 화면 상단 띠(테스트 모드에서만 보임)
+        self.test_banner.setAlignment(Qt.AlignCenter)
+        self.test_banner.setStyleSheet("background: #B45A3C; color: white; font-weight: bold; padding: 4px;")
+        self.test_banner.setVisible(test_mode)
+        layout.addWidget(self.test_banner)
         self.stack = GatedStack()
-        layout.addWidget(self.stack)
+        layout.addWidget(self.stack, stretch=1)
+        self.test_panel = self._build_test_panel()
+        layout.addWidget(self.test_panel)
 
         self.login_screen = LoginScreen()
         self.today_plan_screen = TodayPlanScreen()
@@ -107,11 +135,14 @@ class DailyFlowController(QWidget):
             self.stack.addWidget(screen)
 
         # 결과 게이트: 참여 평가가 저장되기 전에는 결과·홈·내 기록으로 어떤 경로로도 전환/표시되지 않는다
-        self.stack.protect(self.result_screen, self.home_screen, self.records_screen)
+        # (홈·내 기록은 과거 날짜 기록이 있으므로 막지 않고, 대기 중인 날짜의 자료만 화면이 가린다)
+        self.stack.protect(self.result_screen)
         self.stack.is_locked = self.results_locked
         self.stack.on_blocked = lambda name: self.errors.append(f"blocked: {name} before the participation rating was saved")
-        for gated in (self.result_screen, self.home_screen, self.records_screen):
-            gated.gate_check = self.results_locked
+        self.result_screen.gate_check = self.results_locked
+        self.home_screen.hidden_date = self.records_hidden_date
+        self.records_screen.hidden_date = self.records_hidden_date
+        self.home_screen.notice_check = self.unrated_notice
 
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
         self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
@@ -124,11 +155,111 @@ class DailyFlowController(QWidget):
         self.records_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
 
         self.stack.setCurrentWidget(self.login_screen)
+        self.stack.currentChanged.connect(lambda _index: self._update_test_panel())
+
+    # --- 테스트 모드 컨트롤 패널 ---
+    def _build_test_panel(self) -> QWidget:
+        panel = QWidget()
+        panel.setStyleSheet("background: #F6E7E0;")
+        row = QHBoxLayout(panel)
+        row.setContentsMargins(8, 6, 8, 6)
+        self.test_buttons: dict[str, QPushButton] = {}
+        for action, text in (("next", "여기까지 저장하고 다음 활동"), ("results", "결과 확인 창으로"),
+                             ("counselor", "상담가 화면으로"), ("home", "홈으로")):
+            button = QPushButton(text)
+            button.setFocusPolicy(Qt.NoFocus)  # 활동의 키 입력을 가로채지 않는다
+            button.clicked.connect(lambda _checked=False, a=action: self._test_leave(a))
+            row.addWidget(button)
+            self.test_buttons[action] = button
+        panel.setVisible(False)
+        return panel
+
+    def _update_test_panel(self) -> None:
+        # 활동이 실행 중인 화면에서만 보인다
+        self.test_panel.setVisible(self.test_mode and self._activity_window is not None
+                                   and self.stack.currentWidget() is self._activity_window)
+
+    def _test_leave(self, action: str) -> None:
+        """활동을 stop()으로 중단하고, 끝난 시행까지만 집계한 결과(aborted)가 저장된 뒤 이동한다. 두 번 눌러도 한 번만 처리한다."""
+        if (not self.test_mode or self._test_leaving or self._runner is None or self._activity_window is None
+                or self.stack.currentWidget() is not self._activity_window):
+            return
+        self._test_leaving = True
+        runner = self._runner
+        for signal, slot in ((runner.finished, self._on_activity_finished), (runner.aborted, self._on_activity_aborted)):
+            try:
+                signal.disconnect(slot)  # 일반 흐름(기분 체크 등)으로 새지 않게 한다
+            except TypeError:
+                pass
+        self._stop_runner_then(lambda: self._test_after_stop(action, runner))
+
+    def _test_after_stop(self, action: str, runner) -> None:
+        result = getattr(runner, "result", None)
+        if result is not None and all(r.session_id != result.session_id for r in self.results):
+            self.results.append(result)
+        if action == "next":
+            self.current_activity_index += 1
+            if self.current_activity_index < len(self.planned_activities):
+                self._start_current_activity()
+            else:
+                self._show_test_results()
+        elif action == "results":
+            self._show_test_results()
+        elif action == "counselor":
+            self._show_test_results()
+            self.open_counselor_window()
+        elif action == "home":
+            self.home_screen.refresh()
+            self.stack.setCurrentWidget(self.home_screen)
+
+    def _test_result_items(self) -> list:
+        names = self._display_names()
+        items = []
+        for r in self.results:
+            if r.status == "completed" and not getattr(r, "partial", False):
+                text = f"{r.allocation_score:.0f}%" if r.allocation_score is not None else "완료"
+            else:
+                text = f"{test_mode_module.RECORD_LABEL} 끝난 시행 {r.completed_trials if r.completed_trials is not None else 0}개"
+            items.append((names.get(r.activity_id, r.activity_id), text, self._result_panels.get(r.activity_id)))
+        return items
+
+    def _show_test_results(self) -> None:
+        self.result_screen.set_activities(self._test_result_items())
+        self.stack.setCurrentWidget(self.result_screen)
+
+    def open_counselor_window(self):
+        """테스트 기록을 볼 수 있는 상담가 화면(테스트 저장소, 테스트 모드 띠, "(테스트·부분)" 라벨)."""
+        from core.integration.bootstrap import build_report_service
+        from ui.counselor.main_window import CounselorMainWindow
+
+        service = build_report_service(self.registry, self.integration_store, include_test=True)
+        window = CounselorMainWindow(self.user_id, None, service=service, test_mode=True, daily_dir=self.daily_dir,
+                                     today=self._today().isoformat())
+        window.show()
+        self.counselor_windows.append(window)
+        return window
 
     # --- 로그인 ---
     def results_locked(self) -> bool:
         """참여 평가가 저장되기 전(하루 세션이 진행 중이거나 평가를 안 마친 채 끝난 경우)이면 True."""
+        if self.test_mode:
+            return False  # 테스트 모드는 결과 게이트와 참여 평가 대기를 건너뛴다
         return self.user_id is not None and self.result_gate.is_locked(self.user_id)
+
+    def records_hidden_date(self) -> str | None:
+        """참여 평가를 기다리는 세션의 날짜(그 날짜의 점수·추이만 가린다)."""
+        if self.test_mode:
+            return None
+        return self.result_gate.pending_date(self.user_id) if self.user_id else None
+
+    def unrated_notice(self) -> bool:
+        """홈에 미평가 세션 안내를 보여 줄지: 평가를 기다리는 세션이 있고 지금 진행 중인 세션이 아닐 때."""
+        if not self.user_id or self.test_mode:
+            return False
+        pending = self.result_gate.pending_session(self.user_id)
+        if pending is None:
+            return False
+        return self.result_gate.phase(self.user_id) == "awaiting_rating" or pending != self.daily_session_id
 
     def _on_login_succeeded(self, user_id: str) -> None:
         self.user_id = user_id
@@ -160,8 +291,11 @@ class DailyFlowController(QWidget):
         self.results = []
         self.daily_session_id = _new_session_id()
         self._result_panels = {}
-        self.result_gate.begin(self.user_id, self.daily_session_id)  # 평가 저장 전까지 결과 화면을 잠근다
-        save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=self.planned_activities))
+        self._test_leaving = False
+        if not self.test_mode:  # 테스트 모드는 일반 모드의 대기 상태 파일을 만들거나 바꾸지 않는다
+            self.result_gate.begin(self.user_id, self.daily_session_id, self._today().isoformat())  # 평가 저장 전까지 결과 화면을 잠근다
+        save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=self.planned_activities),
+                        **self._daily_kw)
         self._start_current_activity()
 
     # --- 활동 실행 ---
@@ -169,7 +303,12 @@ class DailyFlowController(QWidget):
         planned = self.planned_activities[self.current_activity_index]
         self._current_manifest = self.registry.get(planned.activity_id).manifest
         plan = make_plan(planned.activity_id, self.daily_session_id, self.user_id, self._today_plan.day_index)
+        if self.test_mode:
+            plan.settings_snapshot["test_mode"] = True  # 어댑터가 저장하는 result.json의 settings_snapshot에 들어간다
         runner = self.registry.create(plan, self.services)
+        if self.test_mode and hasattr(runner, "store"):
+            runner.store = self.integration_store  # 어떤 레지스트리로 만들었든 결과 사본은 테스트 저장소로 간다
+        self._test_leaving = False
         self._runner = runner
         self._current_activity_instance_id = getattr(runner, "session_id", None) or _new_session_id()
 
@@ -246,7 +385,7 @@ class DailyFlowController(QWidget):
             mood_rating=mood_rating,
             timestamp=datetime.now().isoformat(),
         )
-        append_mood_check(mood_check, self.user_id)
+        append_mood_check(mood_check, self.user_id, **self._daily_kw)
         self._advance_after_activity()
 
     def _advance_after_activity(self) -> None:
@@ -254,6 +393,8 @@ class DailyFlowController(QWidget):
         if self.current_activity_index < len(self.planned_activities):
             self._start_current_activity()
         else:
+            if not self.test_mode:
+                self.result_gate.mark_ended(self.user_id, self.daily_session_id)  # 이제 참여 평가만 남았다
             self.stack.setCurrentWidget(self.transition_screen)
 
     # --- 전환 안내 ---
@@ -271,8 +412,9 @@ class DailyFlowController(QWidget):
             comment=comment or None,
             timestamp=datetime.now().isoformat(),
         )
-        save_participation_rating(record)
-        self.result_gate.release(self.user_id, self.daily_session_id)  # 저장이 끝난 뒤에만 결과가 열린다
+        save_participation_rating(record, **self._daily_kw)
+        if not self.test_mode:
+            self.result_gate.release(self.user_id, self.daily_session_id)  # 저장이 끝난 뒤에만 결과가 열린다
 
         names = self._display_names()
         completed = [r for r in self.results if r.status == "completed"]
@@ -288,10 +430,13 @@ class DailyFlowController(QWidget):
             session_id=self.daily_session_id, user_id=self.user_id, date=self._today().isoformat(),
             completed_activity_count=len(completed), overall_score_percent=single_score,
             timestamp=datetime.now().isoformat(), activity_results=activity_results,
-        ))
+        ), **self._daily_kw)
         self.planner.record_results(self.user_id, self._today().isoformat(), self.results)
 
         # 활동별 카드를 차례로 보여 준다(정수 %, 점수가 없으면 "완료"). result_panel이 있는 활동은 그 화면을 함께 쓴다.
+        if self.test_mode:
+            self._show_test_results()  # 중간에 끝낸 테스트 기록도 "(테스트·부분)"으로 함께 보여 준다
+            return
         self.result_screen.set_activities([
             (r["display_name"], f"{r['allocation_score']:.0f}%" if r["allocation_score"] is not None else "완료",
              self._result_panels.get(r["activity_id"]))
@@ -307,9 +452,6 @@ class DailyFlowController(QWidget):
 
     # --- 하단 내비게이션 ---
     def _on_bottom_nav(self, tab_id: str) -> None:
-        if tab_id in ("home", "records") and self.results_locked():
-            self.errors.append(f"blocked: {tab_id} navigation before the participation rating was saved")
-            return
         if tab_id == "home":
             self.home_screen.refresh()
             self.stack.setCurrentWidget(self.home_screen)

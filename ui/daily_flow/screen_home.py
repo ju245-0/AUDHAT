@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Callable, Optional
 
 from PyQt5.QtCore import Qt
@@ -16,7 +17,8 @@ class HomeScreen(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.user_id: str | None = None
-        self.gate_check: Optional[Callable[[], bool]] = None  # True면 참여 평가 전이라 점수를 그리지 않는다
+        self.hidden_date: Optional[Callable[[], Optional[str]]] = None  # 참여 평가 대기 중인 세션의 날짜(그 날짜 자료만 가린다)
+        self.notice_check: Optional[Callable[[], bool]] = None  # True면 미평가 세션 안내를 보여 준다
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 24, 24, 12)
@@ -29,6 +31,12 @@ class HomeScreen(QWidget):
         title.setFont(font)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
+
+        self.unrated_label = QLabel("아직 참여 평가를 마치지 않은 활동 기록이 있어요. 다음 활동을 마치고 평가를 남기면 결과를 볼 수 있어요.")
+        self.unrated_label.setWordWrap(True)
+        self.unrated_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; font-weight: bold;")
+        self.unrated_label.setVisible(False)
+        outer.addWidget(self.unrated_label)
 
         self.today_card = QWidget()
         self.today_card.setStyleSheet(f"background-color: {COLOR_CARD_BACKGROUND}; border-radius: 12px;")
@@ -68,9 +76,12 @@ class HomeScreen(QWidget):
         if not self.user_id:
             return
 
-        summary = None if (self.gate_check and self.gate_check()) else todays_summary(self.user_id)
-        if self.gate_check and self.gate_check():
-            self.today_label.setText("참여 평가를 마친 뒤에 오늘의 기록을 볼 수 있어요")
+        self.unrated_label.setVisible(bool(self.notice_check and self.notice_check()))
+        hidden = self.hidden_date() if self.hidden_date else None
+        today_hidden = hidden is not None and hidden == date.today().isoformat()
+        summary = None if today_hidden else todays_summary(self.user_id)
+        if today_hidden:
+            self.today_label.setText("오늘의 기록은 참여 평가를 마친 뒤에 볼 수 있어요")
             self.today_score_label.setText("")
         elif summary:
             self.today_label.setText(f"오늘의 기록: 완료 활동 {summary['completed_activity_count']}개")

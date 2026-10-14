@@ -6,7 +6,8 @@ from PyQt5.QtWidgets import QGroupBox, QLabel, QScrollArea, QTableWidget, QTable
 from core.integration.overall import OverallSummary
 from ui.counselor.report_adapter import NO_RECORD_TEXT
 
-STATUS_LABELS = {"completed": "완료", "partial": "일부만 수행", "aborted": "중단", "not_done": "수행 기록 없음"}
+STATUS_LABELS = {"completed": "완료", "partial": "일부만 수행", "aborted": "중단", "not_done": "수행 기록 없음",
+                 "test_partial": "(테스트·부분)", "test_completed": "(테스트)"}
 CAPTION = "활동별 기록을 나란히 보여 주는 화면입니다. 활동 간 점수 합산이나 순위는 제공하지 않습니다."
 
 

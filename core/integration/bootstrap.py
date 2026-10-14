@@ -35,10 +35,10 @@ def default_services(tts, stt) -> ServiceContainer:
     return build_services(tts=tts, stt=stt)
 
 
-def build_report_service(registry=None, store=None):
+def build_report_service(registry=None, store=None, include_test: bool = False):
     """상담가 화면용 서비스(레지스트리 + ReportRepository)."""
     from core.integration.report import ReportService
     from core.integration.storage import IntegrationStore, ReportRepository
 
     store = store or IntegrationStore()
-    return ReportService(registry or build_registry(store=store), ReportRepository(store))
+    return ReportService(registry or build_registry(store=store), ReportRepository(store, include_test=include_test))

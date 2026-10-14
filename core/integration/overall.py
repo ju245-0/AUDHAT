@@ -72,6 +72,13 @@ class OverallSummary:
     display_names: dict[str, str] = field(default_factory=dict)
 
 
+def status_key(result) -> str:
+    """상태 표시 키. 테스트 모드 기록은 일반 상태와 구분한다("(테스트·부분)" / "(테스트)")."""
+    if getattr(result, "test_mode", False):
+        return "test_partial" if result.partial else "test_completed"
+    return result.status
+
+
 def _guarded(lines: list[str]) -> list[str]:
     return [passed for passed in (render_observation(line) for line in lines) if passed]
 
@@ -142,7 +149,7 @@ def build_overall(service, user_id: str, today: str | None = None, daily_dir: Pa
             result = result_for(activity_id, day.date)
             summary.day_rows.append(DayActivityRow(
                 day.date, day.day_index, activity_id, names.get(activity_id, activity_id),
-                result.status if result else "not_done", result.completed_blocks if result else None,
+                status_key(result) if result else "not_done", result.completed_blocks if result else None,
                 result.planned_blocks if result else None, is_today=(today is not None and day.date == today)))
 
     active = [m.activity_id for m in manifests]
@@ -171,7 +178,7 @@ def build_overall(service, user_id: str, today: str | None = None, daily_dir: Pa
         warnings: list[str] = []
         for ref in refs:
             quality_result = repository.load(user_id, manifest.activity_id, ref.session_id).result
-            counts[quality_result.status] = counts.get(quality_result.status, 0) + 1
+            counts[status_key(quality_result)] = counts.get(status_key(quality_result), 0) + 1
             quality = quality_result.quality
             total += quality.total_trials
             invalid += quality.invalid_trials
