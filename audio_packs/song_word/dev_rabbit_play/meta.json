@@ -1,0 +1,14 @@
+{
+  "pack_id": "dev_rabbit_play",
+  "version": "dev-0.1",
+  "title": "개발용 음원(화면 흐름 시험용)",
+  "audio_file": "../dev_rabbit_play.mp3",
+  "duration_ms": 41386,
+  "target_word": "놀이",
+  "target_onsets_ms": [4000, 10000, 16000, 22000, 30000],
+  "nontarget_opportunities_ms": [7000, 13000, 19000, 26000, 34000],
+  "actual_count": 5,
+  "verified": false,
+  "placeholder": false,
+  "note": "시각은 임시 값이며 사람이 확인하지 않았다(verified: false). 이 팩의 기록은 테스트 세션으로 저장된다."
+}
