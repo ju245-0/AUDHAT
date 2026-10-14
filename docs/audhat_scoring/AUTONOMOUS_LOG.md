@@ -2,6 +2,21 @@
 
 > 맨 위 요약은 작업 마지막에 채운다. 아래 "시간순 기록"은 진행하면서 계속 추가한다.
 
+# ■ 음원 팩 작업 (dev_rabbit_play 교체 · 비목표 기회 자동 생성) — `feature/song-word`
+
+1. **파일 위치**: `audio_packs/song_word/dev_rabbit_play/dev_rabbit_play.mp3` (기존 `audio_packs/song_word/dev_rabbit_play.mp3`를 `git mv`로 팩 폴더 안으로 옮김, 삭제 없음) + `audio_packs/song_word/dev_rabbit_play/meta.json`(`audio_file: "dev_rabbit_play.mp3"`, 지시하신 값 그대로: 목표 단어 "토끼", 목표 시각 [8491, 21741, 22964, 26115, 34849], `duration_ms` 41387, `version` "1", `verified` false, `nontarget_auto: {"step_ms": 1200}`). "놀이"는 이 팩에서 지웠다. 목표 시각을 "임시"로 보이던 안내 문구는 "목표 시각은 직접 측정한 값(검증 전)"으로 바꿨다(안내 화면, 상담가 화면의 음원 팩 줄).
+2. **자동 생성된 비목표 기회: 27개** (0ms부터 1200ms 간격, 목표 창과 겹치는 칸·음원 길이를 넘는 칸 제외):
+   `0, 1200, 2400, 3600, 4800, 6000, 7200, 10800, 12000, 13200, 14400, 15600, 16800, 18000, 19200, 20400, 25200, 27600, 28800, 30000, 31200, 32400, 33600, 37200, 38400, 39600, 40800` (ms)
+   - 제외된 칸 예: 8400·9600(목표 8491), 21600·22800·24000(21741·22964), 26400(26115), 34800·36000(34849).
+   - **한 가지 판단**: 요청하신 겹침 기준은 `[t, t+창+늦은 구간)`(목표 뒤)이지만, 기존 로더 검증은 "비목표 반응 창이 목표 시각을 덮는 경우"(목표 앞 `창` 길이)도 겹침으로 막는다. "기존 검증을 그대로 통과"해야 해서, 자동 생성은 목표 앞 `창`(800ms)까지 함께 뺀다(`[t−창, t+창+늦은 구간]`, 닫힌 구간). 검증 규칙은 바꾸지 않았다.
+   - `step_ms`가 없으면 `response_window_ms + late_hit.tolerance_ms`(config, 현재 1200). config 값이 null이면 자동 생성을 못 하고 경고만 남긴다. 직접 값(`nontarget_opportunities_ms`)이 있으면 그것을 쓰고 자동 생성은 하지 않는다.
+   - 기록·화면: `scoring.json`의 `raw.pack.nontarget = {generated, step_ms, count}`와 result.json `settings_snapshot.pack.nontarget`에 저장. 상담가 화면(세션 개요 경고, "채점 결과" 화면)에 "비목표 기회 자동 생성, 칸 1200ms, 총 27개" 표시.
+   - 엔진(`audhat_engine.js`)·`audhat_score.py`·config는 건드리지 않았다. 처리는 `activities/song_word/pack.py`(로더)에서만 한다.
+3. **테스트**: 전체 **681 passed, 1 skipped**. 요청하신 (a)~(e): (a) 목표 창과 안 겹침, (b) 음원 길이 초과 없음, (c) 직접 값이 있으면 자동 생성 안 함, (d) 자동 생성 기회에서 Space → COM, (e) 목표 시각이 바뀌면 기회가 달라짐. 추가로 기본 칸이 config에서 오는지, 잘못된/너무 작은 칸이 기존 검증에서 막히는지, config null 안전성, 러너 기록·상담가 표시도 확인(`tests/test_song_word_pack.py`, `tests/test_integration_song_word.py`).
+4. **`python song_word_main.py --pack dev_rabbit_play` 코드 점검(실제 재생은 직접 해보실 것)**: 막히는 곳 없음. 확인한 것: 팩 로드 OK(오류·경고 없음, 음원 41.39초 디코딩 OK), 기본 서비스에 TTS/STT 없이도 러너가 만들어짐, 안내 화면 문구("토끼", 직접 측정한 값(검증 전)), `verified: false`라 기록은 테스트 세션(일반 상담가 화면·주간 집계에서 제외, `--test-mode` 상담가에서 "(테스트)"), 시작 버튼은 포커스를 받지 않아 Space가 버튼을 누르지 않음, 중간 종료 시 aborted 저장. 사람이 볼 것: 스피커 출력(sounddevice)이 실제로 나오는지, 재생 중 Space가 기록되는지(`data/local_user/<날짜>/song_word/scoring.json`의 `raw.input.presses`).
+
+---
+
 # ■ 노래 속 단어 찾기 구현 (브랜치 `feature/song-word`, 기준 `feature/audhat-scoring`)
 
 ## 요약
