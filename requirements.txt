@@ -11,3 +11,4 @@ pytest
 webrtcvad-wheels
 edge-tts
 playsound3
+PyYAML

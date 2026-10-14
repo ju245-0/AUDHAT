@@ -1,0 +1,33 @@
+"""YAML 읽기: PyYAML이 없는 환경의 대체 파서가 config를 올바르게 읽는지(PyYAML이 있으면 두 결과가 같은지)."""
+import importlib.util
+
+import pytest
+
+from core.scoring import yaml_compat
+from core.scoring.engine import SCORING_DIR, load_config
+
+TEXT = (SCORING_DIR / "audhat_config.yaml").read_text(encoding="utf-8")
+
+
+def test_fallback_parser_reads_the_real_config_structure():
+    cfg = yaml_compat.mini_load(TEXT)
+    assert cfg["version"] == "0.1.0" and cfg["elements"]["RT"] == {"name": "청각적 반응 시간", "weighted": False}
+    assert cfg["activities"]["memory_answer"]["weights"]["WRG:fact"]["MEM"] == 0.7  # 따옴표 키
+    assert cfg["activities"]["flag_game"]["rt"]["min_valid"] == 10
+    assert cfg["activities"]["song_word"]["audio_pack"] is None and cfg["activities"]["song_word"]["response_window_ms"] is None
+    assert cfg["activities"]["voice_react"]["problem"]["speakers"] == [2, 3]
+    assert cfg["report"]["disclaimer"].endswith("점수에서 제외했습니다.\n")  # 접힌 블록 스칼라
+
+
+def test_loaded_config_passes_the_reference_validation():
+    cfg = load_config()
+    from core.scoring.engine import validate
+
+    assert validate(cfg)[0] == []
+
+
+@pytest.mark.skipif(importlib.util.find_spec("yaml") is None, reason="PyYAML이 없는 환경")
+def test_fallback_parser_equals_pyyaml_when_available():
+    import yaml
+
+    assert yaml_compat.mini_load(TEXT) == yaml.safe_load(TEXT)
