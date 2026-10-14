@@ -70,6 +70,7 @@ class OverallSummary:
     selfreport_lines: list[str] = field(default_factory=list)
     quality_rows: list[QualityRow] = field(default_factory=list)
     display_names: dict[str, str] = field(default_factory=dict)
+    scoring: dict | None = None  # 새 채점 체계의 주간 요소별 요약(이번 주 / 지난주, 참고용 초안)
 
 
 def status_key(result) -> str:
@@ -192,4 +193,12 @@ def build_overall(service, user_id: str, today: str | None = None, daily_dir: Pa
                     warnings.append(warning)
         summary.quality_rows.append(QualityRow(manifest.activity_id, manifest.display_name, len(refs), counts, total,
                                                invalid, low, failures, _guarded(warnings)))
+    try:
+        from datetime import date as _date
+
+        from core.scoring.weekly import weekly_for_user
+
+        summary.scoring = weekly_for_user(repository, user_id, _date.fromisoformat(today) if today else _date.today())
+    except Exception:  # noqa: BLE001 - 새 채점 요약이 실패해도 전체 탭의 나머지는 보인다
+        summary.scoring = None
     return summary

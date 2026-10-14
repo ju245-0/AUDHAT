@@ -29,7 +29,7 @@ def _window(runner, store):
 
 def _text(win) -> str:
     parts = []
-    for index in range(win.stack.count()):
+    for index in range(win.stack.count() - 1):  # 마지막은 새 채점 화면(고정 제목에 "판정" 사용): test_counselor_scoring_screen에서 확인
         data = widget_texts(win.stack.widget(index))
         parts += data["labels"]
         parts += [cell for table in data["tables"] for row in table["rows"] for cell in row]

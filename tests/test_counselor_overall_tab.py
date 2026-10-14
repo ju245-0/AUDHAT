@@ -11,6 +11,7 @@ from core.integration.storage import IntegrationStore
 from counselor_fixtures import widget_texts
 from report.interpretation_guard import find_blacklisted_term
 from test_integration_four_activities_flow import _run_two_days, real_environment, stub_persistence  # noqa: F401
+from ui.counselor import labels
 from ui.counselor.main_window import OVERALL_TAB_ID, CounselorMainWindow
 from ui.counselor.screen_overall import OverallScreen
 
@@ -72,9 +73,9 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
 
         # 활동 탭으로 이동하면 평소처럼 열리고, 다시 전체로 돌아올 수 있다
         win.tab_buttons["cheonggi_baekgi"].click()
-        assert win.sidebar.isEnabled() and win.session_selector.isEnabled() and win.stack.count() == 11
+        assert win.sidebar.isEnabled() and win.session_selector.isEnabled() and win.stack.count() == len(labels.NAV_ITEMS)
         win.tab_buttons["voice_response"].click()
-        assert win.stack.count() == 11
+        assert win.stack.count() == len(labels.NAV_ITEMS)
         win.tab_buttons[OVERALL_TAB_ID].click()
         assert win.stack.count() == 1 and win.ctx is None
     finally:

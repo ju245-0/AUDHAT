@@ -26,6 +26,7 @@ from ui.counselor.screen_generic import GenericAnalysisScreen, GenericDetailScre
 from ui.counselor.screen_notes import NotesScreen
 from ui.counselor.screen_overall import OverallScreen
 from ui.counselor.screen_raw_transcript import RawDataScreen
+from ui.counselor.screen_scoring import ScoringScreen
 from ui.counselor.screen_session_overview import SessionOverviewScreen
 from ui.counselor.screen_trend import TrendScreen
 from ui.counselor.screen_trial_list import TrialListScreen
@@ -260,6 +261,7 @@ class CounselorMainWindow(QWidget):
             TrendScreen(ctx, self.service),
             CharacteristicsSummaryScreen(ctx),
             NotesScreen(ctx),
+            ScoringScreen(ctx, self.service.repository),
         ]
         for widget in self.screens:
             self.stack.addWidget(widget)

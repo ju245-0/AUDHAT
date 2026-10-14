@@ -315,7 +315,7 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
         "activity": record.get("activity_id"), "config_activity": config_aid, "draft_label": DRAFT_LABEL,
         "counts": _raw_counts(config_aid, results, d["errors"], d),
         "auto_counts": _raw_counts(config_aid, auto_results, auto_agg["d"]["errors"], auto_agg["d"]),
-        "n": d["n"], "error_distribution": _count_codes(d["errors"]), "errors": d["errors"],
+        "n": d["n"], "d": d, "error_distribution": _count_codes(d["errors"]), "errors": d["errors"],
         "score": None if score_out is None else {"S": score_out["S"], "B": score_out["B"], "rt_penalty": score_out["rt_penalty"]},
         "auto_score": _auto_score(cfg, config_aid, act, auto_agg["d"]),
         "insufficient": insufficient, "elements": elements, "rt": rt_stats,

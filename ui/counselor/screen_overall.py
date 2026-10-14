@@ -94,5 +94,43 @@ class OverallScreen(QScrollArea):
         layout.addWidget(_group(
             "활동별 데이터 품질 요약",
             _table(["활동", "세션 수", "상태", "문항", "무효", "신뢰도 낮음", "분석 실패", "주의 사항"], rows)))
+        try:
+            layout.addWidget(self._scoring_group(summary))
+        except Exception:  # noqa: BLE001 - 새 채점 요약이 실패해도 전체 탭의 나머지는 보인다
+            layout.addWidget(_group("새 채점 체계 · 주간 요소별 요약 (참고용 초안)", _label("채점 기록 없음")))
         layout.addStretch(1)
         self.setWidget(body)
+
+    def _scoring_group(self, summary: OverallSummary) -> QGroupBox:
+        """새 채점 체계: 이번 주 요소별 오류 분포(참고용 초안). 점수 합산·활동 간 순위는 만들지 않고, 지난주는 값만 나란히 둔다."""
+        from core.scoring.engine import ELEMENT_KEYS, load_config
+
+        cfg = load_config()
+        scoring = summary.scoring
+        if not scoring:
+            return _group("새 채점 체계 · 주간 요소별 요약 (참고용 초안)", _label("채점 기록 없음"))
+        this_week, prev = scoring["this_week"], scoring["previous_week"]
+
+        def cell(week, key):
+            value = week["elements"][key]
+            if isinstance(value, dict):
+                return f"{value['R']:.3f}  (지수 {value['index']:.0f})"
+            return value  # "자료 부족"
+
+        rows = [[f"{key} {cfg['elements'][key]['name']}", cell(this_week, key), cell(prev, key)] for key in ELEMENT_KEYS]
+        widgets = [
+            _label(f"기간 {this_week['period'][0]} ~ {this_week['period'][1]} · 유효 시행 {this_week['valid_total']}개 · 수행한 날 "
+                   f"{len(this_week['days_done'])}일 · 빠진 날 {len(this_week['days_missing'])}일 · 제외: 입력·장치 오류 "
+                   f"{this_week['excluded']['INP']}, STT {this_week['excluded']['STT']}, 테스트 세션 {this_week['excluded']['test_sessions']}"),
+            _table(["요소", "이번 주 오류 비율 R", "지난주 오류 비율 R"], rows),
+            _label("오류 비율은 기록된 오류가 어느 요소와 관련될 수 있는지에 대한 참고 분포입니다. 지난주 값은 수치만 나란히 둡니다."),
+        ]
+        raw_rows = []
+        for app_aid, name in (("voice_response", "목소리 반응하기"), ("cheonggi_baekgi", "청기백기"), ("dictation", "받아 말하기"),
+                              ("recall_answer", "기억하고 답변하기"), ("song_word", "노래 속 단어 찾기")):
+            counts = this_week["raw_counts"].get(app_aid)
+            rt = this_week["rt"].get(app_aid)
+            raw_rows.append([name, " ".join(f"{k} {v}" for k, v in counts.items()) if counts else "기록 없음",
+                             "-" if not rt or rt["median"] is None else (f"중앙값 {rt['median']:.0f} ms · " + ("CV 자료 부족" if rt["cv"] is None else f"CV {rt['cv']:.2f}"))])
+        widgets.append(_table(["활동", "원자료 건수(이번 주)", "반응 시간(버튼 활동만, 별도 지표)"], raw_rows))
+        return _group("새 채점 체계 · 주간 요소별 요약 (참고용 초안)", *widgets)

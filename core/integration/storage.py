@@ -190,6 +190,17 @@ class ReportRepository:
     def has_data(self, user_id: str, activity_id: str) -> bool:
         return any(True for _ in self._activity_folders(user_id, activity_id))
 
+    def session_folders(self, user_id: str, activity_id: str):
+        """(날짜, 세션 폴더, result.json 내용)을 날짜순으로. 테스트 모드 기록은 include_test일 때만 나온다."""
+        for session_date, folder in self._activity_folders(user_id, activity_id):
+            yield session_date, folder, _read_json(folder / "result.json")
+
+    def session_folder(self, user_id: str, activity_id: str, session_id: str):
+        for session_date, folder, payload in self.session_folders(user_id, activity_id):
+            if payload["session_id"] == session_id:
+                return folder
+        return None
+
     def load(self, user_id: str, activity_id: str, session_id: str) -> LoadedSession:
         for session_date, folder in self._activity_folders(user_id, activity_id):
             payload = _read_json(folder / "result.json")

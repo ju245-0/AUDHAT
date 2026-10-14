@@ -82,9 +82,9 @@ def _window(tmp_path, dictation_patches=None, registry=None, user=USER_ID, sessi
 def test_sidebar_names_follow_the_renamed_constants():
     assert "원자료 보기" in labels.NAV_ITEMS and "세부 분석" in labels.NAV_ITEMS
     assert "원문 보기" not in labels.NAV_ITEMS and "청각 기억 세부" not in labels.NAV_ITEMS
-    assert len(labels.NAV_ITEMS) == 11  # 화면 개수는 늘리지 않는다
+    assert len(labels.NAV_ITEMS) == 12  # 11개 + 새 채점 체계의 "채점 결과 (참고용 초안)" 화면
     sidebar = CounselorSidebar()
-    assert [sidebar.list_widget.item(i).text() for i in range(12)] == labels.NAV_ITEMS + [labels.DISABLED_ITEM_LABEL]
+    assert [sidebar.list_widget.item(i).text() for i in range(13)] == labels.NAV_ITEMS + [labels.DISABLED_ITEM_LABEL]
 
 
 def test_tabs_come_from_the_registry_and_are_enabled_only_with_data(tmp_path, dictation_patches):
@@ -119,7 +119,7 @@ def test_switching_tabs_rebinds_every_screen_to_the_other_adapter(tmp_path, dict
         assert isinstance(win.ctx.adapter, RecallAnswerReportAdapter)
         assert widget_texts(win.screens[labels.IDX_RAW])["tables"][0]["header"] == ["문항", "정답", "원문 입력", "채점 결과", "오류 후보", "flag"]
         assert win.subtitle_label.text() == "기억하고 답변하기 · scoring_version rc-0.1"
-        assert len(win.screens) == 11 and all(win.stack.widget(i) is w for i, w in enumerate(win.screens))
+        assert len(win.screens) == len(labels.NAV_ITEMS) and all(win.stack.widget(i) is w for i, w in enumerate(win.screens))
         for index in range(11):  # 11개 화면 모두 예외 없이 바인딩
             win.stack.setCurrentIndex(index)
             widget_texts(win.screens[index])
