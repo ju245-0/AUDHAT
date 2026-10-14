@@ -49,7 +49,13 @@ def classify(cfg: dict, config_aid: str, raw: dict, confirmed: set[int] | None =
     if config_aid == "memory_answer":
         return [cl.memory_answer(cfg, raw["rows"])]
     if config_aid == "song_word":
-        return [cl.song_word(cfg, raw["input"])]
+        inp = raw["input"]
+        if inp.get("windowMs") is None or inp.get("lateTolMs") is None:
+            # 반응 창 길이 또는 늦은 구간 폭이 없으면 분류하지 않고 점수도 계산하지 않는다("자료 부족"). 입력은 그대로 보존된다.
+            return [{"n": len(inp["targets"]), "n_nt": len(inp["nontargets"]), "n_rep": 0, "report": None, "errors": [], "rt": [], "rows": [],
+                     "notes": ["반응 창 길이 또는 늦은 구간 폭이 없어 분류하지 않음"],
+                     "counts": {"HIT": 0, "LAT": 0, "OMI": 0, "COM": 0, "UNA": 0, "INP": 0}, "rates": {}, "segments": []}]
+        return [cl.song_word(cfg, inp)]
     raise KeyError(config_aid)
 
 

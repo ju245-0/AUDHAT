@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from core.scoring.dev_check import ACT_ORDER, SAMPLES, compute, is_dev_mode, parse_inputs
+from core.scoring.dev_check import ACT_ORDER, SAMPLES, compute, is_dev_mode, latest_song_record, parse_inputs, song_fields_from_raw
 from core.scoring.engine import ELEMENT_KEYS, REPO_ROOT, load_config
 
 SAVE_DIR = REPO_ROOT / "data" / "dev_scoring_check"
@@ -68,6 +68,10 @@ class _ActivityTab(QWidget):
         self.save_button.clicked.connect(self.save)
         for button in (self.compute_button, self.compare_button, self.save_button):
             buttons.addWidget(button)
+        if config_aid == "song_word":  # 앱이 실제로 수집한 기록을 같은 형식으로 불러와 본다
+            self.load_button = QPushButton("최근 수집 기록 불러오기")
+            self.load_button.clicked.connect(self.load_collected)
+            buttons.addWidget(self.load_button)
         buttons.addStretch(1)
         outer.addLayout(buttons)
         self.status = QLabel("")
@@ -117,6 +121,21 @@ class _ActivityTab(QWidget):
                 cells = [key, f"{el['L'][key]:.3f}", f"{el['X'][key]:.3f}", "-" if ratio is None else f"{ratio:.3f}"]
             for c, text in enumerate(cells):
                 self.elements.setItem(r, c, QTableWidgetItem(text))
+
+    def load_collected(self, data_dirs=None) -> bool:
+        from core.integration.storage import DATA_DIR
+        from core.integration.test_mode import default_test_root
+
+        record = latest_song_record(data_dirs or [DATA_DIR, default_test_root() / "data"])
+        if record is None:
+            self.status.setText("수집된 노래 속 단어 찾기 기록이 없습니다.")
+            return False
+        for key, value in song_fields_from_raw(record["raw"]).items():
+            widget = self.inputs[key]
+            widget.setText(str(value)) if isinstance(widget, QLineEdit) else widget.setPlainText(str(value))
+        self.run()
+        self.status.setText(f"수집 기록 {record['session_id']}을 불러왔습니다(팩 {record['audio_pack']['id'] if record.get('audio_pack') else '-'}).")
+        return True
 
     def compare(self) -> None:
         from core.scoring.js_engine import compare_classifier

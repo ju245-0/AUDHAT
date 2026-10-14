@@ -62,7 +62,7 @@ def split_segments(opps: list[dict], duration: float) -> list[dict]:
 
 # ---------------------------------------------------------------- 노래 속 단어 찾기
 def song_word(cfg: dict, inp: dict) -> dict:
-    W, tol = inp["windowMs"], inp["lateTolMs"]
+    W, tol = inp["windowMs"] or 0, inp["lateTolMs"] or 0  # JS에서 null은 0으로 계산된다(앱은 null이면 분류를 호출하지 않는다)
     implaus = (cfg["activities"]["song_word"].get("rt") or {}).get("implausible_ms") or 150
     opps: list[dict] = []
     for t in inp["targets"]:

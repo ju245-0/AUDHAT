@@ -38,6 +38,14 @@ def _detail_lines(app_activity: str, ev: dict) -> list[str]:
     if app_activity == "dictation":
         exact = (ev.get("metrics") or {}).get("문장완전일치율")
         return [f"문장을 그대로 말한 비율: {'-' if exact is None else f'{round(exact * 100)}%'} (문장 {n}개)"]
+    if app_activity == "song_word":
+        targets = c.get("HIT", 0) + c.get("LAT", 0) + c.get("OMI", 0)
+        lines = [f"목표 단어가 들릴 때 알맞게 누른 횟수: {c.get('HIT', 0) + c.get('LAT', 0)} / {targets}",
+                 f"목표가 아닌 곳에서 누른 횟수: {c.get('COM', 0)}"]
+        report = ev.get("report_extra") or {}
+        if report.get("R") is not None:  # 사후 보고를 낸 뒤에만 정답 횟수가 쓰인다
+            lines.append(f"내가 센 횟수: {report['R']} · 실제 횟수: {report['N']}")
+        return lines
     if app_activity == "recall_answer":
         right = c.get("HIT", 0)
         return [f"맞게 답한 횟수: {right} / {n}"]

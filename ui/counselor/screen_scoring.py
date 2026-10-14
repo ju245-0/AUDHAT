@@ -122,6 +122,7 @@ class ScoringScreen(QWidget):
                                          if self.record.get("audio_pack") else "없음(실시간 음성)")))
         if self.record.get("test_mode"):
             layout.addWidget(CaptionLabel(TEST_SESSION_BANNER))
+        self._song_info(ev)
         self._raw_counts(ev)
         self._error_distribution(ev)
         self._elements(ev)
@@ -149,7 +150,36 @@ class ScoringScreen(QWidget):
         self.body_layout.addLayout(grid)
         extra = ev.get("report_extra")
         if extra:
-            self.body_layout.addWidget(CaptionLabel(f"사후 보고: 보고 {extra.get('R')} / 실제 {extra.get('N')} (실시간 입력과 분리해 저장)"))
+            self.report_label = CaptionLabel(self._report_text(extra, ev))
+            self.body_layout.addWidget(self.report_label)
+
+    @staticmethod
+    def _report_text(extra: dict, ev: dict) -> str:
+        status = (ev.get("song") or {}).get("report") or {}
+        if extra.get("R") is None:
+            return f"사후 보고: 보고 없음({status.get('status', '-')}) · 실제 목표 단어 수 N={extra.get('N')} · 보고 쪽은 점수에서 제외 (실시간 입력과 분리해 저장)"
+        return (f"사후 보고: 보고 R={extra['R']} · 실제 N={extra['N']} · R−N={extra['signed']:+d} · |R−N|={extra['abs']} · 입력 수 B={extra['B']} · "
+                f"B−R={extra['press_minus_report']:+d} · |B−R|={extra['abs_press_minus_report']} (R−N·B−R은 기록만, 점수 제외) · 보고 오차 크기 {extra['size']:.2f}")
+
+    def _song_info(self, ev: dict) -> None:
+        song = ev.get("song")
+        if not song:
+            return
+        params, pack = song["params"], song.get("pack") or {}
+        marks = []
+        if params.get("response_window_temporary"):
+            marks.append("반응 창 길이")
+        if params.get("late_tolerance_temporary"):
+            marks.append("늦은 구간 폭")
+        text = (f"반응 창 {params.get('window_ms')} ms · 늦은 구간 폭 {params.get('late_tol_ms')} ms · 마지막 반응 대기 {params.get('grace_ms')} ms · "
+                f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '확인 안 됨(verified: false)'})")
+        self.song_params_label = CaptionLabel(text)
+        self.body_layout.addWidget(self.song_params_label)
+        if marks:
+            self.temporary_label = CaptionLabel(f"임시값(미확정): {', '.join(marks)} — 확정되면 같은 기록을 다시 계산해야 합니다.")
+            self.body_layout.addWidget(self.temporary_label)
+        if pack.get("placeholder"):
+            self.body_layout.addWidget(CaptionLabel("임시 값, 점수 의미 없음"))
 
     def _error_distribution(self, ev: dict) -> None:
         self.body_layout.addWidget(SectionTitle("오류 분포"))
@@ -219,7 +249,8 @@ class ScoringScreen(QWidget):
             return
         self.body_layout.addWidget(SectionTitle("지속적 주의 보조 지표 (오류 가중 합산과 별도)"))
         for s in seg:
-            self.body_layout.addWidget(CaptionLabel(f"{s['name']}: n={s['n']} · 정확도 {fmt_pct(s['accuracy'])} · 누락률 {fmt_pct(s['omission_rate'])}"))
+            extra = f" · 비목표 n={s['n_nontarget']} · 오경보율 {fmt_pct(s['com_rate'])}" if "com_rate" in s else ""
+            self.body_layout.addWidget(CaptionLabel(f"{s['name']}: n={s['n']} · 정확도 {fmt_pct(s['accuracy'])} · 누락률 {fmt_pct(s['omission_rate'])}{extra}"))
         self.body_layout.addWidget(CaptionLabel("구간별 기회 수가 적으면 비율이 크게 흔들립니다. 지속적 주의 저하로 단정하지 않습니다."))
 
     def _quality(self, ev: dict) -> None:

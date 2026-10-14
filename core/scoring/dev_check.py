@@ -93,3 +93,28 @@ def compute(cfg: dict, config_aid: str, fields: dict, corrections: list[dict] | 
     raw = parse_inputs(config_aid, fields)
     record = {"config_activity": config_aid, "activity_id": CONFIG_TO_APP[config_aid], "raw": raw}
     return {"raw": raw, "evaluation": evaluate(cfg, record, corrections)}
+
+
+def song_fields_from_raw(raw: dict) -> dict:
+    """앱이 실제로 수집한 노래 속 단어 찾기 원자료(scoring.json의 raw)를 검증 화면 입력칸 형식으로 되돌린다."""
+    inp = raw["input"]
+    join = lambda values: ", ".join(f"{v:g}" for v in values)  # noqa: E731
+    report = (raw.get("report") or {}).get("reported")
+    return {"win": inp["windowMs"] if inp["windowMs"] is not None else "", "tol": inp["lateTolMs"] if inp["lateTolMs"] is not None else "",
+            "dur": f"{inp['durationMs']:g}", "targets": join(inp["targets"]), "non": join(inp["nontargets"]), "press": join(inp["presses"]),
+            "rep": "" if report is None else str(report)}
+
+
+def latest_song_record(data_dirs) -> dict | None:
+    """저장소들(data/ 와 테스트 저장소)에서 가장 최근에 수집된 노래 속 단어 찾기 scoring.json."""
+    from pathlib import Path
+
+    from core.scoring.records import RECORD_FILE, load_record
+
+    latest = None
+    for data_dir in data_dirs:
+        for path in Path(data_dir).glob(f"*/*/song_word*/{RECORD_FILE}"):
+            record = load_record(path.parent)
+            if record and (latest is None or (record.get("created_at") or "") > (latest.get("created_at") or "")):
+                latest = record
+    return latest
