@@ -122,12 +122,12 @@ def _rt_items(cfg: dict, config_aid: str, results: list[dict], raw: dict) -> lis
                 if isinstance(r["발화"], int) and r["판정"] in ("HIT", "LAT") and r["RT"] is not None:
                     out.append((f"p{pi}u{r['발화']}", r["RT"]))
         elif config_aid == "flag_game":
-            min_valid = (cfg["activities"]["flag_game"].get("rt") or {}).get("min_valid")
+            min_rt_ms = (cfg["activities"]["flag_game"].get("rt") or {}).get("min_rt_ms")
             for r in res["rows"]:
                 trial = raw["trials"][r["시행"] - 1]
                 tags = r["태그"].split(", ")
                 if (r["응답"] != "(없음)" and all(t == "정답" for t in tags) and trial.get("rt") is not None
-                        and any(i["type"] == "pos" for i in trial["instr"]) and (min_valid is None or trial["rt"] >= min_valid)):
+                        and any(i["type"] == "pos" for i in trial["instr"]) and (min_rt_ms is None or trial["rt"] >= min_rt_ms)):
                     out.append((f"t{r['시행']}", trial["rt"]))
         elif config_aid == "song_word":
             for v in res["rt"]:
@@ -249,7 +249,7 @@ def _rt_stats(cfg: dict, config_aid: str, rts: list[float], latencies: list[floa
     if not rts:
         return {**out, "median": None, "cv": None, "note": INSUFFICIENT}
     out.update({"median": statistics.median(rts), "min": min(rts), "max": max(rts)})
-    min_n = rt_cfg.get("min_valid", metric.get("min_trials"))
+    min_n = rt_cfg["min_trials"] if rt_cfg.get("min_trials") is not None else metric.get("min_trials")
     if min_n is None or len(rts) < min_n:
         out["cv"] = None
         out["note"] = f"{INSUFFICIENT}: 변동성은 최소 정답 시행 수({'미확정' if min_n is None else min_n}) 이상일 때만 산출"

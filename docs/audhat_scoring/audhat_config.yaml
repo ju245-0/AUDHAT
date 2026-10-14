@@ -104,7 +104,7 @@ activities:
     engine: detect_respond
     response_mode: button_single      # 목표 단어일 때만 누름
     unit: opportunity                 # 목표 기회(N_T) + 사전 정의된 비목표 기회(N_N)
-    rt: { enabled: true, start: target_word_onset, end: button_press, min_valid: null }   # 시작 = 음원에서 단어가 실제 시작되는 시점(검수 완료 값)
+    rt: { enabled: true, start: target_word_onset, end: button_press, min_trials: null }   # min_trials = 변동성을 계산하는 최소 정답 시행 수   # 시작 = 음원에서 단어가 실제 시작되는 시점(검수 완료 값)
     response_window_ms: null          # 목표 단어 시작 후 정상 구간 (미확정)
     rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1500, weight: 0.2 }   # 점수 반영: HIT·LAT 반응시간 중앙값. 후보값(ceiling은 반응 창 확정 후 맞춤), 검증 전
     late_hit: { code: LAT, in_hit: false, size: 0.5, tolerance_ms: null }   # 정상 구간 뒤 허용 구간(미확정) 안의 입력. COM과 겹쳐 세지 않음
@@ -141,7 +141,7 @@ activities:
     response_mode: button_choice_sequence   # 청/백 버튼 + 구분 키. 지시마다 응답 조각
     unit: instruction                       # 유효 기회 = 지시 수 (정렬 성공 + 무응답 시행)
     instructions_per_item: [1, 3]
-    rt: { enabled: true, start: instruction_end, end: first_press, positive_correct_only: true, min_valid: 10 }
+    rt: { enabled: true, start: instruction_end, end: first_press, positive_correct_only: true, min_rt_ms: 10 }   # min_rt_ms = 이 값(ms)보다 짧은 반응시간은 유효하지 않은 값으로 보고 제외. 최소 시행 수는 scoring.rt_metric.min_trials
     segments_enabled: true                  # 지속 주의: 전체 시행 초반/후반
     split_error_size: true                  # 한 지시의 키 태그(WRG)와 횟수 태그(OMI 무입력 | SHT 모자람 | INS 넘침)를 따로 판정, 합이 1이 되도록 나눔
     order_error: false                      # 지시를 듣는 대로 하나씩 응답하므로 순서 오류 없음

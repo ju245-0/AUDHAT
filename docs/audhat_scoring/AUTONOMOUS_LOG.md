@@ -25,7 +25,7 @@
 
 ### 내가 확인해야 할 것
 1. **목소리 반응하기 첫 발화**: 이전 앱은 첫 발화도 전환(F/J)으로 받았지만 설계안은 첫 발화를 비전환(누르면 COM)으로 규정해 `scripts_loader.py`를 맞췄고, 기존 테스트 1건의 기대값을 바꿨다. 이전 결정과 반대라 확인이 필요하다.
-2. **엔진 JS의 `flag_game.rt.min_valid`(10) 이중 사용**: 시행 RT 하한(ms)으로도, 최소 시행 수로도 쓰인다. 규칙 파일이라 그대로 두었다.
+2. (해결됨) 새 버전 config에서 `min_valid`가 `min_rt_ms`(청기백기, 이 값 미만 반응시간 제외)와 `min_trials`(변동성 최소 시행 수)로 나뉘어, 앱 코드(`classifiers.py`, `session.py`, `weekly.py`)와 테스트를 새 이름으로 바꿨다.
 3. 사용자 결과 카드의 % 는 이제 *새 활동 요약 점수*(참고용 초안)다. 이전 `allocation_score`(%)는 planner 내부용으로만 남아 있다. 상담가 기존 화면의 옛 지표(평균 RT 등)와 새 설계(중앙값·변동성)가 다른 곳은 아래 충돌 목록 참고.
 4. 질문 유형 매핑(`basic`·`attribute` → fact, `relation_order` → inference)은 가정이다.
 5. PyYAML이 이 PC에 없어 작은 대체 파서를 넣었다(`requirements.txt`에 PyYAML 추가). 설치되면 자동으로 PyYAML을 쓰고, 관련 비교 테스트 1건이 실행된다.

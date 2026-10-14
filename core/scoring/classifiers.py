@@ -272,7 +272,7 @@ def parse_flag_line(line: str) -> dict:
 
 def flag_game(cfg: dict, trials: list[dict]) -> dict:
     act = cfg["activities"]["flag_game"]
-    min_rt = (act.get("rt") or {}).get("min_valid")
+    min_rt = (act.get("rt") or {}).get("min_rt_ms")  # 이 값(ms)보다 짧은 반응시간은 제외
     errors: list[dict] = []
     rt: list[float] = []
     rows: list[dict] = []

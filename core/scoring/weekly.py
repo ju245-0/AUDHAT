@@ -110,7 +110,8 @@ def _rt_by_activity(cfg: dict, used: list[dict]) -> dict[str, dict]:
     for aid, data in out.items():
         rts = data["rts"]
         act = cfg["activities"][APP_TO_CONFIG[aid]]
-        min_n = (act.get("rt") or {}).get("min_valid", metric.get("min_trials"))
+        rt_cfg = act.get("rt") or {}
+        min_n = rt_cfg["min_trials"] if rt_cfg.get("min_trials") is not None else metric.get("min_trials")
         entry: dict[str, Any] = {"n": len(rts), "median": statistics.median(rts) if rts else None, "cv": None}
         if rts and min_n is not None and len(rts) >= min_n and statistics.mean(rts):
             entry["cv"] = statistics.pstdev(rts) / statistics.mean(rts)

@@ -11,7 +11,7 @@ def test_fallback_parser_reads_the_real_config_structure():
     cfg = yaml_compat.mini_load(TEXT)
     assert cfg["version"] == "0.1.0" and cfg["elements"]["RT"] == {"name": "청각적 반응 시간", "weighted": False}
     assert cfg["activities"]["memory_answer"]["weights"]["WRG:fact"]["MEM"] == 0.7  # 따옴표 키
-    assert cfg["activities"]["flag_game"]["rt"]["min_valid"] == 10
+    assert cfg["activities"]["flag_game"]["rt"]["min_rt_ms"] == 10
     assert cfg["activities"]["song_word"]["audio_pack"] is None and cfg["activities"]["song_word"]["response_window_ms"] is None
     assert cfg["activities"]["voice_react"]["problem"]["speakers"] == [2, 3]
     assert cfg["report"]["disclaimer"].endswith("점수에서 제외했습니다.\n")  # 접힌 블록 스칼라

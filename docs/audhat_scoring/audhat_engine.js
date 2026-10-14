@@ -76,7 +76,7 @@
     const rts = d.rt || [];
     let rt = null;
     if (rts.length) {
-      const m = cfg.scoring.rt_metric, minN = rtCfg.min_valid !== undefined && rtCfg.min_valid !== null ? rtCfg.min_valid : m.min_trials;
+      const m = cfg.scoring.rt_metric, minN = rtCfg.min_trials !== undefined && rtCfg.min_trials !== null ? rtCfg.min_trials : m.min_trials;
       rt = { n: rts.length, median: median(rts), min: Math.min(...rts), max: Math.max(...rts), record_only: !!rtCfg.record_only };
       if (!rtCfg.record_only && minN !== null && minN !== undefined && rts.length >= minN) {
         rt[m.statistic] = m.statistic === "cv" ? pstdev(rts) / mean(rts) : pstdev(rts);
@@ -238,7 +238,7 @@
   }
 
   function flagGame(cfg, trials) {
-    const act = cfg.activities.flag_game, minRt = (act.rt || {}).min_valid;
+    const act = cfg.activities.flag_game, minRt = (act.rt || {}).min_rt_ms;
     const errors = [], rt = [], rows = []; let n = 0, aln = 0, nrs = 0, valid = 0;
     trials.forEach((tr, ti) => {
       const k = tr.instr.length, hasPos = tr.instr.some((x) => x.type === "pos");

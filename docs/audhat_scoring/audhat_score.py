@@ -125,8 +125,11 @@ def score(cfg, events):
             total_X[k] += Xk[k]
         rt = data.get("rt", []) if act.get("rt", {}).get("enabled") and not act["rt"].get("record_only") else []   # 음성 활동은 RT 미측정
         m = cfg["scoring"]["rt_metric"]
+        min_ms = act.get("rt", {}).get("min_rt_ms")
+        if min_ms is not None:
+            rt = [x for x in rt if x >= min_ms]      # 너무 짧은 반응시간은 유효하지 않은 값으로 제외
         rt_out = None
-        min_n = act.get("rt", {}).get("min_valid", m["min_trials"])
+        min_n = act.get("rt", {}).get("min_trials", m["min_trials"])
         if rt and min_n is not None and len(rt) >= min_n:
             mean = statistics.mean(rt)
             rt_out = {"median": statistics.median(rt),
