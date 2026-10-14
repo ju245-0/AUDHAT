@@ -215,12 +215,26 @@ class RecallAnswerRunner(ActivityRunner):
             session_date, result, to_common_trials(records, self.plan),
             to_common_summary(records, self.plan, quality, snapshot) if records else None,
         )
+        self._save_scoring(session_date, records)
         self.result = result
         if status == "completed":
             self._result_panel = self._build_result_panel(records)
             self.emit_finished(result)
         else:
             self.emit_aborted(reason or "stopped before completion")
+
+    def _save_scoring(self, session_date: str, records) -> None:
+        """새 채점 체계의 원자료·자동 분류 기록(scoring.json). 실패해도 흐름을 막지 않는다."""
+        from core.scoring.hook import save_session_scoring
+        from core.scoring.raw import recall_raw
+
+        try:
+            questions = {q.question_id: q for q in self._window._ordered_questions()}
+            raw = recall_raw(records, questions)
+        except Exception as error:  # noqa: BLE001
+            self.__dict__.setdefault("scoring_errors", []).append(f"recall_answer: raw not built ({error})")
+            return
+        save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=None)
 
     def _build_result_panel(self, records) -> QWidget:
         """기존 결과 화면(FinalResultScreen)을 분리해서 쓴다. 결과 공개 단계에서만 DailyFlow가 보여 준다."""

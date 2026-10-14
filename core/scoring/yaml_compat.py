@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import importlib.machinery
 import re
 import sys
 import types
@@ -227,4 +228,5 @@ def ensure_yaml_module() -> None:
         shim = types.ModuleType("yaml")
         shim.safe_load = safe_load  # type: ignore[attr-defined]
         shim.__shim__ = True  # type: ignore[attr-defined]
+        shim.__spec__ = importlib.machinery.ModuleSpec("yaml", None)  # find_spec("yaml")이 ValueError를 내지 않게 한다
         sys.modules["yaml"] = shim

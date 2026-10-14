@@ -185,11 +185,12 @@ def test_press_at_500ms_after_onset_is_correct_with_rt_about_500():
     assert abs(ev.first_rt_ms - 500) <= 30
 
 
-def test_first_utterance_is_transition_and_accepts_pre_onset_press():
+def test_first_utterance_is_not_a_transition_and_accepts_pre_onset_press():
+    # 새 채점 설계(AUDHAT_채점표_설계안)에 맞춰 첫 발화는 누르지 않아야 하는 발화(비전환)로 바꿨다. 이전 기대값: is_transition is True
     from activities.voice_reaction.scripts_loader import load_scripts
 
     first = load_scripts()["proto_001"][0]
-    assert first.is_first is True and first.is_transition is True
+    assert first.is_first is True and first.is_transition is False
 
     a = _attributor(_onsets(start=1.0))
     press = a.record_press("F", 0.6)  # 신호음 이후, 첫 발화 onset(1.0) 이전

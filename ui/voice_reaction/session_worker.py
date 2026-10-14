@@ -76,6 +76,7 @@ class VoiceReactionSessionWorker(QThread):
         self._all_presses = []
         self._all_events = []
         self._all_problems = []
+        self._raw_problems: list[dict] = []  # 새 채점 체계용 원자료(문제별 발화 onset, 원 키 입력, 기준 음성 다시 듣기)
 
     # --- 외부(GUI 스레드)에서 호출 ---
     @property
@@ -85,6 +86,10 @@ class VoiceReactionSessionWorker(QThread):
     @property
     def presses(self) -> list:
         return list(self._all_presses)
+
+    @property
+    def raw_problems(self) -> list[dict]:
+        return list(self._raw_problems)
 
     @property
     def events(self) -> list:
@@ -224,6 +229,14 @@ class VoiceReactionSessionWorker(QThread):
         for key, ts, event_type, is_autorepeat in self._pending_presses:
             attributor.record_press(key, ts, event_type, is_autorepeat)
         events = attributor.finalize()
+        self._raw_problems.append({
+            "problem_index": index, "script_id": problem.script_id, "reference_speaker": problem.reference_speaker,
+            "replays": 1 if self._replay_requested else 0,
+            "utterances": [{"index": u.index, "spk": u.script_speaker, "t_ms": onsets_ts[i] * 1000, "duration_ms": u.duration_ms,
+                            "voice": u.tts_voice_id} for i, u in enumerate(problem.utterances)],
+            "presses": [{"key": key, "t_ms": ts * 1000, "event_type": event_type, "autorepeat": is_autorepeat}
+                        for key, ts, event_type, is_autorepeat in self._pending_presses],
+        })
 
         self._all_presses.extend(attributor.presses())
         self._all_events.extend(events)

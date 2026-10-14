@@ -1,6 +1,4 @@
 """YAML 읽기: PyYAML이 없는 환경의 대체 파서가 config를 올바르게 읽는지(PyYAML이 있으면 두 결과가 같은지)."""
-import importlib.util
-
 import pytest
 
 from core.scoring import yaml_compat
@@ -26,8 +24,16 @@ def test_loaded_config_passes_the_reference_validation():
     assert validate(cfg)[0] == []
 
 
-@pytest.mark.skipif(importlib.util.find_spec("yaml") is None, reason="PyYAML이 없는 환경")
+def _real_yaml():
+    try:
+        import yaml
+    except ImportError:
+        return None
+    return None if getattr(yaml, "__shim__", False) else yaml
+
+
+@pytest.mark.skipif(_real_yaml() is None, reason="PyYAML이 없는 환경(대체 파서만 사용)")
 def test_fallback_parser_equals_pyyaml_when_available():
-    import yaml
+    yaml = _real_yaml()
 
     assert yaml_compat.mini_load(TEXT) == yaml.safe_load(TEXT)

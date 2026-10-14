@@ -365,6 +365,7 @@ class VoiceResponseRunner(ActivityRunner):
         summary = to_common_summary(events, presses, problems, self.plan, quality, snapshot, duplicate,
                                     problems_per_block=self.problems_per_block, gap_ms=gap_ms) if events else None
         self.store.save_activity_result(session_date, result, trials, summary)
+        self._save_scoring(session_date)
         self._write_meta(folder, snapshot, duplicate)
         self.result = result
         if status == "completed":
@@ -372,6 +373,23 @@ class VoiceResponseRunner(ActivityRunner):
             self.emit_finished(result)
         else:
             self.emit_aborted(reason or "stopped before completion")
+
+    def _save_scoring(self, session_date: str) -> None:
+        """새 채점 체계의 원자료·자동 분류 기록(scoring.json). 실패해도 흐름을 막지 않는다."""
+        from core.scoring.engine import load_config
+        from core.scoring.hook import save_session_scoring
+        from core.scoring.raw import voice_raw
+
+        worker = self._worker()
+        if worker is None:
+            return
+        try:
+            raw = voice_raw(worker.raw_problems, load_config())
+            pack = {"id": "voice_reaction", "version": worker.manifest.hash()}
+        except Exception as error:  # noqa: BLE001
+            self.__dict__.setdefault("scoring_errors", []).append(f"voice_response: raw not built ({error})")
+            return
+        save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=pack)
 
     def _write_meta(self, folder: Path, snapshot: dict, duplicate: bool) -> None:
         """활동 원본 파일(presses.json 등)에 없는 식별자를 session_id 키의 별도 파일로 보관한다. 원본은 고치지 않는다."""

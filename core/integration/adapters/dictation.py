@@ -187,11 +187,24 @@ class DictationRunner(ActivityRunner):
             session_date, result, common_trials,
             to_common_summary(summary_record, trials, self.plan, quality, snapshot) if trials else None,
         )
+        self._save_scoring(session_date, trials)
         self.result = result
         if status == "completed":
             self.emit_finished(result)
         else:
             self.emit_aborted("stopped before completion")
+
+    def _save_scoring(self, session_date: str, trials) -> None:
+        """새 채점 체계의 원자료·자동 분류 기록(scoring.json). 실패해도 흐름을 막지 않는다."""
+        from core.scoring.hook import save_session_scoring
+        from core.scoring.raw import repeat_raw
+
+        try:
+            raw = repeat_raw(trials)
+        except Exception as error:  # noqa: BLE001
+            self.__dict__.setdefault("scoring_errors", []).append(f"dictation: raw not built ({error})")
+            return
+        save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=None)  # 문장은 실시간 TTS라 음원 팩이 없다
 
     def _do_stop(self) -> None:
         window_stopped = self._window.stop_session(int(integration_config.STOP_WAIT_SECONDS * 1000))
