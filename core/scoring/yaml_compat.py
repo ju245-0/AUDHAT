@@ -206,6 +206,8 @@ def safe_load(stream) -> Any:
     try:
         import yaml  # type: ignore
 
+        if getattr(yaml, "__shim__", False):  # 대체 모듈이 등록된 경우 다시 자기 자신을 부르지 않는다
+            return mini_load(text)
         return yaml.safe_load(text)
     except ImportError:
         return mini_load(text)
