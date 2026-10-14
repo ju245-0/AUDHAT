@@ -67,6 +67,16 @@ def activity_cfg(cfg: dict, app_activity_id: str) -> dict | None:
     return cfg["activities"].get(APP_TO_CONFIG.get(app_activity_id, app_activity_id))
 
 
+def song_word_params(cfg: dict) -> dict:
+    """노래 속 단어 찾기의 반응 창·늦은 구간 폭·마지막 기회 뒤 대기(graceMs = 둘의 합)를 config에서 읽는다. 값은 여기서 만들지 않는다.
+    둘 중 하나라도 null이면 graceMs도 None이며, 점수는 계산하지 않고 "자료 부족"이 된다."""
+    act = cfg["activities"]["song_word"]
+    window, tolerance = act.get("response_window_ms"), (act.get("late_hit") or {}).get("tolerance_ms")
+    return {"windowMs": window, "lateTolMs": tolerance, "graceMs": None if window is None or tolerance is None else window + tolerance,
+            "response_window_temporary": bool(act.get("response_window_temporary")),
+            "late_tolerance_temporary": bool((act.get("late_hit") or {}).get("temporary"))}
+
+
 def window_params(cfg: dict, config_activity_id: str = "voice_react") -> dict:
     """엔진이 화면 입력값으로 받던 반응 창 길이를 config에서 읽는다(voice_react: late_hit_start_ms, response_window_ms)."""
     act = cfg["activities"][config_activity_id]

@@ -9,7 +9,7 @@ from core.scoring.engine import load_config
 
 
 def has_items(raw: dict) -> bool:
-    return any(bool(raw.get(key)) for key in ("problems", "trials", "rows"))
+    return any(bool(raw.get(key)) for key in ("problems", "trials", "rows", "input"))
 
 
 def save_session_scoring(runner: Any, activity_id: str, session_date: str, raw: dict, *, audio_pack: dict | None = None) -> bool:

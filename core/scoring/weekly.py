@@ -29,8 +29,6 @@ def load_session_evaluations(repository, user_id: str, start: date, end: date, c
     """기간 안의 채점 기록을 평가한다(정정 반영). 테스트 세션 표시는 그대로 두고 결산에서 거른다."""
     out = []
     for app_aid in activities:
-        if app_aid == "song_word":
-            continue  # 앱에 아직 활동이 없다
         for session_date, folder, payload in repository.session_folders(user_id, app_aid):
             day = date.fromisoformat(session_date)
             if not (start <= day <= end):

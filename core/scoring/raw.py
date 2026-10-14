@@ -96,3 +96,25 @@ def recall_raw(records: Iterable[Any], questions: dict[str, Any]) -> dict:
             "input_mode": "typed",
         })
     return {"rows": rows}
+
+
+def song_raw(pack, params: dict, presses: Iterable[dict], report: dict) -> dict:
+    """노래 속 단어 찾기: 음원 팩 + config 값 + 키 입력(t0 기준 ms) + 사후 보고 -> 엔진 입력.
+
+    - Space만 엔진의 presses로 넘기고, 다른 키는 미배정 입력(UNA)으로 따로 세어 점수에서 제외한다.
+    - 실시간 입력 자료(input.presses, presses_all)와 사후 보고(report)는 분리해 저장한다.
+    - 반응 창·늦은 구간 폭은 호출하는 쪽이 config에서 읽어 params로 넘긴다(여기서 만들지 않는다).
+    """
+    all_presses = [{"t_ms": float(p["t_ms"]), "key": p["key"]} for p in presses]
+    space = [p["t_ms"] for p in all_presses if p["key"] == "SPACE"]
+    return {
+        "input": {"windowMs": params["windowMs"], "lateTolMs": params["lateTolMs"], "durationMs": pack.duration_ms,
+                  "targets": list(pack.target_onsets_ms), "nontargets": list(pack.nontarget_opportunities_ms), "presses": space,
+                  "reported": report.get("reported"), "actualCount": pack.actual_count},
+        "presses_all": all_presses, "other_keys": [p for p in all_presses if p["key"] != "SPACE"],
+        "report": dict(report), "pack": {**pack.identity(), "target_word": pack.target_word, "placeholder": pack.placeholder},
+        "pack_errors": list(pack.errors),
+        "params": {"window_ms": params["windowMs"], "late_tol_ms": params["lateTolMs"], "grace_ms": params.get("graceMs"),
+                   "response_window_temporary": params.get("response_window_temporary", False),
+                   "late_tolerance_temporary": params.get("late_tolerance_temporary", False)},
+    }

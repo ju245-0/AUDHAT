@@ -28,7 +28,13 @@ def test_song_word_sample_classification_and_report():
     ev = _counts("song_word")
     assert ev["counts"] == {"HIT": 1, "LAT": 2, "OMI": 2, "COM": 2, "UNA": 1, "INP": 0, "CNT": 1}
     assert ev["report_extra"]["R"] == 4 and ev["report_extra"]["N"] == 5 and ev["report_extra"]["size"] == pytest.approx(0.2)
-    assert ev["insufficient"] and "자료 부족" in ev["insufficient"] and ev["score"] is None  # config의 반응 창/늦은 구간 폭이 null
+    assert ev["insufficient"] is None and ev["score"]["S"] is not None  # config에 임시값(800/400)이 들어 있어 점수가 계산된다
+    import copy
+
+    null_cfg = copy.deepcopy(CFG)
+    null_cfg["activities"]["song_word"]["response_window_ms"] = None  # 다시 null이 되면 점수를 계산하지 않는다
+    null_ev = compute(null_cfg, "song_word", SAMPLES["song_word"])["evaluation"]
+    assert null_ev["score"] is None and null_ev["insufficient"].startswith("자료 부족")
 
 
 def test_flag_game_sample_classification():
@@ -73,7 +79,7 @@ def test_dev_mode_switch_and_window_visibility(tmp_path, monkeypatch):
         tab.compare()
         assert tab.compare_label.text() == "JS 엔진과 결과가 같음"
         song = window.activity_tabs["song_word"]
-        assert "자료 부족" in song.score.text()
+        assert "참고용" in song.score.text()  # 임시값이 config에 들어 있어 점수 계산됨(null이면 자료 부족)
         path = tab.save()
         assert json.loads(path.read_text(encoding="utf-8"))[0]["test"] is True and path.is_relative_to(tmp_path)
     finally:

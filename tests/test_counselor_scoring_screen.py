@@ -81,9 +81,12 @@ def test_song_word_with_null_window_config_is_not_scored():
 
     record = {"config_activity": "song_word", "activity_id": "song_word", "raw": {"input": {
         "windowMs": None, "lateTolMs": None, "targets": [1000], "nontargets": [3000], "presses": [], "reported": None, "actualCount": 1}}}
-    cfg = dict(CFG)
+    import copy
+
+    cfg = copy.deepcopy(CFG)
+    cfg["activities"]["song_word"]["late_hit"]["tolerance_ms"] = None
     # config의 반응 창/늦은 구간 폭이 null이면 점수를 계산하지 않고 자료 부족
-    result = evaluate(CFG, {**record, "raw": {"input": {"windowMs": 1000, "lateTolMs": 500, "targets": [1000], "nontargets": [3000],
+    result = evaluate(cfg, {**record, "raw": {"input": {"windowMs": 1000, "lateTolMs": 500, "targets": [1000], "nontargets": [3000],
                                                          "presses": [], "reported": None, "actualCount": 1}}})
     assert result["insufficient"].startswith("자료 부족") and result["score"] is None
 

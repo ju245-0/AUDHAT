@@ -53,6 +53,10 @@ def classify(cfg: dict, config_aid: str, raw: dict, confirmed: set[int] | None =
     raise KeyError(config_aid)
 
 
+def _song_key(kind: str, t: float) -> str:
+    return ("T" if kind in ("목표", "T") else "N") + f"{t:g}"
+
+
 def _item_of(config_aid: str, detail: str, problem_index: int | None = None) -> str | None:
     """분류기 detail 문구의 번호로 항목 키를 만든다(분류기는 JS와 같게 두기 위해 항목 키를 내지 않는다)."""
     import re
@@ -63,6 +67,9 @@ def _item_of(config_aid: str, detail: str, problem_index: int | None = None) -> 
     if config_aid == "flag_game":
         m = re.match(r"시행 (\d+)", detail)
         return f"t{m.group(1)}" if m else None
+    if config_aid == "song_word":
+        m = re.match(r"(목표|비목표) (\d+(?:\.\d+)?) ms", detail)
+        return _song_key(m.group(1), float(m.group(2))) if m else ("report" if detail.startswith("보고 ") else None)
     if config_aid == "repeat_say":
         m = re.match(r"문장 (\d+)", detail)
         return f"s{m.group(1)}" if m else None
@@ -95,8 +102,11 @@ def _item_rows(config_aid: str, results: list[dict]) -> list[dict]:
                 rows.append({"item": f"q{r['질문']}", "label": f"질문 {r['질문']} ({r['유형']})", "input": r["응답"], "auto": r["판정"], "rt": None,
                              "note": " ".join(x for x in (r["태그"], r["비고"]) if x), "expected": r["허용답"]})
             elif config_aid == "song_word":
-                rows.append({"item": f"o{len(rows) + 1}", "label": f"{r['기회']} {r['시각']}", "input": r["입력"], "auto": r["판정"],
-                             "rt": r["RT"], "note": r["비고"], "expected": ""})
+                special = r["기회"] == "—"  # 미배정 입력(UNA)·입력 오류(INP): 점수에서 제외, 정정 대상 아님
+                key = f"x{len(rows) + 1}" if special else _song_key(r["기회"], r["시각"])
+                label = f"{r['판정']} (점수 제외)" if special else f"{r['기회']} 기회 {r['시각']:g} ms"
+                rows.append({"item": key, "label": label, "input": r["입력"], "auto": r["판정"], "rt": r["RT"], "note": r["비고"],
+                             "expected": "" if special else ("Space" if r["기회"] == "목표" else "누르지 않음"), "excluded": special})
     return rows
 
 
@@ -130,8 +140,9 @@ def _rt_items(cfg: dict, config_aid: str, results: list[dict], raw: dict) -> lis
                         and any(i["type"] == "pos" for i in trial["instr"]) and (min_rt_ms is None or trial["rt"] >= min_rt_ms)):
                     out.append((f"t{r['시행']}", trial["rt"]))
         elif config_aid == "song_word":
-            for v in res["rt"]:
-                out.append((None, v))
+            for r in res["rows"]:
+                if r["기회"] == "목표" and r["RT"] is not None and r["판정"] in ("HIT", "LAT"):
+                    out.append((_song_key("목표", r["시각"]), r["RT"]))
     return out
 
 
@@ -194,7 +205,7 @@ def _sum_counts(results: list[dict]) -> dict[str, Any]:
     return total
 
 
-def _raw_counts(config_aid: str, results: list[dict], errors: list[dict], d: dict) -> dict[str, int]:
+def _raw_counts(config_aid: str, results: list[dict], errors: list[dict], d: dict, raw_other_keys=()) -> dict[str, int]:
     """원자료 건수(정반응·오류 유형별). 점수가 아니라 이것이 먼저 보인다."""
     c = _sum_counts(results)
     by = _count_codes(errors)
@@ -210,8 +221,8 @@ def _raw_counts(config_aid: str, results: list[dict], errors: list[dict], d: dic
     if config_aid == "memory_answer":
         return {"HIT": c["정답"], "WRG": by.get("WRG", 0), "NRS": by.get("NRS", 0)}
     if config_aid == "song_word":
-        return {"HIT": c["HIT"], "LAT": by.get("LAT", 0), "OMI": by.get("OMI", 0), "COM": by.get("COM", 0), "UNA": c["UNA"], "INP": c["INP"],
-                "CNT": by.get("CNT", 0)}
+        return {"HIT": c["HIT"], "LAT": by.get("LAT", 0), "OMI": by.get("OMI", 0), "COM": by.get("COM", 0), "CNT": by.get("CNT", 0),
+                "UNA": c["UNA"] + len(raw_other_keys), "INP": c["INP"]}
     return by
 
 
@@ -222,7 +233,14 @@ def _quality(config_aid: str, results: list[dict], raw: dict, cfg: dict) -> dict
     if config_aid in ("voice_react", "song_word"):
         flags["INP"] = c.get("INP", 0)
     if config_aid == "song_word":
-        flags["UNA"] = c.get("UNA", 0)
+        flags["UNA"] = c.get("UNA", 0) + len(raw.get("other_keys", []))  # Space가 아닌 키는 미배정 입력(UNA): 품질 플래그만
+        report = raw.get("report") or {}
+        if report.get("status") == "INVALID":
+            notes.append(f"사후 보고를 숫자로 해석할 수 없어 보고 쪽을 점수에서 제외했습니다(입력: {report.get('raw_text')!r})")
+        elif report.get("status") == "NO_RESPONSE":
+            notes.append("사후 보고를 하지 않아 보고 쪽을 점수에서 제외했습니다")
+        for error in raw.get("pack_errors", []):
+            notes.append(f"음원 팩 검증 실패: {error}")
     if config_aid == "flag_game":
         flags["ALN"] = c.get("ALN", 0)
         flags["aln_rate"] = results[0]["aln_rate"]
@@ -294,7 +312,7 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
     agg = aggregate(cfg, config_aid, raw, results, corrections)
     d = agg["d"]
     sm = score_module()
-    insufficient = _insufficient(cfg, config_aid, act, d)
+    insufficient = _insufficient(cfg, config_aid, act, d, raw)
     score_out = None
     elements: dict[str, Any] = {"L": None, "X": None, "R": None}
     if not insufficient:
@@ -313,21 +331,39 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
         row["correction"] = corrected_items.get(row["item"])
     return {
         "activity": record.get("activity_id"), "config_activity": config_aid, "draft_label": DRAFT_LABEL,
-        "counts": _raw_counts(config_aid, results, d["errors"], d),
-        "auto_counts": _raw_counts(config_aid, auto_results, auto_agg["d"]["errors"], auto_agg["d"]),
+        "counts": _raw_counts(config_aid, results, d["errors"], d, raw.get("other_keys", ())),
+        "auto_counts": _raw_counts(config_aid, auto_results, auto_agg["d"]["errors"], auto_agg["d"], raw.get("other_keys", ())),
         "n": d["n"], "d": d, "error_distribution": _count_codes(d["errors"]), "errors": d["errors"],
         "score": None if score_out is None else {"S": score_out["S"], "B": score_out["B"], "rt_penalty": score_out["rt_penalty"]},
-        "auto_score": _auto_score(cfg, config_aid, act, auto_agg["d"]),
+        "auto_score": _auto_score(cfg, config_aid, act, auto_agg["d"], raw),
         "insufficient": insufficient, "elements": elements, "rt": rt_stats,
         "quality": _quality(config_aid, results, raw, cfg), "rows": rows,
         "holds": [h for res in results for h in res.get("holds", [])], "metrics": results[0].get("metrics") if results else None,
-        "segments": _halves(config_aid, results, d["errors"]), "corrections_applied": agg["applied"] + len(confirmed),
+        "segments": _song_segments(results) if config_aid == "song_word" else _halves(config_aid, results, d["errors"]),
+        "corrections_applied": agg["applied"] + len(confirmed),
         "report_extra": results[0].get("report") if config_aid == "song_word" else None,
+        "song": _song_info(cfg, act, raw) if config_aid == "song_word" else None,
     }
 
 
-def _insufficient(cfg: dict, config_aid: str, act: dict, d: dict) -> str | None:
+def _song_segments(results: list[dict]) -> list[dict]:
+    """노래 속 단어 찾기의 초반/후반(엔진 splitSegments). 구간별 기회 수가 적으면 비율이 크게 흔들린다."""
+    return [{"name": s["name"], "n": s["목표기회"], "n_nontarget": s["비목표기회"], "accuracy": s["HIT율"], "omission_rate": s["누락률"],
+             "com_rate": s["COM율"], "rt_median": s["RT중앙값"]} for s in results[0]["segments"]]
+
+
+def _song_info(cfg: dict, act: dict, raw: dict) -> dict:
+    """사용한 반응 창·늦은 구간 폭과 임시값(미확정) 여부, 음원 팩, 사후 보고 상태(실시간 입력과 분리 저장된 값)."""
+    params = raw.get("params") or {}
+    return {"params": params, "temporary": bool(params.get("response_window_temporary") or params.get("late_tolerance_temporary")),
+            "pack": raw.get("pack"), "report": raw.get("report"),
+            "current_config": {"window_ms": act.get("response_window_ms"), "late_tolerance_ms": (act.get("late_hit") or {}).get("tolerance_ms")}}
+
+
+def _insufficient(cfg: dict, config_aid: str, act: dict, d: dict, raw: dict | None = None) -> str | None:
     if config_aid == "song_word":
+        if raw and raw.get("pack_errors"):
+            return "음원 팩 검증 실패라 점수를 계산하지 않음: " + "; ".join(raw["pack_errors"])
         if act.get("response_window_ms") is None or (act.get("late_hit") or {}).get("tolerance_ms") is None:
             return f"{INSUFFICIENT}: 반응 창 길이 또는 늦은 구간 폭이 아직 확정되지 않음(config가 null)"
     if config_aid == "flag_game" and d.get("aln_rate", 0) > act["alignment_fail_max"]:
@@ -337,8 +373,8 @@ def _insufficient(cfg: dict, config_aid: str, act: dict, d: dict) -> str | None:
     return None
 
 
-def _auto_score(cfg: dict, config_aid: str, act: dict, d: dict) -> float | None:
-    if _insufficient(cfg, config_aid, act, d):
+def _auto_score(cfg: dict, config_aid: str, act: dict, d: dict, raw: dict | None = None) -> float | None:
+    if _insufficient(cfg, config_aid, act, d, raw):
         return None
     sm = score_module()
     n_eff = sm.n_eff(act, d) if act.get("score_method") == "target_nontarget" else d["n"]
