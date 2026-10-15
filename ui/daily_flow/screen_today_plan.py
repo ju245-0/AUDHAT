@@ -1,5 +1,5 @@
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QButtonGroup, QCheckBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout, QWidget
 
 from core.daily.daily_schema import PlannedActivity
 from core.daily.personalization import ActivityPlanItem
@@ -14,6 +14,7 @@ class TodayPlanScreen(QWidget):
 
     start_clicked = pyqtSignal(list)  # list[PlannedActivity]
     preference_start_clicked = pyqtSignal(str)  # 통합 흐름: 오늘 가장 마음에 드는 활동의 activity_id
+    test_activities_chosen = pyqtSignal(list)  # 테스트 모드: 사용자가 고른 활동 id 목록(고른 순서)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -51,9 +52,42 @@ class TodayPlanScreen(QWidget):
         self.start_button.clicked.connect(self._on_start_clicked)
         self.layout_.addWidget(self.start_button, alignment=Qt.AlignHCenter)
 
+        # 테스트 모드에서만 보이는 활동 선택(원하는 활동만 골라 실행). 일반 모드에서는 만들어지지 않는다.
+        self.test_picker: QGroupBox | None = None
+        self.test_checkboxes: dict[str, QCheckBox] = {}
+        self.test_run_button: QPushButton | None = None
+        self._test_order: list[str] = []
+
         self.bottom_nav = BottomNav()
         self.bottom_nav.set_active("today")
         self.layout_.addWidget(self.bottom_nav)
+
+    def set_test_picker(self, options: list[tuple[str, str]]) -> None:
+        """options: (activity_id, 표시 이름). 테스트 모드에서 원하는 활동을 골라 바로 실행하는 영역."""
+        if self.test_picker is not None:
+            self.layout_.removeWidget(self.test_picker)
+            self.test_picker.deleteLater()
+        self.test_picker = QGroupBox("테스트 모드: 원하는 활동 선택")
+        box = QVBoxLayout(self.test_picker)
+        self.test_checkboxes = {}
+        self._test_order = []
+        for activity_id, name in options:
+            checkbox = QCheckBox(name)
+            checkbox.toggled.connect(lambda checked, a=activity_id: self._on_test_toggled(a, checked))
+            box.addWidget(checkbox)
+            self.test_checkboxes[activity_id] = checkbox
+        self.test_run_button = QPushButton("선택한 활동 실행 (테스트)")
+        self.test_run_button.setEnabled(False)
+        self.test_run_button.clicked.connect(lambda: self.test_activities_chosen.emit(list(self._test_order)))
+        box.addWidget(self.test_run_button)
+        self.layout_.insertWidget(self.layout_.count() - 1, self.test_picker)  # 하단 내비게이션 바로 위
+
+    def _on_test_toggled(self, activity_id: str, checked: bool) -> None:
+        if checked and activity_id not in self._test_order:
+            self._test_order.append(activity_id)
+        elif not checked and activity_id in self._test_order:
+            self._test_order.remove(activity_id)
+        self.test_run_button.setEnabled(bool(self._test_order))
 
     def _label(self, text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
         label = QLabel(text)

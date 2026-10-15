@@ -147,6 +147,7 @@ class DailyFlowController(QWidget):
 
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
         self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
+        self.today_plan_screen.test_activities_chosen.connect(self._on_test_activities_chosen)
         self.today_plan_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
         self.mood_check_screen.next_clicked.connect(self._on_mood_submitted)
         self.transition_screen.next_clicked.connect(self._on_transition_next)
@@ -278,6 +279,9 @@ class DailyFlowController(QWidget):
         self._today_plan = self.planner.plan_today(self.user_id, self._today().isoformat(), enabled_ids)
         selectable = self.preferences.options(self.user_id, self._today_plan.activities)
         self.today_plan_screen.set_preference_plan(self._today_plan.activities, self._display_names(), selectable)
+        if self.test_mode:  # 테스트 모드: 오늘의 계획과 별개로 원하는 활동을 골라 실행할 수 있다
+            names = self._display_names()
+            self.today_plan_screen.set_test_picker([(m.activity_id, names[m.activity_id]) for m in self.registry.list()])
         self.stack.setCurrentWidget(self.today_plan_screen)
 
     def _on_preference_confirmed(self, preferred_activity_id: str) -> None:
@@ -299,6 +303,23 @@ class DailyFlowController(QWidget):
                         **self._daily_kw)
         self._start_current_activity()
 
+    def _on_test_activities_chosen(self, activity_ids: list) -> None:
+        """테스트 모드: 고른 활동을 고른 순서대로 실행한다(선호 선택·planner 기록은 만들지 않는다)."""
+        if not self.test_mode or not activity_ids:
+            return
+        self.planned_activities = []
+        for activity_id in activity_ids:
+            blocks = self.registry.get(activity_id).manifest.block_spec.blocks_range[0]
+            self.planned_activities.append(PlannedActivity(activity_id=activity_id, system_blocks=blocks, user_adjusted_blocks=blocks))
+        self.current_activity_index = 0
+        self.results = []
+        self.daily_session_id = _new_session_id()
+        self._result_panels = {}
+        self._test_leaving = False
+        save_today_plan(TodayPlan(session_id=self.daily_session_id, user_id=self.user_id, planned_activities=self.planned_activities),
+                        **self._daily_kw)
+        self._start_current_activity()
+
     # --- 활동 실행 ---
     def _start_current_activity(self) -> None:
         planned = self.planned_activities[self.current_activity_index]
@@ -306,7 +327,12 @@ class DailyFlowController(QWidget):
         plan = make_plan(planned.activity_id, self.daily_session_id, self.user_id, self._today_plan.day_index)
         if self.test_mode:
             plan.settings_snapshot["test_mode"] = True  # 어댑터가 저장하는 result.json의 settings_snapshot에 들어간다
-        runner = self.registry.create(plan, self.services)
+        try:
+            runner = self.registry.create(plan, self.services)
+        except Exception as error:  # noqa: BLE001 - 필요한 서비스(예: STT)가 없는 활동은 건너뛰고 다음으로 간다
+            self.errors.append(f"{planned.activity_id} could not start: {error}")
+            self._advance_after_activity()
+            return
         if self.test_mode and hasattr(runner, "store"):
             runner.store = self.integration_store  # 어떤 레지스트리로 만들었든 결과 사본은 테스트 저장소로 간다
         self._test_leaving = False

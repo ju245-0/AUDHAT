@@ -358,3 +358,92 @@ def test_test_records_are_shown_with_the_partial_label_in_the_test_mode_counselo
         assert [q.status_counts for q in overall.quality_rows if q.activity_id == "cheonggi_baekgi"] == [{"test_partial": 1}]
     finally:
         win.close()
+
+
+# ------------------------------------------------------------------ 원하는 활동 선택 (테스트 모드)
+def test_test_mode_lets_you_pick_which_activities_to_run_and_the_normal_mode_has_no_picker(tmp_path):
+    normal, _ = _fake_controller(tmp_path / "n", False)
+    assert normal.today_plan_screen.test_picker is None
+    normal.close()
+
+    controller, _ = _fake_controller(tmp_path / "t", True)
+    controller._on_login_succeeded(USER)
+    picker = controller.today_plan_screen
+    assert picker.test_picker is not None and set(picker.test_checkboxes) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response"}
+    assert not picker.test_run_button.isEnabled()
+    picker.test_checkboxes["voice_response"].setChecked(True)
+    picker.test_checkboxes["dictation"].setChecked(True)  # 고른 순서대로 실행한다
+    assert picker.test_run_button.isEnabled()
+    picker.test_run_button.click()
+    assert [p.activity_id for p in controller.planned_activities] == ["voice_response", "dictation"]
+    assert controller._runner.plan.activity_id == "voice_response" and controller.test_panel.isVisibleTo(controller)
+    assert controller._runner.plan.settings_snapshot["test_mode"] is True
+    controller.test_buttons["next"].click()  # 중단 -> 다음 활동
+    assert controller._runner.plan.activity_id == "dictation"
+    controller.test_buttons["results"].click()  # 중단 -> 결과 확인 창
+    assert controller.stack.currentWidget() is controller.result_screen
+    assert not (tmp_path / "t" / "test_mode" / "data" / USER / "plans" / "preferences.json").exists()  # 선호 선택 기록은 만들지 않는다
+    controller.close()
+
+
+def test_picker_runs_the_song_word_activity_and_it_can_be_stopped_any_time(tmp_path, monkeypatch):
+    from core.integration.adapters.song_word import SongWordRunner
+    from core.integration.registry import ActivityRegistry
+    from test_integration_song_word import FakePlayer, ON_TIME, make_pack_root
+
+    def builder(store):
+        registry = ActivityRegistry()
+        full = build_registry(store=store)
+        pack_root = make_pack_root(tmp_path)
+
+        def factory(plan, services):
+            player = FakePlayer(ON_TIME)
+            runner = SongWordRunner(plan, services, store=store, pack_id="t_pack", pack_root=pack_root,
+                                    window_kwargs={"grace_ms": 20, "audio_player": player})
+            player.window = runner.widget()
+            return runner
+
+        registry.register(full.get("song_word").manifest, factory, full.get("song_word").report_adapter)
+        return registry
+
+    tts = FakeTTS()
+    controller = DailyFlowController(tts, object(), registry_builder=builder, services=build_services(tts=tts, stt=object()),
+                                     today=lambda: date(2026, 10, 8), test_mode=True, test_root=tmp_path / "test_mode")
+    controller._on_login_succeeded(USER)
+    assert list(controller.today_plan_screen.test_checkboxes) == ["song_word"]
+    controller.today_plan_screen.test_checkboxes["song_word"].setChecked(True)
+    controller.today_plan_screen.test_run_button.click()
+    runner = controller._runner
+    runner.widget().start_button.click()  # 재생 중
+    controller.test_buttons["results"].click()  # 언제든 중단 가능
+    QTest.qWait(50)
+    _APP.processEvents()
+    files = sorted((tmp_path / "test_mode" / "data").rglob("result.json"))
+    assert len(files) == 1
+    payload = json.loads(files[0].read_text(encoding="utf-8"))
+    assert payload["activity_id"] == "song_word" and payload["test_mode"] is True and payload["status"] == "aborted"
+    assert controller.stack.currentWidget() is controller.result_screen
+    assert "(테스트·부분)" in controller.result_screen.cards[0][1]
+    controller.close()
+
+
+def test_activity_that_cannot_start_is_skipped_so_the_rest_can_still_be_tested(tmp_path):
+    from core.integration.manifests import build_manifest
+
+    def builder(store):
+        registry = ActivityRegistry()
+        registry.register(build_manifest("dictation"), lambda plan, services: (_ for _ in ()).throw(ValueError("stt missing")))
+        registry.register(build_manifest("voice_response"), lambda plan, services: FakeRunner(plan, services))
+        return registry
+
+    FakeRunner.log = []
+    tts = FakeTTS()
+    controller = DailyFlowController(tts, None, registry_builder=builder, services=build_services(tts=tts), today=lambda: date(2026, 10, 8),
+                                     test_mode=True, test_root=tmp_path / "tm")
+    controller._on_login_succeeded(USER)
+    controller.today_plan_screen.test_checkboxes["dictation"].setChecked(True)
+    controller.today_plan_screen.test_checkboxes["voice_response"].setChecked(True)
+    controller.today_plan_screen.test_run_button.click()
+    assert controller._runner.plan.activity_id == "voice_response"  # 시작 못 하는 활동은 건너뛴다
+    assert any("dictation could not start" in e for e in controller.errors)
+    controller.close()
