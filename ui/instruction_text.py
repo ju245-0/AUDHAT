@@ -2,9 +2,11 @@
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QLabel
 
+from ui.wrap_label import WrapLabel
+
 def instruction_label(text: str, color: str = "#6B6459") -> QLabel:
     """음성으로 들려주는 활동 지시문을 화면에도 글자로 보여 주는 라벨."""
-    label = QLabel(text)
+    label = WrapLabel(text)
     label.setAlignment(Qt.AlignHCenter)
     label.setWordWrap(True)
     label.setStyleSheet(f"color: {color}; background: transparent; font-size: 14px;")

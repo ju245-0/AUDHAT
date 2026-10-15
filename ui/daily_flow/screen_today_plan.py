@@ -3,6 +3,7 @@ from PyQt5.QtWidgets import QButtonGroup, QCheckBox, QGroupBox, QHBoxLayout, QLa
 
 from core.daily.daily_schema import PlannedActivity
 from core.daily.personalization import ActivityPlanItem
+from ui.wrap_label import WrapLabel
 from ui.daily_flow.bottom_nav import BottomNav
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
 
@@ -90,7 +91,7 @@ class TodayPlanScreen(QWidget):
         self.test_run_button.setEnabled(bool(self._test_order))
 
     def _label(self, text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
-        label = QLabel(text)
+        label = WrapLabel(text)
         label.setAlignment(Qt.AlignHCenter)
         font = label.font()
         font.setPointSize(point_size)

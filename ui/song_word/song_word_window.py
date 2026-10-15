@@ -16,6 +16,7 @@ from PyQt5.QtCore import QEvent, QRegExp, Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QRegExpValidator
 from PyQt5.QtWidgets import QApplication, QHBoxLayout, QLabel, QLineEdit, QPushButton, QStackedWidget, QVBoxLayout, QWidget
 
+from ui.wrap_label import WrapLabel
 from activities.song_word.pack import PLACEHOLDER_NOTICE, SongPack
 from activities.song_word.report import ReportInput, parse_report
 
@@ -146,8 +147,7 @@ class SongWordWindow(QWidget):
     # ------------------------------------------------------------ 화면
     @staticmethod
     def _label(text: str, size: int = 12, bold: bool = False) -> QLabel:
-        label = QLabel(text)
-        label.setWordWrap(True)
+        label = WrapLabel(text)
         label.setAlignment(Qt.AlignCenter)
         font = label.font()
         font.setPointSize(size)

@@ -1,5 +1,6 @@
 from typing import Callable, Optional
 
+from ui.wrap_label import WrapLabel
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -38,7 +39,7 @@ class ResultRevealScreen(QWidget):
         self.score_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 14px;")
         outer.addWidget(self.score_label)
 
-        self.detail_label = QLabel("")  # 활동별 맞은 횟수 같은 원자료 요약(사용자에게 보여줄 값만)
+        self.detail_label = WrapLabel("")  # 활동별 맞은 횟수 같은 원자료 요약(사용자에게 보여줄 값만)
         self.detail_label.setAlignment(Qt.AlignHCenter)
         self.detail_label.setWordWrap(True)
         self.detail_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 12px;")

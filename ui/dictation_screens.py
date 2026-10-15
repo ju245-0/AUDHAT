@@ -14,6 +14,9 @@ from ui.design_tokens import (
 from ui.icon_badge import IconBadge
 
 
+from ui.wrap_label import WrapLabel  # noqa: E402
+
+
 class _CenteredScreen(QWidget):
     """모든 화면이 공유하는 중앙 정렬 세로 레이아웃. 워드마크는 여기 포함하지 않는다
     (메인 윈도우 쪽에 고정 배치 - 화면이 바뀌어도 위치가 절대 움직이지 않게 하기 위함)."""
@@ -29,7 +32,7 @@ class _CenteredScreen(QWidget):
         outer.addStretch(1)
 
     def _label(self, text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
-        label = QLabel(text)
+        label = WrapLabel(text)
         label.setAlignment(Qt.AlignHCenter)
         font = label.font()
         font.setPointSize(point_size)
@@ -122,10 +125,12 @@ class _SummaryCard(QWidget):
         font.setPointSize(20)
         font.setBold(True)
         value_label.setFont(font)
+        value_label.setMinimumHeight(value_label.fontMetrics().height() + 4)  # 화면 배율이 커도 숫자가 잘리지 않게
         value_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
 
         caption_label = QLabel(caption_text)
         caption_label.setAlignment(Qt.AlignHCenter)
+        caption_label.setMinimumHeight(caption_label.fontMetrics().height() + 4)
         caption_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent;")
 
         layout.addWidget(value_label)

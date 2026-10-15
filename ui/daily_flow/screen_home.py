@@ -1,6 +1,7 @@
 from datetime import date
 from typing import Callable, Optional
 
+from ui.wrap_label import WrapLabel
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -32,7 +33,7 @@ class HomeScreen(QWidget):
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
-        self.unrated_label = QLabel("아직 참여 평가를 마치지 않은 활동 기록이 있어요. 다음 활동을 마치고 평가를 남기면 결과를 볼 수 있어요.")
+        self.unrated_label = WrapLabel("아직 참여 평가를 마치지 않은 활동 기록이 있어요. 다음 활동을 마치고 평가를 남기면 결과를 볼 수 있어요.")
         self.unrated_label.setWordWrap(True)
         self.unrated_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; font-weight: bold;")
         self.unrated_label.setVisible(False)

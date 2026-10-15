@@ -54,11 +54,12 @@ class ProblemScreen(QWidget):
     def _key_card(self, label: str) -> QWidget:
         card = QLabel(label)
         card.setAlignment(Qt.AlignCenter)
-        card.setFixedSize(90, 90)
         font = card.font()
         font.setPointSize(28)
         font.setBold(True)
         card.setFont(font)
+        side = max(90, card.fontMetrics().height() + 24)  # 화면 배율이 커도 글자가 카드 밖으로 잘리지 않게
+        card.setFixedSize(side, side)
         card.setStyleSheet(
             f"background-color: {COLOR_ICON_BG_TEAL}; color: {COLOR_TITLE_TEXT}; border-radius: 12px;"
         )

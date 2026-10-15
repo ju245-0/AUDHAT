@@ -27,6 +27,8 @@ from ui.design_tokens import (
 )
 from ui.icon_badge import IconBadge
 
+from ui.wrap_label import WrapLabel  # noqa: E402
+
 
 def _centered(parent: QWidget) -> QVBoxLayout:
     layout = QVBoxLayout(parent)
@@ -36,9 +38,8 @@ def _centered(parent: QWidget) -> QVBoxLayout:
 
 
 def _label(text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
-    label = QLabel(text)
+    label = WrapLabel(text)
     label.setAlignment(Qt.AlignHCenter)
-    label.setWordWrap(True)
     font = label.font()
     font.setPointSize(point_size)
     font.setBold(bold)
