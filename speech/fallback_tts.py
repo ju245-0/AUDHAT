@@ -26,3 +26,20 @@ class FallbackTTS(TextToSpeech):
         if self._fallback is None:
             self._fallback = self._fallback_factory()
         self._fallback.speak(text)
+
+
+def make_default_tts(voice: str | None = None, rate: str = "+0%") -> "FallbackTTS":
+    """앱 기본 TTS: Edge(인터넷 필요)가 막히면(403 등) 오프라인 한국어 음성(pyttsx3)으로 바꿔 말한다."""
+    from speech.edge_tts_engine import DEFAULT_VOICE, EdgeTTS
+    from speech.pyttsx3_tts import Pyttsx3TTS
+
+    return FallbackTTS(EdgeTTS(voice=voice or DEFAULT_VOICE, rate=rate), Pyttsx3TTS)
+
+
+def speak_guide(tts, text: str) -> bool:
+    """활동 시작 안내처럼 '없어도 글자로 진행할 수 있는' 음성. 실패해도 예외를 올리지 않는다(화면 글자로 계속 진행). 말했으면 True."""
+    try:
+        tts.speak(text)
+        return True
+    except Exception:  # noqa: BLE001
+        return False

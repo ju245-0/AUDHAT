@@ -66,10 +66,12 @@ class RecallAnswerSessionWorker(QThread):
         responses = []
         try:
             self.playback_started.emit()
-            self.audio.play_intro()
-            self.audio.play_answer_word_notice()
-            self.audio.play_answer_time_notice()
-            self.audio.play_multi_answer_notice()
+            for play_notice in (self.audio.play_intro, self.audio.play_answer_word_notice,
+                                self.audio.play_answer_time_notice, self.audio.play_multi_answer_notice):
+                try:
+                    play_notice()
+                except Exception:  # noqa: BLE001 - 안내 음성이 실패해도 멈추지 않는다(글자는 시작 화면에 있다)
+                    pass
 
             for block_index in range(BLOCKS_PER_SESSION):
                 if self._stop_event.is_set():

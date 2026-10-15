@@ -7,13 +7,13 @@ import sys
 from PyQt5.QtWidgets import QApplication
 
 from activities.cheonggi_baekgi import config
-from speech.edge_tts_engine import EdgeTTS
+from speech.fallback_tts import make_default_tts
 from ui.cheonggi_baekgi.cheonggi_baekgi_window import CheonggiBaekgiWindow
 
 
 def main() -> None:
     app = QApplication(sys.argv)
-    window = CheonggiBaekgiWindow(tts=EdgeTTS(voice=config.TTS_VOICE, rate=config.TTS_RATE))
+    window = CheonggiBaekgiWindow(tts=make_default_tts(voice=config.TTS_VOICE, rate=config.TTS_RATE))
     window.show()
     print(f"[cheonggi-baekgi] session={window.session_id} seed={window.seed}")
     sys.exit(app.exec_())

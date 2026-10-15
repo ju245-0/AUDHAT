@@ -12,6 +12,7 @@ from activities.dictation.semantic import SemanticSimilarityJudge
 from activities.dictation.session_ordering import build_balanced_session_order
 from activities.dictation.timing import SessionTimer
 from report.dictation_report import build_session_summary
+from speech.fallback_tts import speak_guide
 from speech.streaming_stt import StreamingSpeechToText
 from speech.tts import TextToSpeech
 
@@ -88,7 +89,7 @@ class DictationSessionWorker(QThread):
         if self._stop_event.is_set():
             return
         self.listening_started.emit()
-        self.tts.speak(INTRO_ANNOUNCEMENT_TEXT)
+        speak_guide(self.tts, INTRO_ANNOUNCEMENT_TEXT)  # 안내 음성이 실패해도 멈추지 않는다(글자는 시작 화면에 있다)
 
         for trial_index, sentence in enumerate(ordered_sentences, start=1):
             if self._stop_event.is_set():

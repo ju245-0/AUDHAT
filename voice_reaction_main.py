@@ -6,13 +6,13 @@ import sys
 
 from PyQt5.QtWidgets import QApplication
 
-from speech.edge_tts_engine import EdgeTTS
+from speech.fallback_tts import make_default_tts
 from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
 
 
 def main():
     app = QApplication(sys.argv)
-    window = VoiceReactionWindow(tts=EdgeTTS())
+    window = VoiceReactionWindow(tts=make_default_tts())
     window.show()
     sys.exit(app.exec_())
 
