@@ -64,7 +64,14 @@ class RecallAnswerScreen(QWidget):
         self.start_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
         self.start_button.setCursor(Qt.PointingHandCursor)
         self.start_button.clicked.connect(self._on_start_clicked)
+        from ui.instruction_text import instruction_label
+
         start_layout.addWidget(title)
+        # 시작 직후 음성으로 나오는 안내(tts_audio_sequence의 intro/notice 문장)를 글자로도 보여 준다
+        self.instruction_label = instruction_label(
+            "이야기를 듣고 이후 질문에 답하세요.\n답은 단어로만 입력하세요.\n질문이 끝나면 10초 안에 답을 입력하세요.\n"
+            "답이 여러 개이면 쉼표로 구분해 입력하세요.")
+        start_layout.addWidget(self.instruction_label, alignment=Qt.AlignHCenter)
         start_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
         self.stack.addWidget(self.start_page)
 

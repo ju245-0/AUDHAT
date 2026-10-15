@@ -65,11 +65,17 @@ class StartScreen(QWidget):
 
 
 class GuideScreen(QWidget):
-    """안내 화면: 문제 설명은 음성으로만 전달하므로 글자 없이 아이콘만 보여 준다."""
+    """안내 화면: 음성으로 들려주는 지시문을 글자로도 보여 준다(아이콘 + 안내 문장)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        _centered(self).addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
+        layout = _centered(self)
+        layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
+        self.text_label = _label("", COLOR_BODY_TEXT, 13)
+        layout.addWidget(self.text_label)
+
+    def set_text(self, text: str) -> None:
+        self.text_label.setText(text)
 
 
 class TrialScreen(KeyCaptureWidget):

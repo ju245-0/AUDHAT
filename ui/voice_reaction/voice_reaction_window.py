@@ -191,7 +191,6 @@ class VoiceReactionWindow(QWidget):
         key = map_key_event(event.key(), event.isAutoRepeat())
         if key and self.worker and self.worker.listening:
             self.worker.record_key(key, press_ts, "KeyPress", False)
-            self.problem_screen.confirm_dot.pulse()
         return super().eventFilter(obj, event)
 
     def closeEvent(self, event) -> None:

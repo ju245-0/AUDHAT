@@ -56,6 +56,11 @@ class StartScreen(_CenteredScreen):
         self.content_layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
         self.content_layout.addWidget(self._label("받아 말하기", COLOR_TITLE_TEXT, 22, bold=True))
 
+        from ui.dictation_session_worker import INTRO_ANNOUNCEMENT_TEXT
+        from ui.instruction_text import instruction_label
+
+        self.instruction_label = instruction_label(INTRO_ANNOUNCEMENT_TEXT)  # 시작 직후 음성으로 나오는 안내를 글자로도 보여 준다
+        self.content_layout.addWidget(self.instruction_label, alignment=Qt.AlignHCenter)
         self.start_button = self._pill_button("시작하기", COLOR_ACCENT_LISTEN)
         self.start_button.clicked.connect(self.start_clicked.emit)
         self.content_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
@@ -92,16 +97,16 @@ class BlockCheckpointScreen(_CenteredScreen):
         super().__init__(parent)
 
         self.content_layout.addWidget(IconBadge("check", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
+        # 블록 이후의 보상은 음성으로만 전달한다: 화면에는 글자를 두지 않는다(아이콘과 계속하기 버튼만).
         self.count_label = self._label("", COLOR_TITLE_TEXT, 28, bold=True)
-        self.content_layout.addWidget(self.count_label)
-        self.content_layout.addWidget(self._label("블록을 마쳤어요", COLOR_BODY_TEXT, 12))
+        self.count_label.hide()
 
         self.continue_button = self._pill_button("계속하기", COLOR_ACCENT_LISTEN)
         self.continue_button.clicked.connect(self.continue_clicked.emit)
         self.content_layout.addWidget(self.continue_button, alignment=Qt.AlignHCenter)
 
     def set_progress(self, completed_blocks: int, total_blocks: int) -> None:
-        self.count_label.setText(f"{completed_blocks} / {total_blocks}")
+        self.progress = (completed_blocks, total_blocks)  # 값은 보관만 하고 화면에는 표시하지 않는다
 
 
 class _SummaryCard(QWidget):

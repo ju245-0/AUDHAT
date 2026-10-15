@@ -224,11 +224,13 @@ class CheonggiBaekgiWindow(QWidget):
         self.start_screen.start_button.setEnabled(False)
         self.playback.preload([p.item.dsl for p in self.plan])
         lines = self.texts["intro_sentences"]
+        self.guide_screen.set_text("\n".join(lines))  # 음성 안내 문장을 화면에도 표시
         self.stack.setCurrentWidget(self.guide_screen)
         self._speak_then(lines, self._practice_notice)
 
     def _practice_notice(self) -> None:
         notice = self.texts["practice_notice"]
+        self.guide_screen.set_text(notice)
         self._speak_then([notice], self.controller.begin)
 
     # ------------------------------------------------------------ ControllerView

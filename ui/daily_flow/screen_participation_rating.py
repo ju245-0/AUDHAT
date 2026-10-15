@@ -61,6 +61,11 @@ class ParticipationRatingScreen(QWidget):
         outer.setSpacing(16)
         outer.setContentsMargins(40, 20, 40, 20)
 
+        heading = QLabel("오늘의 총평")
+        heading.setAlignment(Qt.AlignHCenter)
+        heading.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; font-size: 20px; font-weight: bold;")
+        outer.addWidget(heading)
+
         prompt = QLabel("오늘 활동에 얼마나 집중해서 참여했나요?")
         prompt.setAlignment(Qt.AlignHCenter)
         prompt.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; font-weight: bold;")
@@ -79,7 +84,7 @@ class ParticipationRatingScreen(QWidget):
             outer.addWidget(checkbox)
 
         self.comment_input = QTextEdit()
-        self.comment_input.setPlaceholderText("하고 싶은 말이 있다면 적어주세요 (선택)")
+        self.comment_input.setPlaceholderText("오늘 활동에 대한 총평을 적어 주세요 (선택)")
         self.comment_input.setFixedHeight(80)
         outer.addWidget(self.comment_input)
 

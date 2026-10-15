@@ -31,14 +31,14 @@ def _record(**overrides):
     return TrialRecord(**values)
 
 
-def test_guide_is_voice_only_with_three_sentences_spoken_in_order(tmp_path):
+def test_guide_sentences_are_spoken_in_order_and_also_shown_as_text(tmp_path):
     window, ft, pb, tts = make_window(tmp_path)
     texts = load_texts()
     try:
         assert window.stack.currentWidget() is window.start_screen
         window.start_screen.start_button.click()
         assert window.stack.currentWidget() is window.guide_screen
-        assert window.guide_screen.findChildren(QLabel) == []  # 문제 설명은 음성으로만, 화면에는 글자 없음
+        assert window.guide_screen.text_label.text() == chr(10).join(texts["intro_sentences"])  # 음성 안내 문장을 화면에도 글자로 표시
         pump(window)
         pump(window)
         assert tts.spoken == texts["intro_sentences"] + [texts["practice_notice"]]

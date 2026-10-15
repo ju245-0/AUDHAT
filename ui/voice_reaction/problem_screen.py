@@ -3,7 +3,6 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidg
 
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_ICON_BG_TEAL, COLOR_TITLE_TEXT, pill_button_style
 from ui.icon_badge import IconBadge
-from ui.voice_reaction.confirm_dot import ConfirmDot
 
 
 class ProblemScreen(QWidget):
@@ -34,8 +33,7 @@ class ProblemScreen(QWidget):
         cards_row.addWidget(self.j_card)
         outer.addLayout(cards_row)
 
-        self.confirm_dot = ConfirmDot()
-        outer.addWidget(self.confirm_dot, alignment=Qt.AlignHCenter)
+        # 키 입력 확인 점(동그라미)은 삭제했다: 키보드로 입력하는 활동에는 입력 피드백을 화면에 두지 않는다.
 
         self.cue_buttons_row = QHBoxLayout()
         self.listen_again_button = QPushButton("한 번 더 듣기")
