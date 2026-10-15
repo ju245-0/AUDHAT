@@ -333,13 +333,16 @@ def test_test_records_never_appear_in_the_normal_counselor_overall_tab_or_reposi
     with pytest.raises(KeyError):
         normal.load(USER, "cheonggi_baekgi", "SESSION_T1")
     service = build_report_service(build_registry(store=store), store)
-    assert not any(t.enabled for t in service.tabs(USER) if t.activity_id == "cheonggi_baekgi")
+    tab = next(t for t in service.tabs(USER) if t.activity_id == "cheonggi_baekgi")
+    assert tab.enabled and not tab.has_data and tab.test_only  # 탭은 열리지만 일반 화면에는 테스트 기록이 없다
     assert service.sessions(USER, "cheonggi_baekgi") == []
     overall = build_overall(service, USER)
     assert all(q.sessions == 0 for q in overall.quality_rows) and overall.day_rows == []
     win = CounselorMainWindow(USER, None, service=service, daily_dir=tmp_path / "daily")
     try:
-        assert not win.test_banner.isVisibleTo(win) and not win.tab_buttons["cheonggi_baekgi"].isEnabled()
+        assert not win.test_banner.isVisibleTo(win) and win.tab_buttons["cheonggi_baekgi"].isEnabled()
+        win.select_activity("cheonggi_baekgi")
+        assert "기록 없음" in win.stack.currentWidget().text() and "test mode 화면에서 확인하세요" in win.stack.currentWidget().text()
     finally:
         win.close()
 

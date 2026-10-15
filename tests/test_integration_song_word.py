@@ -286,7 +286,10 @@ def test_test_session_tab_and_labels_in_the_test_mode_counselor(tmp_path):
     registry = build_registry(store=store)
     normal = CounselorMainWindow(USER, None, service=build_report_service(registry, store), daily_dir=tmp_path / "d")
     try:
-        assert not normal.tab_buttons["song_word"].isEnabled()  # 일반 조회에는 테스트 세션이 없어 기록 없음(탭이 열리지 않는다)
+        assert normal.tab_buttons["song_word"].isEnabled()  # 탭은 열리고, 안에서 테스트 세션만 있다고 안내한다
+        normal.select_activity("song_word")
+        text = normal.stack.currentWidget().text()
+        assert "기록 없음" in text and "테스트 세션 기록만 있음. test mode 화면에서 확인하세요." in text
     finally:
         normal.close()
     service = build_report_service(build_registry(store=store), store, include_test=True)

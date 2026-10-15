@@ -190,6 +190,21 @@ class ReportRepository:
     def has_data(self, user_id: str, activity_id: str) -> bool:
         return any(True for _ in self._activity_folders(user_id, activity_id))
 
+    def has_hidden_test_data(self, user_id: str, activity_id: str) -> bool:
+        """일반 조회에서 빠지는 테스트 세션 기록이 있는가(테스트 기록까지 보는 조회에서는 항상 False)."""
+        if self.include_test:
+            return False
+        visible = {folder for _date, folder in self._activity_folders(user_id, activity_id)}
+        user_dir = self.store.data_dir / safe_user_id(user_id)
+        if not user_dir.is_dir():
+            return False
+        activity = canonical_activity_id(activity_id)
+        for date_dir in (p for p in user_dir.iterdir() if p.is_dir() and _DATE.fullmatch(p.name)):
+            for folder in [date_dir / activity] + list(date_dir.glob(f"{activity}-*")):
+                if folder not in visible and (folder / "result.json").exists() and _read_json(folder / "result.json").get("test_mode"):
+                    return True
+        return False
+
     def session_folders(self, user_id: str, activity_id: str):
         """(날짜, 세션 폴더, result.json 내용)을 날짜순으로. 테스트 모드 기록은 include_test일 때만 나온다."""
         for session_date, folder in self._activity_folders(user_id, activity_id):

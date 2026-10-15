@@ -42,9 +42,10 @@ class SessionChoice:
 class TabInfo:
     activity_id: str
     display_name: str
-    enabled: bool  # 활성 = 등록된 활성 활동이면서 이 사용자에게 데이터가 있음
+    enabled: bool  # 탭은 어댑터가 있으면 기록이 없어도 항상 열린다(안에서 "기록 없음"을 보여 준다)
     has_data: bool
-    coming_soon: bool  # manifest.enabled=False(예: song_word) -> "준비 중"
+    coming_soon: bool  # 어댑터가 아직 없는 활동만 "준비 중"
+    test_only: bool = False  # 일반 조회에는 기록이 없고 테스트 세션 기록만 있음
 
 
 @dataclass
@@ -101,15 +102,16 @@ class ReportService:
     def tabs(self, user_id: str) -> list[TabInfo]:
         tabs = []
         for manifest in self.registry.list(include_disabled=True):
-            has_data = False
+            has_data = test_only = False
             adapter = self._adapter(manifest.activity_id)
-            if manifest.enabled or adapter is not None:  # 일일 계획에 없는 활동(노래 속 단어 찾기)도 기록이 있으면 탭이 열린다
+            openable = manifest.enabled or adapter is not None
+            if openable:
                 has_data = self.repository.has_data(user_id, manifest.activity_id)
                 if not has_data and adapter is not None:
                     has_data = bool(adapter.legacy_sessions(user_id))
-            tabs.append(TabInfo(manifest.activity_id, manifest.display_name,
-                                enabled=(manifest.enabled or adapter is not None) and has_data, has_data=has_data,
-                                coming_soon=not manifest.enabled and not has_data))
+                test_only = not has_data and self.repository.has_hidden_test_data(user_id, manifest.activity_id)
+            tabs.append(TabInfo(manifest.activity_id, manifest.display_name, enabled=openable, has_data=has_data,
+                                coming_soon=not openable, test_only=test_only))
         return tabs
 
     def sessions(self, user_id: str, activity_id: str) -> list[SessionChoice]:

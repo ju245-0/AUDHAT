@@ -150,7 +150,7 @@ class CounselorMainWindow(QWidget):
             text = tab.display_name + (labels.COMING_SOON_SUFFIX if tab.coming_soon else "")
             button = QPushButton(text)
             button.setCheckable(True)
-            button.setEnabled(tab.enabled)  # 데이터가 있는 활동만 활성, 비활성 활동은 "준비 중"
+            button.setEnabled(tab.enabled)  # 기록이 없어도 탭은 열린다(안에서 "기록 없음"). 어댑터가 없는 활동만 "준비 중"
             button.setStyleSheet(_TAB_STYLE)
             button.clicked.connect(lambda _checked, a=tab.activity_id: self.select_activity(a))
             self.tab_group.addButton(button)
@@ -160,7 +160,7 @@ class CounselorMainWindow(QWidget):
 
     # ------------------------------------------------------------ 선택/바인딩
     def _select_initial(self, session_id: str | None, activity_id: str | None) -> None:
-        enabled = [t for t in self._tabs if t.enabled]
+        enabled = [t for t in self._tabs if t.enabled and t.has_data]  # 처음 열 때는 기록이 있는 활동을 먼저 보여 준다
         target_activity = activity_id
         if session_id and not target_activity:
             for tab in enabled:
@@ -171,15 +171,31 @@ class CounselorMainWindow(QWidget):
             target_activity = enabled[0].activity_id
         if target_activity is None:
             self._show_empty()
+            self.tab_buttons[OVERALL_TAB_ID].setChecked(True)
             return
         self.select_activity(target_activity, session_id)
 
-    def _show_empty(self) -> None:
+    def _show_empty(self, activity_id: str | None = None) -> None:
+        """기록이 없는 활동의 탭: 탭은 열리고 안에서 "기록 없음"을 보여 준다."""
         self._clear_stack()
-        message = QLabel("이 사용자에게 표시할 세션 데이터가 없습니다.")
+        self.ctx = None
+        self.sidebar.setEnabled(False)
+        self.session_selector.setEnabled(False)
+        tab = next((t for t in self._tabs if t.activity_id == activity_id), None)
+        if activity_id is None:
+            text = "이 사용자에게 표시할 세션 데이터가 없습니다."
+        else:
+            text = f"{tab.display_name if tab else activity_id}: 기록 없음"
+            if tab is not None and tab.test_only:
+                text += "\n테스트 세션 기록만 있음. test mode 화면에서 확인하세요."
+        message = QLabel(text)
+        message.setAlignment(Qt.AlignCenter)
         message.setStyleSheet(f"color: {COLOR_CAPTION_TEXT};")
         self.stack.addWidget(message)
+        self.screens = [message]
         self.info_label.setText(f"사용자: {self.user_id}   ·   훈련 기간: -")
+        if tab is not None:
+            self.subtitle_label.setText(f"{tab.display_name} · 기록 없음")
 
     def _show_overall(self) -> None:
         """"전체" 탭: 한 화면. 활동별 세션 선택기와 11개 화면 사이드바는 해당이 없어 비활성화한다."""
@@ -217,7 +233,7 @@ class CounselorMainWindow(QWidget):
             self.session_selector.addItem(f"{choice.session_date or '-'} · {choice.session_id}{suffix}", userData=choice.session_id)
         self.session_selector.blockSignals(False)
         if not choices:
-            self._show_empty()
+            self._show_empty(activity_id)
             return
         target = session_id if session_id and any(c.session_id == session_id for c in choices) else choices[-1].session_id
         for i in range(self.session_selector.count()):

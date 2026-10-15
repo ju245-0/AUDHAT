@@ -24,17 +24,15 @@ def main():
         service = build_report_service()
     latest = None  # (started_at, activity_id, session_id)
     for tab in service.tabs(DEFAULT_USER_ID):
-        if not tab.enabled:
+        if not tab.has_data:
             continue
         for choice in service.sessions(DEFAULT_USER_ID, tab.activity_id):
             candidate = (choice.started_at, tab.activity_id, choice.session_id)
             if latest is None or candidate > latest:
                 latest = candidate
-    if latest is None:
-        QMessageBox.critical(None, "AUDHAT 상담가 모드", f"'{DEFAULT_USER_ID}' 사용자의 세션 데이터가 없습니다.")
-        sys.exit(1)
-
-    window = CounselorMainWindow(user_id=DEFAULT_USER_ID, session_id=latest[2], service=service, activity_id=latest[1],
+    # 기록이 하나도 없어도 창은 열린다(탭마다 "기록 없음"이 보인다)
+    window = CounselorMainWindow(user_id=DEFAULT_USER_ID, session_id=latest[2] if latest else None, service=service,
+                                 activity_id=latest[1] if latest else None,
                                  test_mode=test_mode, daily_dir=daily_dir() if test_mode else None)
     window.show()
     sys.exit(app.exec_())

@@ -128,3 +128,22 @@ def test_five_activities_are_planned_run_scored_and_shown_end_to_end(tmp_path, m
     start, end = week_range(date(2026, 10, 10))
     weekly = summarize(CFG, load_session_evaluations(repository, "u1", start, end, CFG), start, end)
     assert weekly["valid_total"] > 0 and all(isinstance(weekly["elements"][k], dict) for k in ("SEL", "SUS", "PRO", "MEM"))
+
+
+def test_all_five_activity_tabs_open_without_errors_in_normal_and_test_mode_counselor(tmp_path):
+    """기록이 없는 활동도 탭이 열리고 "기록 없음"이 보인다. 기록이 있으면 일반/테스트 화면 모두 오류 없이 열린다."""
+    from core.integration.bootstrap import build_report_service
+    from core.integration.test_mode import build_test_registry
+
+    ids = ("dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word")
+    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
+    for service, test_mode in ((build_report_service(build_registry(store=store), store), False),
+                               (build_report_service(build_test_registry(store), store, include_test=True), True)):
+        win = CounselorMainWindow("nobody", None, service=service, test_mode=test_mode, daily_dir=tmp_path / "d")
+        try:
+            for activity in ids:
+                assert win.tab_buttons[activity].isEnabled(), activity
+                win.tab_buttons[activity].click()
+                assert win.activity_id == activity and "기록 없음" in win.stack.currentWidget().text(), activity
+        finally:
+            win.close()
