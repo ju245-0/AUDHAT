@@ -1,3 +1,7 @@
+from core.runtime_env import prepare_environment
+
+prepare_environment()  # PyQt5를 쓰기 전에: Qt 플랫폼 플러그인 경로, QWEN_API_KEY 찾기
+
 import sys
 
 from PyQt5.QtWidgets import QApplication, QMessageBox

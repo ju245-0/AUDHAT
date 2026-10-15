@@ -3,6 +3,10 @@
 개발용 음원 팩(verified: false)이면 기록은 테스트 세션으로 저장된다(일반 상담가 화면·주간 집계에서 제외).
 기록 위치는 다른 활동과 같다: data/<user>/<날짜>/song_word/ (scoring.json 포함).
 """
+from core.runtime_env import prepare_environment
+
+prepare_environment()  # PyQt5를 쓰기 전에: Qt 플랫폼 플러그인 경로, QWEN_API_KEY 찾기
+
 import sys
 
 from PyQt5.QtWidgets import QApplication

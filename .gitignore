@@ -16,3 +16,6 @@ data/daily/
 # 편집기/OS
 .vscode/
 .DS_Store
+
+# 로컬 비밀값(API 키)
+.env
