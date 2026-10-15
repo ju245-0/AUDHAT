@@ -57,7 +57,8 @@ class SongWordRunner(ActivityRunner):
             plan.settings_snapshot["test_mode"] = True
         kwargs = dict(window_kwargs or {})
         grace = kwargs.pop("grace_ms", self.params["graceMs"] if self.params["graceMs"] is not None else DEFAULT_GRACE_MS)
-        self._window = SongWordWindow(self.pack, grace_ms=grace, audio_player=kwargs.pop("audio_player", None), **kwargs)
+        self._window = SongWordWindow(self.pack, grace_ms=grace, audio_player=kwargs.pop("audio_player", None),
+                                      speak=kwargs.pop("speak", getattr(services.tts, "speak", None) if getattr(services, "tts", None) else None), **kwargs)
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
 

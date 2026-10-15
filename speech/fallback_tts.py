@@ -1,0 +1,28 @@
+from speech.tts import TextToSpeech
+
+
+class FallbackTTS(TextToSpeech):
+    """기본 TTS(Edge, 인터넷 필요)가 실패하면 보조 TTS(오프라인)로 바꿔 말한다.
+
+    Edge 서버가 403 등으로 거부하면 활동이 소리 없이 멈추던 문제 대응. 한 번 실패하면 이후에는 곧바로
+    보조 엔진을 쓴다(매번 기다리지 않도록). 둘 다 실패하면 예외를 그대로 올린다.
+    """
+
+    def __init__(self, primary: TextToSpeech, fallback_factory):
+        self.primary = primary
+        self._fallback_factory = fallback_factory
+        self._fallback = None
+        self.primary_failed = False
+        self.last_error: str | None = None
+
+    def speak(self, text: str) -> None:
+        if not self.primary_failed:
+            try:
+                self.primary.speak(text)
+                return
+            except Exception as error:  # noqa: BLE001
+                self.primary_failed = True
+                self.last_error = f"{type(error).__name__}: {error}"
+        if self._fallback is None:
+            self._fallback = self._fallback_factory()
+        self._fallback.speak(text)

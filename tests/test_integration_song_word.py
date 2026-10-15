@@ -32,8 +32,11 @@ META = {"pack_id": "t_pack", "version": "1.0", "title": "t", "audio_file": "a.mp
 
 
 class FakeTTS:
+    def __init__(self):
+        self.spoken = []
+
     def speak(self, text):
-        pass
+        self.spoken.append(text)
 
 
 class FakePlayer:
@@ -91,7 +94,10 @@ def run_to_report(runner, timeout=5.0):
 
 def finish(runner, window, report="5", skipped=False):
     window.submit_report(report, skipped=skipped)
-    _APP.processEvents()
+    end = time.time() + 3.0
+    while time.time() < end and runner.result is None:  # 블록 보상 음성이 끝난 뒤에 활동이 끝난다
+        _APP.processEvents()
+        QTest.qWait(5)
     assert runner.result is not None
 
 
@@ -378,3 +384,31 @@ def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_p
         assert expected in widget_texts(win.stack.widget(0))["labels"] or any(expected in t for t in widget_texts(win.stack.widget(0))["labels"])
     finally:
         win.close()
+
+
+# ------------------------------------------------------------------ 음성 안내 · 블록 보상
+def test_guide_is_spoken_before_playback_and_block_reward_is_spoken_before_the_activity_ends(tmp_path):
+    from ui.song_word.song_word_window import BLOCK_REWARD_TEXT, GUIDE_TEXT
+
+    runner, store = make_runner(tmp_path, ON_TIME)
+    tts = runner.services.tts
+    window = run_to_report(runner)
+    assert tts.spoken == [GUIDE_TEXT]  # 재생 전에 지시문을 음성으로 들려줬다
+    assert len(window._presses) == len(ON_TIME)  # 지시문 뒤에 시작한 재생의 키 입력은 그대로 기록된다
+    finish(runner, window)
+    assert tts.spoken == [GUIDE_TEXT, BLOCK_REWARD_TEXT]
+    assert not [w for w in window.finish_screen.findChildren(QLabel) if w.text()]  # 화면에는 보상 글자가 없다(음성 전용)
+
+
+def test_a_failing_voice_does_not_stop_the_activity(tmp_path):
+    runner, store = make_runner(tmp_path, ON_TIME)
+
+    def broken(text):
+        raise RuntimeError("tts down")
+
+    runner.services.tts.speak = broken
+    window = runner.widget()
+    window.speak = broken
+    window = run_to_report(runner)
+    finish(runner, window)
+    assert runner.result.status == "completed"

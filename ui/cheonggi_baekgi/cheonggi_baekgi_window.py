@@ -79,8 +79,11 @@ class SpeechRunner(QObject):
         token = self._token
 
         def run() -> None:
-            for line in lines:
-                self._tts.speak(line)
+            try:
+                for line in lines:
+                    self._tts.speak(line)
+            except Exception:  # noqa: BLE001 - 음성 실패가 활동을 멈추면 안 된다(다음 단계로 계속 진행)
+                pass
             self.done.emit(token)
 
         self._thread = threading.Thread(target=run, daemon=True)

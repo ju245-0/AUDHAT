@@ -24,7 +24,7 @@ DEFAULT_GRACE_MS = 1200  # 반응 창 + 늦은 구간 폭(config 값이 있으�
 GUIDE_TEXT = "노래를 듣다가 목표 단어가 들리면 Space를 눌러요. 끝난 뒤 몇 번 나왔는지 물어볼게요."
 REPORT_QUESTION = "목표 단어가 몇 번 나왔나요?"
 REPORT_HINT = "0 이상의 숫자를 입력해 주세요."
-FINISH_TEXT = "활동을 마쳤어요. 수고하셨습니다."
+BLOCK_REWARD_TEXT = "한 블록을 마쳤습니다. 수고하셨어요."  # 블록 이후의 보상은 음성으로만
 _MODIFIER_KEYS = {Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr, Qt.Key_CapsLock, Qt.Key_NumLock}
 
 
@@ -45,9 +45,11 @@ class SongPlaybackWorker(QThread):
     done = pyqtSignal()
     failed = pyqtSignal(str)
 
-    def __init__(self, pack: SongPack, grace_ms: float, audio_player=None, parent=None):
+    def __init__(self, pack: SongPack, grace_ms: float, audio_player=None, parent=None, guide_speak=None, on_play_start=None):
         super().__init__(parent)
         self.pack, self.grace_ms, self.audio_player = pack, grace_ms, audio_player
+        self.guide_speak = guide_speak  # 지시문 음성(블로킹, 이 스레드에서 실행)
+        self.on_play_start = on_play_start  # 재생을 부르기 직전에 입력 수집을 시작하는 콜백(이 스레드에서 바로 호출)
         self._stop = threading.Event()
         self.t0: Optional[float] = None
 
@@ -60,6 +62,15 @@ class SongPlaybackWorker(QThread):
 
     def run(self) -> None:
         try:
+            if self.guide_speak is not None:
+                try:
+                    self.guide_speak()
+                except Exception:  # noqa: BLE001 - 음성 실패가 활동을 멈추면 안 된다
+                    pass
+                if self._stop.is_set():
+                    return
+            if self.on_play_start is not None:
+                self.on_play_start()
             if self.pack.audio_path is not None:
                 player = self.audio_player
                 if player is None:
@@ -82,11 +93,26 @@ class SongPlaybackWorker(QThread):
             self.done.emit()
 
 
+class _SpeakThread(QThread):
+    """TTS 음성(블로킹)을 GUI 스레드 밖에서 재생한다. 끝나면 finished가 나간다."""
+
+    def __init__(self, speak: Callable[[str], None], text: str, parent=None):
+        super().__init__(parent)
+        self._speak, self._text = speak, text
+
+    def run(self) -> None:
+        try:
+            self._speak(self._text)
+        except Exception:  # noqa: BLE001 - 음성 실패가 활동 흐름을 막으면 안 된다
+            pass
+
+
 class SongWordWindow(QWidget):
     activity_completed = pyqtSignal(dict)  # {"presses": [{t_ms, key}], "report": {...}, "t0": float}
     aborted = pyqtSignal(str)
 
-    def __init__(self, pack: SongPack, grace_ms: Optional[float] = None, audio_player=None, parent=None, show_pack_notice: bool = True):
+    def __init__(self, pack: SongPack, grace_ms: Optional[float] = None, audio_player=None, parent=None, show_pack_notice: bool = True,
+                 speak: Optional[Callable[[str], None]] = None):
         super().__init__(parent)
         self.pack = pack
         self.grace_ms = DEFAULT_GRACE_MS if grace_ms is None else grace_ms
@@ -100,6 +126,8 @@ class SongWordWindow(QWidget):
         self._aborted = False
         self._filter_installed = False
         self.report_text: Optional[str] = None
+        self.speak = speak  # TTS(블로킹): 지시문 안내와 블록 보상을 음성으로 들려준다
+        self._reward_thread: Optional[_SpeakThread] = None
         self.setWindowTitle(f"AUDHAT - {ACTIVITY_DISPLAY_NAME}")
         self.resize(480, 640)
         layout = QVBoxLayout(self)
@@ -195,7 +223,7 @@ class SongWordWindow(QWidget):
         page = QWidget()
         box = QVBoxLayout(page)
         box.addStretch(1)
-        box.addWidget(self._label(FINISH_TEXT, 16, True))
+        # 글자 없음: 블록 보상은 음성으로만 전한다
         box.addStretch(1)
         return page
 
@@ -211,12 +239,17 @@ class SongWordWindow(QWidget):
         self.stack.setCurrentWidget(self.play_screen)
         self.setFocus()
         self._presses.clear()
-        self._listening = True  # 재생을 부르는 순간부터 받는다(첫 소리 전 입력은 t0보다 앞서 UNA가 된다)
-        self.worker = SongPlaybackWorker(self.pack, self.grace_ms, self.audio_player)
+        # 지시문 음성이 끝나고 재생을 부르는 순간부터 입력을 받는다(첫 소리 전 입력은 t0보다 앞서 UNA가 된다)
+        guide = (lambda: self.speak(GUIDE_TEXT)) if self.speak is not None else None
+        self.worker = SongPlaybackWorker(self.pack, self.grace_ms, self.audio_player, guide_speak=guide, on_play_start=self._begin_listening)
         self.worker.onset.connect(self._on_onset)
         self.worker.done.connect(self._on_playback_done)
         self.worker.failed.connect(self._on_failed)
         self.worker.start()
+
+    def _begin_listening(self) -> None:
+        self._presses.clear()
+        self._listening = True
 
     def _on_onset(self, onset_ts: float) -> None:
         self._t0 = onset_ts
@@ -268,7 +301,14 @@ class SongWordWindow(QWidget):
         presses = [] if t0 is None else [{"t_ms": (ts - t0) * 1000.0, "key": name} for name, ts in self._presses]
         self._remove_filter()
         self.stack.setCurrentWidget(self.finish_screen)
-        self.activity_completed.emit({"presses": presses, "report": report.to_dict(), "t0": t0})
+        data = {"presses": presses, "report": report.to_dict(), "t0": t0}
+        if self.speak is None:
+            self.activity_completed.emit(data)
+            return
+        # 보고를 제출했으면 한 블록이 끝난 것이다: 음성으로 알린 뒤 활동 종료(기분 평가)로 넘어간다
+        self._reward_thread = _SpeakThread(self.speak, BLOCK_REWARD_TEXT)
+        self._reward_thread.finished.connect(lambda: self.activity_completed.emit(data))
+        self._reward_thread.start()
 
     # ------------------------------------------------------------ 중단 · 정리
     def _remove_filter(self) -> None:
@@ -290,6 +330,8 @@ class SongWordWindow(QWidget):
     def stop_session(self, wait_ms: int = 3000) -> None:
         """통합 모드의 중단. 앱 전역 키 필터를 제거하고 재생을 멈춘다. 여러 번 불러도 안전하다."""
         self._remove_filter()
+        if self._reward_thread is not None and self._reward_thread.isRunning():
+            self._reward_thread.wait(wait_ms)
         worker = self.worker
         if worker is not None:
             worker.stop()
