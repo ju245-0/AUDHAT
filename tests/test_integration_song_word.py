@@ -280,7 +280,7 @@ def test_test_session_tab_and_labels_in_the_test_mode_counselor(tmp_path):
     registry = build_registry(store=store)
     normal = CounselorMainWindow(USER, None, service=build_report_service(registry, store), daily_dir=tmp_path / "d")
     try:
-        assert not normal.tab_buttons["song_word"].isEnabled() and normal.tab_buttons["song_word"].text().endswith("(준비 중)")  # 기록 없음
+        assert not normal.tab_buttons["song_word"].isEnabled()  # 일반 조회에는 테스트 세션이 없어 기록 없음(탭이 열리지 않는다)
     finally:
         normal.close()
     service = build_report_service(build_registry(store=store), store, include_test=True)
@@ -308,10 +308,12 @@ def test_user_card_shows_counts_then_report_numbers_without_judgement_words(tmp_
         assert not any(word in line for line in card["lines"])
 
 
-def test_registry_keeps_song_word_out_of_the_daily_plan_unless_enabled():
+def test_registry_puts_song_word_in_the_daily_plan_and_it_can_be_switched_off():
     registry = build_registry()
-    assert "song_word" not in [m.activity_id for m in registry.list()]  # 오늘의 활동 선정에서 제외
+    assert "song_word" in [m.activity_id for m in registry.list()]  # 5개 활동 모두 오늘의 활동 선정 대상
     assert registry.get("song_word").runner_factory is not None and registry.get("song_word").report_adapter is not None
+    off = build_registry(song_word_daily=False)
+    assert "song_word" not in [m.activity_id for m in off.list()]  # 스위치: SONG_WORD_IN_DAILY_PLAN
     enabled = build_registry(song_word_daily=True)
     manifest = enabled.get("song_word").manifest
     assert manifest.enabled and manifest.block_spec.trials_per_block == 1 and "song_word" in [m.activity_id for m in enabled.list()]

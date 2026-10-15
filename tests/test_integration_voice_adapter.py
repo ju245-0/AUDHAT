@@ -65,8 +65,7 @@ def test_registration_alias_and_manifest():
     manifest = registry.get("voice_response").manifest
     assert registry.get("voice_reaction").manifest.activity_id == "voice_response"  # 폴더명 별칭
     assert (manifest.block_spec.trials_per_block, manifest.block_spec.blocks_range) == (2, (1, 1))
-    assert [m.activity_id for m in registry.list()][-1] == "voice_response"
-    assert "song_word" not in [m.activity_id for m in registry.list()]  # 비활성 자리표시는 선정에서 제외
+    assert [m.activity_id for m in registry.list()] == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
 
 
 # ------------------------------------------------------------------ 통합 실행

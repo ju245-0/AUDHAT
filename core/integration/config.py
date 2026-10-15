@@ -12,11 +12,11 @@ ACTIVITY_VOLUME = {
     "voice_response": {"items_per_block": 2, "blocks": 1},
     "recall_answer": {"items_per_block": 1, "blocks": 2},
     "cheonggi_baekgi": {"items_per_block": 4, "blocks": 2, "practice_items": 2},
-    "song_word": {"items_per_block": 1, "blocks": 1},  # 노래 1곡 = 블록 1개. 일일 계획에는 아직 넣지 않는다(SONG_WORD_IN_DAILY_PLAN)
+    "song_word": {"items_per_block": 1, "blocks": 1},  # 노래 1곡 = 블록 1개. 오늘의 활동 선정 포함 여부는 SONG_WORD_IN_DAILY_PLAN
 }
 
 # 오늘의 활동 선정에 노래 속 단어 찾기를 넣을지. 실제 음원 팩(verified: true)이 준비되기 전에는 False.
-SONG_WORD_IN_DAILY_PLAN = False
+SONG_WORD_IN_DAILY_PLAN = True  # 5개 활동 모두 오늘의 활동·상담가·결과에 연결
 # 각 항목은 선택적으로 blocks_min / blocks_max(기본 = blocks)를 가질 수 있다.
 
 # [가정] 문항 1개당 예상 시간(초). 파일럿에서 실측해 교체한다.

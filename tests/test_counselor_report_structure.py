@@ -93,7 +93,7 @@ def test_tabs_come_from_the_registry_and_are_enabled_only_with_data(tmp_path, di
         names = {a: b.text() for a, b in win.tab_buttons.items()}
         assert list(names)[0] == "__overall__" and names.pop("__overall__") == "전체"  # "전체" 탭은 맨 앞, 항상 열린다
         assert names == {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "청기백기",
-                         "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기 (준비 중)"}  # 이름은 manifest에서 온다
+                         "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기"}  # 이름은 manifest에서 온다
         assert win.tab_buttons["dictation"].isEnabled()
         assert not win.tab_buttons["recall_answer"].isEnabled()  # 이 사용자는 recall 데이터가 없다
         assert not win.tab_buttons["cheonggi_baekgi"].isEnabled()

@@ -1,6 +1,8 @@
 """10단계: 상담가 "전체" 탭(최소 구현)."""
 from datetime import datetime
 
+import pytest
+
 from PyQt5.QtWidgets import QApplication
 
 from core.daily.daily_repository import append_mood_check, save_participation_rating, save_today_plan
@@ -45,17 +47,17 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert {r.date for r in summary.day_rows} == {"2026-10-08", "2026-10-09"}
         assert all(r.status == "completed" and r.completed_blocks == r.planned_blocks for r in summary.day_rows)
         assert {r.is_today for r in summary.day_rows if r.date == "2026-10-09"} == {True}
-        # 2. planner 배분표: 활동 4개, 첫 주기 균등 하한선 4.5(일수 4), 계획 합 6일
-        assert [r.activity_id for r in summary.planner_rows] == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response"]
-        assert all(r.lower_bound == 4.5 and r.lower_bound_days == 4 for r in summary.planner_rows)
+        # 2. planner 배분표: 활동 5개, 첫 주기 균등 하한선(21칸 / (3x5+여유분 2) x 3 = 3.7일), 계획 합 6일
+        assert [r.activity_id for r in summary.planner_rows] == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
+        assert all(r.lower_bound == pytest.approx(21 / 17 * 3) and r.lower_bound_days == 3 for r in summary.planner_rows)
         assert sum(r.planned_days for r in summary.planner_rows) == 6
         assert sum(r.completed_days for r in summary.planner_rows) == 6
-        assert all(abs(r.remaining - (4.5 - r.planned_days)) < 1e-9 for r in summary.planner_rows)
+        assert all(abs(r.remaining - (r.lower_bound - r.planned_days)) < 1e-9 for r in summary.planner_rows)
         # 3. 선호 선택 기록
         assert [h["date"] for h in summary.preference_history] == ["2026-10-08", "2026-10-09"]
         # 5. 활동별 품질
         by = {q.activity_id: q for q in summary.quality_rows}
-        assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response"}
+        assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"}
         assert sum(q.sessions for q in by.values()) == 6
         assert all(q.total_trials > 0 for q in by.values() if q.sessions)
         # 4. 자기보고: 가드를 거쳤고 자유 의견 원문은 보이지 않는다

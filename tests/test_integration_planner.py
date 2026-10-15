@@ -250,22 +250,22 @@ def test_two_active_activities_both_appear_every_day_in_the_daily_flow(tmp_path)
     active = [m.activity_id for m in registry.list()]
     plan = Planner(_store(tmp_path)).plan_today("u1", "2026-10-05", active)
 
-    # 활동이 늘어도 코드 수정 없이 맞는다: 활성 활동이 4개가 되면 하루에 3개를 고른다
-    assert active == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response"]
+    # 활동이 늘어도 코드 수정 없이 맞는다: 활성 활동이 5개가 되어도 하루에 3개를 고른다
+    assert active == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
     assert len(plan.activities) == 3 and set(plan.activities) <= set(active)
 
 
-def test_daily_count_and_lower_bounds_are_unchanged_when_the_active_set_grows_from_two_to_four(tmp_path):
+def test_daily_count_and_lower_bounds_are_unchanged_when_the_active_set_grows_from_two_to_five(tmp_path):
     """활동 수가 2 -> 3 -> 4로 늘어도 하루 3개 선정(DAILY_ACTIVITY_COUNT)과 하한선 규칙은 그대로다.
     기대값은 config 값과 규칙 공식에서 직접 계산한다(실제 선정 결과를 베껴 오지 않는다)."""
     from core.integration.bootstrap import build_registry
 
     registry_ids = [m.activity_id for m in build_registry(store=_store(tmp_path)).list()]
-    assert registry_ids == ACTIVITIES  # 비활성 song_word는 선정 대상이 아니다
+    assert registry_ids == ACTIVITIES + ["song_word"]  # 5개 활동 모두 오늘의 활동 선정 대상
     daily, cycle = integration_config.DAILY_ACTIVITY_COUNT, integration_config.CYCLE_DAYS
     assert (daily, cycle) == (3, 7)
 
-    for n_active in (2, 3, 4):
+    for n_active in (2, 3, 4, 5):
         active = registry_ids[:n_active]
         planner = Planner(_store(tmp_path / f"n{n_active}"))
         per_day = min(daily, n_active)
