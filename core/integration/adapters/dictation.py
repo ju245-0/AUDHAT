@@ -127,16 +127,18 @@ class DictationRunner(ActivityRunner):
         from ui.dictation_user_window import DictationUserWindow
 
         self._window = DictationUserWindow(
-            tts=services.tts, stt=services.stt, user_id=plan.user_id, session_id=self.session_id,
+            tts=services.stimulus_tts("dictation_sentence"), stt=services.stt, user_id=plan.user_id, session_id=self.session_id,
             block_count=plan.block_count, on_session_completed=self._on_completed, batch_size=self.batch_size,
         )
         self._started_wall = now()
+        self.connect_flow(self._window)
+        self.planned_items = self._window.planned_trials  # 문제은행에 문장이 모자라면 있는 만큼만 출제한다
 
     def widget(self) -> QWidget:
         return self._window
 
     def _do_start(self) -> None:
-        # 사용자가 시작하기 버튼으로 시작하는 기존 방식을 유지한다(자동 시작하지 않음). started_at은 이 호출 시각이다.
+        # 시작 화면과 안내문은 하루 흐름(FlowHost)이 보여 주고, 활동 본체는 begin()으로 시작한다. started_at은 이 호출 시각이다.
         self._started_wall = self._now()
 
     def _repo_kwargs(self) -> dict:

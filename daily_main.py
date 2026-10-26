@@ -4,41 +4,34 @@ ENVIRONMENT = prepare_environment()  # PyQt5를 쓰기 전에: Qt 플랫폼 플�
 
 import sys
 
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QApplication
 
-from core.integration.test_mode import is_test_mode
-from speech.fallback_tts import make_default_tts
 from speech.qwen_stt import QwenSTT
 from speech.qwen_streaming_stt import QwenStreamingSTT
+from speech.service import default_service
 from ui.daily_flow.daily_flow_controller import DailyFlowController
 
-KEY_HELP = ("QWEN_API_KEY를 찾지 못했습니다. 다음 중 하나로 지정하세요: (1) 프로젝트 폴더의 .env 파일에 한 줄 `QWEN_API_KEY=키`, "
-            "(2) Windows 사용자 환경변수 QWEN_API_KEY(등록한 뒤에는 터미널을 새로 열지 않아도 앱이 레지스트리에서 읽습니다).")
+KEY_HELP = ("QWEN_API_KEY를 찾지 못했습니다. 받아 말하기는 건너뜁니다. 다음 중 하나로 지정하세요: (1) 프로젝트 폴더의 .env 파일에 한 줄 `QWEN_API_KEY=키`, "
+            "(2) Windows 사용자 환경변수 QWEN_API_KEY.")
 
 
 def build_stt():
-    """STT를 만든다. 실패하면 (None, 이유)."""
+    """STT를 만든다. 실패하면 (None, 이유) - STT가 필요한 받아 말하기만 건너뛰고 나머지 활동은 그대로 한다."""
     try:
         return QwenStreamingSTT(QwenSTT()), None
     except RuntimeError as error:
         return None, KEY_HELP if "QWEN_API_KEY" in str(error) else str(error)
-    except Exception as error:  # noqa: BLE001 - 라이브러리(openai 등) 문제도 이유를 보여 준다
+    except Exception as error:  # noqa: BLE001 - 라이브러리(openai 등) 문제도 이유를 보여준다
         return None, f"STT를 준비하지 못했습니다: {type(error).__name__}: {error}"
 
 
 def main():
     app = QApplication(sys.argv)
-
-    test_mode = is_test_mode()
     stt, reason = build_stt()
-    if stt is None:
-        if not test_mode:
-            QMessageBox.critical(None, "AUDHAT", reason)
-            sys.exit(1)
-        # 테스트 모드: STT 없이도 열어서 STT가 필요 없는 활동(목소리 반응하기, 청기백기, 기억하고 답변하기, 노래 속 단어 찾기)을 시험할 수 있게 한다.
-        QMessageBox.warning(None, "AUDHAT 테스트 모드", "STT를 쓸 수 없어 받아 말하기는 건너뜁니다.\n\n" + reason)
-
-    window = DailyFlowController(tts=make_default_tts(voice="ko-KR-InJoonNeural"), stt=stt, test_mode=test_mode)  # --test-mode 또는 AUDHAT_TEST_MODE=1
+    if reason:
+        print(f"[audhat] {reason}", file=sys.stderr)
+    speech = default_service()  # 모든 음성(시스템 안내 + 활동 자극)이 이 공통 TTS 모듈을 거친다
+    window = DailyFlowController(tts=speech.view("system"), stt=stt, speech=speech)
     window.show()
     sys.exit(app.exec_())
 

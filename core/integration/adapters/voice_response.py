@@ -34,30 +34,6 @@ SCORING_VERSION = "vr-0.1"  # 활동 코드에 버전 문자열이 없어 통합
 DUPLICATE_LABEL = "해석 불가(입력 중복 기록)"
 OUTCOMES = ("Correct", "Incorrect", "Late_Correct", "Late_Incorrect", "Miss", "Out_of_window_Incorrect")
 
-# 활동이 분량 상수를 import 시점에 복사해 쓰는 모듈들. 값을 덮어쓸 때 전부 같이 바꾼다.
-VOLUME_COPIES = ("activities.voice_reaction.config", "ui.voice_reaction.session_worker")
-VOLUME_KEYS = ("PROBLEMS_PER_BLOCK", "BLOCKS_PER_SESSION")
-
-
-def volume_copies() -> dict[str, dict[str, int]]:
-    return {name: {key: getattr(importlib.import_module(name), key) for key in VOLUME_KEYS} for name in VOLUME_COPIES}
-
-
-def apply_volume(problems_per_block: int, blocks: int) -> dict[str, dict[str, int]]:
-    previous = volume_copies()
-    for name in VOLUME_COPIES:
-        module = importlib.import_module(name)
-        module.PROBLEMS_PER_BLOCK, module.BLOCKS_PER_SESSION = problems_per_block, blocks
-    return previous
-
-
-def restore_volume(previous: dict[str, dict[str, int]]) -> None:
-    for name, values in previous.items():
-        module = importlib.import_module(name)
-        for key, value in values.items():
-            setattr(module, key, value)
-
-
 # ---------------------------------------------------------------- 순수 매핑/점수
 
 def _get(obj, name):
@@ -260,6 +236,8 @@ def to_common_summary(events, presses, problems, plan: ActivityPlan, quality: Qu
 # ---------------------------------------------------------------- Runner
 
 class VoiceResponseRunner(ActivityRunner):
+    shows_input_dot = True  # F/J 반응 입력을 받는 활동
+
     def __init__(self, plan: ActivityPlan, services, *, store: IntegrationStore | None = None, sessions_dir=None,
                  now: Callable[[], datetime] = datetime.now, volume_table: dict | None = None,
                  window_kwargs: dict | None = None):
@@ -273,25 +251,21 @@ class VoiceResponseRunner(ActivityRunner):
         self.result: ActivitySessionResult | None = None
         self._started_wall = now()
         self._result_panel: QWidget | None = None
-        self._restored = False
         self.problems_per_block = plan.trials_per_block or self.volume.items_per_block
-        self._previous = apply_volume(self.problems_per_block, plan.block_count)  # 활동을 만들기 전에 덮어쓴다
-        try:
-            from activities.voice_reaction.config import SESSIONS_DIR
-            from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
+        from activities.voice_reaction.config import SESSIONS_DIR
+        from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
 
-            self.sessions_dir = Path(sessions_dir) if sessions_dir is not None else None
-            self._source_root = self.sessions_dir if self.sessions_dir is not None else \
-                Path(__file__).resolve().parents[3] / SESSIONS_DIR
-            self._window = VoiceReactionWindow(
-                tts=services.tts, user_id=plan.user_id, session_id=self.session_id, integrated=True,
-                sessions_dir=None if self.sessions_dir is None else str(self.sessions_dir), **(window_kwargs or {}))
-        except Exception:
-            restore_volume(self._previous)
-            self._restored = True
-            raise
+        self.sessions_dir = Path(sessions_dir) if sessions_dir is not None else None
+        self._source_root = self.sessions_dir if self.sessions_dir is not None else \
+            Path(__file__).resolve().parents[3] / SESSIONS_DIR
+        self._window = VoiceReactionWindow(
+            tts=services.tts, user_id=plan.user_id, session_id=self.session_id, integrated=True,
+            sessions_dir=None if self.sessions_dir is None else str(self.sessions_dir),
+            block_count=plan.block_count, problems_per_block=self.problems_per_block, **(window_kwargs or {}))
+        self.planned_items = self._window.planned_problems
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
+        self.connect_flow(self._window)
 
     def widget(self) -> QWidget:
         return self._window
@@ -323,7 +297,6 @@ class VoiceResponseRunner(ActivityRunner):
         if self._ended or self.is_stopped:
             return
         self._finish("completed")
-        self._restore()
 
     def _on_window_aborted(self, reason: str) -> None:
         if self._ended:
@@ -331,11 +304,6 @@ class VoiceResponseRunner(ActivityRunner):
         worker = self._worker()
         done = bool(worker is not None and transition_events(worker.events))
         self._finish("partial" if done else "aborted", reason)
-
-    def _restore(self) -> None:
-        if not self._restored:
-            restore_volume(self._previous)
-            self._restored = True
 
     def _finish(self, status: str, reason: str | None = None) -> None:
         worker = self._worker()
@@ -425,7 +393,6 @@ class VoiceResponseRunner(ActivityRunner):
             worker = self._worker()
             done = bool(worker is not None and transition_events(worker.events))
             self._finish("partial" if done else "aborted", "stopped before completion")
-        self._restore()
 
 
 def register_voice_response(registry: ActivityRegistry, volume_table: dict | None = None, report_adapter=None,

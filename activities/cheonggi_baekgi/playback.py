@@ -71,6 +71,17 @@ class ItemPlayback(QObject):
             self._thread = threading.Thread(target=self._run, args=(str(path),), daemon=True)
             self._thread.start()
 
+    def stop(self) -> None:
+        """재생 중인 소리를 바로 끊는다(일시정지·Skip·중단용). 새로 play()하기 전에 reset()으로 풀어 준다."""
+        player = self._player
+        if player is not None and hasattr(player, "stop"):
+            player.stop()
+
+    def reset(self) -> None:
+        player = self._player
+        if player is not None and hasattr(player, "reset"):
+            player.reset()
+
     def wait(self, timeout: float | None = None) -> None:
         thread = self._thread
         if thread is not None:

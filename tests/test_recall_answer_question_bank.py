@@ -3,7 +3,6 @@ import pytest
 from activities.recall_answer.config import (
     ANSWER_WINDOW_S,
     AUTO_CUT,
-    BANK_STORY_COUNT,
     BLOCKS_PER_SESSION,
     DONT_KNOW_ANSWERS,
     INPUT_ERROR_MAX_DIST,
@@ -14,6 +13,9 @@ from activities.recall_answer.config import (
 )
 from activities.recall_answer.question_bank import load_question_bank, question_bank_from_dict
 from activities.recall_answer.schema import TrialRecord
+
+
+BANK_STORY_COUNT = 5  # 이 파일의 시험용 은행 크기(실제 은행의 지문 수는 제한이 없다)
 
 
 def _bank_data():
@@ -61,12 +63,45 @@ def test_question_bank_loads_five_stories_and_two_questions_per_story():
     assert [question.order_in_block for question in bank.questions[:2]] == [1, 2]
 
 
-def test_question_bank_rejects_wrong_question_count():
+def test_question_bank_rejects_a_story_without_exactly_two_questions():
     raw = _bank_data()
     raw["questions"].pop()
 
-    with pytest.raises(ValueError, match="exactly 10 questions"):
+    with pytest.raises(ValueError, match="expected two questions"):
         question_bank_from_dict(raw)
+
+
+def test_bank_may_hold_any_number_of_stories_so_new_stories_are_picked_up_without_code_changes():
+    raw = _bank_data()
+    extra = _bank_data()
+    for story in extra["stories"]:
+        story["story_id"] += "_x"
+    for question in extra["questions"]:
+        question["story_id"] += "_x"
+        question["question_id"] += "_x"
+    raw["stories"] += extra["stories"]
+    raw["questions"] += extra["questions"]
+
+    assert len(question_bank_from_dict(raw).stories) == 2 * BANK_STORY_COUNT
+
+
+def test_extra_bank_files_in_the_bank_directory_are_merged(tmp_path):
+    import json
+
+    base = tmp_path / "question_bank.json"
+    base.write_text(json.dumps(_bank_data(), ensure_ascii=False), encoding="utf-8")
+    extra = _bank_data()
+    for story in extra["stories"]:
+        story["story_id"] += "_new"
+    for question in extra["questions"]:
+        question["story_id"] += "_new"
+        question["question_id"] += "_new"
+    folder = tmp_path / "question_bank.d"
+    folder.mkdir()
+    (folder / "more.json").write_text(json.dumps(extra, ensure_ascii=False), encoding="utf-8")
+
+    assert len(load_question_bank(base, folder).stories) == 2 * BANK_STORY_COUNT
+    assert len(load_question_bank(base, tmp_path / "missing_dir").stories) == BANK_STORY_COUNT
 
 
 def test_question_bank_rejects_unknown_story_reference():
@@ -169,7 +204,7 @@ def test_trial_record_round_trips_raw_response_and_timing_fields():
 
 
 def test_prototype_configuration_matches_specification():
-    assert (BLOCKS_PER_SESSION, QUESTIONS_PER_BLOCK, BANK_STORY_COUNT) == (2, 2, 5)
+    assert (BLOCKS_PER_SESSION, QUESTIONS_PER_BLOCK) == (2, 2)
     assert ANSWER_WINDOW_S == 10
     assert AUTO_CUT is True
     assert LATE_WINDOW_ENABLED is False

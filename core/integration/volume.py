@@ -205,3 +205,13 @@ def check_feasibility(volume_table: dict | None = None, probes: dict[str, Probe 
             continue
         report.errors.extend(probe(volume))
     return report
+
+
+def planned_items_for(activity_id: str, blocks: int, items_per_block: int) -> int:
+    """이 실행에서 기록될 문항 수(중단 시 남은 문항을 "no record_중단"으로 채우는 기준). 문항의 단위는 활동 명세를 따른다:
+    recall_answer는 문제 1개(지문 1개)에 질문이 QUESTIONS_PER_BLOCK개라 질문 수로 센다."""
+    if activity_id == "recall_answer":
+        from activities.recall_answer.config import QUESTIONS_PER_BLOCK
+
+        return blocks * items_per_block * QUESTIONS_PER_BLOCK
+    return blocks * items_per_block

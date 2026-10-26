@@ -27,6 +27,11 @@ class ActivityRunner(QObject):
     finished = pyqtSignal(object)
     aborted = pyqtSignal(str)
     stopped = pyqtSignal()
+    # --- 하루 흐름(FlowHost)용 공통 훅. 활동 창이 flow_* 신호·메서드를 구현하고 러너가 그대로 전달한다.
+    block_completed = pyqtSignal(int, int)  # (M, N): M번째 블록이 끝났다. 활동은 continue_after_block()이 불릴 때까지 멈춰 있는다
+    item_recorded = pyqtSignal(dict)  # 문항 1개가 끝날 때마다(건너뜀 포함) 그 기록
+    shows_input_dot = False  # 키·버튼 반응을 입력하는 활동이면 True(입력 표시 점을 보여 준다)
+    planned_items = 0  # 이 실행에서 기록될 문항 수(중단 시 남은 문항을 "no record_중단"으로 채우는 기준)
 
     def __init__(self, plan: ActivityPlan, parent=None):
         super().__init__(parent)
@@ -47,6 +52,37 @@ class ActivityRunner(QObject):
 
     def result_panel(self) -> Optional[QWidget]:
         return None
+
+    # --- 하루 흐름 훅 (창이 flow_* 를 구현하면 전달한다)
+    def connect_flow(self, window) -> None:
+        """창의 flow_block_completed / flow_item_recorded 신호를 러너 신호로 이어 준다."""
+        if hasattr(window, "flow_block_completed"):
+            window.flow_block_completed.connect(self.block_completed)
+        if hasattr(window, "flow_item_recorded"):
+            window.flow_item_recorded.connect(self.item_recorded)
+
+    def _flow_call(self, name: str, *args) -> None:
+        window = self.widget()
+        method = getattr(window, name, None)
+        if method is not None:
+            method(*args)
+
+    def begin(self) -> None:
+        """안내문이 끝난 뒤 활동 본체를 시작한다(활동 자체의 시작 화면·안내 음성은 건너뛴다)."""
+        self._flow_call("flow_begin")
+
+    def continue_after_block(self) -> None:
+        self._flow_call("flow_continue_block")
+
+    def pause(self) -> None:
+        self._flow_call("flow_pause")
+
+    def resume(self) -> None:
+        self._flow_call("flow_resume")
+
+    def skip_item(self) -> None:
+        """테스트 모드 "Skip": 지금 문항을 건너뛰고 기록 값을 "skip"으로 저장한다."""
+        self._flow_call("flow_skip_item")
 
     # --- 공통
     def start(self) -> None:

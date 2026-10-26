@@ -28,12 +28,13 @@ class FallbackTTS(TextToSpeech):
         self._fallback.speak(text)
 
 
-def make_default_tts(voice: str | None = None, rate: str = "+0%") -> "FallbackTTS":
-    """앱 기본 TTS: Edge(인터넷 필요)가 막히면(403 등) 오프라인 한국어 음성(pyttsx3)으로 바꿔 말한다."""
-    from speech.edge_tts_engine import DEFAULT_VOICE, EdgeTTS
-    from speech.pyttsx3_tts import Pyttsx3TTS
+def make_default_tts(voice: str | None = None, rate: str | None = None):
+    """앱 기본 TTS(공통 TTS 모듈의 시스템 음성). voice를 주면 그 음성으로 말하는 view를 돌려준다.
+    Edge가 막히면 오프라인 한국어 음성으로 바뀌는 대체 동작은 공통 모듈(speech/service.py)이 맡는다."""
+    from speech.service import default_service
 
-    return FallbackTTS(EdgeTTS(voice=voice or DEFAULT_VOICE, rate=rate), Pyttsx3TTS)
+    service = default_service()
+    return service.voice_view(voice) if voice else service.view("system")
 
 
 def speak_guide(tts, text: str) -> bool:

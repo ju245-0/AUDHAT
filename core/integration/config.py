@@ -10,9 +10,9 @@
 ACTIVITY_VOLUME = {
     "dictation": {"items_per_block": 2, "blocks": 3},
     "voice_response": {"items_per_block": 2, "blocks": 1},
-    "recall_answer": {"items_per_block": 1, "blocks": 2},
+    "recall_answer": {"items_per_block": 1, "blocks": 2},  # 문제 1개 = 지문 1개 + 질문 2개
     "cheonggi_baekgi": {"items_per_block": 4, "blocks": 2, "practice_items": 2},
-    "song_word": {"items_per_block": 1, "blocks": 1},  # 노래 1곡 = 블록 1개. 오늘의 활동 선정 포함 여부는 SONG_WORD_IN_DAILY_PLAN
+    "song_word": {"items_per_block": 1, "blocks": 1},  # 문제 1개 = 노래 1곡(반응 + 사후 보고). 곡은 audio_packs/song_word/ 의 검증된 팩에서 가져온다
 }
 
 # 오늘의 활동 선정에 노래 속 단어 찾기를 넣을지. 실제 음원 팩(verified: true)이 준비되기 전에는 False.
@@ -67,6 +67,37 @@ VOICE_MISS_WARN_RATIO = 0.5  # 전환 사건 중 무반응(Miss) 비율이 이 �
 
 # 활동 stop() 완료 대기(초)
 STOP_WAIT_SECONDS = 3
+
+# ---------------------------------------------------------------- 음성(TTS): 모든 음성 설정은 이 한 곳에서 바꾼다
+# 시스템 음성(활동 안내문, 블록 보상, 활동 종료 안내, 그 밖의 시스템 안내)은 TTS_VOICES["system"]이다.
+# 활동 자극 음성은 활동별 키로 따로 둔다: 받아 말하기 문장(dictation_sentence), 기억하고 답변하기 지문·질문(recall_story).
+# 청기백기 wav와 목소리 반응하기 화자(VOICE_POOL)는 미리 만든 자극이라 여기서 바꾸지 않는다.
+TTS_VOICES = {
+    "system": "ko-KR-SunHiNeural",
+    "dictation_sentence": "ko-KR-InJoonNeural",
+    "recall_story": "ko-KR-InJoonNeural",
+}
+TTS_RATE = "+0%"
+# Edge TTS가 실패했을 때 쓰는 오프라인 대체 음성(Windows SAPI). 이름에 이 문자열이 들어간 음성을 고른다.
+TTS_FALLBACK = {"enabled": True, "voice_name_contains": "Korean", "rate": 170}
+
+# ---------------------------------------------------------------- 활동 흐름
+# 하루 흐름의 활동 순서는 planner가 고른 활동을 무작위로 섞어 정한다(전날 마지막 활동이 첫 활동이 되지 않게 한다).
+# 시작 화면의 예상 시간 = 블록 수 x 블록당 예상 시간(EST_*)을 분으로 올림해서 보여 준다.
+BLOCK_REWARD_MESSAGES = (
+    "{M}번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+    "{M}번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+    "좋아요, {M}번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+    "{M}번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "수고하셨습니다. {M}번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+)
+ACTIVITY_END_MESSAGE = "{A} 활동을 마쳤습니다. 수고하셨습니다."
+ACTIVITY_NEXT_MESSAGE = " 다음 활동으로 넘어가겠습니다. 다음 활동은 {B}입니다."
+INPUT_DOT_MS = 200  # 키·버튼 입력이 들어갔음을 보여 주는 회색 동그라미 표시 시간
+
+# ---------------------------------------------------------------- 테스트 모드
+# 로그인 화면의 "테스트 모드" 버튼을 누르면 이 비밀번호를 묻는다. 코드를 고치지 않고 이 값만 바꾸면 된다.
+TEST_MODE_PASSWORD = "0000"
 
 # ---- [가정] 값 모음: 파일럿에서 실측/확정하면 위 상수만 바꾼다 ----
 MESSAGES_ARE_ASSUMED = True

@@ -1,0 +1,101 @@
+{
+  "userid": "0000",
+  "sessionid": "SESSION_20261015_171508_89c5e3",
+  "dayindex": 1,
+  "activityid": "cheonggi_baekgi",
+  "config_snapshot_id": "31a286bca0cc9b8a",
+  "config_snapshot": {
+    "ACTIVITY_ID": "cheonggi_baekgi",
+    "BLOCKS": 2,
+    "TRIALS_PER_BLOCK": 4,
+    "PRACTICE_TRIALS": 2,
+    "PRACTICE_ITEMS": [
+      "F1,J2",
+      "~F1,J2"
+    ],
+    "KEYS": [
+      "F",
+      "J"
+    ],
+    "REPEAT_COUNTS": [
+      1,
+      2,
+      3
+    ],
+    "ACTION_COUNTS": [
+      2,
+      3
+    ],
+    "MAX_NEGATIONS": {
+      "2": 1,
+      "3": 2
+    },
+    "NEG_POSITION_MAX_DIFF": 1,
+    "BALANCE_MAX_DIFF": 2,
+    "ASSEMBLY_MAX_ATTEMPTS": 3000,
+    "PRACTICE_FEEDBACK": true,
+    "PRACTICE_FEEDBACK_MS": 3000,
+    "ITI_MS": 1000,
+    "MIN_RESPONSE_S": 5,
+    "END_IDLE_MS": 500,
+    "MAX_RESPONSE_S": 8,
+    "MARKER_WINDOW_MS": 200,
+    "RTV_MIN_N": 10,
+    "RT_CORRECT_ONLY": true,
+    "KEY_MAP_VERIFIED": true,
+    "KEY_MAP": {
+      "F": {
+        "scan": 33,
+        "vk": 70
+      },
+      "J": {
+        "scan": 36,
+        "vk": 74
+      },
+      "SPACE": {
+        "scan": 57,
+        "vk": 32
+      }
+    },
+    "TTS_VOICE": "ko-KR-InJoonNeural",
+    "TTS_RATE": "+0%",
+    "TTS_PITCH": "+0Hz",
+    "SCORING_VERSION": "cb-0.2"
+  },
+  "seed": 2053080752,
+  "tts_settings": {
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "edge_tts_version": "7.2.8"
+  },
+  "manifest_hash": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287",
+  "output_device": "스피커(Bujeon Earphone)",
+  "keyboard_info": {
+    "input_method_disabled": true,
+    "layout_id": "0x0412"
+  },
+  "os_version": "Windows-10-10.0.19045-SP0",
+  "python_version": "3.13.3",
+  "pyqt_version": "5.15.11",
+  "mood_response": null,
+  "end_reason": "interrupted",
+  "output_bluetooth_guess": false,
+  "aggregate": {
+    "n_trials": 0,
+    "trial_accuracy": null,
+    "trial_responded_rate": null,
+    "n_alignable": 0,
+    "alignment_failure_rate": null,
+    "instruction_accuracy": null,
+    "negation_accuracy": null,
+    "negation_accuracy_responded": null,
+    "rt_n": 0,
+    "rt_mean": null,
+    "rt_median": null,
+    "rt_sd": null,
+    "rt_cv": null,
+    "by_position": {},
+    "label_counts": {}
+  }
+}

@@ -28,7 +28,7 @@ def saved(tmp_path):
         make_plan("cheonggi_baekgi", "DAY1", USER, 2), build_services(tts=RecordingTTS()), store=store,
         now=datetime.now,
         window_kwargs=dict(manifest=make_manifest(), playback=pb, scheduler=ft, clock=ft, seed=7,
-                           sessions_dir=tmp_path / "cb", mood_data_dir=tmp_path / "mood",
+                           sessions_dir=tmp_path / "cb",
                            output_device_info={"name": "Test Speaker", "bluetooth_guess": False}))
     runner.start()
     run_full_session(runner.widget(), ft, pb)

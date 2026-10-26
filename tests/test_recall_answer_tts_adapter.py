@@ -116,7 +116,7 @@ def test_input_stays_disabled_during_question_speak_then_playbar_starts_at_retur
     screen.close()
 
 
-def test_instructions_gap_next_question_and_reward_emit_no_content_signals():
+def test_gap_and_next_question_emit_no_content_signals_and_instructions_are_not_spoken_here():
     events = []
     sequence = RecallTTSAudioSequence(
         FakeTTS(events),
@@ -124,23 +124,13 @@ def test_instructions_gap_next_question_and_reward_emit_no_content_signals():
         wait=lambda _seconds: None,
     )
 
-    sequence.play_intro()
-    sequence.play_answer_word_notice()
-    sequence.play_answer_time_notice()
-    sequence.play_multi_answer_notice()
     sequence.wait_story_question_gap()
     sequence.play_next_question()
-    sequence.play_block_reward()
 
     assert not [event for event in events if event[0] == "signal"]
-    assert [event[1] for event in events if event[0] == "tts_start"] == [
-        "이야기를 듣고 이후 질문에 답하세요.",
-        "답은 단어로만 입력하세요.",
-        "질문이 끝나면 10초 안에 답을 입력하세요.",
-        "답이 여러 개이면 쉼표로 구분해 입력하세요.",
-        "다음 질문입니다.",
-        "한 블록을 마쳤어요.",
-    ]
+    assert [event[1] for event in events if event[0] == "tts_start"] == ["다음 질문입니다."]
+    # 활동 안내문과 블록 보상은 하루 흐름(FlowHost)이 시스템 음성으로 재생한다
+    assert not any(hasattr(sequence, name) for name in ("play_intro", "play_block_reward"))
 
 
 def _assert_input_disabled(screen):

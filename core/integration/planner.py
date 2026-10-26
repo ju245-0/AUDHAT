@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import asdict, dataclass, field
 from typing import Protocol, Sequence
 
@@ -140,10 +141,21 @@ def pick_activities(
     return chosen
 
 
+def shuffle_order(chosen: Sequence[str], yesterday: Sequence[str], rng: random.Random) -> list[str]:
+    """오늘 할 활동의 실행 순서를 무작위로 섞는다. 전날 마지막 활동이 오늘 첫 활동이 되지 않게 한다(가능할 때만)."""
+    order = list(chosen)
+    rng.shuffle(order)
+    if yesterday and len(order) > 1 and order[0] == yesterday[-1]:
+        swap = rng.randrange(1, len(order))
+        order[0], order[swap] = order[swap], order[0]
+    return order
+
+
 class Planner:
-    def __init__(self, store: IntegrationStore | None = None, config=integration_config):
+    def __init__(self, store: IntegrationStore | None = None, config=integration_config, rng: random.Random | None = None):
         self.store = store or IntegrationStore()
         self.config = config
+        self.rng = rng or random.Random()
 
     def load(self, user_id: str) -> PlannerState:
         data = self.store.load_plan_file(user_id, PLANNER_FILE)
@@ -178,6 +190,7 @@ class Planner:
         remaining = {a: bounds[a] - used[a] for a in activity_ids}  # 소수. 하한선을 채운 뒤의 남는 칸도 같은 정렬 규칙으로 채운다
         yesterday = state.days[-1].activities if state.days else []
         chosen = pick_activities(activity_ids, remaining, yesterday, state.last_scores, per_day)
+        chosen = shuffle_order(chosen, yesterday, self.rng)  # 하루 안의 실행 순서는 무작위(어떤 활동을 할지는 위 규칙이 정한다)
         day = DayPlan(today, len(cycle_days) + 1, state.cycle_index, chosen, {a: False for a in chosen})
         state.days.append(day)
         self.save(user_id, state)

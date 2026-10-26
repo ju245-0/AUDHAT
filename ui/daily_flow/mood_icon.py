@@ -32,6 +32,10 @@ class MoodIcon(QWidget):
         self.line_color = QColor(line_color)
         self.setFixedSize(diameter, diameter)
 
+    def set_bg_color(self, color: str) -> None:
+        self.bg_color = QColor(color)
+        self.update()
+
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)

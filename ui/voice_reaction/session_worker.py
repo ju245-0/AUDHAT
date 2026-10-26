@@ -3,9 +3,6 @@ import threading
 import time
 from pathlib import Path
 
-import edge_tts
-import winsound
-from playsound3 import playsound
 from PyQt5.QtCore import QThread, pyqtSignal
 
 from activities.dictation.pipeline import SIGNAL_BEEP_DURATION_MS, SIGNAL_BEEP_FREQUENCY_HZ
@@ -22,7 +19,6 @@ from activities.voice_reaction.config import (
     MODE,
     NORMAL_MS,
     PROBLEMS_PER_BLOCK,
-    SCRIPT_IDS,
     VOICE_POOL,
     WINDOW_MS,
 )
@@ -31,14 +27,45 @@ from activities.voice_reaction.problem_builder import build_problem
 from activities.voice_reaction.repository import save_session
 from activities.voice_reaction.schema import ProblemRecord, SessionConfigSnapshot
 from activities.voice_reaction.scripts_loader import load_scripts
-from ui.dictation_session_worker import BLOCK_ENCOURAGEMENT_TEMPLATES
+from core.flow.pause import PauseControl
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+RESTART_TAG = "재시작"
+
+
+def available_script_ids(scripts: dict, manifest) -> list[str]:
+    """문제로 쓸 수 있는 대본: 대본 파일(data/voice_scripts.json)에 있고 모든 화자 음성의 음원이 manifest에 있는 것.
+    새 대본을 JSON에 추가하고 tts_prerender로 음원을 만들면 코드 수정 없이 자동으로 출제 대상이 된다."""
+    ready = []
+    for script_id, utterances in scripts.items():
+        try:
+            for utterance in utterances:
+                for voice in VOICE_POOL:
+                    manifest.utterance(script_id, utterance.index, voice)
+        except KeyError:
+            continue
+        ready.append(script_id)
+    return ready
+
+
+def _default_play_sound(path: str) -> None:
+    from speech.service import default_service
+
+    default_service().play_file(path)  # 공통 TTS 모듈 경유(멈출 수 있다)
+
+
+def _edge_tts_version() -> str:
+    from speech.service import edge_tts_version
+
+    return edge_tts_version()
 
 
 class VoiceReactionSessionWorker(QThread):
     """받아말하기 DictationSessionWorker와 같은 패턴: TTS/오디오 재생은 블로킹이라
-    백그라운드 스레드에서 돌리고, 화면 전환 시점마다 시그널만 emit한다."""
+    백그라운드 스레드에서 돌리고, 화면 전환 시점마다 시그널만 emit한다.
+
+    활동 안내문과 블록 보상 음성은 하루 흐름(FlowHost)이 맡는다. 블록이 끝나면 block_completed를 내고 continue_after_block()을 기다린다.
+    일시정지(pause)가 오면 재생과 입력을 멈추고 그 문제를 버렸다가 resume 뒤 cue부터 다시 재생한다(기록에는 "재시작" 태그)."""
 
     guide_started = pyqtSignal()
     cue_stage_started = pyqtSignal()
@@ -47,28 +74,39 @@ class VoiceReactionSessionWorker(QThread):
     utterance_started = pyqtSignal(int, int)  # index, duration_ms
     utterance_ended = pyqtSignal()
     problem_ended = pyqtSignal()
-    block_praise = pyqtSignal()
+    problem_recorded = pyqtSignal(dict)  # 흐름용 문항 기록(문제 1개 = 기록 1개)
+    block_completed = pyqtSignal(int, int)  # (완료한 블록 번호, 전체 블록 수)
     session_completed = pyqtSignal(list)  # list[UtteranceEvent]
 
     def __init__(self, session_id: str, user_id: str, tts, on_session_completed=None, parent=None,
-                 sessions_dir=None, audio_player=None, play_sound=None, beep=None):
+                 sessions_dir=None, audio_player=None, play_sound=None, beep=None, *,
+                 blocks: int | None = None, problems_per_block: int | None = None, pause_control: PauseControl | None = None):
         super().__init__(parent)
         self.session_id = session_id
         self.user_id = user_id
         self.tts = tts
         self.on_session_completed = on_session_completed
         self.audio_player = audio_player or AudioPlayer()
+        self.blocks = BLOCKS_PER_SESSION if blocks is None else blocks
+        self.problems_per_block = PROBLEMS_PER_BLOCK if problems_per_block is None else problems_per_block
+        self.pause_control = pause_control or PauseControl()
         # 통합 계층/테스트가 저장 위치와 재생 장치를 바꿔 끼울 수 있게 하는 선택 인자(기본값은 기존 동작)
         self.sessions_dir = sessions_dir
-        self._play_sound = play_sound or playsound
-        self._beep = beep or winsound.Beep
+        self._play_sound = play_sound or _default_play_sound
+        if beep is None:
+            import winsound
+
+            beep = winsound.Beep
+        self._beep = beep
 
         self.manifest = load_manifest()
         self.scripts = load_scripts()
 
         self._stop_event = threading.Event()
         self._cue_event = threading.Event()
+        self._continue_event = threading.Event()
         self._replay_requested = False
+        self._skip_requested = False
         self._pending_presses: list[tuple[str, float, str, bool]] = []
         self.listening = False  # 신호음~마지막 간격까지만 True (cue/안내/칭찬 중 입력은 버림)
         self._start_latencies: list[float] = []
@@ -77,6 +115,7 @@ class VoiceReactionSessionWorker(QThread):
         self._all_events = []
         self._all_problems = []
         self._raw_problems: list[dict] = []  # 새 채점 체계용 원자료(문제별 발화 onset, 원 키 입력, 기준 음성 다시 듣기)
+        self.planned_problems = self.blocks * self.problems_per_block
 
     # --- 외부(GUI 스레드)에서 호출 ---
     @property
@@ -109,6 +148,28 @@ class VoiceReactionSessionWorker(QThread):
         self._stop_event.set()
         self.listening = False
         self._cue_event.set()
+        self._continue_event.set()
+        self.pause_control.resume()
+        self.audio_player.stop()
+
+    def pause(self) -> None:
+        self.pause_control.pause()
+        self.listening = False
+        self.audio_player.stop()
+        self._cue_event.set()  # cue 선택 대기를 깨운다
+
+    def resume(self) -> None:
+        self.audio_player.reset()
+        self.pause_control.resume()
+
+    def skip_current(self) -> None:
+        self._skip_requested = True
+        self.listening = False
+        self.audio_player.stop()
+        self._cue_event.set()
+
+    def continue_after_block(self) -> None:
+        self._continue_event.set()
 
     def continue_from_cue(self, replay: bool) -> None:
         self._replay_requested = replay
@@ -119,13 +180,23 @@ class VoiceReactionSessionWorker(QThread):
             self._pending_presses.append((key, ts, event_type, is_autorepeat))
 
     # --- 스레드 본체 ---
-    def run(self) -> None:
-        total_problems = BLOCKS_PER_SESSION * PROBLEMS_PER_BLOCK
+    def _build_problems(self) -> list:
+        ids = available_script_ids(self.scripts, self.manifest)
+        if not ids:
+            raise RuntimeError("no voice-reaction script has rendered audio (run tts_prerender)")
+        order: list[str] = []
+        while len(order) < self.planned_problems:
+            round_ids = list(ids)
+            random.shuffle(round_ids)
+            order.extend(round_ids)
         problems = []
-        for i in range(total_problems):
-            script_id = SCRIPT_IDS[i % len(SCRIPT_IDS)]
+        for script_id in order[: self.planned_problems]:
             seed = random.randint(0, 2**31 - 1)
             problems.append(build_problem(script_id, self.scripts[script_id], self.manifest, seed))
+        return problems
+
+    def run(self) -> None:
+        problems = self._build_problems()
 
         # 재생 직전 디코딩으로 발화 간격이 500ms보다 늘어나지 않도록 미리 전부 디코드해 둔다.
         for problem in problems:
@@ -135,33 +206,31 @@ class VoiceReactionSessionWorker(QThread):
         if self._stop_event.is_set():
             return
         self.guide_started.emit()
-        ref_voice = problems[0].speaker_voice_map[problems[0].reference_speaker]
-        guide_entry = self.manifest.voice_line("guide", ref_voice)
-        self._play_sound(str(_REPO_ROOT / guide_entry.file))
 
         index = 0
-        for _block in range(BLOCKS_PER_SESSION):
-            for _ in range(PROBLEMS_PER_BLOCK):
+        for block in range(self.blocks):
+            for _ in range(self.problems_per_block):
                 if self._stop_event.is_set():
                     return
-                self._run_problem(index, problems[index])
-                if self._stop_event.is_set():
+                if not self._run_problem_with_pause(index, problems[index], block + 1):
                     return
                 index += 1
-            phrase = random.choice(BLOCK_ENCOURAGEMENT_TEMPLATES).format(count=index)
-            self.block_praise.emit()
-            self.tts.speak(phrase)
+            self._continue_event.clear()
+            self.block_completed.emit(block + 1, self.blocks)
+            self._continue_event.wait()
+            if self._stop_event.is_set():
+                return
 
         snapshot = SessionConfigSnapshot(
             session_id=self.session_id,
-            edge_tts_version=getattr(edge_tts, "__version__", "unknown"),
+            edge_tts_version=_edge_tts_version(),
             voice_pool=VOICE_POOL,
             mode=MODE,
             manifest_hash=self.manifest.hash(),
             config={
                 "gap_ms": GAP_MS, "normal_ms": NORMAL_MS, "window_ms": WINDOW_MS,
-                "between_problems_s": BETWEEN_PROBLEMS_S, "problems_per_block": PROBLEMS_PER_BLOCK,
-                "blocks_per_session": BLOCKS_PER_SESSION, "implausible_ms": IMPLAUSIBLE_MS,
+                "between_problems_s": BETWEEN_PROBLEMS_S, "problems_per_block": self.problems_per_block,
+                "blocks_per_session": self.blocks, "implausible_ms": IMPLAUSIBLE_MS,
                 "confirm_ramp_up_ms": CONFIRM_RAMP_UP_MS, "confirm_hold_ms": CONFIRM_HOLD_MS,
                 "confirm_fade_ms": CONFIRM_FADE_MS,
             },
@@ -184,29 +253,74 @@ class VoiceReactionSessionWorker(QThread):
         if self.on_session_completed:
             self.on_session_completed(self._all_events)
 
-    def _run_problem(self, index: int, problem) -> None:
+    def _run_problem_with_pause(self, index: int, problem, block: int) -> bool:
+        """문제 하나를 끝까지 한다. 일시정지가 끼면 그 시도를 버리고 resume 뒤 cue부터 다시 한다. 중단이면 False."""
+        restarted = False
+        while True:
+            if self._stop_event.is_set():
+                return False
+            generation = self.pause_control.generation
+            self._skip_requested = False
+            recorded = self._run_problem(index, problem)
+            if self._stop_event.is_set():
+                return False
+            if self._skip_requested:
+                self.listening = False
+                self.problem_ended.emit()
+                self.problem_recorded.emit({"block": block, "stimulus": problem.script_id, "value": "skip", "tags": []})
+                self._wait_between_problems()
+                return True
+            if recorded is not None and not self.pause_control.changed_since(generation):
+                events, presses = self._commit(recorded)
+                rts = [e.first_rt_ms for e in events if e.first_rt_ms is not None]
+                self.problem_recorded.emit({
+                    "block": block, "stimulus": problem.script_id,
+                    "response": ", ".join(f"{p.key}" for p in presses) if presses and hasattr(presses[0], "key") else "",
+                    "rt_ms": (sum(rts) / len(rts)) if rts else None,
+                    "outcome": ",".join(str(e.primary_outcome) for e in events if e.is_transition),
+                    "tags": [RESTART_TAG] if restarted else [],
+                })
+                self._wait_between_problems()
+                return True
+            restarted = True
+            self.listening = False
+            if not self.pause_control.wait_resume(self._stop_event):
+                return False
+
+    def _wait_between_problems(self) -> None:
+        self._stop_event.wait(BETWEEN_PROBLEMS_S)  # 정상 진행에서는 sleep과 같고, 중단 요청이면 바로 깨어난다
+        self.pause_control.wait_resume(self._stop_event)  # 대기 중 일시정지가 오면 resume까지 기다린다
+
+    def _interrupted(self, generation: int | None = None) -> bool:
+        return self._stop_event.is_set() or self._skip_requested or self.pause_control.paused
+
+    def _run_problem(self, index: int, problem):
+        """문제 하나를 재생·기록한다. 일시정지/Skip/중단으로 끊기면 None, 끝까지 갔으면 (events, presses)."""
         self._pending_presses = []
         self._cue_event.clear()
         self._replay_requested = False
+        latencies: list[float] = []
 
         ref_voice = problem.speaker_voice_map[problem.reference_speaker]
         cue_entry = self.manifest.voice_line("cue", ref_voice)
 
         self.cue_stage_started.emit()
         self._play_sound(str(_REPO_ROOT / cue_entry.file))
-        if self._stop_event.is_set():
-            return
+        if self._interrupted():
+            return None
         self.cue_playback_done.emit()  # 재생이 끝난 뒤에야 버튼이 보여야 함
         self._cue_event.wait()
-        if self._stop_event.is_set():
-            return
+        if self._interrupted():
+            return None
         if self._replay_requested:
             self._play_sound(str(_REPO_ROOT / cue_entry.file))
             # 재생 후 자동으로 진행(추가 대기 없음)
-            if self._stop_event.is_set():
-                return
+            if self._interrupted():
+                return None
 
         self._beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
+        if self._interrupted():
+            return None
         self.beep_started.emit()
         self.listening = True  # 신호음 직후부터 입력을 받는다(첫 발화 onset 전 입력은 pre_onset)
 
@@ -217,36 +331,42 @@ class VoiceReactionSessionWorker(QThread):
                 self.utterance_started.emit(utterance_index, u.duration_ms)
 
             _, start_latency = self.audio_player.play(str(_REPO_ROOT / u.file), on_onset=on_onset)
-            self._start_latencies.append(start_latency)
+            if self._interrupted():
+                self.listening = False
+                return None
+            latencies.append(start_latency)
             self.utterance_ended.emit()
             time.sleep(GAP_MS / 1000)
-            if self._stop_event.is_set():
+            if self._interrupted():
                 self.listening = False
-                return
+                return None
 
         self.listening = False
         attributor = ProblemAttributor(self.session_id, index, problem, onsets_ts)
         for key, ts, event_type, is_autorepeat in self._pending_presses:
             attributor.record_press(key, ts, event_type, is_autorepeat)
         events = attributor.finalize()
-        self._raw_problems.append({
+        raw = {
             "problem_index": index, "script_id": problem.script_id, "reference_speaker": problem.reference_speaker,
             "replays": 1 if self._replay_requested else 0,
             "utterances": [{"index": u.index, "spk": u.script_speaker, "t_ms": onsets_ts[i] * 1000, "duration_ms": u.duration_ms,
                             "voice": u.tts_voice_id} for i, u in enumerate(problem.utterances)],
             "presses": [{"key": key, "t_ms": ts * 1000, "event_type": event_type, "autorepeat": is_autorepeat}
                         for key, ts, event_type, is_autorepeat in self._pending_presses],
-        })
-
-        self._all_presses.extend(attributor.presses())
-        self._all_events.extend(events)
-        self._all_problems.append(
-            ProblemRecord(
-                session_id=self.session_id, problem_index=index, script_id=problem.script_id, mode=problem.mode,
-                speaker_voice_map=problem.speaker_voice_map, reference_speaker=problem.reference_speaker,
-                seed=problem.seed, n=problem.n, m=problem.m, quality_flags=problem.quality_flags,
-            )
+        }
+        record = ProblemRecord(
+            session_id=self.session_id, problem_index=index, script_id=problem.script_id, mode=problem.mode,
+            speaker_voice_map=problem.speaker_voice_map, reference_speaker=problem.reference_speaker,
+            seed=problem.seed, n=problem.n, m=problem.m, quality_flags=problem.quality_flags,
         )
+        return {"events": events, "presses": attributor.presses(), "raw": raw, "record": record, "latencies": latencies}
 
+    def _commit(self, recorded: dict):
+        """끝까지 간(일시정지가 끼지 않은) 문제의 기록을 세션 기록에 넣는다."""
+        self._start_latencies.extend(recorded["latencies"])
+        self._raw_problems.append(recorded["raw"])
+        self._all_presses.extend(recorded["presses"])
+        self._all_events.extend(recorded["events"])
+        self._all_problems.append(recorded["record"])
         self.problem_ended.emit()
-        self._stop_event.wait(BETWEEN_PROBLEMS_S)  # 정상 진행에서는 sleep과 같고, 중단 요청이면 바로 깨어난다
+        return recorded["events"], recorded["presses"]

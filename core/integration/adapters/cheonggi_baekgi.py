@@ -202,6 +202,8 @@ def to_common_summary(records, plan: ActivityPlan, quality: QualitySummary, snap
 # ---------------------------------------------------------------- Runner
 
 class CheonggiBaekgiRunner(ActivityRunner):
+    shows_input_dot = True  # F/J/Space 키 반응을 입력하는 활동
+
     def __init__(self, plan: ActivityPlan, services, *, store: IntegrationStore | None = None, sessions_dir=None,
                  now: Callable[[], datetime] = datetime.now, volume_table: dict | None = None,
                  window_kwargs: dict | None = None):
@@ -229,12 +231,14 @@ class CheonggiBaekgiRunner(ActivityRunner):
             on_session_completed=self._on_completed, blocks=plan.block_count,
             items_per_block=plan.trials_per_block or self.volume.items_per_block, **kwargs)
         self._window.session_aborted.connect(self._on_window_aborted)
+        self.connect_flow(self._window)
+        self.planned_items = self._window.planned_trials
 
     def widget(self) -> QWidget:
         return self._window
 
     def _do_start(self) -> None:
-        self._started_wall = self._now()  # started_at = start() 호출 시각(안내 음성 포함)
+        self._started_wall = self._now()  # started_at = start() 호출 시각
 
     # ------------------------------------------------------------ 결과 만들기
     def _timing_unverified(self) -> bool:

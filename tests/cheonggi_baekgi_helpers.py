@@ -55,6 +55,15 @@ class FakePlayback(QObject):
     def preload(self, dsls):
         return []
 
+    def stop(self):
+        self.stopped = True
+
+    def reset(self):
+        self.stopped = False
+
+    def wait(self, timeout=None):
+        pass
+
 
 class RecordingTTS:
     def __init__(self):
@@ -90,7 +99,7 @@ def make_window(tmp_path, **kwargs):
     ft, pb, tts = FakeTime(), FakePlayback(), RecordingTTS()
     window = CheonggiBaekgiWindow(
         tts=tts, manifest=kwargs.pop("manifest", None) or make_manifest(), playback=pb, scheduler=ft, clock=ft,
-        sessions_dir=tmp_path / "sessions", mood_data_dir=tmp_path / "mood", seed=kwargs.pop("seed", 7),
+        sessions_dir=tmp_path / "sessions", seed=kwargs.pop("seed", 7),
         session_id=kwargs.pop("session_id", "S_TEST"),
         output_device_info=kwargs.pop("output_device_info", {"name": "Test Speaker", "bluetooth_guess": False}), **kwargs,
     )
@@ -98,14 +107,11 @@ def make_window(tmp_path, **kwargs):
 
 
 def pump(window):
-    window.speech.wait(5)
     QCoreApplication.processEvents()
 
 
 def start_session(window):
-    window.start_screen.start_button.click()
-    pump(window)  # 안내 3문장 음성 -> 연습 안내
-    pump(window)  # 연습 안내 음성 -> controller.begin()
+    window.flow_begin()  # 안내문과 시작 화면은 FlowHost가 맡는다: 활동 본체를 바로 시작한다
 
 
 def next_trial(window, ft, pb, presses=(), finish=True):
@@ -144,8 +150,7 @@ def next_trial(window, ft, pb, presses=(), finish=True):
 
 
 def finish_block(window):
-    pump(window)  # 칭찬 음성
-    window.checkpoint_screen.continue_button.click()
+    window.flow_continue_block()  # 블록 종료 화면과 보상 음성은 FlowHost가 맡는다
 
 
 def correct_presses(item):
@@ -167,4 +172,4 @@ def run_full_session(window, ft, pb, presses_for=None):
         last_in_block = index + 1 == len(plan) or plan[index + 1].blockindex != planned.blockindex
         if last_in_block and not planned.is_practice:
             finish_block(window)
-    pump(window)  # 완료 음성 -> 기분 묻기
+    pump(window)

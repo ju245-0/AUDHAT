@@ -6,19 +6,11 @@ from PyQt5.QtWidgets import QApplication
 from activities.recall_answer.input_capture import CapturedResponse
 from activities.recall_answer.question_bank import load_question_bank
 from activities.recall_answer.repository import load_session_trials
-from speech.pyttsx3_tts import Pyttsx3TTS
-from ui.daily_flow.screen_mood_check import MoodCheckScreen
 from ui.recall_answer.recall_answer_window import RecallAnswerWindow
-from ui.recall_answer.screens import FinalResultScreen
 
 _APP = QApplication.instance() or QApplication([])
 
 
-@pytest.fixture(autouse=True)
-def _all_five_bank_stories_as_blocks(monkeypatch):
-    """이 파일의 시나리오는 문제은행 5개 이야기를 모두 쓴다(프로토타입 config 기본값은 2블록)."""
-    monkeypatch.setattr("ui.recall_answer.session_worker.BLOCKS_PER_SESSION", 5)
-    monkeypatch.setattr("ui.recall_answer.recall_answer_window.BLOCKS_PER_SESSION", 5)
 
 
 class UnusedTTS:
@@ -45,84 +37,54 @@ def _responses():
     return responses
 
 
-def test_session_records_are_saved_before_mood_and_results_wait_until_mood(tmp_path):
-    mood_dir = tmp_path / "mood"
+def _window(session_id, tmp_path=None, tts=None, blocks=5, **kwargs):
+    return RecallAnswerWindow(
+        user_id="user_01", session_id=session_id, dayindex=kwargs.pop("dayindex", 1), tts=tts or UnusedTTS(),
+        sessions_dir=(tmp_path / "sessions") if tmp_path is not None else None or __import__("pathlib").Path("data/_unused_sessions"),
+        question_bank=load_question_bank(), blocks=blocks, **kwargs)
+
+
+def test_session_records_are_saved_per_trial_and_completion_is_reported_to_the_flow(tmp_path):
     session_dir = tmp_path / "sessions"
-    window = RecallAnswerWindow(
-        user_id="user_01",
-        session_id="session_01",
-        dayindex=3,
-            tts=UnusedTTS(),
-        sessions_dir=session_dir,
-        mood_data_dir=mood_dir,
-        question_bank=load_question_bank(),
-    )
+    window = _window("session_01", tmp_path, dayindex=3)
+    items, done = [], []
+    window.flow_item_recorded.connect(items.append)
+    window.activity_completed.connect(done.append)
     try:
-        assert window.audio_sequence.tts is not None
         assert isinstance(window.audio_sequence.tts, UnusedTTS)
-        assert window.stack.currentWidget() is window.activity_screen
-        assert window.worker.isRunning() is False
+        assert window.worker.isRunning() is False  # flow_begin() 전에는 시작하지 않는다
 
         for index, response in enumerate(_responses()):
-            window._on_trial_recorded(index, response)
-        assert len(load_session_trials("session_01", session_dir)) == 10  # saved per trial, before completion
-        assert window.stack.currentWidget() is window.activity_screen
+            window._on_trial_recorded(index, response, ["재시작"] if index == 1 else [])
+        assert len(load_session_trials("session_01", session_dir)) == 10  # 문항마다 바로 저장
+        assert len(items) == 10 and items[1]["tags"] == ["재시작"] and "rt_ms" in items[0]
         window._on_session_completed([])
 
-        assert len(window.records) == 10
-        assert len(load_session_trials("session_01", session_dir)) == 10
+        assert len(window.records) == 10 and len(done) == 1
         assert window.records[0].response_text_raw == "original response 0"
         assert window.records[0].dayindex == 3
-        assert window.stack.currentWidget() is window.mood_screen
-        assert isinstance(window.stack.currentWidget(), MoodCheckScreen)
-        assert window.result_screen.result_table.rowCount() == 0
-        assert not list(mood_dir.glob("mood_checks_*.json"))
-
-        window._on_mood_submitted("good")
-
-        assert window.stack.currentWidget() is window.result_screen
-        assert isinstance(window.stack.currentWidget(), FinalResultScreen)
-        assert window.result_screen.result_table.rowCount() == 10
-        assert window.result_screen.result_table.columnCount() == 4
-        assert [window.result_screen.result_table.horizontalHeaderItem(i).text() for i in range(4)] == [
-            "질문", "입력", "정답", "점수"
-        ]
-        assert window.result_screen.result_table.item(0, 1).text() == "original response 0"
-        assert window.result_screen.result_table.item(0, 2).text() == "사과"
-        assert window.result_screen.total_label.text().startswith("총점:")
-        mood_files = list((mood_dir / "user_01").glob("mood_checks_*.json"))
-        assert len(mood_files) == 1
-        mood_data = json.loads(mood_files[0].read_text(encoding="utf-8"))
-        assert mood_data[0]["mood_rating"] == "good"
-        assert mood_data[0]["activity_id"] == "recall_answer"
+        assert window.records[1].tags == ["재시작"]
+        assert window.stack.currentWidget() is window.activity_screen  # 자체 기분 체크·결과 화면은 없다
     finally:
         window.close()
 
 
-def test_window_defaults_to_existing_offline_pyttsx3_without_speaking(tmp_path):
+def test_window_defaults_to_the_story_voice_of_the_common_tts_module_without_speaking(tmp_path):
     window = RecallAnswerWindow(
-        user_id="user_01",
-        session_id="session_offline",
-        dayindex=1,
-        sessions_dir=tmp_path / "sessions",
-        mood_data_dir=tmp_path / "mood",
+        user_id="user_01", session_id="session_default", dayindex=1, sessions_dir=tmp_path / "sessions",
         question_bank=load_question_bank(),
     )
     try:
-        assert isinstance(window.audio_sequence.tts, Pyttsx3TTS)
+        from speech.service import RoleTTS
+
+        assert isinstance(window.audio_sequence.tts, RoleTTS)  # 공통 TTS 모듈 경유(pyttsx3 직접 호출 없음)
         assert window.worker.isRunning() is False
     finally:
         window.close()
 
 
 def test_block_completion_screen_contains_no_progress_or_score_text():
-    screen = RecallAnswerWindow(
-        user_id="user_01",
-        session_id="session_02",
-        dayindex=1,
-            tts=UnusedTTS(),
-        question_bank=load_question_bank(),
-    )
+    screen = _window("session_02")
     try:
         screen.activity_screen.show_block_complete()
         labels = screen.activity_screen.block_complete_page.findChildren(__import__("PyQt5.QtWidgets", fromlist=["QLabel"]).QLabel)
@@ -131,26 +93,46 @@ def test_block_completion_screen_contains_no_progress_or_score_text():
         screen.close()
 
 
-def test_invalid_trial_is_saved_excluded_from_result_and_new_fields_are_filled(tmp_path):
+def test_invalid_trial_is_saved_and_new_fields_are_filled(tmp_path):
     session_dir = tmp_path / "sessions"
-    window = RecallAnswerWindow(
-        user_id="user_01", session_id="session_inv", dayindex=1, tts=UnusedTTS(),
-        sessions_dir=session_dir, mood_data_dir=tmp_path / "mood", question_bank=load_question_bank(),
-    )
+    window = _window("session_inv", tmp_path)
     try:
         window._on_trial_invalid(0, "story", "missing audio")
         window._on_trial_invalid(1, "story", "missing audio")
-        window._on_trial_recorded(2, _responses()[0])
+        window._on_trial_recorded(2, _responses()[0], [])
         window._on_session_completed([])
-        window._on_mood_submitted("good")
 
         invalid, valid = window.records[0], window.records[2]
         assert (invalid.invalid, invalid.status, invalid.score, invalid.story_audio_ok) == (True, "invalid", 0.0, False)
         assert invalid.invalid_reason == "story: missing audio"
         assert valid.invalid is False and valid.scoring_version and valid.config_snapshot_id and valid.wall_clock_iso
-        assert window.result_screen.result_table.rowCount() == 1
         assert len(load_session_trials("session_inv", session_dir)) == 3
         assert (session_dir / "session_inv.jsonl").read_text(encoding="utf-8").count(chr(10)) == 3
         assert (session_dir / "session_inv.csv").exists()
+    finally:
+        window.close()
+
+
+def test_skipped_question_is_saved_with_skip_value_and_reported_as_skip(tmp_path):
+    window = _window("session_skip", tmp_path)
+    items = []
+    window.flow_item_recorded.connect(items.append)
+    try:
+        window._on_trial_skipped(0)
+        assert items == [{"block": 1, "stimulus": window._ordered_questions()[0].question_text, "value": "skip", "tags": []}]
+        assert window.records[0].invalid and window.records[0].tags == ["skip"]
+    finally:
+        window.close()
+
+
+def test_blocks_and_problems_per_block_are_configurable_and_capped_by_the_bank(tmp_path):
+    bank = load_question_bank()
+    window = RecallAnswerWindow("u", "S_CAP", 1, tts=UnusedTTS(), sessions_dir=tmp_path / "s", question_bank=bank,
+                                blocks=4, stories_per_block=3)  # 지문 12개를 요청, 은행에는 5개
+    try:
+        assert window.planned_questions == len(bank.stories) * 2
+        assert window.shortfall_warning and "12" in window.shortfall_warning  # 실행 전에 경고하고 가능한 만큼만 출제
+        assert len(window.stories_used) == len(bank.stories)
+        assert window.blocks == -(-len(bank.stories) // 3)
     finally:
         window.close()

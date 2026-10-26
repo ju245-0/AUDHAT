@@ -1,7 +1,7 @@
 """recall_answer(기억하고 답변하기) 어댑터.
 
-활동 코드는 통합 모드 스위치(integrated=True)만 추가로 쓴다. 채점·재생 순서·검증기·워커는 건드리지 않는다.
-분량: 이야기 1개(질문 2개 포함) x 블록 N개. 블록 수는 활동 내부 상수의 모든 사본을 한 함수에서 함께 덮어쓴다.
+분량: 문제 1개 = 지문 1개 + 질문 2개. 블록 수(blocks)와 블록당 문제 수(items_per_block)는 core/integration/config.py ACTIVITY_VOLUME에서
+읽어 창에 직접 넘긴다. 문제은행의 지문이 모자라면 실행 전에 경고(runner.warnings)하고 있는 만큼만 출제한다.
 """
 from __future__ import annotations
 
@@ -25,32 +25,6 @@ from core.integration.volume import VolumeError, volume_for
 ACTIVITY_ID = "recall_answer"
 CLOCK_SOURCE = "monotonic_ns"
 DEFAULT_SCORING_VERSION = "rc-0.1"
-
-# 활동이 BLOCKS_PER_SESSION을 import 시점에 복사해 쓰는 모듈들. 값을 덮어쓸 때 전부 같이 바꾼다.
-BLOCK_COUNT_COPIES = (
-    "activities.recall_answer.config",
-    "activities.recall_answer.question_bank",
-    "ui.recall_answer.session_worker",
-    "ui.recall_answer.recall_answer_window",
-)
-
-
-def block_count_copies() -> dict[str, int]:
-    return {name: importlib.import_module(name).BLOCKS_PER_SESSION for name in BLOCK_COUNT_COPIES}
-
-
-def apply_block_count(blocks: int) -> dict[str, int]:
-    """모든 사본을 한 번에 갱신하고 이전 값을 돌려준다(복원용)."""
-    previous = block_count_copies()
-    for name in BLOCK_COUNT_COPIES:
-        importlib.import_module(name).BLOCKS_PER_SESSION = blocks
-    return previous
-
-
-def restore_block_count(previous: dict[str, int]) -> None:
-    for name, value in previous.items():
-        importlib.import_module(name).BLOCKS_PER_SESSION = value
-
 
 # ---------------------------------------------------------------- 순수 매핑
 
@@ -130,13 +104,10 @@ def to_common_summary(records, plan: ActivityPlan, quality: QualitySummary, snap
 
 class RecallAnswerRunner(ActivityRunner):
     def __init__(self, plan: ActivityPlan, services, *, store: IntegrationStore | None = None, sessions_dir=None,
-                 now: Callable[[], datetime] = datetime.now, volume_table: dict | None = None):
+                 now: Callable[[], datetime] = datetime.now, volume_table: dict | None = None, question_bank=None):
         super().__init__(plan)
         services.require("tts")
         self.volume = volume_for(ACTIVITY_ID, volume_table)
-        if self.volume.items_per_block != 1:
-            raise VolumeError("recall_answer supports exactly 1 story per block (items_per_block must be 1); "
-                              "the number of questions per story is fixed by the activity")
         self.services = services
         self.store = store or IntegrationStore()
         self._now = now
@@ -144,28 +115,27 @@ class RecallAnswerRunner(ActivityRunner):
         self.result: ActivitySessionResult | None = None
         self._started_wall = now()
         self._result_panel: QWidget | None = None
-        self._restored = False
-        self._previous_blocks = apply_block_count(plan.block_count)  # 활동을 만들기 전에 분량을 덮어쓴다
-        try:
-            from activities.recall_answer.config import SESSIONS_DIR
-            from ui.recall_answer.recall_answer_window import RecallAnswerWindow
+        stories_per_block = plan.trials_per_block or self.volume.items_per_block
+        from activities.recall_answer.config import SESSIONS_DIR
+        from ui.recall_answer.recall_answer_window import RecallAnswerWindow
 
-            self._window = RecallAnswerWindow(
-                user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index, tts=services.tts,
-                sessions_dir=sessions_dir if sessions_dir is not None else SESSIONS_DIR, integrated=True,
-            )
-        except Exception:
-            restore_block_count(self._previous_blocks)
-            self._restored = True
-            raise
+        self._window = RecallAnswerWindow(
+            user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index,
+            tts=services.stimulus_tts("recall_story"),
+            sessions_dir=sessions_dir if sessions_dir is not None else SESSIONS_DIR, integrated=True,
+            blocks=plan.block_count, stories_per_block=stories_per_block, question_bank=question_bank,
+        )
+        self.warnings: list[str] = [self._window.shortfall_warning] if self._window.shortfall_warning else []
+        self.planned_items = self._window.planned_questions
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
+        self.connect_flow(self._window)
 
     def widget(self) -> QWidget:
         return self._window
 
     def _do_start(self) -> None:
-        # 사용자가 "오늘 활동 시작" 버튼으로 시작하는 기존 방식을 유지한다. started_at은 이 호출 시각.
+        # 시작 화면과 안내문은 하루 흐름(FlowHost)이 보여 주고, 활동 본체는 begin()으로 시작한다. started_at은 이 호출 시각.
         self._started_wall = self._now()
 
     def _settings_snapshot(self, records) -> dict:
@@ -173,7 +143,9 @@ class RecallAnswerRunner(ActivityRunner):
 
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
-            "volume": self.volume.to_dict(), "block_count": self.plan.block_count, "stories_per_block": 1,
+            "volume": self.volume.to_dict(), "block_count": self.plan.block_count,
+            "stories_per_block": self._window.stories_per_block, "planned_questions": self._window.planned_questions,
+            "warnings": list(self.warnings),
             "questions_per_block": QUESTIONS_PER_BLOCK, "clock_source": CLOCK_SOURCE,
             "config_snapshot_id": next((r.config_snapshot_id for r in records if r.config_snapshot_id), None),
         })
@@ -262,9 +234,6 @@ class RecallAnswerRunner(ActivityRunner):
         if not self._ended and self._started:
             records = list(self._window.records)
             self._finish(records, "partial" if valid_records(records) else "aborted", "stopped before completion")
-        if not self._restored:
-            restore_block_count(self._previous_blocks)
-            self._restored = True
 
 
 def register_recall_answer(registry: ActivityRegistry, volume_table: dict | None = None, report_adapter=None,

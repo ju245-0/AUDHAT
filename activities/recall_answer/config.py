@@ -1,8 +1,10 @@
 from pathlib import Path
 
-BLOCKS_PER_SESSION = 2  # prototype: 세션에서 진행하는 블록 수 (문제은행 앞쪽 이야기부터 사용)
-BANK_STORY_COUNT = 5  # 문제은행에 들어 있는 이야기 수
-QUESTIONS_PER_BLOCK = 2
+# 블록 수와 블록당 문제 수는 core/integration/config.py ACTIVITY_VOLUME["recall_answer"]가 정한다(단독 실행 기본값만 여기).
+# 이 활동에서 문제 1개 = 지문 1개 + 질문 2개(QUESTIONS_PER_BLOCK).
+BLOCKS_PER_SESSION = 2
+STORIES_PER_BLOCK = 1
+QUESTIONS_PER_BLOCK = 2  # 지문 1개당 질문 수(문제은행 구조에 고정)
 ANSWER_WINDOW_S = 10
 AUTO_CUT = True
 LATE_WINDOW_ENABLED = False
@@ -37,6 +39,7 @@ DONT_KNOW_ANSWERS = frozenset(
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 QUESTION_BANK_PATH = REPO_ROOT / "data" / "recall_answer" / "question_bank.json"
+QUESTION_BANK_DIR = REPO_ROOT / "data" / "recall_answer" / "question_bank.d"  # 여기에 같은 형식의 *.json을 넣으면 자동으로 합쳐진다
 AUDIO_DIR = REPO_ROOT / "data" / "recall_answer" / "audio"
 AUDIO_EXTENSION = ".mp3"
 STORY_START_SIGNAL_HZ = 880

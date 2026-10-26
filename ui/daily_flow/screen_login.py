@@ -1,21 +1,30 @@
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtWidgets import QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from core.daily.accounts_repository import account_exists, create_account, verify_login
+from core.integration import config as integration_config
+from core.store.accounts import AccountError, AccountRepository
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_ACCENT_SPEAK, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
+
+DUPLICATE_ID_TEXT = "이미 있는 ID입니다"
+WRONG_PASSWORD_TEXT = "비밀번호가 올바르지 않습니다"
 
 
 class LoginScreen(QWidget):
-    """3-1. 로그인. 계정이 없으면 그 자리에서 새로 만든다(별도 회원가입 화면 없이)."""
+    """로그인. 비밀번호 없이 ID만 쓴다.
+    - 새 ID 만들기: ID를 입력해 만든다(이미 있으면 "이미 있는 ID입니다").
+    - 기존 ID로 시작하기: 목록에서 골라서 시작한다(직접 입력하지 않아 오타로 계정이 생기지 않는다).
+    - 테스트 모드: 비밀번호(core/integration/config.py의 TEST_MODE_PASSWORD)가 맞으면 테스트 모드로 들어간다."""
 
     login_succeeded = pyqtSignal(str)  # user_id
+    test_mode_requested = pyqtSignal()
 
-    def __init__(self, parent=None):
+    def __init__(self, accounts: AccountRepository | None = None, parent=None):
         super().__init__(parent)
+        self.accounts = accounts or AccountRepository()
 
         outer = QVBoxLayout(self)
         outer.setAlignment(Qt.AlignCenter)
-        outer.setSpacing(16)
+        outer.setSpacing(12)
 
         title = QLabel("AUDHAT")
         title.setAlignment(Qt.AlignHCenter)
@@ -26,55 +35,112 @@ class LoginScreen(QWidget):
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
-        self.id_input = QLineEdit()
-        self.id_input.setPlaceholderText("아이디")
-        self.id_input.setFixedWidth(260)
-        self.id_input.setAlignment(Qt.AlignCenter)
-        outer.addWidget(self.id_input, alignment=Qt.AlignHCenter)
+        outer.addWidget(self._caption("기존 ID로 시작하기"))
+        self.id_combo = QComboBox()
+        self.id_combo.setFixedWidth(260)
+        outer.addWidget(self.id_combo, alignment=Qt.AlignHCenter)
+        self.existing_button = QPushButton("기존 ID로 시작하기")
+        self.existing_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
+        self.existing_button.setCursor(Qt.PointingHandCursor)
+        self.existing_button.clicked.connect(self._on_existing_clicked)
+        outer.addWidget(self.existing_button, alignment=Qt.AlignHCenter)
 
-        self.password_input = QLineEdit()
-        self.password_input.setPlaceholderText("비밀번호")
-        self.password_input.setEchoMode(QLineEdit.Password)
-        self.password_input.setFixedWidth(260)
-        self.password_input.setAlignment(Qt.AlignCenter)
-        self.password_input.returnPressed.connect(self._on_login_clicked)
-        outer.addWidget(self.password_input, alignment=Qt.AlignHCenter)
-
-        self.login_button = QPushButton("로그인")
-        self.login_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
-        self.login_button.setCursor(Qt.PointingHandCursor)
-        self.login_button.clicked.connect(self._on_login_clicked)
-        outer.addWidget(self.login_button, alignment=Qt.AlignHCenter)
+        outer.addWidget(self._caption("새 ID 만들기"))
+        self.new_id_input = QLineEdit()
+        self.new_id_input.setPlaceholderText("새 ID")
+        self.new_id_input.setFixedWidth(260)
+        self.new_id_input.setAlignment(Qt.AlignCenter)
+        self.new_id_input.returnPressed.connect(self._on_create_clicked)
+        outer.addWidget(self.new_id_input, alignment=Qt.AlignHCenter)
+        self.create_button = QPushButton("새 ID 만들기")
+        self.create_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
+        self.create_button.setCursor(Qt.PointingHandCursor)
+        self.create_button.clicked.connect(self._on_create_clicked)
+        outer.addWidget(self.create_button, alignment=Qt.AlignHCenter)
 
         self.error_label = QLabel("")
         self.error_label.setAlignment(Qt.AlignHCenter)
         self.error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; font-size: 11px;")
         outer.addWidget(self.error_label)
 
-        self.hint_label = QLabel("계정이 없으면 입력한 아이디/비밀번호로 새로 만들어져요")
-        self.hint_label.setAlignment(Qt.AlignHCenter)
-        self.hint_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 10px;")
-        outer.addWidget(self.hint_label)
+        self.test_mode_button = QPushButton("테스트 모드")
+        self.test_mode_button.setFlat(True)
+        self.test_mode_button.setCursor(Qt.PointingHandCursor)
+        self.test_mode_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; font-size: 11px;")
+        self.test_mode_button.clicked.connect(self._on_test_mode_clicked)
+        outer.addWidget(self.test_mode_button, alignment=Qt.AlignHCenter)
 
-    def _on_login_clicked(self) -> None:
-        user_id = self.id_input.text().strip()
-        password = self.password_input.text()
+        self.password_row = QWidget()
+        row = QHBoxLayout(self.password_row)
+        self.password_input = QLineEdit()
+        self.password_input.setEchoMode(QLineEdit.Password)
+        self.password_input.setPlaceholderText("테스트 모드 비밀번호")
+        self.password_input.setFixedWidth(180)
+        self.password_input.returnPressed.connect(self._on_password_submitted)
+        self.password_ok_button = QPushButton("확인")
+        self.password_ok_button.clicked.connect(self._on_password_submitted)
+        row.addStretch(1)
+        row.addWidget(self.password_input)
+        row.addWidget(self.password_ok_button)
+        row.addStretch(1)
+        self.password_row.setVisible(False)
+        outer.addWidget(self.password_row)
 
-        if not user_id or not password:
-            self._show_error("아이디와 비밀번호를 입력해주세요.")
-            return
+        self.password_error_label = QLabel("")
+        self.password_error_label.setAlignment(Qt.AlignHCenter)
+        self.password_error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; font-size: 11px;")
+        outer.addWidget(self.password_error_label)
 
-        if not account_exists(user_id):
-            create_account(user_id, password)
-            self.login_succeeded.emit(user_id)
-            return
+        self.refresh()
 
-        if verify_login(user_id, password):
+    @staticmethod
+    def _caption(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setAlignment(Qt.AlignHCenter)
+        label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        return label
+
+    def refresh(self) -> None:
+        """ID 목록을 다시 읽고, 화면을 처음 상태로 돌린다."""
+        self.id_combo.clear()
+        self.id_combo.addItems(self.accounts.list_ids())
+        self.existing_button.setEnabled(self.id_combo.count() > 0)
+        self.error_label.setText("")
+        self.password_error_label.setText("")
+        self.password_input.clear()
+        self.password_row.setVisible(False)
+        self.new_id_input.clear()
+
+    def _on_existing_clicked(self) -> None:
+        user_id = self.id_combo.currentText()
+        if user_id:
             self.error_label.setText("")
             self.login_succeeded.emit(user_id)
-        else:
-            self._show_error("아이디 또는 비밀번호가 올바르지 않습니다.")
 
-    def _show_error(self, message: str) -> None:
-        self.error_label.setText(message)
-        self.password_input.clear()
+    def _on_create_clicked(self) -> None:
+        try:
+            created = self.accounts.create(self.new_id_input.text())
+        except AccountError as error:
+            self.error_label.setText(str(error))
+            return
+        if not created:
+            self.error_label.setText(DUPLICATE_ID_TEXT)
+            return
+        user_id = self.new_id_input.text().strip()
+        self.error_label.setText("")
+        self.login_succeeded.emit(user_id)
+
+    def _on_test_mode_clicked(self) -> None:
+        self.password_row.setVisible(True)
+        self.password_error_label.setText("")
+        self.password_input.setFocus()
+
+    def _on_password_submitted(self) -> None:
+        if self.password_input.text() == str(integration_config.TEST_MODE_PASSWORD):
+            self.password_error_label.setText("")
+            self.password_input.clear()
+            self.password_row.setVisible(False)
+            self.test_mode_requested.emit()
+        else:
+            self.password_error_label.setText(WRONG_PASSWORD_TEXT)
+            self.password_input.clear()

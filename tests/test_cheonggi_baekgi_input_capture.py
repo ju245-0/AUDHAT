@@ -71,12 +71,26 @@ def test_same_result_in_english_and_korean_modes(capture):
     widget, log = capture
 
     _press(widget, Qt.Key_F, F["scan"], F["vk"], text="f")  # 영문 모드
+    _release(widget, Qt.Key_F, F["scan"], F["vk"])  # 같은 키는 뗄 때까지 다시 입력되지 않는다(공통 키 규칙)
     _press(widget, Qt.Key_F, F["scan"], 0xE5, text="")  # 한글 모드(가상 키 코드 0xE5)
+    _release(widget, Qt.Key_F, F["scan"], 0xE5)
     _press(widget, Qt.Key_J, J["scan"], 0xE5)
+    _release(widget, Qt.Key_J, J["scan"], 0xE5)
     _press(widget, Qt.Key_Space, SPACE["scan"], 0xE5, text=" ")
 
-    assert [k[0] for k in log["keys"]] == ["F", "F", "J", "SPACE"]
-    assert all(k[1] == "press" for k in log["keys"])
+    assert [k[0] for k in log["keys"] if k[1] == "press"] == ["F", "F", "J", "SPACE"]
+
+
+def test_held_key_without_autorepeat_flag_is_recognised_once_until_released(capture):
+    widget, log = capture
+
+    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    _press(widget, Qt.Key_F, F["scan"], F["vk"])  # 뗀 적 없는 같은 키(자동 반복 표시가 없는 환경)
+    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    assert [k[1] for k in log["keys"]] == ["press"] and log["repeat"] == 2
+    _release(widget, Qt.Key_F, F["scan"], F["vk"])
+    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    assert [k[1] for k in log["keys"]] == ["press", "release", "press"]
 
 
 def test_press_and_release_are_both_emitted_with_monotonic_timestamps(capture):

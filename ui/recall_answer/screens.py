@@ -33,7 +33,6 @@ from ui.icon_badge import IconBadge
 
 
 class RecallAnswerScreen(QWidget):
-    start_clicked = pyqtSignal()
     response_submitted = pyqtSignal(object)
 
     def __init__(self, parent=None, *, clock: Callable[[], float] = monotonic_seconds):
@@ -45,35 +44,6 @@ class RecallAnswerScreen(QWidget):
         self.stack = QStackedWidget(self)
         layout = QVBoxLayout(self)
         layout.addWidget(self.stack)
-
-        self.start_page = QWidget()
-        start_layout = QVBoxLayout(self.start_page)
-        start_layout.setAlignment(Qt.AlignCenter)
-        start_layout.setSpacing(20)
-        start_layout.addWidget(
-            IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter
-        )
-        title = QLabel("기억하고 답변하기")
-        title.setAlignment(Qt.AlignHCenter)
-        title_font = title.font()
-        title_font.setPointSize(22)
-        title_font.setBold(True)
-        title.setFont(title_font)
-        title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
-        self.start_button = QPushButton("오늘 활동 시작")
-        self.start_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
-        self.start_button.setCursor(Qt.PointingHandCursor)
-        self.start_button.clicked.connect(self._on_start_clicked)
-        from ui.instruction_text import instruction_label
-
-        start_layout.addWidget(title)
-        # 시작 직후 음성으로 나오는 안내(tts_audio_sequence의 intro/notice 문장)를 글자로도 보여 준다
-        self.instruction_label = instruction_label(
-            "이야기를 듣고 이후 질문에 답하세요.\n답은 단어로만 입력하세요.\n질문이 끝나면 10초 안에 답을 입력하세요.\n"
-            "답이 여러 개이면 쉼표로 구분해 입력하세요.")
-        start_layout.addWidget(self.instruction_label, alignment=Qt.AlignHCenter)
-        start_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
-        self.stack.addWidget(self.start_page)
 
         self.playback_page = QWidget()
         playback_layout = QVBoxLayout(self.playback_page)
@@ -134,7 +104,7 @@ class RecallAnswerScreen(QWidget):
         self._playbar_timer.timeout.connect(self._update_playbar)
         self.answer_input.window_started.connect(self._on_answer_window_started)
         self.answer_input.response_submitted.connect(self._on_response_submitted)
-        self.stack.setCurrentWidget(self.start_page)
+        self.stack.setCurrentWidget(self.playback_page)
 
     def show_content_playback(self) -> None:
         self._playbar_timer.stop()
@@ -144,6 +114,12 @@ class RecallAnswerScreen(QWidget):
         self.stack.setCurrentWidget(self.answer_page)
         self.answer_input.activate_response_window(t0_ms)
 
+    def cancel_answer_window(self) -> None:
+        """일시정지·Skip: 답 입력 창을 응답 없이 닫는다."""
+        self._playbar_timer.stop()
+        self.answer_input.cancel_window()
+        self.stack.setCurrentWidget(self.playback_page)
+
     def show_block_complete(self) -> None:
         self._playbar_timer.stop()
         self.stack.setCurrentWidget(self.block_complete_page)
@@ -151,10 +127,6 @@ class RecallAnswerScreen(QWidget):
     def show_error(self, _message: str = "") -> None:
         self._playbar_timer.stop()
         self.stack.setCurrentWidget(self.error_page)
-
-    def _on_start_clicked(self) -> None:
-        self.start_button.setEnabled(False)
-        self.start_clicked.emit()
 
     def _on_answer_window_started(self, t0_ms: float, deadline_ms: float) -> None:
         self._window_start_ms = t0_ms

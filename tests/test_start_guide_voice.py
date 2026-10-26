@@ -1,98 +1,65 @@
-"""활동 시작 안내 지시문: 화면 글자와 같은 내용이 음성으로도 먼저 읽히고, 음성이 실패해도 멈추지 않는다."""
-import json
+"""활동 안내문(2-2): 화면에 글자로 보이는 문장과 음성으로 읽는 문장이 같고, 음성이 실패해도 활동이 멈추지 않는다."""
 import sys
 from pathlib import Path
 
 from PyQt5.QtWidgets import QApplication
 
 sys.path.insert(0, str(Path(__file__).parent))
-from cheonggi_baekgi_helpers import make_window, pump, start_session  # noqa: E402
+from flow_helpers import FakeSpeech, wait_until  # noqa: E402
+from flow_host_helpers import FakeRunner, make_host  # noqa: E402
 
-from speech.fallback_tts import speak_guide  # noqa: E402
+from core.integration.instructions import instruction_for  # noqa: E402
+from core.integration.manifests import build_manifest  # noqa: E402
 
 _APP = QApplication.instance() or QApplication([])
+ACTIVITIES = ("dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word")
 
 
-def test_cheonggi_intro_is_spoken_in_full_before_practice_and_trials(tmp_path):
-    window, ft, pb, tts = make_window(tmp_path)
-    try:
-        lines = window.texts["intro_sentences"]
-        began = []
-        window.controller.begin = lambda: began.append(list(tts.spoken))  # 본 시행(연습 포함)이 시작되는 시점의 음성 목록
-        start_session(window)
-        assert began == [lines + [window.texts["practice_notice"]]]  # 안내 3문장과 연습 안내를 모두 말한 뒤에야 시행이 시작된다
-    finally:
-        window.close()
+def test_every_activity_has_an_instruction_text():
+    for activity_id in ACTIVITIES:
+        assert instruction_for(activity_id).strip(), activity_id
 
 
-def test_cheonggi_continues_with_text_only_when_the_voice_fails(tmp_path):
-    window, ft, pb, tts = make_window(tmp_path)
+def test_cheonggi_instruction_contains_all_intro_sentences_and_the_practice_notice():
+    from activities.cheonggi_baekgi.texts import load_texts
 
-    def broken(text):
+    texts = load_texts()
+    text = instruction_for("cheonggi_baekgi")
+    for sentence in texts["intro_sentences"] + [texts["practice_notice"]]:
+        assert sentence in text
+
+
+def test_instruction_is_shown_as_text_and_spoken_with_the_system_voice_before_the_activity_starts():
+    for activity_id in ACTIVITIES:
+        host, runner, speech = make_host(activity_id)
+        try:
+            host.start_screen.start_button.click()
+            assert host.stack.currentWidget() is host.instruction_screen
+            assert host.instruction_screen.text_label.text() == instruction_for(activity_id)  # 화면 글자
+            assert wait_until(lambda: host.phase == "activity")
+            assert speech.system_texts[0] == instruction_for(activity_id)  # 같은 문장을 시스템 음성으로
+            assert runner.begin_calls == 1
+        finally:
+            host.shutdown()
+
+
+def test_a_failing_voice_does_not_stop_the_activity_from_starting():
+    host, runner, speech = make_host("dictation")
+
+    def broken(text, role="system", voice=None):
         raise RuntimeError("tts down")
 
-    tts.speak = broken
+    speech.speak = broken
     try:
-        start_session(window)
-        assert window.stack.currentWidget() is not window.guide_screen  # 안내 글자만으로 시행 단계까지 진행했다
+        host.start_screen.start_button.click()
+        assert wait_until(lambda: host.phase == "activity") and runner.begin_calls == 1
     finally:
-        window.close()
+        host.shutdown()
 
 
-def test_dictation_intro_text_is_what_is_spoken_and_a_failing_voice_is_skipped():
-    from ui.dictation_session_worker import INTRO_ANNOUNCEMENT_TEXT
-    from ui.dictation_screens import StartScreen
-
-    assert StartScreen().instruction_label.text() == INTRO_ANNOUNCEMENT_TEXT
-
-    class Rec:
-        spoken = []
-
-        def speak(self, text):
-            self.spoken.append(text)
-
-    rec = Rec()
-    assert speak_guide(rec, INTRO_ANNOUNCEMENT_TEXT) and rec.spoken == [INTRO_ANNOUNCEMENT_TEXT]
-
-    class Broken:
-        def speak(self, text):
-            raise RuntimeError("down")
-
-    assert speak_guide(Broken(), "x") is False
-
-
-def test_recall_intro_notices_are_spoken_in_the_order_shown_on_screen(tmp_path):
-    from activities.recall_answer.tts_audio_sequence import RecallTTSAudioSequence
-    from ui.recall_answer.screens import RecallAnswerScreen
-
-    spoken = []
-
-    class Rec:
-        def speak(self, text):
-            spoken.append(text)
-
-    seq = RecallTTSAudioSequence(Rec())
-    seq.play_intro()
-    seq.play_answer_word_notice()
-    seq.play_answer_time_notice()
-    seq.play_multi_answer_notice()
-    shown = RecallAnswerScreen.__init__.__code__  # noqa: F841 - 화면 쪽 문구는 아래 창으로 확인한다
-    from activities.recall_answer.question_bank import load_question_bank
-    from ui.recall_answer.recall_answer_window import RecallAnswerWindow
-
-    window = RecallAnswerWindow("u", "S", 1, tts=Rec(), sessions_dir=tmp_path / "s", mood_data_dir=tmp_path / "m",
-                                question_bank=load_question_bank())
+def test_start_screen_is_silent():
+    host, runner, speech = make_host("recall_answer")
     try:
-        assert window.activity_screen.instruction_label.text().split("\n") == spoken
+        assert speech.spoken == [] and host.phase == "start"  # 시작 화면에서는 음성을 재생하지 않는다
     finally:
-        window.close()
-
-
-def test_voice_reaction_guide_is_a_prerendered_file_with_the_text_shown_on_screen():
-    from activities.voice_reaction import config
-    from ui.voice_reaction.entry_screen import EntryScreen
-
-    manifest = json.loads(Path(config.MANIFEST_PATH).read_text(encoding="utf-8"))
-    guides = [v for v in manifest["voice_lines"] if v["kind"] == "guide"]
-    assert guides and all(Path(v["file"]).is_file() for v in guides)
-    assert EntryScreen().instruction_label.text() == config.GUIDE_TEXT
+        host.shutdown()

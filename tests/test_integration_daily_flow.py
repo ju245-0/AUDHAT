@@ -1,21 +1,23 @@
-from datetime import date, datetime
+"""하루 흐름(DailyFlowController): 로그인 -> (시작 화면 -> 안내 -> 블록 -> 종료 -> 흥미도) x 오늘의 활동 -> 오늘의 활동 평가 -> 결과 확인하기."""
+import random
+import sys
+from datetime import date
+from pathlib import Path
 
 import pytest
-from PyQt5.QtCore import QCoreApplication
-from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QLabel, QRadioButton, QWidget
+from PyQt5.QtWidgets import QApplication, QWidget
 
-from activities.dictation import repository as dictation_repository
-from core.integration import config as integration_config
-from core.integration.bootstrap import build_registry
-from core.integration.contracts import ActivitySessionResult, QualitySummary
-from core.integration.manifests import build_manifest
-from core.integration.registry import ActivityRegistry
-from core.integration.runner import ActivityRunner
-from core.integration.services import build_services
-from core.integration.storage import IntegrationStore
-from ui.daily_flow import daily_flow_controller as dfc
-from ui.daily_flow.daily_flow_controller import DailyFlowController
+sys.path.insert(0, str(Path(__file__).parent))
+from flow_helpers import FakeSpeech, start_host, wait_until  # noqa: E402
+
+from core.integration.contracts import ActivitySessionResult, QualitySummary  # noqa: E402
+from core.integration.manifests import build_manifest  # noqa: E402
+from core.integration.registry import ActivityRegistry  # noqa: E402
+from core.integration.runner import ActivityRunner  # noqa: E402
+from core.integration.services import build_services  # noqa: E402
+from core.integration.storage import IntegrationStore  # noqa: E402
+from ui.daily_flow import daily_flow_controller as dfc  # noqa: E402
+from ui.daily_flow.daily_flow_controller import DailyFlowController  # noqa: E402
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -30,16 +32,12 @@ class FakeTTS:
 
 class Recorder:
     def __init__(self):
-        self.events = []
-        self.moods, self.plans, self.ratings, self.summaries = [], [], [], []
+        self.summaries = []
 
 
 @pytest.fixture
 def recorder(monkeypatch):
     rec = Recorder()
-    monkeypatch.setattr(dfc, "append_mood_check", lambda mood, user_id, *a, **k: rec.moods.append(mood))
-    monkeypatch.setattr(dfc, "save_today_plan", lambda plan, *a, **k: rec.plans.append(plan))
-    monkeypatch.setattr(dfc, "save_participation_rating", lambda r, *a, **k: rec.ratings.append(r))
     monkeypatch.setattr(dfc, "save_daily_summary", lambda s, *a, **k: rec.summaries.append(s))
     monkeypatch.setattr("core.daily.daily_aggregates.list_daily_summaries_for_user", lambda user_id: [])
     return rec
@@ -61,6 +59,8 @@ class FakeRunner(ActivityRunner):
         self._widget = QWidget()
         self.hang_on_stop = hang_on_stop
         self.result = None
+        self.pauses = self.resumes = self.skips = 0
+        self.planned_items = plan.block_count * (plan.trials_per_block or 1)
         FakeRunner.log.append(("create", plan.activity_id))
 
     def widget(self):
@@ -69,8 +69,20 @@ class FakeRunner(ActivityRunner):
     def _do_start(self):
         FakeRunner.log.append(("start", self.plan.activity_id))
 
+    def begin(self):
+        FakeRunner.log.append(("begin", self.plan.activity_id))
+
     def _do_stop(self):
         FakeRunner.log.append(("stop", self.plan.activity_id))
+
+    def pause(self):
+        self.pauses += 1
+
+    def resume(self):
+        self.resumes += 1
+
+    def skip_item(self):
+        self.skips += 1
 
     def stop(self):
         if self.hang_on_stop:  # stopped 시그널을 내지 않는 고장 난 활동
@@ -99,226 +111,232 @@ def _registry(hang=()):
     return registry
 
 
-def _controller(tmp_path, registry, today=lambda: date(2026, 10, 8)):
+def _controller(tmp_path, registry, today=lambda: date(2026, 10, 8), **kwargs):
     tts = FakeTTS()
+    speech = FakeSpeech()
+    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
+    kwargs.setdefault("confirm_stop", lambda parent: True)  # 테스트가 끝날 때 진짜 확인창이 뜨지 않게 한다
     controller = DailyFlowController(
-        tts, None, registry=registry, services=build_services(tts=tts),
-        integration_store=IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews"), today=today,
+        tts, None, registry=registry, services=build_services(tts=tts, speech=speech), integration_store=store,
+        today=today, speech=speech, **kwargs,
     )
+    controller.fake_speech = speech
     return controller, tts
 
 
-def _login_and_start(controller, choose=0):
-    controller._on_login_succeeded("u1")
-    screen = controller.today_plan_screen
-    radio = list(screen.preference_radios.values())[choose]
-    radio.setChecked(True)
-    screen.start_button.click()
+def _login_and_start(controller):
+    controller._on_login_succeeded("u1")  # planner가 오늘의 활동을 고르고 첫 활동의 시작 화면으로 간다
 
 
-def test_today_plan_shows_three_names_and_a_preference_question_without_reasons(tmp_path, recorder):
-    controller, _tts = _controller(tmp_path, _registry())
-    controller._on_login_succeeded("u1")
-    screen = controller.today_plan_screen
+def _ids(controller):
+    return [e[0] for e in controller.entries]
 
-    assert controller.stack.currentWidget() is screen
-    names = screen.activity_list_label.text().split(chr(10))
-    assert len(names) == 3 and set(names) <= {"받아 말하기", "기억하고 답변하기", "청기백기", "목소리 반응하기"}
-    assert "노래 속 단어 찾기" not in screen.activity_list_label.text()  # 비활성 활동 제외
-    assert screen.adjustment_caption.text() == "오늘 가장 마음에 드는 활동을 골라주세요."
-    assert not screen.start_button.isEnabled()  # 고르기 전에는 시작할 수 없다
-    labels = [w.text() for w in screen.findChildren(QLabel)]
-    assert not any(t in labels for t in ("조금", "보통", "많이"))  # 분량 조절 UI 없음(PREFERENCE_ADJUSTS_VOLUME=False)
-    assert not any(r.text() in ("조금", "보통", "많이") for r in screen.findChildren(QRadioButton))
+
+def test_login_picks_three_of_the_active_activities_and_shows_the_first_start_screen(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry())
+    _login_and_start(controller)
+    ids = _ids(controller)
+    assert len(ids) == 3 and len(set(ids)) == 3
+    assert controller.stack.currentWidget() is controller._host and controller._host.phase == "start"
+    assert controller.fake_speech.spoken == []  # 시작 화면에서는 음성 없음
+    assert controller._host.start_screen.counselor_link.isHidden()  # 일반 실행에서는 상담가 링크가 보이지 않는다
     controller.close()
 
 
-def test_full_flow_sequence_with_no_score_screen_during_activities(tmp_path, recorder):
+def test_activity_order_is_random_and_stored_for_the_day(tmp_path, recorder):
+    orders = set()
+    for seed in range(12):
+        controller, _ = _controller(tmp_path / str(seed), _registry(), rng=random.Random(seed))
+        _login_and_start(controller)
+        orders.add(tuple(_ids(controller)))
+        controller.close()
+    assert len(orders) > 3  # 같은 날이라도 순서는 무작위로 정해진다(planner 순위 순서 그대로가 아니다)
+
+
+def test_same_day_login_again_keeps_the_order_that_was_already_drawn(tmp_path, recorder):
+    c1, _ = _controller(tmp_path, _registry(), rng=random.Random(1))
+    _login_and_start(c1)
+    first = _ids(c1)
+    c1.close()
+    c2, _ = _controller(tmp_path, _registry(), rng=random.Random(99))
+    _login_and_start(c2)
+    assert _ids(c2) == first
+    c2.close()
+
+
+def test_full_flow_sequence_with_interest_after_each_activity_and_no_score_screen_during_activities(tmp_path, recorder):
     controller, tts = _controller(tmp_path, _registry())
-    visited = []
-    controller.stack.currentChanged.connect(lambda i: visited.append(controller.stack.widget(i)))
     _login_and_start(controller)
-    plan_ids = [p.activity_id for p in controller.planned_activities]
-    assert len(plan_ids) == 3 and len(recorder.plans) == 1
+    ids = _ids(controller)
+    for index, activity_id in enumerate(ids):
+        assert controller.stack.currentWidget() is controller._host
+        start_host(controller)
+        assert ("begin", activity_id) in FakeRunner.log
+        controller._runner.complete()
+        assert controller.stack.currentWidget() is controller.interest_screen  # 활동 직후에는 흥미도 평가(점수 없음)
+        assert controller.stack.currentWidget() is not controller.result_screen
+        controller.interest_screen.submitted.emit(3 + index % 2)
+    assert controller.stack.currentWidget() is controller.evaluation_screen
+    controller.evaluation_screen.submitted.emit("오늘은 재미있었다")
+    assert controller.stack.currentWidget() is controller.results_ready_screen  # 결과 확인하기를 누를 때까지 결과는 없다
+    assert not controller._results_open and recorder.summaries == []
+    controller.results_ready_screen.confirmed.emit()
+    assert controller.stack.currentWidget() is controller.result_screen and len(recorder.summaries) == 1
+    # 세션 기록: 활동별 흥미도 + 오늘의 활동 평가가 저장됐다
+    record = controller.flow_repo.load("u1", controller.daily_session_id)
+    assert record["status"] == "completed"
+    assert [a["interest"] for a in record["activities"]] == [3, 4, 3]
+    assert record["daily_evaluation"]["text"] == "오늘은 재미있었다"
+    controller.close()
 
-    for index, activity_id in enumerate(plan_ids):
-        runner = controller._runner
-        assert runner.plan.activity_id == activity_id and controller.stack.currentWidget() is runner.widget()
-        assert runner.plan.settings_snapshot["volume"]["blocks"] >= 1  # 사용한 분량이 계획에 기록된다
-        assert controller.result_screen not in visited  # 활동 중간에는 결과 화면이 뜨지 않는다
-        runner.complete(score=70.0 + index)
-        # stop()이 끝난 뒤에만 음성 -> 기분 체크
-        assert FakeRunner.log[-1] == ("stop", activity_id)
-        assert tts.spoken[-1].endswith("를 마쳤습니다. 수고하셨습니다.")
-        assert controller.stack.currentWidget() is controller.mood_check_screen
-        controller.mood_check_screen.next_clicked.emit("good")
 
-    assert controller.stack.currentWidget() is controller.transition_screen
-    assert controller.result_screen not in visited
-    controller._on_transition_next()
-    assert controller.stack.currentWidget() is controller.participation_screen
-    controller.participation_screen.submitted.emit(4, ["집중해서 참여했어요"], "")
+def test_the_end_message_of_each_activity_names_the_next_activity(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry())
+    _login_and_start(controller)
+    names = controller._display_names()
+    ids = _ids(controller)
+    start_host(controller)
+    host = controller._host
+    host.runner.block_completed.emit(host.runner.plan.block_count, host.runner.plan.block_count)
+    spoken = controller.fake_speech.system_texts[-1]
+    assert spoken == f"{names[ids[0]]} 활동을 마쳤습니다. 수고하셨습니다. 다음 활동으로 넘어가겠습니다. 다음 활동은 {names[ids[1]]}입니다."
+    controller.close()
 
-    assert controller.stack.currentWidget() is controller.result_screen
-    screen = controller.result_screen
-    assert len(screen.cards) == 3 and all(text.endswith("%") for _name, text in screen.cards)  # 이름 + 정수 %
-    shown = []
-    for step in range(3):  # 활동별 카드를 한 장씩 차례로 보여 준다(한 화면에 합쳐 보여 주지 않음)
-        shown.append(screen.score_label.text())
-        assert len(screen.score_label.text().split(chr(10))) == 1 and screen.next_button.text() == ("다음" if step < 2 else "확인")
-        if step < 2:
-            screen.next_button.click()
-    assert shown == [f"{name}: {text}" for name, text in screen.cards]
-    assert not any("오늘의 결과" in t or "종합" in t for t in shown)
-    assert [m.activity_id for m in recorder.moods] == plan_ids and len(recorder.ratings) == 1
-    summary = recorder.summaries[0]
-    assert summary.completed_activity_count == 3 and summary.overall_score_percent == 0.0  # 합산·평균을 만들지 않는다
-    assert [r["activity_id"] for r in summary.activity_results] == plan_ids
-    controller.result_screen.confirmed.emit()
-    assert controller.stack.currentWidget() is controller.home_screen
+
+def test_results_stay_unreachable_until_the_button_is_pressed(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry())
+    _login_and_start(controller)
+    controller.stack.setCurrentWidget(controller.result_screen)  # 어떤 경로로든 직접 전환을 시도해도
+    assert controller.stack.currentWidget() is not controller.result_screen
+    assert any("blocked" in e for e in controller.errors)
     controller.close()
 
 
 def test_next_activity_starts_only_after_the_previous_runner_stopped(tmp_path, recorder):
-    controller, _tts = _controller(tmp_path, _registry())
+    controller, _ = _controller(tmp_path, _registry())
     _login_and_start(controller)
-    first = controller._runner.plan.activity_id
+    ids = _ids(controller)
+    start_host(controller)
     controller._runner.complete()
-    controller.mood_check_screen.next_clicked.emit("ok")
-
-    order = [event for event in FakeRunner.log if event[0] in ("start", "stop")]
-    assert order[0][0] == "start" and order[1] == ("stop", first) and order[2][0] == "start"
+    controller.interest_screen.submitted.emit(3)
+    log = FakeRunner.log
+    assert log.index(("stop", ids[0])) < log.index(("create", ids[1]))
     controller.close()
 
 
 def test_stop_that_never_finishes_is_logged_and_the_flow_continues(tmp_path, recorder, monkeypatch):
-    monkeypatch.setattr(integration_config, "STOP_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(dfc.integration_config, "STOP_WAIT_SECONDS", 0.05)
     registry = _registry(hang=("dictation", "recall_answer", "cheonggi_baekgi", "voice_response"))
-    controller, _tts = _controller(tmp_path, registry)
+    controller, _ = _controller(tmp_path, registry)
     _login_and_start(controller)
-
+    start_host(controller)
     controller._runner.complete()
-    assert controller.stack.currentWidget() is not controller.mood_check_screen  # 아직 stop 대기 중
-    QTest.qWait(200)
-
-    assert controller.stack.currentWidget() is controller.mood_check_screen
-    assert any("did not finish in time" in e for e in controller.errors)
+    assert wait_until(lambda: controller.stack.currentWidget() is controller.interest_screen)
+    assert any("did not finish" in e for e in controller.errors)
     controller.close()
 
 
 def test_aborted_activity_keeps_going_without_stalling_on_a_screen(tmp_path, recorder):
-    controller, tts = _controller(tmp_path, _registry())
+    controller, _ = _controller(tmp_path, _registry())
     _login_and_start(controller)
-    ids = [p.activity_id for p in controller.planned_activities]
-
-    controller._runner.abort("microphone unavailable")
-    assert controller._runner.plan.activity_id == ids[1]  # 기분 체크 없이 바로 다음 활동
-    assert tts.spoken == [] and any("aborted" in e for e in controller.errors)
-    controller._runner.complete()
-    controller.mood_check_screen.next_clicked.emit("ok")
+    ids = _ids(controller)
+    start_host(controller)
     controller._runner.abort()
-    assert controller.stack.currentWidget() is controller.transition_screen  # 마지막 활동이 aborted여도 진행
-    controller._on_transition_next()
-    controller.participation_screen.submitted.emit(3, [], "")
-
-    assert len(recorder.summaries[0].activity_results) == 1  # completed만 결과에 표시
-    assert controller.stack.currentWidget() is controller.result_screen
+    assert wait_until(lambda: controller.current_activity_index == 1)
+    assert controller.stack.currentWidget() is controller._host and ("create", ids[1]) in FakeRunner.log
+    assert any("aborted" in e for e in controller.errors)
+    record = controller.flow_repo.load("u1", controller.daily_session_id)
+    assert record["activities"][0]["status"] == "aborted"
     controller.close()
 
 
-def _registry3():
-    FakeRunner.log = []
-    registry = ActivityRegistry()
-    for activity_id in ("dictation", "recall_answer", "cheonggi_baekgi"):
-        registry.register(build_manifest(activity_id), lambda plan, services: FakeRunner(plan, services))
-    registry.register(build_manifest("song_word"))
-    return registry
-
-
-def test_preference_streak_hides_the_activity_from_choices_but_it_is_still_performed(tmp_path, recorder):
-    favorite = "dictation"
-    for day in range(1, 5):
-        controller, _tts = _controller(tmp_path, _registry3(), today=lambda d=day: date(2026, 10, 4 + d))
-        controller._on_login_succeeded("u1")
-        screen = controller.today_plan_screen
-        assert set(controller._today_plan.activities) == {"dictation", "recall_answer", "cheonggi_baekgi"}
-        if day <= 3:
-            assert favorite in screen.preference_radios
-        else:
-            # 같은 활동을 3번 연속 고른 다음 선택 기회: 선택지에서만 빠지고 오늘 수행은 한다
-            assert favorite not in screen.preference_radios
-            assert screen.activity_list_label.text().count("받아 말하기") == 1
-        choice = favorite if day <= 3 else "recall_answer"
-        screen.preference_radios[choice].setChecked(True)
-        screen.start_button.click()
-        assert favorite in [p.activity_id for p in controller.planned_activities]
-        controller.close()
-
-
-def test_flow_with_only_dictation_registered_matches_the_previous_flow(tmp_path, recorder, monkeypatch):
-    from integration_helpers import install_fake_dictation
-
-    calls, sessions = install_fake_dictation(monkeypatch, tmp_path)
-    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
-    full = build_registry(store=store, dictation={"sessions_dir": sessions})
-    registry = ActivityRegistry()  # "dictation만 등록된 상태"에서 기존 흐름과 같은지 확인한다
-    registry.register(full.get("dictation").manifest, full.get("dictation").runner_factory)
-    tts = FakeTTS()
-    controller = DailyFlowController(tts, object(), registry=registry, services=build_services(tts=tts, stt=object()),
-                                     integration_store=store, today=lambda: date(2026, 10, 8))
-    visited = []
-    controller.stack.currentChanged.connect(lambda i: visited.append(controller.stack.widget(i)))
-
-    controller._on_login_succeeded("u1")
-    assert controller.today_plan_screen.activity_list_label.text() == "받아 말하기"
-    controller.today_plan_screen.preference_radios["dictation"].setChecked(True)
-    controller.today_plan_screen.start_button.click()
-    window = controller._runner.widget()
-    assert controller.stack.currentWidget() is window  # 시작하기 버튼을 기다리는 기존 시작 화면
-    assert len(window._sentences) == 6 and window.batch_size == 2
-
-    window._on_start_clicked()  # 사용자가 시작하기를 누름
-    QCoreApplication.processEvents()
-
-    assert calls["checkpoints"] == [(1, 3), (2, 3)]  # 체크포인트 "n / 전체 블록"이 분량 config를 따른다
-    assert controller.stack.currentWidget() is controller.mood_check_screen  # 점수 화면 없이 곧바로
-    assert tts.spoken[-1] == "받아 말하기를 마쳤습니다. 수고하셨습니다."
-    assert controller.result_screen not in visited
-    controller.mood_check_screen.next_clicked.emit("good")
-    assert controller.stack.currentWidget() is controller.transition_screen
-    controller._on_transition_next()
-    controller.participation_screen.submitted.emit(5, [], "")
-
-    assert controller.stack.currentWidget() is controller.result_screen
-    assert controller.result_screen.score_label.text() == "받아 말하기: 100%"
-    assert recorder.summaries[0].activity_results[0]["activity_id"] == "dictation"
-    assert recorder.moods[0].activity_id == "dictation"
-    assert controller.errors == []
+def test_items_reported_by_the_activity_are_saved_immediately(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry())
+    _login_and_start(controller)
+    ids = _ids(controller)
+    start_host(controller)
+    controller._host.item_recorded.emit({"block": 1, "stimulus": "문장1", "response": "문장1", "rt_ms": 812.0, "outcome": "correct", "tags": []})
+    record = controller.flow_repo.load("u1", controller.daily_session_id)  # 활동이 끝나기 전에 이미 파일에 있다
+    assert record["activities"][0]["items"][0]["stimulus"] == "문장1" and record["activities"][0]["status"] == "in_progress"
     controller.close()
 
 
-def test_home_shows_per_activity_results_even_for_a_single_activity(monkeypatch):
-    from ui.daily_flow.screen_home import HomeScreen
+# ------------------------------------------------------------------ 창 닫기(X) 가로채기
+def test_closing_during_an_activity_pauses_asks_and_continues_when_the_answer_is_no(tmp_path, recorder):
+    asked = []
+    controller, _ = _controller(tmp_path, _registry(), confirm_stop=lambda parent: (asked.append(controller._host.paused), False)[1])
+    _login_and_start(controller)
+    start_host(controller)
+    controller.close()
+    assert asked == [True]  # 확인창이 떠 있는 동안 활동은 일시정지 상태다
+    assert not controller._host.paused  # 아니오: 그 자리에서 이어간다
+    assert controller.flow_repo.load("u1", controller.daily_session_id)["status"] == "in_progress"
+    assert "interrupt" in controller.fake_speech.events and controller.fake_speech.events[-1] == "resume"
+    controller._force_close = True
+    controller.close()
 
-    monkeypatch.setattr("ui.daily_flow.screen_home.todays_summary", lambda user_id: {
-        "completed_activity_count": 1, "overall_score_percent": 82.0,
-        "activity_results": [{"activity_id": "dictation", "display_name": "받아 말하기", "allocation_score": 82.0}]})
-    monkeypatch.setattr("ui.daily_flow.screen_home.current_streak_days", lambda user_id: 1)
-    monkeypatch.setattr("ui.daily_flow.screen_home.this_week_participation", lambda user_id: [False] * 7)
-    screen = HomeScreen()
-    screen.set_user("u1")
 
-    assert screen.today_score_label.text() == "받아 말하기 82%"  # 활동 수와 관계없이 활동별 표시(예외 없음)
+def test_closing_and_answering_yes_saves_everything_so_far_as_interrupted_with_no_record_marks(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry(), confirm_stop=lambda parent: True)
+    _login_and_start(controller)
+    start_host(controller)
+    controller._host.item_recorded.emit({"block": 1, "stimulus": "a", "response": "a", "outcome": "correct", "tags": []})
+    controller.close()
+    record = controller.flow_repo.load("u1", controller.daily_session_id)
+    assert record["status"] == "interrupted" and record["interrupted_reason"] == "user"
+    first, second, third = record["activities"]
+    assert first["status"] == "interrupted" and first["items"][0]["stimulus"] == "a"
+    assert second["status"] == "no record_중단" and third["status"] == "no record_중단"
+    assert all(a["interest"] == "no record_중단" for a in record["activities"])
+    assert record["daily_evaluation"] == "no record_중단"
+    assert [i for i in first["items"][1:] if i["value"] != "no record_중단"] == []  # 남은 문항
+    assert ("stop", first["activity_id"]) in FakeRunner.log
 
 
-def test_daily_flow_with_the_registered_real_adapters_shows_all_of_them(tmp_path, recorder):
-    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
-    tts = FakeTTS()
-    controller = DailyFlowController(tts, object(), registry=build_registry(store=store),
-                                     services=build_services(tts=tts, stt=object()), integration_store=store,
-                                     today=lambda: date(2026, 10, 8))
-    controller._on_login_succeeded("u1")
+def test_closing_on_the_login_or_result_screen_needs_no_confirmation(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry(), confirm_stop=lambda parent: pytest.fail("묻지 않아야 한다"))
+    controller.close()
+    assert not controller.session_in_progress()
 
-    assert controller.today_plan_screen.activity_list_label.text().split(chr(10)) == ["받아 말하기", "기억하고 답변하기", "청기백기"]
-    assert list(controller.today_plan_screen.preference_radios) == ["dictation", "recall_answer", "cheonggi_baekgi"]
+
+def test_closing_during_interest_rating_also_asks(tmp_path, recorder):
+    asked = []
+    controller, _ = _controller(tmp_path, _registry(), confirm_stop=lambda parent: (asked.append(1), True)[1])
+    _login_and_start(controller)
+    start_host(controller)
+    controller._runner.complete()
+    controller.close()
+    assert asked == [1]
+    record = controller.flow_repo.load("u1", controller.daily_session_id)
+    assert record["status"] == "interrupted" and record["activities"][0]["status"] == "completed"
+    assert record["activities"][0]["interest"] == "no record_중단"
+
+
+# ------------------------------------------------------------------ 로그인
+def test_new_id_existing_id_and_duplicate_message(tmp_path, recorder):
+    controller, _ = _controller(tmp_path, _registry())
+    login = controller.login_screen
+    login.new_id_input.setText("kid_a")
+    login.create_button.click()
+    assert controller.user_id == "kid_a" and controller.stack.currentWidget() is controller._host
+    controller.close()
+
+    controller2, _ = _controller(tmp_path, _registry())
+    login2 = controller2.login_screen
+    assert "kid_a" in [login2.id_combo.itemText(i) for i in range(login2.id_combo.count())]  # 기존 ID는 목록에서 고른다
+    login2.new_id_input.setText("kid_a")
+    login2.create_button.click()
+    assert login2.error_label.text() == "이미 있는 ID입니다" and controller2.user_id is None
+    login2.id_combo.setCurrentText("kid_a")
+    login2.existing_button.click()
+    assert controller2.user_id == "kid_a"
+    controller2.close()
+
+
+def test_login_screen_has_no_password_field_and_existing_folders_are_listed(tmp_path, recorder):
+    (tmp_path / "data" / "local_user").mkdir(parents=True)
+    controller, _ = _controller(tmp_path, _registry())
+    login = controller.login_screen
+    assert [login.id_combo.itemText(i) for i in range(login.id_combo.count())] == ["local_user"]
+    assert not hasattr(login, "password_input") or login.password_input.echoMode() == 2  # 비밀번호는 테스트 모드 입구에만 있다
     controller.close()

@@ -26,6 +26,13 @@ class ServiceContainer:
     design_tokens: Any = None
     interpretation_guard: Any = None
     extras: dict = field(default_factory=dict)
+    speech: Any = None  # 공통 TTS 모듈(speech.service.SpeechService). interrupt()/resume()로 재생을 멈추고 이어 준다
+
+    def stimulus_tts(self, role: str):
+        """활동 자극 음성(설정 TTS_VOICES[role])으로 말하는 TTS. 공통 TTS 모듈이 없으면 시스템 TTS를 그대로 쓴다."""
+        if self.speech is not None:
+            return self.speech.view(role)
+        return self.tts
 
     def require(self, *names: str) -> None:
         missing = [name for name in names if getattr(self, name) is None]
@@ -34,11 +41,12 @@ class ServiceContainer:
 
 
 def build_services(*, tts=None, stt=None, vad=None, signal_player=None, audio_player=None, key_input=None,
-                   storage=None, interpretation_guard=None, **extras) -> ServiceContainer:
+                   storage=None, interpretation_guard=None, speech=None, **extras) -> ServiceContainer:
     """앱 시작 시 호출. 인자를 주지 않은 서비스는 None(필요한 활동이 require로 확인)."""
     from ui import design_tokens
 
     return ServiceContainer(
         tts=tts, stt=stt, vad=vad, signal_player=signal_player, audio_player=audio_player, key_input=key_input,
         storage=storage, design_tokens=design_tokens, interpretation_guard=interpretation_guard, extras=dict(extras),
+        speech=speech,
     )

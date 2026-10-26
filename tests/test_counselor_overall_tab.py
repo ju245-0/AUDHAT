@@ -54,7 +54,7 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert sum(r.completed_days for r in summary.planner_rows) == 6
         assert all(abs(r.remaining - (r.lower_bound - r.planned_days)) < 1e-9 for r in summary.planner_rows)
         # 3. 선호 선택 기록
-        assert [h["date"] for h in summary.preference_history] == ["2026-10-08", "2026-10-09"]
+        assert summary.preference_history == []  # 오늘의 활동 선호 선택 화면이 없어져 새 기록은 쌓이지 않는다
         # 5. 활동별 품질
         by = {q.activity_id: q for q in summary.quality_rows}
         assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"}
@@ -62,7 +62,7 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert all(q.total_trials > 0 for q in by.values() if q.sessions)
         # 4. 자기보고: 가드를 거쳤고 자유 의견 원문은 보이지 않는다
         text = "\n".join(summary.selfreport_lines)
-        assert "기분 체크 3건" in text and "참여 평가 3회" in text and "평균 4.3점" in text
+        assert "이전 기분 평가 기록(지금의 흥미도 평가) 3건" in text and "활동 흥미도 평가 6건" in text and "참여 평가 3회" in text and "평균 4.3점" in text
         assert "ADHD" not in text and "자유 의견이 남은 평가 1회" in text
         assert all(find_blacklisted_term(line) is None for line in summary.selfreport_lines)
         assert _guarded(["진단 결과입니다", "기록이 있음"]) == ["기록이 있음"]
@@ -94,6 +94,6 @@ def test_overall_tab_opens_for_a_user_without_any_data(tmp_path):
         summary = win.overall_summary
         assert summary.day_rows == [] and summary.preference_history == []
         assert all(r.planned_days == 0 for r in summary.planner_rows)
-        assert "기분 체크 기록이 없음" in summary.selfreport_lines and "참여 평가 기록이 없음" in summary.selfreport_lines
+        assert "흥미도 평가 기록이 없음" in summary.selfreport_lines and "참여 평가 기록이 없음" in summary.selfreport_lines
     finally:
         win.close()

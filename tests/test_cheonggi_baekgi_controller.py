@@ -212,7 +212,8 @@ def test_release_other_keys_and_autorepeat_are_recorded_but_do_not_affect_respon
     assert record.response_events == "F"
 
 
-def test_practice_trials_are_saved_flagged_and_show_feedback_but_no_block_end():
+def test_practice_trials_are_saved_flagged_and_show_feedback_but_no_block_end(monkeypatch):
+    monkeypatch.setattr(config, "PRACTICE_FEEDBACK", True)  # 기본값은 False(활동 중 정답 비공개): 켠 경우의 동작
     controller, clock, view, _playback, store = _make(WITH_PRACTICE)
     controller.begin()
     _start_audio(controller, clock, 1000.0)
@@ -334,3 +335,40 @@ def test_next_trial_waits_for_a_late_playback_finished_signal():
     controller.on_playback_finished()
     clock.advance_to(clock.now + config.ITI_MS)
     assert playback.played == ["F1,J2", "~F1,J2"]
+
+
+def test_practice_feedback_is_off_by_default_so_no_answer_is_shown_during_the_activity():
+    assert config.PRACTICE_FEEDBACK is False
+    controller, clock, view, _playback, store = _make(WITH_PRACTICE)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    for key, t in (("F", 1500), ("SPACE", 1600), ("J", 1700), ("J", 1800)):
+        _press(controller, clock, key, t)
+    clock.advance_to(20000)
+    assert not any(isinstance(c, tuple) and c[0] == "feedback" for c in view.calls)
+    assert store.trials[0].is_practice
+
+
+def test_pause_discards_the_running_trial_and_resume_replays_it_from_the_start_with_restart_tag():
+    controller, clock, view, playback, store = _make(WITH_PRACTICE)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    _press(controller, clock, "F", 1500)
+    controller.pause()
+    clock.advance_to(clock.now + 60000)
+    assert controller.state is State.PAUSED and store.trials == [] and len(playback.played) == 1  # 멈춘 동안 아무것도 진행되지 않는다
+    controller.resume()
+    assert controller.state is State.ITI  # 같은 문항을 처음부터(ITI -> 재생)
+    clock.advance_to(clock.now + config.ITI_MS + 1)
+    assert len(playback.played) == 2 and playback.played[1] == playback.played[0]
+
+
+def test_skip_saves_the_current_trial_with_skip_tag_and_moves_on():
+    controller, clock, view, playback, store = _make(WITH_PRACTICE)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    controller.skip_current()
+    assert store.trials[0].invalid and store.trials[0].tags == ["skip"]
+    controller.on_playback_finished()  # 끊긴 소리가 끝났다는 신호 -> 다음 문항
+    clock.advance_to(clock.now + config.ITI_MS + 1)
+    assert len(playback.played) == 2

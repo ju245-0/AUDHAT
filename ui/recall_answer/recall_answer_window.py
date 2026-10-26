@@ -9,6 +9,7 @@ from activities.recall_answer.config import (
     QUESTIONS_PER_BLOCK,
     SCORING_VERSION,
     SESSIONS_DIR,
+    STORIES_PER_BLOCK,
     config_snapshot_id,
 )
 from activities.recall_answer.question_bank import load_question_bank
@@ -16,12 +17,10 @@ from activities.recall_answer.repository import save_trial
 from activities.recall_answer.schema import Question, QuestionBank, TrialRecord
 from activities.recall_answer.scoring import ScoreResult, score_response
 from activities.recall_answer.tts_audio_sequence import RecallTTSAudioSequence
-from core.daily.daily_repository import DAILY_DATA_DIR, append_mood_check
-from core.daily.daily_schema import MoodCheck
+from core.flow.pause import PauseControl
 from speech.tts import TextToSpeech
-from ui.daily_flow.screen_mood_check import MoodCheckScreen
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
-from ui.recall_answer.screens import FinalResultScreen, RecallAnswerScreen
+from ui.recall_answer.screens import RecallAnswerScreen
 from ui.recall_answer.session_worker import RecallAnswerSessionWorker
 
 ACTIVITY_ID = "recall_answer"
@@ -29,8 +28,14 @@ ACTIVITY_NAME = "기억하고 답변하기"
 
 
 class RecallAnswerWindow(QWidget):
+    """기억하고 답변하기 화면. 시작 화면·안내문·블록 종료 화면·보상 음성은 하루 흐름(FlowHost)이 맡고, 이 창은 flow_* 훅을 구현한다.
+    문제 1개 = 지문 1개 + 질문 2개. 블록 수(blocks)와 블록당 문제 수(stories_per_block)는 호출하는 쪽(분량 config)이 넘기고,
+    문제은행의 지문이 모자라면 있는 만큼만 출제한다(planned_questions로 알린다)."""
+
     activity_completed = pyqtSignal(list)
-    aborted = pyqtSignal(str)  # 통합 모드에서만: 완료 전에 창이 닫힘
+    aborted = pyqtSignal(str)  # 완료 전에 창이 닫힘
+    flow_block_completed = pyqtSignal(int, int)
+    flow_item_recorded = pyqtSignal(dict)
 
     def __init__(
         self,
@@ -42,28 +47,42 @@ class RecallAnswerWindow(QWidget):
         *,
         question_bank: QuestionBank | None = None,
         sessions_dir: Path = SESSIONS_DIR,
-        mood_data_dir: Path = DAILY_DATA_DIR,
-        integrated: bool = False,
+        blocks: int | None = None,
+        stories_per_block: int | None = None,
+        integrated: bool = True,
     ):
         super().__init__(parent)
         if tts is None:
-            from speech.pyttsx3_tts import Pyttsx3TTS
+            from speech.service import default_service
 
-            tts = Pyttsx3TTS()
+            tts = default_service().view("recall_story")
         self.user_id = user_id
         self.session_id = session_id
         self.dayindex = dayindex
         self.question_bank = question_bank or load_question_bank()
         self.sessions_dir = sessions_dir
-        self.mood_data_dir = mood_data_dir
-        self._integrated = integrated  # True면 자체 기분 체크·결과 화면을 건너뛴다(통합 흐름이 처리)
+        self._integrated = integrated
         self._completed = False
+        self._began = False
         self.records: list[TrialRecord] = []
         self.score_results: list[ScoreResult] = []
+
+        requested_blocks = BLOCKS_PER_SESSION if blocks is None else blocks
+        per_block = STORIES_PER_BLOCK if stories_per_block is None else stories_per_block
+        available = len(self.question_bank.stories)
+        usable_stories = min(requested_blocks * per_block, available)
+        self.stories_per_block = per_block
+        self.blocks = min(requested_blocks, -(-usable_stories // per_block)) if usable_stories else 0
+        self.stories_used = list(self.question_bank.stories[:usable_stories])
+        self.planned_questions = len(self.stories_used) * QUESTIONS_PER_BLOCK
+        self.shortfall_warning = (
+            f"문제은행의 지문({available}개)이 요청한 {requested_blocks * per_block}개보다 적어 {len(self.stories_used)}개만 출제합니다."
+            if usable_stories < requested_blocks * per_block else None)
 
         self.setStyleSheet(app_stylesheet(load_app_font_family()))
         self.setWindowTitle(f"AUDHAT - {ACTIVITY_NAME}")
         self.resize(480, 640)
+        self.setFocusPolicy(Qt.StrongFocus)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 16, 24, 24)
@@ -77,50 +96,84 @@ class RecallAnswerWindow(QWidget):
         layout.addWidget(self.stack, stretch=1)
 
         self.activity_screen = RecallAnswerScreen()
-        self.mood_screen = MoodCheckScreen()
-        self.result_screen = FinalResultScreen()
-        for screen in (self.activity_screen, self.mood_screen, self.result_screen):
-            self.stack.addWidget(screen)
+        self.stack.addWidget(self.activity_screen)
         self.stack.setCurrentWidget(self.activity_screen)
 
+        self.pause_control = PauseControl()
         self.audio_sequence = RecallTTSAudioSequence(tts)
-        self.worker = RecallAnswerSessionWorker(self.question_bank, self.audio_sequence, self)
+        self.worker = RecallAnswerSessionWorker(
+            self.question_bank, self.audio_sequence, self, blocks=self.blocks, stories_per_block=per_block,
+            pause_control=self.pause_control)
         self.worker.playback_started.connect(self.activity_screen.show_content_playback)
         self.worker.answer_window_started.connect(self.activity_screen.begin_answer_window)
         self.worker.answer_window_closed.connect(self.activity_screen.show_content_playback)
-        self.worker.block_completed.connect(self.activity_screen.show_block_complete)
+        self.worker.answer_window_cancelled.connect(self.activity_screen.cancel_answer_window)
+        self.worker.block_completed.connect(self.flow_block_completed.emit)
         self.worker.trial_recorded.connect(self._on_trial_recorded)
         self.worker.trial_invalid.connect(self._on_trial_invalid)
+        self.worker.trial_skipped.connect(self._on_trial_skipped)
         self.worker.session_completed.connect(self._on_session_completed)
         self.worker.failed.connect(self._on_session_failed)
-        self.activity_screen.start_clicked.connect(self.worker.start)
         self.activity_screen.response_submitted.connect(self.worker.submit_response)
-        self.mood_screen.next_clicked.connect(self._on_mood_submitted)
-        self.result_screen.close_clicked.connect(self.close)
 
-    def _on_trial_recorded(self, index: int, response) -> None:
+    # ------------------------------------------------------------ FlowHost 훅
+    def flow_begin(self) -> None:
+        if not self._began:
+            self._began = True
+            self.worker.start()
+
+    def flow_continue_block(self) -> None:
+        self.worker.continue_after_block()
+
+    def flow_pause(self) -> None:
+        self.worker.pause()
+
+    def flow_resume(self) -> None:
+        self.worker.resume()
+        self.setFocus()
+
+    def flow_skip_item(self) -> None:
+        self.worker.skip_current()
+
+    def _on_trial_recorded(self, index: int, response, tags: list) -> None:
         """Score and persist each trial as soon as it is answered (interruption keeps completed trials)."""
         question = self._ordered_questions()[index]
         story = next(story for story in self.question_bank.stories if story.story_id == question.story_id)
         score = score_response(question, story, response.response_text_raw, auto_submitted=response.auto_submitted)
         record = self._trial_record(index, question, response, score)
+        record.tags = list(tags)
         save_trial(record, self.sessions_dir)
         self.records.append(record)
         self.score_results.append(score)
+        self.flow_item_recorded.emit({
+            "block": record.blockindex, "stimulus": question.question_text, "response": record.response_text_raw,
+            "rt_ms": record.first_key_latency_ms, "outcome": record.status, "score": record.score, "tags": list(tags),
+        })
 
     def _on_trial_invalid(self, index: int, phase: str, message: str) -> None:
         question = self._ordered_questions()[index]
         record = self._invalid_record(index, question, phase, message)
         save_trial(record, self.sessions_dir)
         self.records.append(record)
+        self.flow_item_recorded.emit({"block": record.blockindex, "stimulus": question.question_text, "response": "",
+                                      "outcome": "invalid", "invalid_reason": record.invalid_reason, "tags": []})
+
+    def _on_trial_skipped(self, index: int) -> None:
+        question = self._ordered_questions()[index]
+        record = self._invalid_record(index, question, "skipped", "test mode skip")
+        record.tags = ["skip"]
+        save_trial(record, self.sessions_dir)
+        self.records.append(record)
+        self.flow_item_recorded.emit({"block": record.blockindex, "stimulus": question.question_text, "value": "skip", "tags": []})
 
     def _on_session_completed(self, _responses: list) -> None:
         self._completed = True
-        if self._integrated:
-            self.activity_completed.emit(self.records)
-            return
-        self.mood_screen.set_activity_name(ACTIVITY_NAME)
-        self.stack.setCurrentWidget(self.mood_screen)
+        self.activity_completed.emit(self.records)
+
+    def stop_session(self, wait_ms: int = 3000) -> None:
+        if self.worker.isRunning():
+            self.worker.stop()
+            self.worker.wait(wait_ms)
 
     def closeEvent(self, event) -> None:
         if self._integrated and not self._completed:
@@ -130,33 +183,12 @@ class RecallAnswerWindow(QWidget):
             self.worker.wait(1000)
         super().closeEvent(event)
 
-    def _on_mood_submitted(self, mood_rating: str) -> None:
-        mood = MoodCheck(
-            session_id=self.session_id,
-            activity_id=ACTIVITY_ID,
-            activity_instance_id=self.session_id,
-            mood_rating=mood_rating,
-            timestamp=datetime.now().isoformat(),
-        )
-        append_mood_check(mood, self.user_id, self.mood_data_dir)
-        rows = []
-        questions_by_id = {question.question_id: question for question in self._ordered_questions()}
-        for record in self.records:
-            if record.invalid:
-                continue  # invalid trials are excluded from the result and the total
-            question = questions_by_id[record.question_id]
-            canonical = ", ".join(unit.canonical for unit in question.units)
-            rows.append((question.question_text, record.response_text_raw, canonical, record.score))
-        self.result_screen.set_results(rows)
-        self.stack.setCurrentWidget(self.result_screen)
-        self.activity_completed.emit(self.records)
-
     def _on_session_failed(self, _message: str) -> None:
         self.activity_screen.show_error()
 
     def _ordered_questions(self) -> list[Question]:
         questions = []
-        for story in self.question_bank.stories[:BLOCKS_PER_SESSION]:
+        for story in self.stories_used:
             questions.extend(
                 sorted(
                     (question for question in self.question_bank.questions if question.story_id == story.story_id),
@@ -171,7 +203,7 @@ class RecallAnswerWindow(QWidget):
             sessionid=self.session_id,
             dayindex=self.dayindex,
             activityid=ACTIVITY_ID,
-            blockindex=index // QUESTIONS_PER_BLOCK + 1,
+            blockindex=index // (QUESTIONS_PER_BLOCK * self.stories_per_block) + 1,
             trialindex=index + 1,
             order_in_block=question.order_in_block,
             story_id=question.story_id,
@@ -205,7 +237,7 @@ class RecallAnswerWindow(QWidget):
             sessionid=self.session_id,
             dayindex=self.dayindex,
             activityid=ACTIVITY_ID,
-            blockindex=index // QUESTIONS_PER_BLOCK + 1,
+            blockindex=index // (QUESTIONS_PER_BLOCK * self.stories_per_block) + 1,
             trialindex=index + 1,
             order_in_block=question.order_in_block,
             story_id=question.story_id,

@@ -145,6 +145,7 @@ class TrialRecord:
     sentence_meaning_score: float
     order_accuracy_score: float
     counselor_review: CounselorReview = field(default_factory=CounselorReview)
+    tags: list[str] = field(default_factory=list)  # 예: "재시작"(일시정지 뒤 문제를 처음부터 다시 재생한 문항)
 
     def to_dict(self) -> dict:
         return {
@@ -166,6 +167,7 @@ class TrialRecord:
             "sentence_meaning_score": self.sentence_meaning_score,
             "order_accuracy_score": self.order_accuracy_score,
             "counselor_review": self.counselor_review.to_dict(),
+            "tags": list(self.tags),
         }
 
     @staticmethod
@@ -189,6 +191,7 @@ class TrialRecord:
             sentence_meaning_score=data["sentence_meaning_score"],
             order_accuracy_score=data["order_accuracy_score"],
             counselor_review=CounselorReview.from_dict(data.get("counselor_review", {})),
+            tags=list(data.get("tags", [])),
         )
 
 

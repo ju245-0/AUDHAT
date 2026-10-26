@@ -8,6 +8,7 @@ from core.integration.storage import IntegrationStore, ReportRepository
 from core.scoring.user_view import NOTE, USER_FORBIDDEN, activity_card
 from report.interpretation_guard import find_blacklisted_term
 from scoring_helpers import CFG, save_synthetic_session, voice_raw_sample
+from flow_helpers import start_host
 from test_integration_daily_flow import _controller, _login_and_start, _registry, recorder  # noqa: F401
 
 _APP = QApplication.instance() or QApplication([])
@@ -62,8 +63,8 @@ def test_test_session_of_last_week_is_not_used_for_the_previous_week_value(tmp_p
 def test_result_reveal_flow_uses_the_new_summary_values_per_activity(tmp_path, recorder):  # noqa: F811
     controller, _tts = _controller(tmp_path, _registry())
     store = controller.integration_store
-    _login_and_start(controller)
-    ids = [p.activity_id for p in controller.planned_activities]
+    controller._on_login_succeeded(USER)
+    ids = [e[0] for e in controller.entries]
     for activity_id in ids:
         raw = voice_raw_sample(4)
         if activity_id == "dictation":
@@ -74,19 +75,19 @@ def test_result_reveal_flow_uses_the_new_summary_values_per_activity(tmp_path, r
         elif activity_id == "cheonggi_baekgi":
             raw = {"trials": [{"instr": [{"type": "pos", "key": "F", "count": 1}], "resp": "F", "rt": 500}], "practice_count": 0}
         save_synthetic_session(store, USER, activity_id, f"S_{activity_id}", "2026-10-08", raw)
-    controller.user_id = USER
     for _ in ids:
+        start_host(controller)
         controller._runner.complete(score=1.0)  # 옛 점수(1%)는 새 요약이 있으면 쓰이지 않는다
-        controller.mood_check_screen.next_clicked.emit("good")
-    controller._on_transition_next()
-    controller.participation_screen.submitted.emit(4, [], "")
+        controller.interest_screen.submitted.emit(4)
+    controller.evaluation_screen.submitted.emit("")
+    controller.results_ready_screen.confirmed.emit()
     screen = controller.result_screen
     seen = []
     for step in range(len(ids)):
         text, detail = screen.score_label.text(), screen.detail_label.text()
         seen.append((text, detail))
         assert not text.endswith(": 1%")
-        _assert_user_safe(detail.split("\n"))
+        _assert_user_safe(detail.split(chr(10)))
         assert NOTE in detail
         if step < len(ids) - 1:
             screen.next_button.click()

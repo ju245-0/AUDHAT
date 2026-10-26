@@ -49,15 +49,22 @@ def test_late_correct_stays_in_the_denominator_but_not_the_numerator():
     assert vr.allocation_score([_ev(0, None, transition=False)], False) is None
 
 
-def test_volume_copies_are_overridden_together_and_restored():
-    before = vr.volume_copies()
-    previous = vr.apply_volume(3, 2)
+def test_volume_goes_to_the_window_directly_without_patching_module_constants():
+    from activities.voice_reaction import config as vr_config
+
+    before = (vr_config.PROBLEMS_PER_BLOCK, vr_config.BLOCKS_PER_SESSION)
+    from core.integration.plans import make_plan
+    from core.integration.services import build_services
+    from tests.cheonggi_baekgi_helpers import RecordingTTS
+
+    plan = make_plan("voice_response", "D", "u", 1)
+    plan.block_count = 3
+    runner = vr.VoiceResponseRunner(plan, build_services(tts=RecordingTTS()), volume_table={"voice_response": {"items_per_block": 4, "blocks": 3}})
     try:
-        for values in vr.volume_copies().values():
-            assert values == {"PROBLEMS_PER_BLOCK": 3, "BLOCKS_PER_SESSION": 2}
+        assert runner.planned_items == 3 * runner.problems_per_block
     finally:
-        vr.restore_volume(previous)
-    assert vr.volume_copies() == before
+        runner.stop()
+    assert (vr_config.PROBLEMS_PER_BLOCK, vr_config.BLOCKS_PER_SESSION) == before  # 활동 모듈 상수는 건드리지 않는다
 
 
 def test_registration_alias_and_manifest():
@@ -105,7 +112,6 @@ def test_integrated_run_completes_and_fills_missing_ids_without_touching_origina
     originals = read_json(source / "utterance_events.json") + read_json(source / "presses.json")
     assert all("user_id" not in item and "activity_id" not in item and "day_session_id" not in item for item in originals)
     assert [m for m in tts.spoken if "마쳤" in m] == []  # 통합 모드에서는 자체 종료 안내·기분 체크 없음
-    assert window.stack.currentWidget() is not window.mood_check_screen
 
     panel = runner.result_panel()
     assert panel is not None and panel.rowCount() == len(transitions)
@@ -168,16 +174,14 @@ def test_stop_during_a_session_is_idempotent_aborts_once_and_removes_the_global_
     runner.finished.connect(finished.append)
     runner.aborted.connect(aborted.append)
     runner.stopped.connect(lambda: stopped.append(1))
-    before = vr.volume_copies()
     runner.start()
-    window.entry_screen.start_button.click()
+    runner.begin()
     for _ in range(300):  # 첫 문제의 안내 선택 대기까지
         _APP.processEvents()
         if window._awaiting_cue_choice:
             break
         QTest.qWait(5)
     assert window._awaiting_cue_choice
-    assert vr.volume_copies()["ui.voice_reaction.session_worker"]["PROBLEMS_PER_BLOCK"] == 2
 
     runner.stop()
     runner.stop()
@@ -187,21 +191,20 @@ def test_stop_during_a_session_is_idempotent_aborts_once_and_removes_the_global_
     assert runner.result.status == "aborted" and runner.result.completed_blocks == 0
     assert not window.worker.isRunning()
     assert state["installed"] == state["removed"] == 1  # 필터는 창마다 한 번 설치, 한 번 제거
-    assert vr.volume_copies() == before
     assert not (tmp_path / "vr" / runner.session_id).exists()  # 중단된 세션은 활동 쪽에 저장하지 않는다
 
 
 def test_stopped_activity_does_not_receive_later_key_input(tmp_path, monkeypatch):
     seen = []
-    from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
+    from ui.flow.key_gate import GlobalKeyFilter
 
-    original = VoiceReactionWindow.eventFilter
+    original = GlobalKeyFilter.eventFilter
 
     def spy(self, obj, event):
         seen.append(event.type())
         return original(self, obj, event)
 
-    monkeypatch.setattr(VoiceReactionWindow, "eventFilter", spy)
+    monkeypatch.setattr(GlobalKeyFilter, "eventFilter", spy)
     runner, window, *_ = make_runner(tmp_path, monkeypatch)
     later = QWidget()  # 이어서 시작하는 다른 활동(청기백기 F/J)의 창을 대신한다
     later.show()

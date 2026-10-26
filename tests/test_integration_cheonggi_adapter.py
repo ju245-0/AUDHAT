@@ -42,7 +42,7 @@ def _build(tmp_path, now=datetime.now, plan=None, volume_table=None):
         plan or make_plan("cheonggi_baekgi", "DAY1", "u1", 2), build_services(tts=tts), store=store, now=now,
         volume_table=volume_table,
         window_kwargs=dict(manifest=make_manifest(), playback=pb, scheduler=ft, clock=ft, seed=7,
-                           sessions_dir=tmp_path / "cb_sessions", mood_data_dir=tmp_path / "mood",
+                           sessions_dir=tmp_path / "cb_sessions",
                            output_device_info={"name": "Test Speaker", "bluetooth_guess": False}))
     return runner, runner.widget(), ft, pb, store
 
@@ -135,7 +135,6 @@ def test_integrated_run_uses_the_config_volume_and_excludes_practice(tmp_path):
     assert result.quality.low_confidence_trials == 8 and any("구간 시각" in w for w in result.quality.warnings)
     for key in ("clauses", "labels", "key_phase", "violation_timing", "space_latency_ms", "iki", "rt_clause_onset_ms"):
         assert key in first.detail  # 탐색 지표도 저장은 한다
-    assert window.stack.currentWidget() is not window.mood_screen  # 콜백 모드: 자체 기분 체크 없음
 
     panel = runner.result_panel()
     assert panel is not None and panel.table.rowCount() == 8 and panel.count_label.text() == "정답 8 / 8"
@@ -232,13 +231,12 @@ def test_standalone_defaults_stay_unchanged_without_a_callback(tmp_path):
 
     ft, pb = FakeTime(), FakePlayback()
     window = CheonggiBaekgiWindow(
-        tts=RecordingTTS(), manifest=make_manifest(), playback=pb, scheduler=ft, clock=ft, sessions_dir=tmp_path / "s",
-        mood_data_dir=tmp_path / "m", seed=3, session_id="STANDALONE",
+        tts=RecordingTTS(), manifest=make_manifest(), playback=pb, scheduler=ft, clock=ft, sessions_dir=tmp_path / "s", seed=3, session_id="STANDALONE",
         output_device_info={"name": "Test Speaker", "bluetooth_guess": False})
     try:
         assert (window.blocks, window.items_per_block) == (activity_config.BLOCKS, activity_config.TRIALS_PER_BLOCK) == (2, 4)
         run_full_session(window, ft, pb)
-        assert window.stack.currentWidget() is window.mood_screen  # 콜백이 없으면 자체 기분 체크
+        assert window.controller.state.value == "complete"  # 기분 체크는 하루 흐름이 흥미도 평가로 맡는다
     finally:
         window.close()
 

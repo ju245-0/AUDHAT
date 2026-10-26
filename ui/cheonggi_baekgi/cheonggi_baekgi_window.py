@@ -17,22 +17,15 @@ from activities.cheonggi_baekgi.items import assemble_session
 from activities.cheonggi_baekgi.manifest import load_manifest, pool_from_manifest
 from activities.cheonggi_baekgi.playback import ItemPlayback
 from activities.cheonggi_baekgi.texts import load_texts
-from core.daily.daily_repository import DAILY_DATA_DIR, append_mood_check
-from core.daily.daily_schema import MoodCheck
 from ui.cheonggi_baekgi.audio_device import default_output_device
 from ui.cheonggi_baekgi.input_capture import keyboard_info, perf_counter_ms
 from ui.cheonggi_baekgi.screens import (
-    GuideScreen,
     PracticeFeedbackScreen,
     ResultScreen,
-    StartScreen,
     TrialScreen,
     WaitingScreen,
 )
-from ui.daily_flow.screen_mood_check import MoodCheckScreen
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
-from ui.dictation_screens import BlockCheckpointScreen
-from ui.dictation_session_worker import BLOCK_ENCOURAGEMENT_TEMPLATES
 
 ACTIVITY_NAME = "청기백기"
 
@@ -96,22 +89,27 @@ class SpeechRunner(QObject):
 
 
 class _RepositoryStore:
-    def __init__(self, base_dir: Path):
+    def __init__(self, base_dir: Path, on_trial=None):
         self._base_dir = base_dir
+        self._on_trial = on_trial
 
     def append_trial(self, trial) -> None:
         repository.append_trial(trial, self._base_dir)
+        if self._on_trial is not None:
+            self._on_trial(trial)
 
     def finalize_session(self, session) -> None:
         repository.finalize_session(session, self._base_dir)
 
 
 class CheonggiBaekgiWindow(QWidget):
-    """DictationUserWindow와 같은 통합 계약: on_session_completed 콜백이 주입되면 기분 묻기를
-    이 창에서 호출하지 않고(하루 흐름이 호출), 없을 때만 자체 MoodCheckScreen을 쓴다."""
+    """청기백기 창. 시작 화면·안내문·블록 종료 화면·보상 음성은 하루 흐름(FlowHost)이 맡고, 이 창은 flow_* 훅을 구현한다.
+    연습 trial 직후에도 입력/정답을 보여 주지 않는다(PRACTICE_FEEDBACK=False)."""
 
     activity_completed = pyqtSignal(list)
     session_aborted = pyqtSignal(str)  # 완료 전에 중단됨(통합 흐름용)
+    flow_block_completed = pyqtSignal(int, int)
+    flow_item_recorded = pyqtSignal(dict)
 
     def __init__(
         self,
@@ -126,7 +124,6 @@ class CheonggiBaekgiWindow(QWidget):
         manifest: dict | None = None,
         audio_dir: Path = config.AUDIO_DIR,
         sessions_dir: Path = config.SESSIONS_DIR,
-        mood_data_dir: Path = DAILY_DATA_DIR,
         playback=None,
         scheduler=None,
         clock=None,
@@ -141,12 +138,9 @@ class CheonggiBaekgiWindow(QWidget):
         self.dayindex = dayindex
         self.session_id = session_id or f"SESSION_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
         self.on_session_completed_override = on_session_completed
-        self.mood_data_dir = mood_data_dir
         self.texts = load_texts()
         self._finalized = False
         self._started = False
-        self._pending_speech: dict[int, Callable[[], None]] = {}
-        self._block_praise_done = self._block_continue_clicked = False
 
         self.setStyleSheet(app_stylesheet(load_app_font_family()))
         self.setWindowTitle(f"AUDHAT - {ACTIVITY_NAME}")
@@ -163,18 +157,14 @@ class CheonggiBaekgiWindow(QWidget):
         self.stack = QStackedWidget()
         root.addWidget(self.stack, stretch=1)
 
-        self.start_screen = StartScreen(self.texts["start_title"], self.texts["start_button"])
-        self.guide_screen = GuideScreen()
         self.trial_screen = TrialScreen()
         self.feedback_screen = PracticeFeedbackScreen(self.texts["practice_input_label"], self.texts["practice_target_label"])
         self.waiting_screen = WaitingScreen(self.texts["waiting_focus"])
-        self.checkpoint_screen = BlockCheckpointScreen()
-        self.mood_screen = MoodCheckScreen()
+        self.block_wait_screen = QWidget()  # 블록 종료 화면은 FlowHost가 덮어 보여 준다
         self.result_screen = ResultScreen(self.texts["result_title"])
-        for screen in (self.start_screen, self.guide_screen, self.trial_screen, self.feedback_screen,
-                       self.waiting_screen, self.checkpoint_screen, self.mood_screen, self.result_screen):
+        for screen in (self.trial_screen, self.feedback_screen, self.waiting_screen, self.block_wait_screen, self.result_screen):
             self.stack.addWidget(screen)
-        self.stack.setCurrentWidget(self.start_screen)
+        self.stack.setCurrentWidget(self.trial_screen)
 
         self.manifest = manifest if manifest is not None else load_manifest()
         self.pool = pool_from_manifest(self.manifest)
@@ -183,12 +173,11 @@ class CheonggiBaekgiWindow(QWidget):
         self.items_per_block = config.TRIALS_PER_BLOCK if items_per_block is None else items_per_block
         self.plan = assemble_session(self.seed, self.pool, self.items_per_block, self.blocks)
         self.playback = playback or ItemPlayback(self.manifest, audio_dir)
-        self.speech = SpeechRunner(tts, self)
-        self.speech.done.connect(self._on_speech_done)
         device = output_device_info if output_device_info is not None else default_output_device()
         self.controller = SessionController(
             plan=self.plan, manifest=self.manifest, playback=self.playback, view=self,
-            store=_RepositoryStore(sessions_dir), scheduler=scheduler or QtScheduler(self), clock=clock or _Clock(),
+            store=_RepositoryStore(sessions_dir, self._on_trial_saved), scheduler=scheduler or QtScheduler(self),
+            clock=clock or _Clock(),
             userid=user_id, sessionid=self.session_id, dayindex=dayindex, seed=self.seed,
             keyboard_info=keyboard_info(), output_device=device["name"],
             output_bluetooth_guess=device["bluetooth_guess"],
@@ -205,36 +194,54 @@ class CheonggiBaekgiWindow(QWidget):
         t.autorepeat_ignored.connect(c.on_autorepeat_ignored)
         t.focus_lost.connect(c.on_focus_lost)
         t.focus_regained.connect(c.on_focus_regained)
-        self.start_screen.start_clicked.connect(self._on_start_clicked)
-        self.checkpoint_screen.continue_clicked.connect(self._on_checkpoint_continue)
-        self.mood_screen.next_clicked.connect(self._on_mood_submitted)
         self.result_screen.close_clicked.connect(self.close)
 
-    # ------------------------------------------------------------ 시작/안내 (음성 + 화면)
-    def _speak_then(self, lines: list[str], then: Callable[[], None]) -> None:
-        token = self.speech.speak(lines)
-        self._pending_speech[token] = then
+    @property
+    def planned_trials(self) -> int:
+        return sum(1 for p in self.plan if not p.is_practice)
 
-    def _on_speech_done(self, token: int) -> None:
-        callback = self._pending_speech.pop(token, None)
-        if callback:
-            callback()
-
-    def _on_start_clicked(self) -> None:
+    # ------------------------------------------------------------ FlowHost 훅
+    def flow_begin(self) -> None:
         if self._started:
             return
         self._started = True
-        self.start_screen.start_button.setEnabled(False)
         self.playback.preload([p.item.dsl for p in self.plan])
-        lines = self.texts["intro_sentences"]
-        self.guide_screen.set_text("\n".join(lines))  # 음성 안내 문장을 화면에도 표시
-        self.stack.setCurrentWidget(self.guide_screen)
-        self._speak_then(lines, self._practice_notice)
+        self.controller.begin()
 
-    def _practice_notice(self) -> None:
-        notice = self.texts["practice_notice"]
-        self.guide_screen.set_text(notice)
-        self._speak_then([notice], self.controller.begin)
+    def flow_continue_block(self) -> None:
+        self.controller.on_block_end_done()
+
+    def flow_pause(self) -> None:
+        self.playback.stop()
+        self.controller.pause()
+        self.trial_screen.stop_monitoring()
+
+    def flow_resume(self) -> None:
+        self.playback.wait(1.0)
+        self.playback.reset()
+        self.controller.resume()
+
+    def flow_skip_item(self) -> None:
+        self.controller.skip_current()
+
+    def stop_playback(self) -> None:
+        self.playback.stop()
+
+    def _on_trial_saved(self, record) -> None:
+        """문항 1개가 저장될 때마다 흐름 기록으로도 알린다(연습 trial은 제외)."""
+        if record.is_practice:
+            return
+        skipped = "skip" in record.tags
+        item = {"block": record.blockindex, "stimulus": record.dsl, "tags": [t for t in record.tags if t != "skip"]}
+        if skipped:
+            item["value"] = "skip"
+        else:
+            item.update({"response": record.response_events, "rt_ms": record.first_rt_onset_ms,
+                         "outcome": "invalid" if record.invalid else ("correct" if record.trial_accuracy else "error"),
+                         "score": record.sequence_accuracy})
+            if record.invalid:
+                item["invalid_reason"] = record.invalid_reason
+        self.flow_item_recorded.emit(item)
 
     # ------------------------------------------------------------ ControllerView
     def show_blank(self) -> None:
@@ -259,32 +266,15 @@ class CheonggiBaekgiWindow(QWidget):
 
     def show_block_end(self, block_index: int, trial_count: int) -> None:
         self.trial_screen.stop_monitoring()
-        self.checkpoint_screen.set_progress(block_index, self.blocks)
-        self.stack.setCurrentWidget(self.checkpoint_screen)
-        self._block_praise_done = self._block_continue_clicked = False
-        phrase = random.choice(BLOCK_ENCOURAGEMENT_TEMPLATES).format(count=trial_count)
-        self._speak_then([phrase], self._on_block_praise_done)
-
-    def _on_block_praise_done(self) -> None:
-        self._block_praise_done = True
-        self._maybe_finish_block_end()
-
-    def _on_checkpoint_continue(self) -> None:
-        self._block_continue_clicked = True
-        self._maybe_finish_block_end()
-
-    def _maybe_finish_block_end(self) -> None:
-        if self._block_praise_done and self._block_continue_clicked:
-            self._block_praise_done = self._block_continue_clicked = False
-            self.controller.on_block_end_done()
+        self.stack.setCurrentWidget(self.block_wait_screen)
+        self.flow_block_completed.emit(block_index, self.blocks)
 
     def session_complete(self) -> None:
         self.trial_screen.stop_monitoring()
+        self._finalize(None)
         if self.on_session_completed_override:
-            self._finalize(None)
             self.on_session_completed_override(self.controller.records)
-            return
-        self._speak_then([self.texts["complete_voice"]], self._show_mood)
+        self.activity_completed.emit(self.controller.records)
 
     def session_ended(self, reason: str) -> None:
         self.trial_screen.stop_monitoring()
@@ -293,26 +283,11 @@ class CheonggiBaekgiWindow(QWidget):
 
     def stop_session(self) -> None:
         """프로그램이 부르는 중단. controller.interrupt()를 쓰고 여러 번 불러도 안전하다(모달 없음)."""
+        self.playback.stop()
         if self._started:
             self.controller.interrupt()
             self._finalize(None)
         self.trial_screen.stop_monitoring()
-
-    # ------------------------------------------------------------ 종료 흐름
-    def _show_mood(self) -> None:
-        self.mood_screen.set_activity_name(ACTIVITY_NAME)
-        self.stack.setCurrentWidget(self.mood_screen)
-
-    def _on_mood_submitted(self, mood_rating: str) -> None:
-        mood = MoodCheck(
-            session_id=self.session_id, activity_id=config.ACTIVITY_ID, activity_instance_id=self.session_id,
-            mood_rating=mood_rating, timestamp=datetime.now().isoformat(),
-        )
-        append_mood_check(mood, self.user_id, self.mood_data_dir)
-        self._finalize(mood_rating)
-        self.result_screen.set_records(self.controller.records)  # 결과는 자기평가 뒤에만
-        self.stack.setCurrentWidget(self.result_screen)
-        self.activity_completed.emit(self.controller.records)
 
     def _finalize(self, mood_response: str | None) -> None:
         if not self._finalized:
@@ -321,6 +296,7 @@ class CheonggiBaekgiWindow(QWidget):
 
     def closeEvent(self, event) -> None:
         if self._started:
+            self.playback.stop()
             self.controller.interrupt()  # 진행 중이면 현재 trial을 invalid로 저장하고 세션 종료
             self._finalize(None)
         super().closeEvent(event)

@@ -8,15 +8,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication
 
 from activities.recall_answer import config as recall_config
-from core.integration.adapters.recall_answer import (
-    BLOCK_COUNT_COPIES,
-    RecallAnswerRunner,
-    allocation_score,
-    apply_block_count,
-    block_count_copies,
-    restore_block_count,
-    to_common_trials,
-)
+from core.integration.adapters.recall_answer import RecallAnswerRunner, allocation_score, to_common_trials
 from core.integration.bootstrap import build_registry
 from core.integration.plans import make_plan
 from core.integration.services import build_services
@@ -57,6 +49,7 @@ def _wire_responder(runner, responder):
     window = runner.widget()
     window.audio_sequence._wait = lambda _seconds: None
     worker, screen = window.worker, window.activity_screen
+    worker.block_completed.connect(lambda _m, _n: worker.continue_after_block())  # 블록 종료 화면의 계속하기를 대신 누른다
     screen.response_submitted.connect(worker.submit_response)
     questions = window._ordered_questions()
     counter = [0]
@@ -80,40 +73,39 @@ def _wire_responder(runner, responder):
 
 # ------------------------------------------------------------------ 분량 덮어쓰기
 
-def test_block_count_copies_are_updated_together_and_restored():
-    original = block_count_copies()
-    assert set(original) == set(BLOCK_COUNT_COPIES) and len(set(original.values())) == 1  # 모든 사본이 같은 값
-
-    previous = apply_block_count(1)
-    try:
-        assert set(block_count_copies().values()) == {1}  # 한 함수가 모든 사본을 함께 바꾼다
-    finally:
-        restore_block_count(previous)
-    assert block_count_copies() == original
-
-
-def test_runner_applies_the_config_volume_and_restores_it_on_stop(env):
-    original = block_count_copies()
+def test_runner_passes_the_config_volume_to_the_window_directly(env):
     store, sessions, _ = env
     plan = make_plan("recall_answer", "DAY1", "u1", 2)
     plan.block_count = 1  # 분량을 바꾸면 코드 수정 없이 활동이 따라간다
     runner = RecallAnswerRunner(plan, build_services(tts=FakeTTS()), store=store, sessions_dir=sessions)
 
-    assert set(block_count_copies().values()) == {1}
     assert len(runner.widget()._ordered_questions()) == 2  # 이야기 1개 x 질문 2개
+    assert runner.planned_items == 2
+    assert recall_config.BLOCKS_PER_SESSION == 2  # 활동 모듈 상수는 건드리지 않는다
     runner.stop()
-    assert block_count_copies() == original
 
 
-def test_story_per_block_must_be_one_and_failure_leaves_no_override(env):
+def test_problems_per_block_is_configurable_and_a_problem_is_a_story_with_two_questions(env):
     store, sessions, _ = env
-    original = block_count_copies()
     table = {"recall_answer": {"items_per_block": 2, "blocks": 2}}
+    plan = make_plan("recall_answer", "D", "u", 1, volume_table=table)
+    runner = RecallAnswerRunner(plan, build_services(tts=FakeTTS()), store=store, sessions_dir=sessions, volume_table=table)
 
-    with pytest.raises(VolumeError, match="1 story per block"):
-        RecallAnswerRunner(make_plan("recall_answer", "D", "u", 1), build_services(tts=FakeTTS()), store=store,
-                           sessions_dir=sessions, volume_table=table)
-    assert block_count_copies() == original
+    assert (plan.block_count, plan.trials_per_block) == (2, 2)
+    assert runner.planned_items == 2 * 2 * 2  # 블록 2 x 문제 2 x 질문 2
+    assert runner.warnings == []
+    runner.stop()
+
+
+def test_config_larger_than_the_bank_warns_before_running_and_uses_what_exists(env):
+    store, sessions, _ = env
+    table = {"recall_answer": {"items_per_block": 3, "blocks": 4}}
+    plan = make_plan("recall_answer", "D", "u", 1, volume_table=table)
+    runner = RecallAnswerRunner(plan, build_services(tts=FakeTTS()), store=store, sessions_dir=sessions, volume_table=table)
+
+    assert runner.warnings and "12" in runner.warnings[0]
+    assert runner.planned_items == 5 * 2  # 은행의 지문 5개만 출제
+    runner.stop()
 
 
 # ------------------------------------------------------------------ 통합 모드로 끝까지
@@ -140,8 +132,6 @@ def test_integrated_run_completes_without_own_mood_or_result_screen(env):
     assert result.allocation_score == pytest.approx(100.0) and result.allocation_score_basis == "score_rate"
     assert result.started_at == datetime(2026, 10, 8, 9, 0, 2).isoformat()  # start() 호출 시각
     assert result.duration_sec == pytest.approx(120.0) and result.quality.total_trials == 4
-    assert window.stack.currentWidget() is not window.mood_screen  # 자체 기분 체크를 건너뛴다
-    assert window.result_screen.result_table.rowCount() == 0  # 자체 결과(정답 공개) 화면도 건너뛴다
     snapshot = result.settings_snapshot
     assert snapshot["volume"]["items_per_block"] == 1 and snapshot["volume"]["blocks"] == 2
     assert snapshot["stories_per_block"] == 1 and snapshot["questions_per_block"] == 2
@@ -240,7 +230,7 @@ def test_stop_mid_session_with_a_real_thread_saves_partial_and_does_not_pop_scre
     runner.aborted.connect(aborted.append)
     runner.finished.connect(finished.append)
     runner.start()
-    screen.start_button.click()  # 진짜 QThread 시작
+    runner.begin()  # 진짜 QThread 시작(시작 화면과 안내문은 FlowHost가 맡는다)
     for _ in range(200):
         if waiting["second"]:
             break
@@ -255,7 +245,6 @@ def test_stop_mid_session_with_a_real_thread_saves_partial_and_does_not_pop_scre
     result = runner.result
     assert result.status == "partial" and result.completed_blocks == 0  # 첫 이야기의 질문 2개가 다 끝나지 않았다
     assert result.quality.invalid_trials == 1 and result.quality.total_trials == 2  # 중단된 trial은 invalid로 남는다
-    assert window.stack.currentWidget() is not window.mood_screen
     loaded = ReportRepository(store).load("u1", "recall_answer", runner.session_id)
     assert loaded.result.status == "partial" and [t.invalid for t in loaded.trials] == [False, True]
     assert result.allocation_score == pytest.approx(100.0)  # 유효 trial 1개(정답)
@@ -276,8 +265,7 @@ def test_closing_the_window_before_completion_is_reported_as_aborted(env):
     runner.stop()
 
 
-def test_stop_before_start_is_safe_and_restores_volume(env):
-    original = block_count_copies()
+def test_stop_before_start_is_safe(env):
     runner = _runner(env)
     stopped = []
     runner.stopped.connect(lambda: stopped.append(1))
@@ -286,19 +274,7 @@ def test_stop_before_start_is_safe_and_restores_volume(env):
     runner.stop()
     QCoreApplication.processEvents()
 
-    assert len(stopped) == 1 and runner.result is None and block_count_copies() == original
-
-
-def test_standalone_defaults_stay_unchanged():
-    from ui.recall_answer.recall_answer_window import RecallAnswerWindow
-
-    window = RecallAnswerWindow("u", "S", 1, tts=FakeTTS())
-    try:
-        assert window._integrated is False  # 단독 실행 기본값: 자체 기분 체크·결과 화면 사용
-        window._on_session_completed([])
-        assert window.stack.currentWidget() is window.mood_screen
-    finally:
-        window.close()
+    assert len(stopped) == 1 and runner.result is None
 
 
 def test_registered_manifest_and_factory_follow_the_config(env):

@@ -2,9 +2,8 @@ import json
 from pathlib import Path
 
 from activities.recall_answer.config import (
-    BANK_STORY_COUNT,
-    BLOCKS_PER_SESSION,
     QUESTIONS_PER_BLOCK,
+    QUESTION_BANK_DIR,
     QUESTION_BANK_PATH,
 )
 from activities.recall_answer.schema import InformationUnit, Question, QuestionBank, Story
@@ -31,9 +30,19 @@ QUESTION_FIELDS = {
 QUESTION_OPTIONAL_FIELDS = {"confusables", "input_error_candidates", "difficulty_metadata"}
 
 
-def load_question_bank(path: Path = QUESTION_BANK_PATH) -> QuestionBank:
+def load_question_bank(path: Path = QUESTION_BANK_PATH, extra_dir: Path | None = QUESTION_BANK_DIR) -> QuestionBank:
+    """문제은행을 읽는다. 기본 파일(question_bank.json)에 더해 extra_dir(data/recall_answer/question_bank.d/)의 *.json도
+    같은 형식({"stories": [...], "questions": [...]})으로 합쳐서 읽는다. 파일을 넣기만 하면 코드 수정 없이 지문이 늘어난다."""
     with open(path, encoding="utf-8") as bank_file:
         raw = json.load(bank_file)
+    if extra_dir is not None and Path(extra_dir).is_dir():
+        for extra_path in sorted(Path(extra_dir).glob("*.json")):
+            with open(extra_path, encoding="utf-8") as extra_file:
+                extra = json.load(extra_file)
+            _require(isinstance(extra, dict) and set(extra) == {"stories", "questions"},
+                     f"{extra_path.name}: must contain only stories and questions")
+            raw = {"stories": list(raw["stories"]) + list(extra["stories"]),
+                   "questions": list(raw["questions"]) + list(extra["questions"])}
     return question_bank_from_dict(raw)
 
 
@@ -97,9 +106,7 @@ def _question_from_dict(data: dict) -> Question:
 
 
 def _validate_bank(stories: list[Story], questions: list[Question]) -> None:
-    _require(len(stories) == BANK_STORY_COUNT, f"bank must contain exactly {BANK_STORY_COUNT} stories")
-    _require(BLOCKS_PER_SESSION <= BANK_STORY_COUNT, "blocks per session cannot exceed the bank story count")
-    _require(len(questions) == BANK_STORY_COUNT * QUESTIONS_PER_BLOCK, f"bank must contain exactly {BANK_STORY_COUNT * QUESTIONS_PER_BLOCK} questions")
+    _require(len(stories) >= 1, "bank must contain at least one story")
     story_ids = [story.story_id for story in stories]
     question_ids = [question.question_id for question in questions]
     _require(len(set(story_ids)) == len(story_ids), "story_id values must be unique")

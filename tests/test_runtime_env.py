@@ -38,7 +38,8 @@ def test_every_entry_script_prepares_the_environment_before_importing_pyqt():
                  "cheonggi_baekgi_main.py", "scoring_check_main.py"):
         text = (root / name).read_text(encoding="utf-8")
         assert "prepare_environment()" in text or "ENVIRONMENT = prepare_environment()" in text, name
-        assert text.index("prepare_environment") < text.index("from PyQt5"), name  # PyQt5를 쓰기 전에 부른다
+        first_gui_import = min(i for i in (text.find("from PyQt5"), text.find("from ui.")) if i >= 0)
+        assert text.index("prepare_environment") < first_gui_import, name  # PyQt5(또는 PyQt5를 쓰는 ui 모듈)를 쓰기 전에 부른다
         compile(text, name, "exec")  # 문법 오류 없음
 
 

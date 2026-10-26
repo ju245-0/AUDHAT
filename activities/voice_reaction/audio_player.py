@@ -19,8 +19,15 @@ class AudioPlayer:
     perf_counter 시계로 환산한다."""
 
     def __init__(self):
-        self._ffmpeg = _find_ffmpeg("ffmpeg")
+        self._ffmpeg_path: Optional[str] = None
         self._cache: dict[str, np.ndarray] = {}
+        self._stop = threading.Event()  # stop()이 켜면 지금 재생이 끊기고 reset()까지 새 재생도 바로 끝난다
+
+    @property
+    def _ffmpeg(self) -> str:
+        if self._ffmpeg_path is None:
+            self._ffmpeg_path = _find_ffmpeg("ffmpeg")  # 처음 디코드할 때 찾는다
+        return self._ffmpeg_path
 
     def preload(self, path: str) -> None:
         if path in self._cache:
@@ -31,9 +38,18 @@ class AudioPlayer:
         ).stdout
         self._cache[path] = np.frombuffer(raw, dtype=np.float32).copy()
 
+    def stop(self) -> None:
+        """재생 중인 소리를 바로 끊는다(일시정지·Skip·중단용)."""
+        self._stop.set()
+
+    def reset(self) -> None:
+        self._stop.clear()
+
     def play(self, path: str, on_onset: Optional[Callable[[float], None]] = None) -> tuple[float, float]:
         """재생이 끝날 때까지 블로킹. (onset_ts[perf_counter], 호출~onset 지연(초))를 반환한다."""
         self.preload(path)
+        if self._stop.is_set():
+            return time.perf_counter(), 0.0
         data = self._cache[path]
         position = [0]
         onset = [None]
@@ -41,6 +57,9 @@ class AudioPlayer:
         holder: dict = {}
 
         def callback(outdata, frames, time_info, _status) -> None:
+            if self._stop.is_set():
+                outdata[:, 0] = 0
+                raise sd.CallbackStop
             if onset[0] is None:
                 delta = time_info.outputBufferDacTime - time_info.currentTime
                 if not (0 <= delta < _MAX_PLAUSIBLE_DAC_DELTA_S):
@@ -62,4 +81,6 @@ class AudioPlayer:
         call_ts = time.perf_counter()
         with stream:
             done.wait()
+        if onset[0] is None:  # 소리가 나기 전에 끊겼다
+            return time.perf_counter(), 0.0
         return onset[0], onset[0] - call_ts

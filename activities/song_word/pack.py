@@ -190,3 +190,23 @@ def default_pack_id(root: Path | None = None) -> str | None:
         if preferred in ids:
             return preferred
     return ids[0] if ids else None
+
+
+def load_playlist(cfg: dict, root: Path | None = None, pack_id: str | None = None) -> list[SongPack]:
+    """출제할 곡 목록. pack_id를 주면 그 팩 하나. 주지 않으면 audio_packs/song_word/ 아래의 쓸 수 있는 팩 전부
+    (개발용 선호 순서 먼저, 나머지는 이름순; 임시 팩·검증 실패 팩은 쓸 수 있는 팩이 하나도 없을 때만). 폴더를 추가하면 코드 수정 없이 늘어난다."""
+    if pack_id:
+        return [load_pack(pack_id, cfg, root)]
+    loaded = []
+    for candidate in available_pack_ids(root):
+        try:
+            loaded.append(load_pack(candidate, cfg, root))
+        except (PackNotFound, ValueError, OSError):
+            continue
+    usable = [p for p in loaded if p.ok and not p.placeholder]
+    chosen = usable or loaded
+    order = {name: i for i, name in enumerate(DEFAULT_PACK_PREFERENCE)}
+    chosen.sort(key=lambda p: (order.get(p.pack_id, len(order)), p.pack_id))
+    if not chosen:
+        raise PackNotFound("음원 팩이 하나도 없음: audio_packs/song_word/")
+    return chosen

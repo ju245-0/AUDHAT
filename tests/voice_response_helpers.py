@@ -90,6 +90,12 @@ def make_runner(tmp_path, monkeypatch, policy=None, plan=None, now=None, volume_
         def preload(self, path):
             pass
 
+        def stop(self):
+            pass
+
+        def reset(self):
+            pass
+
         def play(self, path, on_onset=None):
             return self.inner.play(path, on_onset)
 
@@ -106,7 +112,8 @@ def make_runner(tmp_path, monkeypatch, policy=None, plan=None, now=None, volume_
 def drive(runner, window, timeout=15.0):
     """시작 버튼을 누르고, 안내 선택(바로 시작)을 대신 눌러 세션이 끝날 때까지 이벤트를 돈다."""
     runner.start()
-    window.entry_screen.start_button.click()
+    runner.block_completed.connect(lambda _m, _n: runner.continue_after_block())  # 블록 종료 화면의 계속하기를 대신 누른다
+    runner.begin()  # 시작 화면·안내문은 FlowHost가 맡는다
     app = QApplication.instance()
     end = time.time() + timeout
     while time.time() < end and runner.result is None:

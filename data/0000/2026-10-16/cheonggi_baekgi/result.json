@@ -1,0 +1,50 @@
+{
+  "activity_id": "cheonggi_baekgi",
+  "session_id": "SESSION_20261016_223001_9598bd",
+  "day_session_id": "SESSION_20261016_222820_74465b",
+  "user_id": "0000",
+  "status": "completed",
+  "planned_blocks": 2,
+  "completed_blocks": 2,
+  "started_at": "2026-10-16T22:30:02.741228",
+  "ended_at": "2026-10-16T22:32:58.623443",
+  "duration_sec": 175.882215,
+  "allocation_score": null,
+  "allocation_score_basis": "instruction_accuracy_with_false_alarms",
+  "quality": {
+    "total_trials": 8,
+    "invalid_trials": 0,
+    "low_confidence_trials": 8,
+    "analysis_failures": 3,
+    "warnings": [
+      "정렬 실패율이 높아 지시 단위 지표와 배분용 점수는 해석하기 어려움",
+      "지시 구간 시각이 검증되지 않아 지시별 반응시간은 참고용"
+    ]
+  },
+  "trials_path": "C:\\Users\\no1lj\\OneDrive\\문서\\Git hub_AUDHAT\\AUDHAT\\data\\0000\\2026-10-16\\cheonggi_baekgi\\trials.json",
+  "summary_path": "C:\\Users\\no1lj\\OneDrive\\문서\\Git hub_AUDHAT\\AUDHAT\\data\\0000\\2026-10-16\\cheonggi_baekgi\\summary.json",
+  "settings_snapshot": {
+    "volume": {
+      "items_per_block": 4,
+      "blocks": 2,
+      "blocks_min": 2,
+      "blocks_max": 2,
+      "practice_items": 2,
+      "total_items": 8,
+      "block_weight": 5.0
+    },
+    "block_count": 2,
+    "items_per_block": 4,
+    "practice_items": 2,
+    "clock_source": "perf_counter_ns",
+    "seed": 1815034401,
+    "timing_quality": "unverified",
+    "manifest_hash": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287",
+    "output_bluetooth_guess": false
+  },
+  "scoring_version": "cb-0.2",
+  "test_mode": false,
+  "partial": false,
+  "completed_trials": null,
+  "session_date": "2026-10-16"
+}

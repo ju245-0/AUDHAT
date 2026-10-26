@@ -71,6 +71,13 @@ class AnswerInput(QLineEdit):
         if remaining_ms == 0:
             QTimer.singleShot(0, self._submit_automatically)
 
+    def cancel_window(self) -> None:
+        """응답 없이 창을 닫는다(일시정지·Skip). 응답 신호는 내지 않는다."""
+        self._timer.stop()
+        self._submitted = True
+        self._t0_ms = None
+        self.setEnabled(False)
+
     def inputMethodEvent(self, event) -> None:
         if event.preeditString() or event.commitString():
             self._record_first_meaningful_input()

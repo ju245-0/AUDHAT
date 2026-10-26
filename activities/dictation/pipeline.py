@@ -18,6 +18,7 @@ from speech.tts import TextToSpeech
 SAMPLE_RATE = 16000
 CHUNK_MS = 200  # 스펙 2-1: 100~300ms 단위로 스트리밍
 MAX_LISTEN_SEC = 15.0  # VAD가 발화 종료(혹은 시작)를 끝내 감지하지 못할 때의 안전장치
+ENTER_MAX_LISTEN_SEC = 60.0  # Enter로 끝내는 녹음의 안전장치(Enter가 끝내 오지 않을 때)
 SIGNAL_BEEP_FREQUENCY_HZ = 1000
 SIGNAL_BEEP_DURATION_MS = 300
 
@@ -26,6 +27,10 @@ SIGNAL_BEEP_DURATION_MS = 300
 LISTENING_CUE_FREQUENCY_HZ = 600
 LISTENING_CUE_DURATION_MS = 120
 LISTENING_CUE_GAP_SEC = 0.5  # 안내음과 문장 사이에 두는 여백
+
+
+class TrialAborted(Exception):
+    """문항 도중 중단(프로그램 stop) 또는 일시정지로 이 시도를 버려야 할 때. 저장하지 않는다."""
 
 
 def run_trial(
@@ -41,6 +46,8 @@ def run_trial(
     on_listening_start: Optional[Callable[[], None]] = None,
     on_speaking_start: Optional[Callable[[], None]] = None,
     abort_event: Optional[threading.Event] = None,
+    enter_event: Optional[threading.Event] = None,
+    on_recording_start: Optional[Callable[[], None]] = None,
 ) -> TrialRecord:
     """문항 1개를 처음부터 끝까지 수행한다.
 
@@ -48,6 +55,10 @@ def run_trial(
     동시에 흘려보냄) -> VAD가 발화 종료를 감지하면 캡처 종료 -> STT 최종 결과 -> 오류 분석
     (스펙 2, 6, 9). on_listening_start/on_speaking_start는 UI가 화면 상태를 전환할 시점을
     알 수 있도록 하는 훅이다(백그라운드 스레드에서 호출되므로 UI 쪽은 시그널만 emit해야 함).
+
+    enter_event가 주어지면(하루 흐름) 녹음은 문장 음성이 끝난 뒤에 시작하고, 사용자가 Enter를 누르면 끝난다
+    (음성이 재생되는 동안 누른 Enter는 무시: 녹음 시작 직전에 이벤트를 비운다). 발화 시작/종료 감지(VAD)는
+    반응 시간 측정용으로만 쓰고 녹음을 끝내지 않는다. abort_event가 켜지면 TrialAborted로 이 시도를 버린다.
     """
     semantic_judge = semantic_judge or NullSemanticSimilarityJudge()
 
@@ -60,14 +71,21 @@ def run_trial(
     winsound.Beep(LISTENING_CUE_FREQUENCY_HZ, LISTENING_CUE_DURATION_MS)
     time.sleep(LISTENING_CUE_GAP_SEC)
     tts.speak(sentence.text)
+    if abort_event is not None and abort_event.is_set():
+        raise TrialAborted()
 
     winsound.Beep(SIGNAL_BEEP_FREQUENCY_HZ, SIGNAL_BEEP_DURATION_MS)
+    if enter_event is not None:
+        enter_event.clear()  # 문장이 재생되는 동안 눌린 Enter는 버린다
+    if on_recording_start:
+        on_recording_start()
     signal_ts = time.perf_counter()
     signal_timestamp = datetime.now().isoformat()
     print("[신호음] 지금 따라 말하세요")
     if on_speaking_start:
         on_speaking_start()
 
+    enter_ts: Optional[float] = None
     speech_start_ts: list[Optional[float]] = [None]
     speech_start_timestamp: list[Optional[str]] = [None]
     speech_end_ts: list[Optional[float]] = [None]
@@ -80,7 +98,8 @@ def run_trial(
 
     def on_speech_end(frame_time: float) -> None:
         speech_end_ts[0] = frame_time
-        stopped.set()
+        if enter_event is None:  # 하루 흐름에서는 Enter가 녹음을 끝낸다
+            stopped.set()
         print("[VAD] 발화 종료 감지")
 
     vad = StreamingVAD(sample_rate=SAMPLE_RATE, on_speech_start=on_speech_start, on_speech_end=on_speech_end)
@@ -101,17 +120,27 @@ def run_trial(
         blocksize=blocksize,
         callback=audio_callback,
     ):
-        if abort_event is None:
+        if abort_event is None and enter_event is None:
             stopped.wait(timeout=MAX_LISTEN_SEC)
-        else:  # 통합 모드: 프로그램이 stop()을 부르면 듣기를 바로 끝낸다(마이크 스트림은 with 블록이 닫는다)
-            deadline = time.perf_counter() + MAX_LISTEN_SEC
-            while not stopped.is_set() and not abort_event.is_set() and time.perf_counter() < deadline:
-                stopped.wait(timeout=0.05)
+        else:  # 통합 모드: stop()/일시정지가 오면 듣기를 바로 끝낸다, Enter가 오면 녹음을 끝낸다(마이크 스트림은 with 블록이 닫는다)
+            deadline = time.perf_counter() + (ENTER_MAX_LISTEN_SEC if enter_event is not None else MAX_LISTEN_SEC)
+            while not stopped.is_set() and time.perf_counter() < deadline:
+                if abort_event is not None and abort_event.is_set():
+                    break
+                if enter_event is not None and enter_event.is_set():
+                    enter_ts = time.perf_counter()
+                    break
+                stopped.wait(timeout=0.02)
 
     final_transcript = stt.end_stream()
+    if abort_event is not None and abort_event.is_set():
+        raise TrialAborted()
 
     response_delay_sec = (speech_start_ts[0] - signal_ts) if speech_start_ts[0] is not None else None
-    trial_end_ts = speech_end_ts[0] if speech_end_ts[0] is not None else time.perf_counter()
+    if enter_ts is not None:
+        trial_end_ts = enter_ts
+    else:
+        trial_end_ts = speech_end_ts[0] if speech_end_ts[0] is not None else time.perf_counter()
     trial_duration_sec = trial_end_ts - trial_start_ts
 
     word_level_errors = classify_trial_errors(

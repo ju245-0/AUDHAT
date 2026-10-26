@@ -81,8 +81,8 @@ class OverallScreen(QScrollArea):
             _table(["날짜", "오늘의 활동", "선택지", "선택"], history) if history else _label("선택 기록이 없음"),
             *extra))
 
-        # 4. 기분·참여 자기보고 요약(가드 통과 문구만)
-        layout.addWidget(_group("기분·참여 자기보고 요약", *[_label(line) for line in summary.selfreport_lines]))
+        # 4. 흥미도·참여 자기보고 요약(가드 통과 문구만)
+        layout.addWidget(_group("흥미도·참여 자기보고 요약", *[_label(line) for line in summary.selfreport_lines]))
 
         # 5. 활동별 데이터 품질 요약
         rows = []

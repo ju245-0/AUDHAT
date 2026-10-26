@@ -48,6 +48,12 @@ class FakePlayer:
     def preload(self, path):
         pass
 
+    def stop(self):
+        pass
+
+    def reset(self):
+        pass
+
     def play(self, path, on_onset=None):
         onset = time.perf_counter()
         if on_onset:
@@ -83,7 +89,7 @@ def make_runner(tmp_path, presses, cfg=None, other=(), **meta_changes):
 def run_to_report(runner, timeout=5.0):
     window = runner.widget()
     runner.start()
-    window.start_button.click()
+    runner.begin()  # 시작 화면과 안내문은 FlowHost가 맡는다
     end = time.time() + timeout
     while time.time() < end and window.stack.currentWidget() is not window.report_screen:
         _APP.processEvents()
@@ -94,8 +100,9 @@ def run_to_report(runner, timeout=5.0):
 
 def finish(runner, window, report="5", skipped=False):
     window.submit_report(report, skipped=skipped)
+    runner.continue_after_block()  # 블록 종료 화면(FlowHost)의 계속하기를 대신 누른다. 이어서 활동이 끝난다
     end = time.time() + 3.0
-    while time.time() < end and runner.result is None:  # 블록 보상 음성이 끝난 뒤에 활동이 끝난다
+    while time.time() < end and runner.result is None:
         _APP.processEvents()
         QTest.qWait(5)
     assert runner.result is not None
@@ -112,9 +119,8 @@ def _folder(store, runner):
 def test_flow_has_no_feedback_before_the_report_and_never_shows_the_actual_count(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME)
     window = runner.widget()
-    assert "Space" in " ".join(w.text() for w in window.intro_screen.findChildren(QLabel)) and "목표 단어" in window.target_label.parent().findChild(QLabel).text() + "목표 단어"
-    assert window.target_label.text() == "놀이"
     window = run_to_report(runner)
+    assert window.target_label.text() == "목표 단어: 놀이"
     texts = " ".join(w.text() for screen in (window.play_screen, window.report_screen) for w in screen.findChildren(QLabel))
     assert "목표 단어가 몇 번 나왔나요?" in texts
     assert not [c for c in texts if c.isdigit() and c != "0"], texts  # 정답 횟수(5)나 반응 결과 숫자가 보고 전에는 나오지 않는다
@@ -196,8 +202,8 @@ def test_skipped_and_invalid_reports_are_recorded_with_their_status(tmp_path):
 def test_unverified_pack_is_saved_as_a_test_session_and_hidden_from_normal_views(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME, verified=False)
     window = run_to_report(runner)
-    assert "테스트 세션" in window.notice_label.text()
     finish(runner, window, "5")
+    assert any("테스트 세션" in w for w in runner.result.quality.warnings)
     assert runner.result.test_mode and not runner.result.partial and runner.result.status == "completed"
     assert records.load_record(_folder(store, runner))["test_mode"] is True
     assert ReportRepository(store).list_sessions(USER, "song_word") == []  # 일반 조회·주간 집계·보고서에서 제외
@@ -225,8 +231,6 @@ def test_null_config_values_mean_no_score_but_raw_counts_are_kept(tmp_path):
 def test_invalid_pack_plays_but_is_not_scored_and_shows_the_reason(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME, nontarget_opportunities_ms=[2500, 8000, 12000, 16000])
     assert not runner.pack.ok
-    window = runner.widget()
-    assert "검증에 실패" in window.notice_label.text() and "겹침" in window.notice_label.text()
     finish(runner, run_to_report(runner), "5")
     assert runner.result.allocation_score is None and "음원 팩 검증 실패" in runner.evaluation["insufficient"]
     assert any("음원 팩 검증 실패" in w for w in runner.result.quality.warnings)
@@ -245,7 +249,7 @@ def test_stop_before_completion_removes_the_global_key_filter_and_saves_an_abort
     runner.aborted.connect(aborted.append)
     runner.finished.connect(finished.append)
     runner.start()
-    runner.widget().start_button.click()
+    runner.begin()
     runner.stop()
     runner.stop()
     _APP.processEvents()
@@ -368,7 +372,6 @@ def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_p
     count = len(runner.pack.nontarget_opportunities_ms)
     assert runner.pack.nontarget_generated and count > 0
     window = run_to_report(runner)
-    assert "직접 측정한 값(검증 전)" in window.notice_label.text()
     finish(runner, window, "5")
     runner.stop()
     record = records.load_record(_folder(store, runner))
@@ -390,17 +393,15 @@ def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_p
 
 
 # ------------------------------------------------------------------ 음성 안내 · 블록 보상
-def test_guide_is_spoken_before_playback_and_block_reward_is_spoken_before_the_activity_ends(tmp_path):
-    from ui.song_word.song_word_window import BLOCK_REWARD_TEXT, GUIDE_TEXT
-
+def test_activity_itself_speaks_nothing_guide_and_reward_belong_to_the_flow_host(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME)
     tts = runner.services.tts
     window = run_to_report(runner)
-    assert tts.spoken == [GUIDE_TEXT]  # 재생 전에 지시문을 음성으로 들려줬다
-    assert len(window._presses) == len(ON_TIME)  # 지시문 뒤에 시작한 재생의 키 입력은 그대로 기록된다
+    assert tts.spoken == []  # 안내문은 FlowHost가 시스템 음성으로 먼저 읽는다
+    assert len(window._presses) == len(ON_TIME)
     finish(runner, window)
-    assert tts.spoken == [GUIDE_TEXT, BLOCK_REWARD_TEXT]
-    assert not [w for w in window.finish_screen.findChildren(QLabel) if w.text()]  # 화면에는 보상 글자가 없다(음성 전용)
+    assert tts.spoken == []  # 블록 보상도 FlowHost가 음성으로만 낸다
+    assert not [w for w in window.wait_screen.findChildren(QLabel) if w.text()]  # 이 창에는 보상 글자가 없다
 
 
 def test_a_failing_voice_does_not_stop_the_activity(tmp_path):

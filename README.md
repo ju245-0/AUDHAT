@@ -11,6 +11,10 @@ AUDHAT = Auditory Training + Data + Report + Personalization
 
 ---
 
+> **실행/설정/문제 추가/확인 방법은 [docs/flow_guide.md](docs/flow_guide.md)** 를 보세요. (`python daily_main.py`: 사용자, `python counselor_main.py`: 상담가)
+
+---
+
 ## 핵심 구조
 
 ```

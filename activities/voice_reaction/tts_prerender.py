@@ -3,14 +3,11 @@
 실행: python -m activities.voice_reaction.tts_prerender
 """
 
-import asyncio
 import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-import edge_tts
 
 from activities.voice_reaction.config import (
     AUDIO_DIR,
@@ -39,13 +36,21 @@ def _find_ffmpeg(name: str) -> str:
     raise RuntimeError(f"{name}를 찾을 수 없습니다 (PATH 또는 winget 설치 확인 필요).")
 
 
-FFMPEG = _find_ffmpeg("ffmpeg")
-FFPROBE = _find_ffmpeg("ffprobe")
+_TOOLS: dict[str, str] = {}
 
 
-async def _synthesize(text: str, voice: str, out_path: Path) -> None:
-    communicate = edge_tts.Communicate(text, voice=voice)
-    await communicate.save(str(out_path))
+def _tool(name: str) -> str:
+    """ffmpeg/ffprobe 경로를 처음 쓸 때 찾는다(import 시점에 없어도 앱이 열리게 한다)."""
+    if name not in _TOOLS:
+        _TOOLS[name] = _find_ffmpeg(name)
+    return _TOOLS[name]
+
+
+def _synthesize(text: str, voice: str, out_path: Path) -> None:
+    """합성은 공통 TTS 모듈을 거친다. 화자 음성(VOICE_POOL)은 활동 자극이므로 voice를 직접 지정한다."""
+    from speech.service import default_service
+
+    default_service().synthesize_to_file(text, voice, str(out_path))
 
 
 def _trim_silence(in_path: Path, out_path: Path) -> None:
@@ -56,14 +61,14 @@ def _trim_silence(in_path: Path, out_path: Path) -> None:
     filt = "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05," \
            "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
     subprocess.run(
-        [FFMPEG, "-y", "-i", str(in_path), "-af", filt, str(out_path)],
+        [_tool("ffmpeg"), "-y", "-i", str(in_path), "-af", filt, str(out_path)],
         check=True, capture_output=True,
     )
 
 
 def _duration_ms(path: Path) -> int:
     result = subprocess.run(
-        [FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        [_tool("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
         check=True, capture_output=True, text=True,
     )
     return round(float(result.stdout.strip()) * 1000)
@@ -72,7 +77,7 @@ def _duration_ms(path: Path) -> int:
 def _render_one(text: str, voice: str, audio_dir: Path, basename: str) -> tuple[str, int]:
     raw_path = audio_dir / f"{basename}.raw.mp3"
     final_path = audio_dir / f"{basename}.mp3"
-    asyncio.run(_synthesize(text, voice, raw_path))
+    _synthesize(text, voice, raw_path)
     _trim_silence(raw_path, final_path)
     raw_path.unlink()
     duration_ms = _duration_ms(final_path)

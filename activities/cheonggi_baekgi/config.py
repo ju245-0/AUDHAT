@@ -9,7 +9,7 @@ TRIALS_PER_BLOCK = 4  # 프로토타입: 블록당 본 문항 수(연습 trial �
 PRACTICE_TRIALS = 2
 PRACTICE_ITEMS = ("F1,J2", "~F1,J2")  # 고정 연습 문항(긍정, 부정). 본 풀에서는 제외
 
-PRACTICE_FEEDBACK = True  # [가정]
+PRACTICE_FEEDBACK = False  # 연습 trial 직후에도 내 입력/정답을 보여 주지 않는다(활동 중 정답·결과 비공개 원칙). 켜려면 True
 PRACTICE_FEEDBACK_MS = 3000  # [가정]
 ITI_MS = 1000  # [가정]
 MIN_RESPONSE_S = 5  # [가정]
@@ -38,7 +38,7 @@ KEY_MAP = {
     "SPACE": {"scan": 0x39, "vk": 0x20},
 }
 
-# 받아 말하기(main.py)와 동일한 TTS 설정. EdgeTTS 래퍼에는 pitch가 없어 기본값을 기록한다.
+# 받아 말하기(main.py)와 동일한 TTS 설정. 공통 TTS 모듈(speech/service.py)에는 pitch가 없어 기본값을 기록한다. 이 음성은 미리 만든 wav(변경 금지)의 기록용이다.
 TTS_VOICE = "ko-KR-InJoonNeural"
 TTS_RATE = "+0%"
 TTS_PITCH = "+0Hz"

@@ -31,18 +31,14 @@ def _record(**overrides):
     return TrialRecord(**values)
 
 
-def test_guide_sentences_are_spoken_in_order_and_also_shown_as_text(tmp_path):
+def test_window_has_no_own_start_or_guide_screen_and_speaks_nothing(tmp_path):
+    """시작 화면·안내문·음성은 FlowHost가 맡는다: 창은 flow_begin() 전까지 조용하고, 시작하면 곧바로 연습 trial로 간다."""
     window, ft, pb, tts = make_window(tmp_path)
-    texts = load_texts()
     try:
-        assert window.stack.currentWidget() is window.start_screen
-        window.start_screen.start_button.click()
-        assert window.stack.currentWidget() is window.guide_screen
-        assert window.guide_screen.text_label.text() == chr(10).join(texts["intro_sentences"])  # 음성 안내 문장을 화면에도 글자로 표시
-        pump(window)
-        pump(window)
-        assert tts.spoken == texts["intro_sentences"] + [texts["practice_notice"]]
-        assert window.controller.state.value == "iti"  # 연습 시작
+        assert window.controller.state.value == "idle" and tts.spoken == []
+        window.flow_begin()
+        assert window.controller.state.value == "iti" and tts.spoken == []
+        assert window.stack.currentWidget() is window.trial_screen
     finally:
         window.close()
 
@@ -65,32 +61,44 @@ def test_trial_screen_shows_only_a_static_microphone_icon(tmp_path):
         window.close()
 
 
-def test_practice_feedback_shows_input_and_target(tmp_path):
+def test_practice_trials_never_show_the_input_or_the_target_during_the_activity(tmp_path):
     window, ft, pb, _tts = make_window(tmp_path)
     try:
         start_session(window)
         next_trial(window, ft, pb, [("F", 600), ("SPACE", 800), ("J", 1000), ("J", 1200)])
-        assert window.stack.currentWidget() is window.feedback_screen
-        assert "F␣JJ" in window.feedback_screen.input_row.text()
-        assert "F␣JJ" in window.feedback_screen.target_row.text()
-        next_trial(window, ft, pb, [("F", 600)])
-        assert "F" in window.feedback_screen.input_row.text() and "␣JJ" in window.feedback_screen.target_row.text()
-        assert [r.is_practice for r in window.controller.records] == [True, True]
+        assert window.stack.currentWidget() is not window.feedback_screen  # 활동 중에는 정답·내 입력을 보여 주지 않는다
+        assert [r.is_practice for r in window.controller.records] == [True]
     finally:
         window.close()
 
 
-def test_block_end_uses_existing_checkpoint_screen_and_praise_voice(tmp_path):
+def test_block_end_is_reported_to_the_flow_host_and_waits_for_continue(tmp_path):
     window, ft, pb, tts = make_window(tmp_path)
+    ended = []
+    window.flow_block_completed.connect(lambda m, n: ended.append((m, n)))
     try:
         start_session(window)
         for planned in window.plan[: 2 + config.TRIALS_PER_BLOCK]:
             next_trial(window, ft, pb, correct_presses(planned.item))
-        assert window.stack.currentWidget() is window.checkpoint_screen
-        pump(window)
-        assert str(config.TRIALS_PER_BLOCK) in tts.spoken[-1]
-        window.checkpoint_screen.continue_button.click()
+        assert ended == [(1, config.BLOCKS)]
+        assert window.controller.state.value == "block_end" and tts.spoken == []  # 보상 음성은 FlowHost가 낸다
+        ft.advance_to(ft.now + 60000)
+        assert window.controller.state.value == "block_end"  # 계속하기 전에는 넘어가지 않는다
+        window.flow_continue_block()
         assert window.controller.state.value == "iti"
+    finally:
+        window.close()
+
+
+def test_every_finished_trial_is_reported_as_a_flow_item_except_practice(tmp_path):
+    window, ft, pb, _tts = make_window(tmp_path)
+    items = []
+    window.flow_item_recorded.connect(items.append)
+    try:
+        start_session(window)
+        for planned in window.plan[: 2 + 2]:
+            next_trial(window, ft, pb, correct_presses(planned.item))
+        assert len(items) == 2 and all(i["block"] == 1 and "stimulus" in i for i in items)
     finally:
         window.close()
 
@@ -113,26 +121,20 @@ def test_result_screen_shows_only_valid_main_trials_and_marks_match_trial_accura
     assert [screen.table.horizontalHeaderItem(i).text() for i in range(4)] == ["번호", "입력", "정답", "정오"]
 
 
-def test_full_session_mood_then_result_and_persistence(tmp_path):
+def test_full_session_persists_and_reports_completion_without_own_mood_or_result_screens(tmp_path):
     window, ft, pb, tts = make_window(tmp_path)
     total = config.BLOCKS * config.TRIALS_PER_BLOCK
+    done = []
+    window.activity_completed.connect(done.append)
     try:
         run_full_session(window, ft, pb)
-        assert window.stack.currentWidget() is window.mood_screen  # 자기평가가 먼저
-        assert window.result_screen.table.rowCount() == 0
-        window.mood_screen.next_clicked.emit("good")
-
-        assert window.stack.currentWidget() is window.result_screen
-        assert window.result_screen.table.rowCount() == total
-        assert window.result_screen.count_label.text() == f"정답 {total} / {total}"
+        assert len(done) == 1 and tts.spoken == []
         sessions = tmp_path / "sessions"
         assert len(load_trials("S_TEST", sessions)) == 2 + total
         session = load_session("S_TEST", sessions)
-        assert session.end_reason == "completed" and session.mood_response == "good" and session.seed == 7
+        assert session.end_reason == "completed" and session.seed == 7
         assert (sessions / "S_TEST.csv").exists()
-        mood_files = list((tmp_path / "mood" / "local_user").glob("mood_checks_*.json"))
-        assert len(mood_files) == 1
-        assert json.loads(mood_files[0].read_text(encoding="utf-8"))[0]["mood_rating"] == "good"
+        assert not (tmp_path / "mood").exists()
     finally:
         window.close()
 
@@ -144,7 +146,6 @@ def test_callback_mode_does_not_call_mood_in_window_and_hands_over_records(tmp_p
         run_full_session(window, ft, pb)
 
         assert len(received) == 1 and len(received[0]) == 2 + config.BLOCKS * config.TRIALS_PER_BLOCK
-        assert window.stack.currentWidget() is not window.mood_screen
         assert not (tmp_path / "mood").exists()
         assert load_session("S_TEST", tmp_path / "sessions").end_reason == "completed"
     finally:

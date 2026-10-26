@@ -128,9 +128,9 @@ def test_standalone_defaults_are_unchanged(patched):
     window = DictationUserWindow(tts=FakeTTS(), stt=object(), user_id="solo", session_id="SOLO")
     try:
         assert window.batch_size == 5 and len(window._sentences) == 20  # 기존 단독 실행 기본값
-        window._on_start_clicked()
+        window.flow_begin()
         assert window.worker.batch_size == 5
-        assert [c for c in calls["checkpoints"]] == [(1, 4), (2, 4), (3, 4)]  # 20문장 = 4블록
+        assert [c for c in calls["checkpoints"]] == [(1, 4), (2, 4), (3, 4), (4, 4)]  # 20문장 = 4블록(마지막 블록도 블록 종료를 알린다)
     finally:
         window.close()
 
@@ -150,10 +150,10 @@ def test_integrated_volume_matches_the_config_and_standalone_logic(patched):
     try:
         assert (runner.batch_size, plan.block_count) == (2, 3)
         assert len(window._sentences) == 6  # 문항 2 x 블록 3
-        window._on_start_clicked()  # 사용자가 시작하기를 누른 것과 같다
+        window.flow_begin()  # FlowHost가 안내문 뒤에 활동을 시작하는 것과 같다
         QCoreApplication.processEvents()
 
-        assert calls["checkpoints"] == [(1, 3), (2, 3)]  # 체크포인트의 "n / 전체 블록"이 config를 따른다
+        assert calls["checkpoints"] == [(1, 3), (2, 3), (3, 3)]  # 블록 종료의 "n / 전체 블록"이 config를 따른다
         assert [(t, b) for t, b, _ in calls["run_trial"]] == [(1, 1), (2, 1), (3, 2), (4, 2), (5, 3), (6, 3)]
         assert len(finished) == 1
         result = finished[0]
@@ -242,7 +242,7 @@ def test_programmatic_stop_mid_session_saves_partial_without_modal(monkeypatch, 
     runner.aborted.connect(aborted.append)
     runner.finished.connect(finished.append)
     runner.start()
-    runner.widget()._on_start_clicked()  # 진짜 QThread 시작
+    runner.begin()  # 진짜 QThread 시작
     assert started_second.wait(5)
 
     runner.stop()
@@ -257,20 +257,23 @@ def test_programmatic_stop_mid_session_saves_partial_without_modal(monkeypatch, 
     runner.stop()  # 두 번째 호출도 안전
 
 
-def test_user_closing_the_window_still_asks_for_confirmation(monkeypatch):
+def test_closing_the_window_never_opens_its_own_dialog_the_flow_controller_asks_instead(monkeypatch):
     window = DictationUserWindow(tts=FakeTTS(), stt=object(), user_id="solo", session_id="S")
-    asked = []
+    stopped = []
 
     class RunningWorker:
         def isRunning(self):
             return True
 
+        def stop(self):
+            stopped.append(1)
+
     window.worker = RunningWorker()
-    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: (asked.append(1), QMessageBox.No)[1]))
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: pytest.fail("창이 직접 묻지 않는다")))
     from PyQt5.QtGui import QCloseEvent
 
     event = QCloseEvent()
     window.closeEvent(event)
 
-    assert asked == [1] and not event.isAccepted()  # 단독 실행의 닫기 확인은 그대로
+    assert stopped == [1]  # "활동을 중단하시겠습니까?" 확인은 DailyFlowController가 앱 단위로 맡는다
     window.worker = None

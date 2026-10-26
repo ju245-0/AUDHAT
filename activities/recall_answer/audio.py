@@ -3,7 +3,6 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from playsound3 import playsound
 
 from activities.recall_answer.clock import monotonic_seconds
 from activities.recall_answer.config import (
@@ -13,6 +12,13 @@ from activities.recall_answer.config import (
     QUESTION_START_SIGNAL_HZ,
     STORY_START_SIGNAL_HZ,
 )
+
+def playsound(path: str) -> None:
+    """음원 파일 재생은 공통 TTS 모듈을 거친다(멈출 수 있게)."""
+    from speech.service import default_service
+
+    default_service().play_file(path)
+
 
 _ASSET_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 

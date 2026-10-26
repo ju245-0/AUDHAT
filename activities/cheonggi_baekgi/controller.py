@@ -37,6 +37,7 @@ class State(Enum):
     PLAYING = "playing"
     FEEDBACK = "feedback"
     BLOCK_END = "block_end"
+    PAUSED = "paused"
     WAIT_FOCUS = "wait_focus"
     COMPLETE = "complete"
     ENDED = "ended"
@@ -56,6 +57,7 @@ class _Active:
     invalid_reason: str | None = None
     audio_ok: bool = True
     input_ok: bool = True
+    restarted: bool = False
 
 
 class SessionController:
@@ -87,6 +89,9 @@ class SessionController:
         self._pending_next = False
         self._focus_lost_pending = False
         self._timer_token: object = None
+        self._paused = False
+        self._restart_pending = False
+        self._skip_cursor: int | None = None
 
     # ------------------------------------------------------------ 진행
     def begin(self) -> None:
@@ -95,16 +100,24 @@ class SessionController:
         self._next_trial()
 
     def _next_trial(self) -> None:
+        if self._paused:  # 일시정지 중에는 다음 문항으로 넘어가지 않는다(resume이 이어 준다)
+            self._pending_next = True
+            self.state = State.PAUSED
+            return
         if self._playing:  # 직전 trial의 음원 종료 신호를 기다린다(겹침 방지)
             self._pending_next = True
             self.state = State.FEEDBACK
             return
-        self._cursor += 1
+        restarted = self._restart_pending
+        if restarted:
+            self._restart_pending = False  # 같은 문항을 처음부터 다시 한다(커서를 올리지 않는다)
+        else:
+            self._cursor += 1
         if self._cursor >= len(self.plan):
             self.state = State.COMPLETE
             self.view.session_complete()
             return
-        self._active = _Active(self.plan[self._cursor])
+        self._active = _Active(self.plan[self._cursor], restarted=restarted)
         self.state = State.ITI
         self.view.show_blank()
         self._timer_token = self.scheduler.call_later(config.ITI_MS, self._start_audio)
@@ -230,7 +243,7 @@ class SessionController:
             trial_end_ms=t_end, end_reason=end_reason,
             audio_ok=trial.audio_ok, input_ok=trial.input_ok, invalid=trial.invalid_reason is not None,
             invalid_reason=trial.invalid_reason, scoring_version=config.SCORING_VERSION,
-            config_snapshot_id=self.snapshot_id,
+            config_snapshot_id=self.snapshot_id, tags=(["재시작"] if trial.restarted else []),
         )
         if score is not None and trial.invalid_reason is None:
             values.update(score.to_dict())
@@ -277,6 +290,54 @@ class SessionController:
     def on_block_end_done(self) -> None:
         if self.state is State.BLOCK_END:
             self._next_trial()
+
+    # ------------------------------------------------------------ 일시정지 / Skip (하루 흐름)
+    def pause(self) -> None:
+        """재생·타이머·입력을 멈춘다. 진행 중이던 문항은 기록하지 않고 버리며, resume() 뒤 처음부터 다시 재생한다."""
+        if self._paused or self.state in (State.COMPLETE, State.ENDED, State.IDLE):
+            return
+        self._paused = True
+        if self._active is not None and self.state in (State.ITI, State.AWAIT_ONSET, State.PLAYING):
+            trial = self._active
+            self.scheduler.cancel(trial.end_token)
+            self.scheduler.cancel(self._timer_token)
+            self._active = None
+            self._restart_pending = True  # 이 문항을 처음부터 다시 한다
+            self._playing = False  # 멈춘 소리는 곧 끝난다(늦게 오는 종료 신호는 해롭지 않다)
+            self._pending_next = True
+            self.state = State.PAUSED
+        elif self.state is State.BLOCK_END:
+            pass  # 블록 종료 화면은 FlowHost가 맡는다. resume 때 그대로 이어진다.
+        else:
+            self._pending_next = True
+            self.state = State.PAUSED
+
+    def resume(self) -> None:
+        if not self._paused:
+            return
+        self._paused = False
+        if self.state is State.PAUSED:
+            self.state = State.FEEDBACK
+            self._pending_next = False
+            self._next_trial()
+
+    def skip_current(self) -> None:
+        """테스트 모드 Skip: 지금 문항을 건너뛰고(기록 값 "skip") 다음 문항으로 간다."""
+        trial = self._active
+        if trial is None or self.state not in (State.ITI, State.AWAIT_ONSET, State.PLAYING):
+            return
+        self.scheduler.cancel(trial.end_token)
+        self.scheduler.cancel(self._timer_token)
+        trial.invalid_reason = "skip"
+        record = self._record(trial, score=None, t_end=None, end_reason=None)
+        record.tags = list(record.tags) + ["skip"]
+        self._save(record)
+        self._active = None
+        self.state = State.FEEDBACK
+        stop = getattr(self.view, "stop_playback", None)
+        if stop is not None:
+            stop()  # 재생 중이던 소리를 끊는다. 끝났다는 신호가 올 때까지 다음 문항은 기다린다(_playing).
+        self._after_feedback(trial.planned)
 
     # ------------------------------------------------------------ 중단/종료
     def interrupt(self) -> None:

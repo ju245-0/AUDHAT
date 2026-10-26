@@ -88,7 +88,7 @@ def test_dictation_session_saves_stt_rows_and_records_latency_only(monkeypatch, 
     store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
     runner = DictationRunner(make_plan("dictation", "DAY1", "u1", 2), _services(), store=store, sessions_dir=sessions)
     runner.start()
-    runner.widget()._on_start_clicked()
+    runner.widget().flow_begin()
     from PyQt5.QtCore import QCoreApplication
 
     QCoreApplication.processEvents()

@@ -23,6 +23,7 @@ from ui.daily_flow.daily_flow_controller import DailyFlowController
 from integration_helpers import install_fake_dictation
 from test_integration_recall_adapter import _correct, _wire_responder
 from voice_response_helpers import drive, make_runner
+from flow_helpers import FakeSpeech, finish_flow, start_host, wait_until
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -58,9 +59,6 @@ class StubRunner(ActivityRunner):
 
 @pytest.fixture(autouse=True)
 def stub_persistence(monkeypatch):
-    monkeypatch.setattr(dfc, "append_mood_check", lambda *a, **k: None)
-    monkeypatch.setattr(dfc, "save_today_plan", lambda *a, **k: None)
-    monkeypatch.setattr(dfc, "save_participation_rating", lambda *a, **k: None)
     monkeypatch.setattr(dfc, "save_daily_summary", lambda *a, **k: None)
     monkeypatch.setattr("core.daily.daily_aggregates.list_daily_summaries_for_user", lambda user_id: [])
 
@@ -68,20 +66,23 @@ def stub_persistence(monkeypatch):
 def _drive_current(controller, hardware, kind):
     runner = controller._runner
     activity_id = runner.plan.activity_id
+    if kind != "stub" or activity_id in ("cheonggi_baekgi", "voice_response"):
+        start_host(controller)  # 시작하기 -> 안내문(시스템 음성) -> 활동 시작
     if activity_id == "cheonggi_baekgi":
         window, ft, pb = hardware[runner]
         run_full_session(window, ft, pb)
     elif activity_id == "voice_response":
         drive(runner, runner.widget())
     elif kind == "real" and activity_id == "dictation":
-        runner.widget()._on_start_clicked()  # 가짜 run_trial이 호출 스레드에서 동기 실행된다
+        runner.widget().flow_begin()  # 가짜 run_trial이 호출 스레드에서 동기 실행된다(이미 시작됐으면 그대로)
     elif kind == "real" and activity_id == "recall_answer":
-        runner.widget().worker.run()  # 질문별 응답은 factory에서 연결해 둔 가짜 입력
+        wait_until(lambda: runner.result is not None, 20)  # 시작하기로 켜진 진짜 스레드가 factory에서 연결해 둔 가짜 입력으로 끝까지 간다
     else:
         runner.complete()
     QApplication.processEvents()
     assert runner.result is not None and runner.result.status == "completed", activity_id
-    controller.mood_check_screen.next_clicked.emit("good")
+    assert controller.stack.currentWidget() is controller.interest_screen  # 활동 직후에는 흥미도 평가(점수 화면 없음)
+    controller.interest_screen.submitted.emit(4)
     return activity_id
 
 
@@ -99,7 +100,7 @@ def _hardware_factories(tmp_path, monkeypatch, store, hardware):
         runner = CheonggiBaekgiRunner(
             plan, services, store=store, now=sim_now,
             window_kwargs=dict(manifest=make_manifest(), playback=pb, scheduler=ft, clock=ft, seed=7,
-                               sessions_dir=tmp_path / f"cb_{plan.day_session_id}", mood_data_dir=tmp_path / "mood",
+                               sessions_dir=tmp_path / f"cb_{plan.day_session_id}",
                                output_device_info={"name": "Test Speaker", "bluetooth_guess": False}))
         hardware[runner] = (runner.widget(), ft, pb)
         return runner
@@ -117,18 +118,19 @@ def _run_two_days(tmp_path, monkeypatch, store, registry, hardware, kind, stt):
     for day in (8, 9):
         SIM["day"] = day
         tts = FakeTTS()
-        controller = DailyFlowController(tts, stt, registry=registry, services=build_services(tts=tts, stt=stt),
-                                         integration_store=store, today=lambda d=day: date(2026, 10, d))
+        speech = FakeSpeech()
+        controller = DailyFlowController(tts, stt, registry=registry, services=build_services(tts=tts, stt=stt, speech=speech),
+                                         integration_store=store, today=lambda d=day: date(2026, 10, d), speech=speech)
         controller._on_login_succeeded("u1")
-        screen = controller.today_plan_screen
-        list(screen.preference_radios.values())[0].setChecked(True)
-        screen.start_button.click()
-        ids = [p.activity_id for p in controller.planned_activities]
+        ids = [e[0] for e in controller.entries]
         assert len(ids) == 3 and len(set(ids)) == 3  # 하루 3개, 중복 없음
-        done = [_drive_current(controller, hardware, kind) for _ in ids]
+        done = []
+        for _ in ids:
+            done.append(_drive_current(controller, hardware, kind))
         assert done == ids
-        controller._on_transition_next()
-        controller.participation_screen.submitted.emit(4, [], "")
+        controller.evaluation_screen.submitted.emit("총평")
+        assert controller.stack.currentWidget() is controller.results_ready_screen  # 결과 확인하기를 누르기 전에는 결과가 없다
+        controller.results_ready_screen.confirmed.emit()
         assert controller.stack.currentWidget() is controller.result_screen
         screen = controller.result_screen
         assert len(screen.cards) == 3 and [n for n, _t in screen.cards] == [controller._display_names()[a] for a in ids]

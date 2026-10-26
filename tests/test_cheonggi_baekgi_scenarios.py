@@ -76,6 +76,7 @@ def _result_rows(window):
 
 
 def _assert_result_matches(window):
+    window.result_screen.set_records(window.controller.records)  # 결과 표 형식(결과 확인 단계에서 쓰인다)
     valid = [r for r in window.controller.records if not r.is_practice and not r.invalid]
     rows = _result_rows(window)
     assert len(rows) == len(valid)
@@ -89,7 +90,6 @@ def test_scenario_1_all_correct(tmp_path):
     window, ft, pb, _tts = make_window(tmp_path)
     try:
         run_full_session(window, ft, pb)
-        window.mood_screen.next_clicked.emit("good")
         records = window.controller.records
 
         assert len(records) == 2 + MAIN_TRIALS
@@ -114,7 +114,6 @@ def test_scenario_2_all_no_input(tmp_path):
     window, ft, pb, _tts = make_window(tmp_path)
     try:
         run_full_session(window, ft, pb, presses_for=lambda planned: [])
-        window.mood_screen.next_clicked.emit("ok")
         records = window.controller.records
 
         assert all(not r.invalid for r in records)  # 무입력은 invalid가 아니라 정상 trial
@@ -178,7 +177,6 @@ def test_scenario_3_mixed_responses(tmp_path):
             return _mixed_presses((index, planned.item), forced)
 
         run_full_session(window, ft, pb, presses_for=presses_for)
-        window.mood_screen.next_clicked.emit("bad")
         records = window.controller.records
 
         _check_storage_schema(tmp_path / "sessions")
@@ -210,7 +208,6 @@ def test_scenario_4_missing_audio_invalidates_trials_and_session_continues(tmp_p
             if last_in_block and not planned.is_practice:
                 finish_block(window)
         pump(window)
-        window.mood_screen.next_clicked.emit("good")
         records = window.controller.records
 
         invalid = [r for r in records if r.invalid]

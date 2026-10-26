@@ -1,9 +1,11 @@
 """다섯 활동을 오늘의 활동 · 상담가 화면 · 결과 확인 · 채점 시스템에 모두 연결해 하루 흐름으로 돌린다(실제 어댑터, 가짜 재생기·시계)."""
+import time
 from datetime import date
 
 import pytest
 from PyQt5.QtWidgets import QApplication
 
+from flow_helpers import FakeSpeech, start_host
 from core.integration.bootstrap import build_registry, build_report_service
 from core.integration.services import build_services
 from core.integration.storage import IntegrationStore, ReportRepository
@@ -60,9 +62,15 @@ def _five_registry(tmp_path, monkeypatch, store):
 def _drive(controller, hardware):
     runner = controller._runner
     if runner.plan.activity_id == "song_word":
-        window = run_to_report(runner)
+        start_host(controller)  # 시작하기 -> 안내문 -> 활동 시작(재생)
+        window = runner.widget()
+        end = time.time() + 5
+        while time.time() < end and window.stack.currentWidget() is not window.report_screen:
+            QApplication.processEvents()
+            time.sleep(0.005)
         finish(runner, window, "5")
-        controller.mood_check_screen.next_clicked.emit("good")
+        assert controller.stack.currentWidget() is controller.interest_screen
+        controller.interest_screen.submitted.emit(4)
         return "song_word"
     return _drive_current(controller, hardware, "real")
 
@@ -75,19 +83,19 @@ def test_five_activities_are_planned_run_scored_and_shown_end_to_end(tmp_path, m
     for day in (8, 9, 10):
         SIM["day"] = day
         tts = FakeTTS()
-        controller = DailyFlowController(tts, object(), registry=registry, services=build_services(tts=tts, stt=object()),
-                                         integration_store=store, today=lambda d=day: date(2026, 10, d))
+        speech = FakeSpeech()
+        controller = DailyFlowController(tts, object(), registry=registry, services=build_services(tts=tts, stt=object(), speech=speech),
+                                         integration_store=store, today=lambda d=day: date(2026, 10, d), speech=speech,
+                                         confirm_stop=lambda parent: True)
         controller._on_login_succeeded("u1")
-        list(controller.today_plan_screen.preference_radios.values())[0].setChecked(True)
-        controller.today_plan_screen.start_button.click()
-        ids = [p.activity_id for p in controller.planned_activities]
+        ids = [e[0] for e in controller.entries]
         assert len(ids) == 3 and set(ids) <= set(ACTIVITIES)
         done = []
         for _ in ids:
             done.append(_drive(controller, hardware))
             assert controller.stack.currentWidget() is not controller.result_screen  # 활동 사이에는 결과 화면이 나오지 않는다
-        controller._on_transition_next()
-        controller.participation_screen.submitted.emit(4, ["집중해서 참여했어요"], "오늘 총평")
+        controller.evaluation_screen.submitted.emit("오늘 총평")
+        controller.results_ready_screen.confirmed.emit()
         screen = controller.result_screen
         assert controller.stack.currentWidget() is screen and len(screen.cards) == 3
         for step in range(3):  # 활동별 카드: 새 채점 체계의 참고 점수(%)와 맞은 횟수

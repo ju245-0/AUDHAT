@@ -36,8 +36,8 @@ def build_registry(volume_table: dict | None = None, *, store=None, dictation: d
     return registry
 
 
-def default_services(tts, stt) -> ServiceContainer:
-    return build_services(tts=tts, stt=stt)
+def default_services(tts, stt, speech=None) -> ServiceContainer:
+    return build_services(tts=tts, stt=stt, speech=speech)
 
 
 def build_report_service(registry=None, store=None, include_test: bool = False):

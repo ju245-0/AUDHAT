@@ -330,3 +330,21 @@ def test_streaming_vad_ignores_brief_blip_and_keeps_waiting():
 
     assert len(end_events) == 1  # 짧은 blip에서는 종료 이벤트가 발생하지 않아야 함
     assert len(start_events) == 2  # blip 1회(오탐) + 진짜 발화 1회
+
+
+def test_extra_sentence_files_in_the_bank_folder_are_merged_and_duplicate_ids_are_refused(tmp_path):
+    import json
+
+    from activities.dictation.question_bank import load_question_bank
+
+    base = load_question_bank()
+    one = base[0].to_dict()
+    other = dict(one, sentence_id="NEW001", text="새로 넣은 문장이다.")
+    folder = tmp_path / "bank.d"
+    folder.mkdir()
+    (folder / "more.json").write_text(json.dumps([other], ensure_ascii=False), encoding="utf-8")
+    merged = load_question_bank(extra_dir=folder)
+    assert len(merged) == len(base) + 1 and merged[-1].sentence_id == "NEW001"
+    (folder / "dup.json").write_text(json.dumps([one], ensure_ascii=False), encoding="utf-8")
+    with __import__("pytest").raises(ValueError, match="겹칩니다"):
+        load_question_bank(extra_dir=folder)

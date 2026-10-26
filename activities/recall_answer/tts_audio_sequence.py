@@ -12,7 +12,8 @@ from speech.tts import TextToSpeech
 
 
 class RecallTTSAudioSequence:
-    """Recall activity playback using the application's injected blocking TTS."""
+    """Recall activity playback using the application's injected blocking TTS (지문·질문 음성).
+    활동 안내문과 블록 보상은 하루 흐름(FlowHost)이 시스템 음성으로 재생한다."""
 
     def __init__(
         self,
@@ -26,18 +27,6 @@ class RecallTTSAudioSequence:
         self._clock = clock
         self._signal_player = signal_player
         self._wait = wait
-
-    def play_intro(self) -> None:
-        self.tts.speak("이야기를 듣고 이후 질문에 답하세요.")
-
-    def play_answer_word_notice(self) -> None:
-        self.tts.speak("답은 단어로만 입력하세요.")
-
-    def play_answer_time_notice(self) -> None:
-        self.tts.speak("질문이 끝나면 10초 안에 답을 입력하세요.")
-
-    def play_multi_answer_notice(self) -> None:
-        self.tts.speak("답이 여러 개이면 쉼표로 구분해 입력하세요.")
 
     def play_story(self, story) -> None:
         self._play_start_signal(STORY_START_SIGNAL_HZ)
@@ -53,10 +42,6 @@ class RecallTTSAudioSequence:
         self._play_start_signal(QUESTION_START_SIGNAL_HZ)
         self.tts.speak(question.question_text)
         return self._clock()
-
-    def play_block_reward(self, reward_phrase: str = "") -> None:
-        # 블록 완료는 화면 표시 없이 음성으로만 전달한다(보상 문구 포함).
-        self.tts.speak(f"한 블록을 마쳤어요. {reward_phrase}".strip())
 
     def _play_start_signal(self, frequency_hz: int) -> None:
         play_content_start_signal(

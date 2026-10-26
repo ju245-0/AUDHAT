@@ -156,6 +156,7 @@ class TrialRecord:
     invalid_reason: str | None = None
     scoring_version: str = ""
     config_snapshot_id: str = ""
+    tags: list[str] = field(default_factory=list)  # 예: "재시작", "skip"
 
     def to_dict(self) -> dict:
         return asdict(self)

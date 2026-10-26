@@ -15,6 +15,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QApplication, QWidget
 
 from activities.cheonggi_baekgi.keys import classify_key
+from ui.flow.key_gate import KeyPressGate
 
 
 def perf_counter_ms() -> float:
@@ -31,6 +32,7 @@ class KeyCaptureWidget(QWidget):
     def __init__(self, parent=None, *, clock_ms: Callable[[], float] = perf_counter_ms):
         super().__init__(parent)
         self._clock_ms = clock_ms
+        self._gate = KeyPressGate()  # 공통 키 규칙: 누르는 순간 1회, 뗄 때까지 같은 키 재입력 불가
         self._monitoring = False
         self._focused = False
         self.setAttribute(Qt.WA_InputMethodEnabled, False)  # 한글·영문 모드 모두 같은 결과
@@ -56,6 +58,11 @@ class KeyCaptureWidget(QWidget):
             if phase == "press":
                 self.autorepeat_ignored.emit()
             return
+        if phase == "release":
+            self._gate.release(event.key())
+        elif not self._gate.press(event.key()):  # 자동 반복 표시 없이 들어온 "뗀 적 없는 같은 키" 눌림
+            self.autorepeat_ignored.emit()
+            return
         key = classify_key(event.nativeScanCode(), event.nativeVirtualKey())
         if key is None:
             if phase == "press":
@@ -72,6 +79,7 @@ class KeyCaptureWidget(QWidget):
 
     def stop_monitoring(self) -> None:
         self._monitoring = False
+        self._gate.reset()
 
     def _lose(self) -> None:
         if self._monitoring and self._focused:

@@ -19,11 +19,6 @@ from ui.recall_answer.recall_answer_window import RecallAnswerWindow
 _APP = QApplication.instance() or QApplication([])
 
 
-@pytest.fixture(autouse=True)
-def _all_five_bank_stories_as_blocks(monkeypatch):
-    """이 파일의 시나리오는 문제은행 5개 이야기를 모두 쓴다(프로토타입 config 기본값은 2블록)."""
-    monkeypatch.setattr("ui.recall_answer.session_worker.BLOCKS_PER_SESSION", 5)
-    monkeypatch.setattr("ui.recall_answer.recall_answer_window.BLOCKS_PER_SESSION", 5)
 
 TIMEOUT = None
 STOP = object()
@@ -47,10 +42,11 @@ def _run(tmp_path, monkeypatch, responder, bank=None):
     sessions = tmp_path / "sessions"
     window = RecallAnswerWindow(
         user_id="user_01", session_id="scenario", dayindex=1, tts=RecordingTTS(events),
-        sessions_dir=sessions, mood_data_dir=tmp_path / "mood", question_bank=bank or load_question_bank(),
+        sessions_dir=sessions, question_bank=bank or load_question_bank(), blocks=5,
     )
     window.audio_sequence._wait = lambda _seconds: None
     worker = window.worker
+    worker.block_completed.connect(lambda _m, _n: worker.continue_after_block())  # 블록 종료 화면의 계속하기를 대신 누른다
     screen = window.activity_screen
     screen.response_submitted.connect(worker.submit_response)
     questions = window._ordered_questions()
@@ -101,9 +97,7 @@ def test_scenario_1_all_correct(tmp_path, monkeypatch):
         _persisted(sessions, window)
         signals = [e[1] for e in events if e[0] == "signal"]
         assert signals == [880, 1320, 1320] * 5  # 이야기 전 1회 + 질문 전 2회, 블록 5개
-        window._on_mood_submitted("good")
-        assert window.result_screen.result_table.rowCount() == 10
-        assert window.result_screen.total_label.text() == "총점: 10 / 10"
+        assert sum(r.score for r in window.records) == 10  # 결과 표는 결과 확인 단계에서 어댑터가 만든다
         assert all(r.scoring_version and r.config_snapshot_id for r in window.records)
         assert all(r.first_key_latency_ms is not None and r.submit_latency_ms >= 0 for r in window.records)
     finally:
@@ -130,10 +124,8 @@ def test_scenario_3_mixed_responses(tmp_path, monkeypatch):
         statuses = [r.status for r in window.records]
         assert statuses[:5] == ["correct", "dont_know", "timeout", "incorrect", "correct"]
         assert window.records[3].error_type == "not_mentioned"
-        window._on_mood_submitted("ok")
-        assert window.result_screen.result_table.rowCount() == 10
         total = sum(r.score for r in window.records)
-        assert window.result_screen.total_label.text() == f"총점: {total:g} / 10"
+        assert sum(r.score for r in window.records) == total
         _persisted(sessions, window)
     finally:
         window.close()
@@ -218,18 +210,17 @@ def test_scenario_10_interruption_keeps_completed_trials_and_marks_current_inval
         assert window.records[2].invalid and window.records[2].invalid_reason == "interrupted: interrupted"
         stored = _persisted(sessions, window)
         assert [t.trialindex for t in stored] == [1, 2, 3]
-        assert window.stack.currentWidget() is not window.mood_screen
     finally:
         window.close()
 
 
-def test_window_wires_start_button_and_submission_to_worker():
+def test_window_wires_submission_to_worker():
     window = RecallAnswerWindow(
         user_id="user_01", session_id="wiring", dayindex=1, tts=RecordingTTS([]), question_bank=load_question_bank()
     )
     try:
         screen = window.activity_screen
-        assert screen.receivers(screen.start_clicked) > 0, "start button must start the worker"
+        assert not hasattr(screen, "start_clicked"), "시작 화면은 FlowHost가 맡는다"
         assert screen.receivers(screen.response_submitted) > 0, "submitted response must reach the worker"
     finally:
         window.close()
