@@ -1,0 +1,46 @@
+{
+  "activity_id": "recall_answer",
+  "session_id": "SESSION_20261027_052205_79cd99",
+  "day_session_id": "SESSION_20261027_051910_a20203",
+  "user_id": "1027",
+  "status": "completed",
+  "planned_blocks": 2,
+  "completed_blocks": 2,
+  "started_at": "2026-10-27T05:23:06.947435",
+  "ended_at": "2026-10-27T05:24:54.714462",
+  "duration_sec": 107.767027,
+  "allocation_score": 100.0,
+  "allocation_score_basis": "score_rate",
+  "quality": {
+    "total_trials": 4,
+    "invalid_trials": 0,
+    "low_confidence_trials": 0,
+    "analysis_failures": 0,
+    "warnings": []
+  },
+  "trials_path": "C:\\Users\\user\\Documents\\Git hub_AUDHAT\\AUDHAT\\data\\1027\\2026-10-27\\recall_answer-SESSION_20261027_052205_79cd99\\trials.json",
+  "summary_path": "C:\\Users\\user\\Documents\\Git hub_AUDHAT\\AUDHAT\\data\\1027\\2026-10-27\\recall_answer-SESSION_20261027_052205_79cd99\\summary.json",
+  "settings_snapshot": {
+    "volume": {
+      "items_per_block": 1,
+      "blocks": 2,
+      "blocks_min": 2,
+      "blocks_max": 2,
+      "practice_items": 0,
+      "total_items": 2,
+      "block_weight": 5.0
+    },
+    "block_count": 2,
+    "stories_per_block": 1,
+    "planned_questions": 4,
+    "warnings": [],
+    "questions_per_block": 2,
+    "clock_source": "monotonic_ns",
+    "config_snapshot_id": "b5c4a685355538f4"
+  },
+  "scoring_version": "rc-0.1",
+  "test_mode": false,
+  "partial": false,
+  "completed_trials": null,
+  "session_date": "2026-10-27"
+}

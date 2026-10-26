@@ -1,0 +1,25 @@
+{
+  "cycle_index": 1,
+  "days": [
+    {
+      "date": "2026-10-27",
+      "day_index": 1,
+      "cycle_index": 1,
+      "activities": [
+        "cheonggi_baekgi",
+        "dictation",
+        "recall_answer"
+      ],
+      "completed": {
+        "cheonggi_baekgi": true,
+        "dictation": false,
+        "recall_answer": true
+      }
+    }
+  ],
+  "last_scores": {
+    "recall_answer": 100.0,
+    "cheonggi_baekgi": 75.0
+  },
+  "cycle_means": {}
+}

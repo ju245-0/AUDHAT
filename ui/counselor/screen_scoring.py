@@ -68,8 +68,11 @@ class ScoringScreen(QWidget):
         self.ctx, self.repository = ctx, repository
         self.cfg = cfg or load_config()
         self.folder = repository.session_folder(ctx.user_id, ctx.activity_id, ctx.session_id) if repository else None
-        self.record = records.load_record(self.folder) if self.folder else None
+        self.parts = records.record_parts(self.folder) if self.folder else []
+        self.part = 1  # 노래 속 단어는 곡마다 채점 기록이 있다: 지금 보는 곡 번호
+        self.record = records.load_record(self.folder, self.part) if self.folder else None
         self.evaluation: dict | None = None
+        self.song_combo: QComboBox | None = None
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -82,11 +85,23 @@ class ScoringScreen(QWidget):
 
     # ------------------------------------------------------------ 데이터
     def current_corrections(self) -> list[dict]:
-        return records.effective_corrections(records.load_correction_log(self.folder)) if self.folder else []
+        return records.effective_corrections(records.load_correction_log(self.folder, self.part)) if self.folder else []
+
+    def select_part(self, part: int) -> None:
+        """곡 선택(여러 곡이 있는 세션). 선택한 곡의 기록으로 화면을 다시 그린다."""
+        if part in self.parts and part != self.part:
+            self.part = part
+            self.record = records.load_record(self.folder, part)
+            self.refresh()
+
+    def _song_title(self, part: int) -> str:
+        record = records.load_record(self.folder, part) or {}
+        pack = record.get("audio_pack") or {}
+        return f"곡 {part} — {pack.get('id', '음원 팩 정보 없음')}"
 
     def apply_correction(self, item: str, kind: str, codes: list[str] | None = None, note: str = "") -> None:
         """상담가 정정/확정을 저장하고 화면을 다시 그린다. 원본 기록은 바뀌지 않는다."""
-        records.add_correction(self.folder, item=item, kind=kind, codes=codes, note=note)
+        records.add_correction(self.folder, item=item, kind=kind, codes=codes, note=note, part=self.part)
         self.refresh()
 
     # ------------------------------------------------------------ 그리기
@@ -111,6 +126,15 @@ class ScoringScreen(QWidget):
         layout = self.body_layout
         layout.addWidget(SectionTitle("채점 결과 (참고용 초안)"))
         layout.addWidget(CaptionLabel(DRAFT_BANNER))
+        self.song_combo = None
+        if len(self.parts) > 1:  # 한 세션에 곡이 여러 개: 곡별 기록을 고른다
+            self.song_combo = QComboBox()
+            for part in self.parts:
+                self.song_combo.addItem(self._song_title(part), part)
+            self.song_combo.setCurrentIndex(self.parts.index(self.part))
+            self.song_combo.currentIndexChanged.connect(lambda index: self.select_part(self.song_combo.itemData(index)))
+            layout.addWidget(CaptionLabel(f"이 세션에는 곡이 {len(self.parts)}개 있어요. 곡별로 채점 결과를 볼 수 있어요."))
+            layout.addWidget(self.song_combo)
         if self.record is None:
             layout.addWidget(CaptionLabel(f"{NO_RECORD}: 이 세션에는 새 채점 기록이 저장되어 있지 않습니다."))
             layout.addStretch(1)

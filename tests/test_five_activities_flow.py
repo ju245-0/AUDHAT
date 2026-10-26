@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from PyQt5.QtWidgets import QApplication
 
-from flow_helpers import FakeSpeech, start_host
+from flow_helpers import login_and_start, FakeSpeech, start_host
 from core.integration.bootstrap import build_registry, build_report_service
 from core.integration.services import build_services
 from core.integration.storage import IntegrationStore, ReportRepository
@@ -87,7 +87,7 @@ def test_five_activities_are_planned_run_scored_and_shown_end_to_end(tmp_path, m
         controller = DailyFlowController(tts, object(), registry=registry, services=build_services(tts=tts, stt=object(), speech=speech),
                                          integration_store=store, today=lambda d=day: date(2026, 10, d), speech=speech,
                                          confirm_stop=lambda parent: True)
-        controller._on_login_succeeded("u1")
+        login_and_start(controller, "u1")
         ids = [e[0] for e in controller.entries]
         assert len(ids) == 3 and set(ids) <= set(ACTIVITIES)
         done = []

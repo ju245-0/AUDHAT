@@ -81,3 +81,12 @@ def finish_flow(controller, rating=4, evaluation="오늘 총평"):
     controller.interest_screen.submitted.emit(rating)
     controller.evaluation_screen.submitted.emit(evaluation)
     controller.results_ready_screen.confirmed.emit()
+
+
+def login_and_start(controller, user="u1", choose=0):
+    """로그인 -> 오늘의 활동(선호 선택)에서 활동 하나를 고르고 시작하기 -> 첫 활동의 시작 화면."""
+    controller._on_login_succeeded(user)
+    screen = controller.today_plan_screen
+    assert controller.stack.currentWidget() is screen
+    list(screen.preference_radios.values())[choose].setChecked(True)
+    screen.start_button.click()

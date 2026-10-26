@@ -1,0 +1,160 @@
+{
+  "schema": "audhat.flow_session/1",
+  "session_id": "SESSION_20261027_053706_9328d3",
+  "user_id": "TEST",
+  "mode": "test",
+  "status": "interrupted",
+  "date": "2026-10-27",
+  "started_at": "2026-10-27T05:37:06",
+  "ended_at": "2026-10-27T05:40:54",
+  "last_update": "2026-10-27T05:40:54",
+  "pid": 5692,
+  "interrupted_reason": "user",
+  "activities": [
+    {
+      "activity_id": "dictation",
+      "display_name": "받아 말하기",
+      "order": 1,
+      "status": "not_run",
+      "planned_blocks": 3,
+      "planned_items": 6,
+      "started_at": null,
+      "ended_at": "2026-10-27T05:37:06",
+      "items": [],
+      "interest": "no record_중단",
+      "interest_at": null
+    },
+    {
+      "activity_id": "recall_answer",
+      "display_name": "기억하고 답변하기",
+      "order": 2,
+      "status": "no record_중단",
+      "planned_blocks": 2,
+      "planned_items": 4,
+      "started_at": null,
+      "ended_at": null,
+      "items": [
+        {
+          "index": 1,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 2,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 3,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 4,
+          "value": "no record_중단",
+          "tags": []
+        }
+      ],
+      "interest": "no record_중단",
+      "interest_at": null
+    },
+    {
+      "activity_id": "cheonggi_baekgi",
+      "display_name": "청기백기",
+      "order": 3,
+      "status": "no record_중단",
+      "planned_blocks": 2,
+      "planned_items": 8,
+      "started_at": null,
+      "ended_at": null,
+      "items": [
+        {
+          "index": 1,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 2,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 3,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 4,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 5,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 6,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 7,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 8,
+          "value": "no record_중단",
+          "tags": []
+        }
+      ],
+      "interest": "no record_중단",
+      "interest_at": null
+    },
+    {
+      "activity_id": "voice_response",
+      "display_name": "목소리 반응하기",
+      "order": 4,
+      "status": "no record_중단",
+      "planned_blocks": 1,
+      "planned_items": 2,
+      "started_at": null,
+      "ended_at": null,
+      "items": [
+        {
+          "index": 1,
+          "value": "no record_중단",
+          "tags": []
+        },
+        {
+          "index": 2,
+          "value": "no record_중단",
+          "tags": []
+        }
+      ],
+      "interest": "no record_중단",
+      "interest_at": null
+    },
+    {
+      "activity_id": "song_word",
+      "display_name": "노래 속 단어 찾기",
+      "order": 5,
+      "status": "no record_중단",
+      "planned_blocks": 1,
+      "planned_items": 1,
+      "started_at": null,
+      "ended_at": null,
+      "items": [
+        {
+          "index": 1,
+          "value": "no record_중단",
+          "tags": []
+        }
+      ],
+      "interest": "no record_중단",
+      "interest_at": null
+    }
+  ],
+  "daily_evaluation": "no record_중단"
+}

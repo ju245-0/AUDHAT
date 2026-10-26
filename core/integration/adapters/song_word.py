@@ -64,9 +64,6 @@ class SongWordRunner(ActivityRunner):
         self._started_wall = now()
         self._result_panel: QWidget | None = None
         total = plan.block_count * self.problems_per_block
-        self.warnings: list[str] = []
-        if len(self.packs) < total:
-            self.warnings.append(f"음원 팩이 {len(self.packs)}개라 {total}개 문제 중 일부 곡을 되풀이합니다.")
         if any(not p.verified for p in self.packs[:total]):  # 사람이 확인하지 않은 팩의 기록은 자동으로 테스트 세션
             plan.settings_snapshot["test_mode"] = True
         kwargs = dict(window_kwargs or {})
@@ -74,7 +71,8 @@ class SongWordRunner(ActivityRunner):
         kwargs.pop("speak", None)
         self._window = SongWordWindow(self.packs, grace_ms=grace, audio_player=kwargs.pop("audio_player", None),
                                       blocks=plan.block_count, problems_per_block=self.problems_per_block, **kwargs)
-        self.planned_items = total
+        self.planned_items = self._window.planned_problems
+        self.warnings: list[str] = [w for w in [self._window.shortfall_warning] if w]  # 곡이 모자라면 실행 전에 경고하고 가능한 만큼만 출제
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
         self.connect_flow(self._window)
@@ -164,7 +162,7 @@ class SongWordRunner(ActivityRunner):
         scores = [ev["score"]["S"] for ev in evs if ev and ev["score"]]
         score = sum(scores) / len(scores) if scores else None
         done_problems = sum(1 for r in results)
-        completed_blocks = done_problems // self.problems_per_block if status != "completed" else self.plan.block_count
+        completed_blocks = done_problems // self.problems_per_block if status != "completed" else self._window.blocks
         result = ActivitySessionResult(
             activity_id=ACTIVITY_ID, session_id=self.session_id, day_session_id=self.plan.day_session_id, user_id=self.plan.user_id,
             status=status, planned_blocks=self.plan.block_count, completed_blocks=completed_blocks,
@@ -186,16 +184,14 @@ class SongWordRunner(ActivityRunner):
             self.emit_aborted(reason or "stopped before completion")
 
     def _save_scoring(self, session_date: str, results: list, raws: list) -> None:
-        """첫 곡은 평소 위치(scoring.json)에, 나머지 곡은 {session_id}-s{n} 이름으로 같은 날짜 폴더에 따로 남긴다(상담가 목록에는 안 나온다)."""
-        original = self.session_id
-        try:
-            for number, (entry, raw) in enumerate(zip(results, raws), start=1):
-                if raw is None:
-                    continue
-                self.session_id = original if number == 1 else f"{original}-s{number}"
-                save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=entry["pack"].identity())
-        finally:
-            self.session_id = original
+        """곡마다 채점 기록 1개를 같은 세션 폴더에 저장한다: 1번째 곡 = scoring.json, n번째 곡 = scoring_n.json.
+        건너뛴 곡은 기록이 없으므로 번호는 채점된 곡끼리 이어서 붙인다."""
+        part = 0
+        for entry, raw in zip(results, raws):
+            if raw is None:
+                continue
+            part += 1
+            save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=entry["pack"].identity(), part=part)
 
     def _common_trials(self, results: list, evs: list) -> list[CommonTrial]:
         out = []
@@ -225,7 +221,7 @@ class SongWordRunner(ActivityRunner):
     def _summary(self, results: list, evs: list, quality: QualitySummary, snapshot: dict, score) -> CommonSessionSummary:
         total = {"HIT": 0, "LAT": 0, "OMI": 0, "COM": 0}
         blocks = []
-        for block in range(1, self.plan.block_count + 1):
+        for block in range(1, self._window.blocks + 1):
             counts = {key: 0 for key in total}
             block_scores, n_trials = [], 0
             for i, ev in enumerate(evs):

@@ -54,7 +54,7 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert sum(r.completed_days for r in summary.planner_rows) == 6
         assert all(abs(r.remaining - (r.lower_bound - r.planned_days)) < 1e-9 for r in summary.planner_rows)
         # 3. 선호 선택 기록
-        assert summary.preference_history == []  # 오늘의 활동 선호 선택 화면이 없어져 새 기록은 쌓이지 않는다
+        assert [h["date"] for h in summary.preference_history] == ["2026-10-08", "2026-10-09"]  # 선호 선택 기록이 다시 쌓인다
         # 5. 활동별 품질
         by = {q.activity_id: q for q in summary.quality_rows}
         assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"}

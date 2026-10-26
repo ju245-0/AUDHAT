@@ -6,7 +6,7 @@ import pytest
 from PyQt5.QtWidgets import QApplication
 
 sys.path.insert(0, str(Path(__file__).parent))
-from flow_helpers import start_host  # noqa: E402
+from flow_helpers import login_and_start, start_host  # noqa: E402
 from test_integration_daily_flow import FakeRunner, _controller, _registry, recorder  # noqa: F401, E402
 
 from core.integration import config as integration_config  # noqa: E402
@@ -160,7 +160,7 @@ def test_counselor_home_has_separate_normal_and_test_tabs_reading_different_stor
 # ------------------------------------------------------------------ Skip / 기록 버튼
 def test_skip_and_records_buttons_exist_only_in_test_mode_during_an_activity(tmp_path, recorder):
     normal, _ = _controller(tmp_path / "n", _registry())
-    normal._on_login_succeeded("u1")
+    login_and_start(normal, "u1")
     start_host(normal)
     assert normal.test_panel.isHidden()  # 일반 모드에서는 보이지 않는다
     normal.close()
@@ -259,3 +259,86 @@ def test_closing_in_test_mode_also_asks_and_keeps_no_record_marks(tmp_path, reco
     controller.close()
     record = controller.flow_repo.load("TEST", controller.daily_session_id)
     assert record["status"] == "interrupted" and record["daily_evaluation"] == "no record_중단"
+
+
+# ------------------------------------------------------------------ 설정 화면: 블록 수 x 블록당 문제 수
+def _rows(controller):
+    return {r.activity_id: r for r in controller.test_settings_screen.rows}
+
+
+def test_each_activity_row_has_blocks_and_problems_per_block_with_config_defaults_and_no_repeat_count(tmp_path, recorder):
+    controller, _ = _test_controller(tmp_path)
+    _enter_test_mode(controller)
+    screen = controller.test_settings_screen
+    texts = " ".join(w.text() for w in screen.findChildren(__import__("PyQt5.QtWidgets", fromlist=["QLabel"]).QLabel))
+    assert "반복 횟수" not in texts and "회" not in "".join(r.blocks.suffix() + r.per_block.suffix() for r in screen.rows)
+    for activity_id, volume in integration_config.ACTIVITY_VOLUME.items():
+        row = _rows(controller)[activity_id]
+        assert (row.blocks.value(), row.per_block.value()) == (volume["blocks"], volume["items_per_block"])  # 기본값 = config
+        assert row.total_label.text().startswith(f"총 {volume['blocks'] * volume['items_per_block']}문제")
+    controller.close()
+
+
+def test_total_problem_count_is_computed_live_and_start_passes_both_values_to_the_activity_plan(tmp_path, recorder):
+    controller, _ = _test_controller(tmp_path)
+    _enter_test_mode(controller)
+    screen = controller.test_settings_screen
+    rows = _rows(controller)
+    for activity_id, row in rows.items():
+        row.check.setChecked(activity_id == "dictation")
+    rows["dictation"].blocks.setValue(2)
+    rows["dictation"].per_block.setValue(2)
+    assert rows["dictation"].total_label.text() == "총 4문제"  # 받아말하기 2블록, 블록당 2문제 -> 4문제
+    rows["dictation"].per_block.setValue(3)
+    assert rows["dictation"].total_label.text() == "총 6문제"
+    rows["dictation"].per_block.setValue(2)
+    assert screen.selection() == [("dictation", 2, 2)]
+    screen.start_button.click()
+    assert controller.entries == [("dictation", 2, 2)]
+    plan = controller._runner.plan
+    assert (plan.block_count, plan.trials_per_block) == (2, 2)
+    controller._force_close = True
+    controller.close()
+
+
+def test_order_and_selection_still_work_with_the_new_columns(tmp_path, recorder):
+    controller, _ = _test_controller(tmp_path)
+    _enter_test_mode(controller)
+    screen = controller.test_settings_screen
+    rows = _rows(controller)
+    rows["voice_response"].check.setChecked(False)
+    screen.move(rows["song_word"], -1)
+    assert screen.order().index("song_word") == 3 and [a for a, _b, _p in screen.selection()] == [
+        "dictation", "recall_answer", "cheonggi_baekgi", "song_word"]
+    controller.close()
+
+
+def test_request_larger_than_the_bank_warns_before_starting_and_runs_only_what_exists(tmp_path, recorder):
+    controller, _ = _test_controller(tmp_path)
+    _enter_test_mode(controller)
+    screen = controller.test_settings_screen
+    rows = _rows(controller)
+    for activity_id, row in rows.items():
+        row.check.setChecked(activity_id == "recall_answer")
+    rows["recall_answer"].capacity = 5
+    rows["recall_answer"].blocks.setValue(4)
+    rows["recall_answer"].per_block.setValue(3)  # 지문 12개 요청, 은행에는 5개
+    assert "12" in rows["recall_answer"].total_label.text() and "가능 5개" in rows["recall_answer"].total_label.text()
+    assert "5문제만 출제" in screen.warning_label.text()
+    shown = []
+    screen.confirm_warnings = lambda messages: (shown.append(messages), False)[1]  # 경고에서 취소하면 시작하지 않는다
+    screen.start_button.click()
+    assert shown and "기억하고 답변하기" in shown[0][0] and controller.stack.currentWidget() is screen
+    screen.confirm_warnings = lambda messages: True
+    screen.start_button.click()
+    assert controller.stack.currentWidget() is controller._host
+    controller._force_close = True
+    controller.close()
+
+
+def test_real_capacities_come_from_the_banks():
+    from core.integration.capacity import activity_capacity, shortfall_message
+
+    assert activity_capacity("recall_answer") >= 5 and activity_capacity("dictation") >= 20
+    assert activity_capacity("cheonggi_baekgi") is None  # 풀이 커서 제한을 두지 않는다
+    assert shortfall_message("A", 3, 5) is None and "2문제만" in shortfall_message("A", 4, 2)

@@ -61,7 +61,9 @@ def test_volume_goes_to_the_window_directly_without_patching_module_constants():
     plan.block_count = 3
     runner = vr.VoiceResponseRunner(plan, build_services(tts=RecordingTTS()), volume_table={"voice_response": {"items_per_block": 4, "blocks": 3}})
     try:
-        assert runner.planned_items == 3 * runner.problems_per_block
+        requested = 3 * runner.problems_per_block
+        assert runner.planned_items <= requested  # 출제 가능한 대본 수를 넘으면 가능한 만큼만
+        assert (runner.warnings == []) == (runner.planned_items == requested)
     finally:
         runner.stop()
     assert (vr_config.PROBLEMS_PER_BLOCK, vr_config.BLOCKS_PER_SESSION) == before  # 활동 모듈 상수는 건드리지 않는다

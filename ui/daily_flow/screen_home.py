@@ -2,8 +2,8 @@ from datetime import date
 from typing import Callable, Optional
 
 from ui.wrap_label import WrapLabel
-from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.daily.daily_aggregates import current_streak_days, this_week_participation, todays_summary
 from ui.daily_flow.bottom_nav import BottomNav
@@ -15,9 +15,12 @@ _WEEKDAY_LABELS_KO = ["월", "화", "수", "목", "금", "토", "일"]
 class HomeScreen(QWidget):
     """3-7. 홈(대시보드). 정확도 추이는 여기 표시하지 않는다 - 내 기록에서만."""
 
+    switch_user_clicked = pyqtSignal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.user_id: str | None = None
+        self.today: Callable[[], date] = date.today  # 컨트롤러가 자기 날짜 공급자로 바꿔 끼운다
         self.hidden_date: Optional[Callable[[], Optional[str]]] = None  # 참여 평가 대기 중인 세션의 날짜(그 날짜 자료만 가린다)
         self.notice_check: Optional[Callable[[], bool]] = None  # True면 미평가 세션 안내를 보여 준다
 
@@ -33,7 +36,7 @@ class HomeScreen(QWidget):
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
-        self.unrated_label = WrapLabel("아직 참여 평가를 마치지 않은 활동 기록이 있어요. 다음 활동을 마치고 평가를 남기면 결과를 볼 수 있어요.")
+        self.unrated_label = WrapLabel("아직 결과를 확인하지 않은 활동 기록이 있어요. 오늘의 활동을 마치고 \"결과 확인하기\"를 누르면 볼 수 있어요.")
         self.unrated_label.setWordWrap(True)
         self.unrated_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; font-weight: bold;")
         self.unrated_label.setVisible(False)
@@ -63,6 +66,13 @@ class HomeScreen(QWidget):
 
         outer.addStretch(1)
 
+        self.switch_user_button = QPushButton("다른 ID로 시작하기")
+        self.switch_user_button.setFlat(True)
+        self.switch_user_button.setCursor(Qt.PointingHandCursor)
+        self.switch_user_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; font-size: 11px;")
+        self.switch_user_button.clicked.connect(self.switch_user_clicked.emit)
+        outer.addWidget(self.switch_user_button, alignment=Qt.AlignHCenter)
+
         self.bottom_nav = BottomNav()
         self.bottom_nav.set_active("home")
         outer.addWidget(self.bottom_nav)
@@ -79,10 +89,10 @@ class HomeScreen(QWidget):
 
         self.unrated_label.setVisible(bool(self.notice_check and self.notice_check()))
         hidden = self.hidden_date() if self.hidden_date else None
-        today_hidden = hidden is not None and hidden == date.today().isoformat()
+        today_hidden = hidden is not None and hidden == self.today().isoformat()
         summary = None if today_hidden else todays_summary(self.user_id)
         if today_hidden:
-            self.today_label.setText("오늘의 기록은 참여 평가를 마친 뒤에 볼 수 있어요")
+            self.today_label.setText("오늘의 기록은 결과를 확인한 뒤에 볼 수 있어요")
             self.today_score_label.setText("")
         elif summary:
             self.today_label.setText(f"오늘의 기록: 완료 활동 {summary['completed_activity_count']}개")

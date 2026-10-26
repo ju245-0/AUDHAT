@@ -12,6 +12,23 @@ SAMPLE_RATE = 24000  # edge-tts mp3 원본 샘플레이트
 _MAX_PLAUSIBLE_DAC_DELTA_S = 1.0
 
 
+def _read_plain_wav(path: str) -> Optional[np.ndarray]:
+    """샘플레이트가 SAMPLE_RATE인 16bit PCM wav면 float32 모노로 읽는다. 그 밖의 파일(mp3 등)은 None(ffmpeg가 디코드)."""
+    if not str(path).lower().endswith(".wav"):
+        return None
+    import wave
+
+    try:
+        with wave.open(str(path), "rb") as handle:
+            if handle.getsampwidth() != 2 or handle.getframerate() != SAMPLE_RATE:
+                return None
+            channels = handle.getnchannels()
+            data = np.frombuffer(handle.readframes(handle.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+    except (wave.Error, EOFError, OSError):
+        return None
+    return data.reshape(-1, channels).mean(axis=1) if channels > 1 else data
+
+
 class AudioPlayer:
     """발화 onset을 '오디오가 실제로 나오기 시작하는 시각'으로 얻기 위한 플레이어.
     mp3를 미리 PCM으로 디코드해 두고 sounddevice 콜백으로 재생하며, 첫 콜백의
@@ -31,6 +48,10 @@ class AudioPlayer:
 
     def preload(self, path: str) -> None:
         if path in self._cache:
+            return
+        wav = _read_plain_wav(path)
+        if wav is not None:  # 청기백기 같은 16bit wav는 ffmpeg 없이 바로 읽는다
+            self._cache[path] = wav
             return
         raw = subprocess.run(
             [self._ffmpeg, "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"],

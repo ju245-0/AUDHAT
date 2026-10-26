@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import QLabel
 
 from core.integration.result_gate import AWAITING_RATING, IN_PROGRESS, ResultGate
 from core.integration.storage import IntegrationStore
-from flow_helpers import start_host
+from flow_helpers import login_and_start, start_host
 from test_integration_daily_flow import FakeRunner, _controller, _login_and_start, recorder  # noqa: F401
 
 
@@ -50,7 +50,7 @@ def _registry_with_panel(panel_activity):
 def test_cards_are_revealed_one_by_one_only_after_pressing_show_results(tmp_path, recorder):
     registry = _registry_with_panel("cheonggi_baekgi")
     controller, _tts = _controller(tmp_path, registry)
-    controller._on_login_succeeded("u1")
+    login_and_start(controller, "u1")
     ids = [e[0] for e in controller.entries]
     if "cheonggi_baekgi" not in ids:
         controller.close()
@@ -81,5 +81,5 @@ def test_cards_are_revealed_one_by_one_only_after_pressing_show_results(tmp_path
     assert seen == [f"{n}: {t}" for n, t in expected]
     assert not any("종합" in t or "평균" in t or "합계" in t for t in seen)
     screen.next_button.click()  # 마지막 카드의 "확인"
-    assert controller.stack.currentWidget() is controller.login_screen
+    assert controller.stack.currentWidget() is controller.home_screen  # 결과를 다 본 뒤에는 홈
     controller.close()

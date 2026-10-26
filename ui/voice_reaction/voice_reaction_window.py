@@ -103,13 +103,32 @@ class VoiceReactionWindow(QWidget):
         self.worker.start()
         self.setFocus()
 
+    def _capacity_probe(self):
+        """워커를 만들지 않고 (출제 문제 수, 경고)를 미리 계산한다: 요청이 대본 수보다 많으면 가능한 만큼만."""
+        from activities.voice_reaction.config import BLOCKS_PER_SESSION, PROBLEMS_PER_BLOCK
+        from activities.voice_reaction.manifest import load_manifest
+        from activities.voice_reaction.scripts_loader import load_scripts
+        from ui.voice_reaction.session_worker import available_script_ids
+
+        requested = (self.block_count or BLOCKS_PER_SESSION) * (self.problems_per_block or PROBLEMS_PER_BLOCK)
+        try:
+            ready = len(available_script_ids(load_scripts(), load_manifest()))
+        except (OSError, KeyError, ValueError):
+            return requested, None
+        planned = min(requested, ready) if ready else requested
+        warning = (f"출제할 수 있는 대본이 {ready}개라 요청한 {requested}문제 중 {planned}문제만 출제합니다."
+                   if ready and requested > ready else None)
+        return planned, warning
+
     @property
     def planned_problems(self) -> int:
         if self.worker is not None:
             return self.worker.planned_problems
-        from activities.voice_reaction.config import BLOCKS_PER_SESSION, PROBLEMS_PER_BLOCK
+        return self._capacity_probe()[0]
 
-        return (self.block_count or BLOCKS_PER_SESSION) * (self.problems_per_block or PROBLEMS_PER_BLOCK)
+    @property
+    def shortfall_warning(self):
+        return self.worker.shortfall_warning if self.worker is not None else self._capacity_probe()[1]
 
     def flow_continue_block(self) -> None:
         if self.worker:

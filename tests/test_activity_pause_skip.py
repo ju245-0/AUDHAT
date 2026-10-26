@@ -163,7 +163,7 @@ def _drive_until_report(window):
 
 def test_each_problem_is_a_song_with_its_own_report_and_blocks_follow_problems_per_block(tmp_path):
     player = _Player()
-    window, _ = _song_window(tmp_path, packs=2, blocks=2, per_block=2, player=player)
+    window, _ = _song_window(tmp_path, packs=4, blocks=2, per_block=2, player=player)
     player.window = window
     items, blocks, done = [], [], []
     window.flow_item_recorded.connect(items.append)
@@ -319,3 +319,22 @@ def test_voice_scripts_are_discovered_from_the_script_file_and_manifest(monkeypa
             assert voice in VOICE_POOL
 
     assert available_script_ids(scripts, Manifest()) == ["ready"]  # 음원이 있는 대본만 출제 대상
+
+
+def test_song_and_voice_requests_larger_than_the_available_content_are_capped_with_a_warning(tmp_path):
+    window, _ = _song_window(tmp_path, packs=3, blocks=4, per_block=2)  # 8문제 요청, 곡은 3개
+    try:
+        assert window.planned_problems == 3 and window.blocks == 2  # 가능한 만큼만(곡 3개 = 블록 2개)
+        assert "3개" in window.shortfall_warning and "8문제" in window.shortfall_warning
+    finally:
+        window.close()
+    from activities.voice_reaction.config import VOICE_POOL  # noqa: F401
+    from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
+
+    voice = VoiceReactionWindow(tts=None, block_count=5, problems_per_block=4)
+    try:
+        planned, warning = voice._capacity_probe()
+        assert planned == voice.planned_problems and planned <= 20
+        assert (warning is not None) == (planned < 20)
+    finally:
+        voice.close()

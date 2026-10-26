@@ -1,0 +1,733 @@
+{
+  "activity_id": "voice_response",
+  "session_id": "SESSION_20261027_052934_9719d2",
+  "user_id": "TEST",
+  "blocks": [
+    {
+      "block_index": 1,
+      "score_mean": 0.0,
+      "trial_count": 11,
+      "metrics": {
+        "correct": 0,
+        "transitions": 11
+      }
+    }
+  ],
+  "metrics": {
+    "transition_count": 11,
+    "outcome_counts": {
+      "Correct": 0,
+      "Incorrect": 0,
+      "Late_Correct": 1,
+      "Late_Incorrect": 0,
+      "Miss": 5,
+      "Out_of_window_Incorrect": 5
+    },
+    "accuracy": 0.0,
+    "late_correct_rate": 0.09090909090909091,
+    "miss_rate": 0.45454545454545453,
+    "rt_correct_mean_ms": null,
+    "rt_correct_median_ms": null,
+    "rt_correct_n": 0,
+    "additional_error_contexts": {
+      "non_transition": 2,
+      "post_primary": 3,
+      "first_utterance": 1
+    },
+    "additional_error_relations": {
+      "other_key": 1,
+      "same_key": 2
+    },
+    "correct_rejection_count": 12,
+    "non_transition_count": 15,
+    "false_alarm_count": 3,
+    "duplicate_input_suspected": false,
+    "problems": [
+      {
+        "problem_index": 0,
+        "script_id": "proto_001",
+        "reference_speaker": "A",
+        "utterances": [
+          {
+            "index": 0,
+            "speaker": "A",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": true,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4226,
+            "correct_rejection": true,
+            "onset_ms": 0.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 1,
+            "speaker": "A",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4515,
+            "correct_rejection": false,
+            "onset_ms": 5617.564400003175,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "non_transition",
+                "key": "J",
+                "key_relation": null
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 0,
+                "utterance_index": 1,
+                "key": "J",
+                "t_ms": 9371.733216670691,
+                "rt_ms": 3754.168816667516,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 55921318.113,
+                "utt_onset_abs_ms": 55917563.944183335,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "speaker": "B",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Out_of_window_Incorrect",
+            "first_rt_ms": 2366.5233833307866,
+            "duration_ms": 5201,
+            "correct_rejection": false,
+            "onset_ms": 11553.477433335502,
+            "onset_measured": true,
+            "additional_errors": [],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 0,
+                "utterance_index": 2,
+                "key": "F",
+                "t_ms": 13920.000816666288,
+                "rt_ms": 2366.5233833307866,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 55925866.3806,
+                "utt_onset_abs_ms": 55923499.85721666,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "speaker": "B",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 5115,
+            "correct_rejection": true,
+            "onset_ms": 15442.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 4,
+            "speaker": "B",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4330,
+            "correct_rejection": true,
+            "onset_ms": 21057.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 5,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Miss",
+            "first_rt_ms": null,
+            "duration_ms": 4546,
+            "correct_rejection": false,
+            "onset_ms": 25887.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 6,
+            "speaker": "A",
+            "is_reference": true,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "F",
+            "primary_outcome": "Miss",
+            "first_rt_ms": null,
+            "duration_ms": 4642,
+            "correct_rejection": false,
+            "onset_ms": 30933.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 7,
+            "speaker": "A",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 3338,
+            "correct_rejection": true,
+            "onset_ms": 36075.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 8,
+            "speaker": "A",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 3702,
+            "correct_rejection": true,
+            "onset_ms": 39913.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 9,
+            "speaker": "B",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Miss",
+            "first_rt_ms": null,
+            "duration_ms": 4213,
+            "correct_rejection": false,
+            "onset_ms": 44115.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 10,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Out_of_window_Incorrect",
+            "first_rt_ms": 1941.0240166689618,
+            "duration_ms": 3930,
+            "correct_rejection": false,
+            "onset_ms": 57945.75210000039,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "post_primary",
+                "key": "J",
+                "key_relation": "other_key"
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 0,
+                "utterance_index": 10,
+                "key": "F",
+                "t_ms": 59886.77611666935,
+                "rt_ms": 1941.0240166689618,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 55971833.1559,
+                "utt_onset_abs_ms": 55969892.13188333,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              },
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 0,
+                "utterance_index": 10,
+                "key": "J",
+                "t_ms": 61430.271716671996,
+                "rt_ms": 3484.519616671605,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 55973376.6515,
+                "utt_onset_abs_ms": 55969892.13188333,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 11,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4230,
+            "correct_rejection": false,
+            "onset_ms": 63298.59585000668,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "non_transition",
+                "key": "J",
+                "key_relation": null
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 0,
+                "utterance_index": 11,
+                "key": "J",
+                "t_ms": 64493.15011667204,
+                "rt_ms": 1194.5542666653637,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 55976439.5299,
+                "utt_onset_abs_ms": 55975244.97563334,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "problem_index": 1,
+        "script_id": "proto_002",
+        "reference_speaker": "B",
+        "utterances": [
+          {
+            "index": 0,
+            "speaker": "B",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": true,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4573,
+            "correct_rejection": false,
+            "onset_ms": 0.0,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "first_utterance",
+                "key": "F",
+                "key_relation": null
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 0,
+                "key": "F",
+                "t_ms": 2663.0159833293874,
+                "rt_ms": 2663.0159833293874,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56029387.2215,
+                "utt_onset_abs_ms": 56026724.20551667,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "speaker": "B",
+            "is_reference": true,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4589,
+            "correct_rejection": true,
+            "onset_ms": 5073.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 2,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Out_of_window_Incorrect",
+            "first_rt_ms": 1344.6113833342679,
+            "duration_ms": 4144,
+            "correct_rejection": false,
+            "onset_ms": 11743.154699994193,
+            "onset_measured": true,
+            "additional_errors": [],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 2,
+                "key": "J",
+                "t_ms": 13087.76608332846,
+                "rt_ms": 1344.6113833342679,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56039811.9716,
+                "utt_onset_abs_ms": 56038467.36021666,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Out_of_window_Incorrect",
+            "first_rt_ms": 4374.656583335309,
+            "duration_ms": 4798,
+            "correct_rejection": false,
+            "onset_ms": 17168.395999993663,
+            "onset_measured": true,
+            "additional_errors": [],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 3,
+                "key": "J",
+                "t_ms": 21543.052583328972,
+                "rt_ms": 4374.656583335309,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56048267.2581,
+                "utt_onset_abs_ms": 56043892.601516664,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4075,
+            "correct_rejection": true,
+            "onset_ms": 20104.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 5,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4117,
+            "correct_rejection": true,
+            "onset_ms": 24679.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 6,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 3614,
+            "correct_rejection": true,
+            "onset_ms": 29296.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 7,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Miss",
+            "first_rt_ms": null,
+            "duration_ms": 4915,
+            "correct_rejection": false,
+            "onset_ms": 33410.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 8,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 3564,
+            "correct_rejection": true,
+            "onset_ms": 38825.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 9,
+            "speaker": "B",
+            "is_reference": true,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "F",
+            "primary_outcome": "Late_Correct",
+            "first_rt_ms": 944.943966671417,
+            "duration_ms": 5279,
+            "correct_rejection": false,
+            "onset_ms": 49998.723416654684,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "post_primary",
+                "key": "F",
+                "key_relation": "same_key"
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 9,
+                "key": "F",
+                "t_ms": 50943.6673833261,
+                "rt_ms": 944.943966671417,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56077667.872899994,
+                "utt_onset_abs_ms": 56076722.92893333,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              },
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 9,
+                "key": "F",
+                "t_ms": 51770.069683327165,
+                "rt_ms": 1771.3462666724809,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56078494.2752,
+                "utt_onset_abs_ms": 56076722.92893333,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 10,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Out_of_window_Incorrect",
+            "first_rt_ms": 3933.81785001111,
+            "duration_ms": 4584,
+            "correct_rejection": false,
+            "onset_ms": 56604.421833319066,
+            "onset_measured": true,
+            "additional_errors": [
+              {
+                "context": "post_primary",
+                "key": "J",
+                "key_relation": "same_key"
+              }
+            ],
+            "presses": [
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 10,
+                "key": "J",
+                "t_ms": 60538.239683330175,
+                "rt_ms": 3933.81785001111,
+                "in_gap": false,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56087262.4452,
+                "utt_onset_abs_ms": 56083328.62734999,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              },
+              {
+                "session_id": "SESSION_20261027_052934_9719d2",
+                "problem_index": 1,
+                "utterance_index": 10,
+                "key": "J",
+                "t_ms": 62082.0289833282,
+                "rt_ms": 5477.607150009135,
+                "in_gap": true,
+                "pre_onset": false,
+                "rt_implausible": false,
+                "t_abs_ms": 56088806.2345,
+                "utt_onset_abs_ms": 56083328.62734999,
+                "event_type": "KeyPress",
+                "is_autorepeat": false
+              }
+            ]
+          },
+          {
+            "index": 11,
+            "speaker": "A",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4508,
+            "correct_rejection": true,
+            "onset_ms": 53752.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 12,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": true,
+            "is_first": false,
+            "correct_key": "J",
+            "primary_outcome": "Miss",
+            "first_rt_ms": null,
+            "duration_ms": 5309,
+            "correct_rejection": false,
+            "onset_ms": 58760.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          },
+          {
+            "index": 13,
+            "speaker": "C",
+            "is_reference": false,
+            "is_transition": false,
+            "is_first": false,
+            "correct_key": null,
+            "primary_outcome": null,
+            "first_rt_ms": null,
+            "duration_ms": 4003,
+            "correct_rejection": true,
+            "onset_ms": 64569.0,
+            "onset_measured": false,
+            "additional_errors": [],
+            "presses": []
+          }
+        ]
+      }
+    ]
+  },
+  "quality": {
+    "total_trials": 11,
+    "invalid_trials": 0,
+    "low_confidence_trials": 0,
+    "analysis_failures": 0,
+    "warnings": []
+  },
+  "settings_snapshot": {
+    "volume": {
+      "items_per_block": 2,
+      "blocks": 1,
+      "blocks_min": 1,
+      "blocks_max": 1,
+      "practice_items": 0,
+      "total_items": 2,
+      "block_weight": 10.0
+    },
+    "test_mode": true,
+    "block_count": 1,
+    "problems_per_block": 2,
+    "clock_source": "perf_counter",
+    "mode": "3p",
+    "gap_ms": 500,
+    "normal_ms": 800,
+    "window_ms": 1000,
+    "implausible_ms": 150,
+    "duplicate_input_suspected": false,
+    "activity_folder": "voice_reaction",
+    "source_session_dir": "C:\\Users\\user\\Documents\\Git hub_AUDHAT\\AUDHAT\\data\\test_mode\\activity_sessions\\voice_reaction\\SESSION_20261027_052934_9719d2"
+  }
+}

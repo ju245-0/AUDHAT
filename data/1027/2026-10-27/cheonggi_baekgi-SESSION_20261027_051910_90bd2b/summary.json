@@ -1,0 +1,97 @@
+{
+  "activity_id": "cheonggi_baekgi",
+  "session_id": "SESSION_20261027_051910_90bd2b",
+  "user_id": "1027",
+  "blocks": [
+    {
+      "block_index": 1,
+      "score_mean": 88.8888888888889,
+      "trial_count": 3,
+      "metrics": {
+        "trial_accuracy": 0.6666666666666666
+      }
+    },
+    {
+      "block_index": 2,
+      "score_mean": 83.33333333333333,
+      "trial_count": 3,
+      "metrics": {
+        "trial_accuracy": 0.6666666666666666
+      }
+    }
+  ],
+  "metrics": {
+    "n_trials": 6,
+    "trial_accuracy": 0.6666666666666666,
+    "trial_responded_rate": 1.0,
+    "n_alignable": 6,
+    "alignment_failure_rate": 0.0,
+    "instruction_accuracy": 0.8571428571428571,
+    "negation_accuracy": 0.3333333333333333,
+    "negation_accuracy_responded": 0.3333333333333333,
+    "rt_n": 11,
+    "rt_mean": 1421.9750393940644,
+    "rt_median": 1421.9710999950767,
+    "rt_sd": 102.26477608415424,
+    "rt_cv": 0.07191741996240071,
+    "by_position": {
+      "1/2": {
+        "acc": 1.0,
+        "n": 4,
+        "rt_mean": 1419.3206916674972
+      },
+      "1/3": {
+        "acc": 1.0,
+        "n": 2,
+        "rt_mean": 1334.6610083319247
+      },
+      "2/2": {
+        "acc": 0.75,
+        "n": 4,
+        "rt_mean": 1580.4271249994636
+      },
+      "2/3": {
+        "acc": 1.0,
+        "n": 2,
+        "rt_mean": 1354.6959083341062
+      },
+      "3/3": {
+        "acc": 0.5,
+        "n": 2,
+        "rt_mean": 1424.8745833337307
+      }
+    },
+    "label_counts": {
+      "Negation violation": 2
+    }
+  },
+  "quality": {
+    "total_trials": 8,
+    "invalid_trials": 2,
+    "low_confidence_trials": 6,
+    "analysis_failures": 0,
+    "warnings": [
+      "무효 처리 2개(focus_lost)",
+      "지시 구간 시각이 검증되지 않아 지시별 반응시간은 참고용"
+    ]
+  },
+  "settings_snapshot": {
+    "volume": {
+      "items_per_block": 4,
+      "blocks": 2,
+      "blocks_min": 2,
+      "blocks_max": 2,
+      "practice_items": 2,
+      "total_items": 8,
+      "block_weight": 5.0
+    },
+    "block_count": 2,
+    "items_per_block": 4,
+    "practice_items": 2,
+    "clock_source": "perf_counter_ns",
+    "seed": 1302807108,
+    "timing_quality": "unverified",
+    "manifest_hash": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287",
+    "output_bluetooth_guess": false
+  }
+}

@@ -8,7 +8,7 @@ from core.integration.storage import IntegrationStore, ReportRepository
 from core.scoring.user_view import NOTE, USER_FORBIDDEN, activity_card
 from report.interpretation_guard import find_blacklisted_term
 from scoring_helpers import CFG, save_synthetic_session, voice_raw_sample
-from flow_helpers import start_host
+from flow_helpers import login_and_start, start_host
 from test_integration_daily_flow import _controller, _login_and_start, _registry, recorder  # noqa: F401
 
 _APP = QApplication.instance() or QApplication([])
@@ -63,7 +63,7 @@ def test_test_session_of_last_week_is_not_used_for_the_previous_week_value(tmp_p
 def test_result_reveal_flow_uses_the_new_summary_values_per_activity(tmp_path, recorder):  # noqa: F811
     controller, _tts = _controller(tmp_path, _registry())
     store = controller.integration_store
-    controller._on_login_succeeded(USER)
+    login_and_start(controller, USER)
     ids = [e[0] for e in controller.entries]
     for activity_id in ids:
         raw = voice_raw_sample(4)

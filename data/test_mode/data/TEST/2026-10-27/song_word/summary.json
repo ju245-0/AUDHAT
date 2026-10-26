@@ -1,0 +1,127 @@
+{
+  "activity_id": "song_word",
+  "session_id": "SESSION_20261027_052645_da4e53",
+  "user_id": "TEST",
+  "blocks": [
+    {
+      "block_index": 1,
+      "score_mean": 70.2,
+      "trial_count": 32,
+      "metrics": {
+        "counts": {
+          "HIT": 1,
+          "LAT": 0,
+          "OMI": 4,
+          "COM": 0
+        }
+      }
+    }
+  ],
+  "metrics": {
+    "counts": {
+      "HIT": 1,
+      "LAT": 0,
+      "OMI": 4,
+      "COM": 0
+    },
+    "targets": 5,
+    "nontargets": 27,
+    "hit_rate": 0.2,
+    "late_rate": 0.0,
+    "omission_rate": 0.8,
+    "false_alarm_rate": 0.0,
+    "report": {
+      "N": 5,
+      "R": 4,
+      "B": 4,
+      "signed": -1,
+      "abs": 1,
+      "press_minus_report": 0,
+      "abs_press_minus_report": 0,
+      "size": 0.2,
+      "status": "실제보다 적게 보고"
+    },
+    "reports": [
+      {
+        "N": 5,
+        "R": 4,
+        "B": 4,
+        "signed": -1,
+        "abs": 1,
+        "press_minus_report": 0,
+        "abs_press_minus_report": 0,
+        "size": 0.2,
+        "status": "실제보다 적게 보고"
+      }
+    ],
+    "rt": {
+      "record_only": false,
+      "n": 1,
+      "median": 216.6827500020736,
+      "min": 216.6827500020736,
+      "max": 216.6827500020736,
+      "cv": null,
+      "note": "자료 부족: 변동성은 최소 정답 시행 수(미확정) 이상일 때만 산출"
+    },
+    "insufficient": null,
+    "songs": 1
+  },
+  "quality": {
+    "total_trials": 32,
+    "invalid_trials": 0,
+    "low_confidence_trials": null,
+    "analysis_failures": 0,
+    "warnings": [
+      "반응 창 길이와 늦은 구간 폭이 임시값(미확정)입니다",
+      "사람이 확인하지 않은 음원 팩(verified: false)이라 테스트 세션으로 저장됨",
+      "미배정 입력(UNA) 7건은 점수에서 제외"
+    ]
+  },
+  "settings_snapshot": {
+    "volume": {
+      "items_per_block": 1,
+      "blocks": 1,
+      "blocks_min": 1,
+      "blocks_max": 1,
+      "practice_items": 0,
+      "total_items": 1,
+      "block_weight": 10.0
+    },
+    "test_mode": true,
+    "pack": {
+      "id": "dev_rabbit_play",
+      "version": "1",
+      "verified": false,
+      "placeholder": false,
+      "nontarget": {
+        "generated": true,
+        "step_ms": 1200.0,
+        "count": 27
+      }
+    },
+    "target_word": "토끼",
+    "packs": [
+      {
+        "id": "dev_rabbit_play",
+        "version": "1",
+        "verified": false,
+        "placeholder": false
+      }
+    ],
+    "problems_per_block": 1,
+    "config": {
+      "version": "0.1.0",
+      "status": "draft",
+      "sha256_16": "95db7b6e51c64fc6"
+    },
+    "window_ms": 800,
+    "late_tol_ms": 400,
+    "grace_ms": 1200,
+    "response_window_temporary": true,
+    "late_tolerance_temporary": true,
+    "temporary": true,
+    "clock_source": "perf_counter",
+    "pack_errors": [],
+    "pack_warnings": []
+  }
+}

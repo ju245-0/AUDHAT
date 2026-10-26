@@ -1,0 +1,172 @@
+{
+  "schema": "audhat.flow_session/1",
+  "session_id": "SESSION_20261027_052645_51f278",
+  "user_id": "TEST",
+  "mode": "test",
+  "status": "completed",
+  "date": "2026-10-27",
+  "started_at": "2026-10-27T05:26:45",
+  "ended_at": "2026-10-27T05:35:56",
+  "last_update": "2026-10-27T05:35:56",
+  "pid": 5692,
+  "interrupted_reason": null,
+  "activities": [
+    {
+      "activity_id": "song_word",
+      "display_name": "노래 속 단어 찾기",
+      "order": 1,
+      "status": "completed",
+      "planned_blocks": 1,
+      "planned_items": 1,
+      "started_at": "2026-10-27T05:26:56",
+      "ended_at": "2026-10-27T05:28:08",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "dev_rabbit_play",
+          "tags": [],
+          "response": "4",
+          "rt_ms": 9323.26705000014,
+          "outcome": "recorded",
+          "index": 1,
+          "recorded_at": "2026-10-27T05:27:50"
+        }
+      ],
+      "interest": 4,
+      "interest_at": "2026-10-27T05:28:10"
+    },
+    {
+      "activity_id": "recall_answer",
+      "display_name": "기억하고 답변하기",
+      "order": 2,
+      "status": "completed",
+      "planned_blocks": 1,
+      "planned_items": 2,
+      "started_at": "2026-10-27T05:28:28",
+      "ended_at": "2026-10-27T05:29:30",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "서진이 식탁 위에 올려 둔 것은 무엇인가요?",
+          "response": "사과",
+          "rt_ms": 1422.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 1,
+          "recorded_at": "2026-10-27T05:28:56"
+        },
+        {
+          "block": 1,
+          "stimulus": "할머니가 쓴 모자는 무슨 색인가요?",
+          "response": "파란색",
+          "rt_ms": 891.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 2,
+          "recorded_at": "2026-10-27T05:29:09"
+        }
+      ],
+      "interest": 4,
+      "interest_at": "2026-10-27T05:29:34"
+    },
+    {
+      "activity_id": "voice_response",
+      "display_name": "목소리 반응하기",
+      "order": 3,
+      "status": "completed",
+      "planned_blocks": 1,
+      "planned_items": 2,
+      "started_at": "2026-10-27T05:29:51",
+      "ended_at": "2026-10-27T05:33:45",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "proto_001",
+          "response": "J, F, F, J, J",
+          "rt_ms": 2153.773699999874,
+          "outcome": "Out_of_window_Incorrect,Miss,Miss,Miss,Out_of_window_Incorrect",
+          "tags": [],
+          "index": 1,
+          "recorded_at": "2026-10-27T05:31:10"
+        },
+        {
+          "block": 1,
+          "stimulus": "proto_002",
+          "response": "F, J, J, F, F, J, J",
+          "rt_ms": 2649.507445838026,
+          "outcome": "Out_of_window_Incorrect,Out_of_window_Incorrect,Miss,Late_Correct,Out_of_window_Incorrect,Miss",
+          "tags": [],
+          "index": 2,
+          "recorded_at": "2026-10-27T05:33:16"
+        }
+      ],
+      "interest": 1,
+      "interest_at": "2026-10-27T05:33:49"
+    },
+    {
+      "activity_id": "cheonggi_baekgi",
+      "display_name": "청기백기",
+      "order": 4,
+      "status": "completed",
+      "planned_blocks": 1,
+      "planned_items": 4,
+      "started_at": "2026-10-27T05:34:07",
+      "ended_at": "2026-10-27T05:35:41",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "J3,F3",
+          "tags": [],
+          "response": "JJJ␣FFF",
+          "rt_ms": 2001.3415333405137,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 1,
+          "recorded_at": "2026-10-27T05:34:47"
+        },
+        {
+          "block": 1,
+          "stimulus": "F3,J1,J3",
+          "tags": [],
+          "response": "",
+          "rt_ms": null,
+          "outcome": "invalid",
+          "score": null,
+          "invalid_reason": "focus_lost",
+          "index": 2,
+          "recorded_at": "2026-10-27T05:34:58"
+        },
+        {
+          "block": 1,
+          "stimulus": "F3,~J3",
+          "tags": [],
+          "response": "FFF␣",
+          "rt_ms": 2170.0587833300233,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 3,
+          "recorded_at": "2026-10-27T05:35:18"
+        },
+        {
+          "block": 1,
+          "stimulus": "F2,F2,~F3",
+          "tags": [],
+          "response": "FF␣FF␣",
+          "rt_ms": 1961.0245000049472,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 4,
+          "recorded_at": "2026-10-27T05:35:31"
+        }
+      ],
+      "interest": 4,
+      "interest_at": "2026-10-27T05:35:43"
+    }
+  ],
+  "daily_evaluation": {
+    "text": "f,j,space가 아니더라도 입력이 되는건지 확인하기\n목소리 반응하기 - 처음 시작할 때 - 지시문이 이상한듯 - 현재 어떻게 되어있는지 확인하기\n청기백기 - 연습 지시문 제거하기",
+    "at": "2026-10-27T05:35:56"
+  }
+}

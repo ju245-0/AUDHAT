@@ -1,0 +1,194 @@
+{
+  "schema": "audhat.flow_session/1",
+  "session_id": "SESSION_20261027_051910_a20203",
+  "user_id": "1027",
+  "mode": "daily",
+  "status": "completed",
+  "date": "2026-10-27",
+  "started_at": "2026-10-27T05:19:10",
+  "ended_at": "2026-10-27T05:25:36",
+  "last_update": "2026-10-27T05:25:36",
+  "pid": 5692,
+  "interrupted_reason": null,
+  "activities": [
+    {
+      "activity_id": "cheonggi_baekgi",
+      "display_name": "청기백기",
+      "order": 1,
+      "status": "completed",
+      "planned_blocks": 2,
+      "planned_items": 8,
+      "started_at": "2026-10-27T05:19:28",
+      "ended_at": "2026-10-27T05:22:00",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "F2,J1",
+          "tags": [],
+          "response": "FF␣J",
+          "rt_ms": 1743.7403500005603,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 1,
+          "recorded_at": "2026-10-27T05:20:03"
+        },
+        {
+          "block": 1,
+          "stimulus": "J3,J1,J2",
+          "tags": [],
+          "response": "",
+          "rt_ms": null,
+          "outcome": "invalid",
+          "score": null,
+          "invalid_reason": "focus_lost",
+          "index": 2,
+          "recorded_at": "2026-10-27T05:20:12"
+        },
+        {
+          "block": 1,
+          "stimulus": "F2,J3,~F1",
+          "tags": [],
+          "response": "FF␣JJJ␣F",
+          "rt_ms": 1603.1957333311439,
+          "outcome": "error",
+          "score": 0.8333333333333334,
+          "index": 3,
+          "recorded_at": "2026-10-27T05:20:32"
+        },
+        {
+          "block": 1,
+          "stimulus": "F1,~F2",
+          "tags": [],
+          "response": "F␣",
+          "rt_ms": 1855.14564999938,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 4,
+          "recorded_at": "2026-10-27T05:20:43"
+        },
+        {
+          "block": 2,
+          "stimulus": "~F2,F1,F3",
+          "tags": [],
+          "response": "",
+          "rt_ms": null,
+          "outcome": "invalid",
+          "score": null,
+          "invalid_reason": "focus_lost",
+          "index": 5,
+          "recorded_at": "2026-10-27T05:20:57"
+        },
+        {
+          "block": 2,
+          "stimulus": "F2,J2",
+          "tags": [],
+          "response": "FF␣JJ",
+          "rt_ms": 1801.9710999950767,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 6,
+          "recorded_at": "2026-10-27T05:21:20"
+        },
+        {
+          "block": 2,
+          "stimulus": "J2,F2,J1",
+          "tags": [],
+          "response": "JJ␣FF␣J",
+          "rt_ms": 1811.1262833327055,
+          "outcome": "correct",
+          "score": 1.0,
+          "index": 7,
+          "recorded_at": "2026-10-27T05:21:33"
+        },
+        {
+          "block": 2,
+          "stimulus": "F3,~J2",
+          "tags": [],
+          "response": "FFF␣J",
+          "rt_ms": 1786.4256666749716,
+          "outcome": "error",
+          "score": 0.75,
+          "index": 8,
+          "recorded_at": "2026-10-27T05:21:45"
+        }
+      ],
+      "interest": 3,
+      "interest_at": "2026-10-27T05:22:05"
+    },
+    {
+      "activity_id": "dictation",
+      "display_name": "받아 말하기",
+      "order": 2,
+      "status": "not_run",
+      "planned_blocks": 3,
+      "planned_items": 6,
+      "started_at": null,
+      "ended_at": "2026-10-27T05:22:05",
+      "items": [],
+      "interest": null,
+      "interest_at": null
+    },
+    {
+      "activity_id": "recall_answer",
+      "display_name": "기억하고 답변하기",
+      "order": 3,
+      "status": "completed",
+      "planned_blocks": 2,
+      "planned_items": 4,
+      "started_at": "2026-10-27T05:23:06",
+      "ended_at": "2026-10-27T05:24:54",
+      "items": [
+        {
+          "block": 1,
+          "stimulus": "서진이 식탁 위에 올려 둔 것은 무엇인가요?",
+          "response": "사과",
+          "rt_ms": 2282.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 1,
+          "recorded_at": "2026-10-27T05:23:37"
+        },
+        {
+          "block": 1,
+          "stimulus": "할머니가 쓴 모자는 무슨 색인가요?",
+          "response": "파란색",
+          "rt_ms": 828.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 2,
+          "recorded_at": "2026-10-27T05:23:52"
+        },
+        {
+          "block": 2,
+          "stimulus": "하은이 도서관에서 만난 사람은 누구인가요?",
+          "response": "지아",
+          "rt_ms": 2063.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 3,
+          "recorded_at": "2026-10-27T05:24:31"
+        },
+        {
+          "block": 2,
+          "stimulus": "영화관에 가기 전에 간 곳은 어디인가요?",
+          "response": "카페",
+          "rt_ms": 515.0,
+          "outcome": "correct",
+          "score": 1.0,
+          "tags": [],
+          "index": 4,
+          "recorded_at": "2026-10-27T05:24:43"
+        }
+      ],
+      "interest": 2,
+      "interest_at": "2026-10-27T05:24:58"
+    }
+  ],
+  "daily_evaluation": {
+    "text": "글씨 크기를 수정하기\n그리고 청기백기 첫 화면에서 오늘 블록과 예상시간 안나옴\n청기백기 입력 끝나면 엔터치고, 다음 문제로 넘어가도록\n음성을 한번째 -> 첫번째\n청기백기 - 창을 한번 클릭해주세요 - 이거 없애기\n활동이 두가지임, 저번이랑 똑같음",
+    "at": "2026-10-27T05:25:36"
+  }
+}

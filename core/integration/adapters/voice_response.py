@@ -263,6 +263,7 @@ class VoiceResponseRunner(ActivityRunner):
             sessions_dir=None if self.sessions_dir is None else str(self.sessions_dir),
             block_count=plan.block_count, problems_per_block=self.problems_per_block, **(window_kwargs or {}))
         self.planned_items = self._window.planned_problems
+        self.warnings: list[str] = [w for w in [self._window.shortfall_warning] if w]
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
         self.connect_flow(self._window)

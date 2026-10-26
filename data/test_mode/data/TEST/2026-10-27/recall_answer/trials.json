@@ -1,0 +1,116 @@
+[
+  {
+    "user_id": "TEST",
+    "session_id": "SESSION_20261027_052810_18be0c",
+    "day_session_id": "SESSION_20261027_052645_51f278",
+    "activity_id": "recall_answer",
+    "trial_index": 1,
+    "block_index": 1,
+    "item_index": 1,
+    "stimulus_id": "S01Q1",
+    "difficulty_level": null,
+    "condition": {
+      "question_type": "basic",
+      "answer_category": "object",
+      "story_id": "S01",
+      "order_in_block": 1
+    },
+    "stimulus_start_ms": null,
+    "stimulus_end_ms": 0.0,
+    "signal_ms": null,
+    "response_start_ms": 1422.0,
+    "response_end_ms": 2500.0,
+    "key_events": null,
+    "score": 100.0,
+    "outcome_label": "correct",
+    "response_delay_sec": 2.5,
+    "trial_duration_sec": null,
+    "session_elapsed_sec": 0.0,
+    "invalid": false,
+    "invalid_reason": null,
+    "low_confidence": null,
+    "analysis_failed": false,
+    "scoring_version": "rc-0.1",
+    "detail": {
+      "response_text_raw": "사과",
+      "response_units": [
+        "사과"
+      ],
+      "matched_units": [
+        "u1"
+      ],
+      "wrong_unit_types": [],
+      "extra_units": [],
+      "error_type": null,
+      "needs_review": false,
+      "t0_ms": 55840921.0,
+      "first_key_ms": 55842343.0,
+      "submit_ms": 55843421.0,
+      "first_key_latency_ms": 1422.0,
+      "submit_latency_ms": 2500.0,
+      "typing_duration_ms": 1078.0,
+      "auto_cut": false,
+      "story_audio_ok": true,
+      "question_audio_ok": true,
+      "input_ok": true,
+      "config_snapshot_id": "b5c4a685355538f4"
+    }
+  },
+  {
+    "user_id": "TEST",
+    "session_id": "SESSION_20261027_052810_18be0c",
+    "day_session_id": "SESSION_20261027_052645_51f278",
+    "activity_id": "recall_answer",
+    "trial_index": 2,
+    "block_index": 1,
+    "item_index": 1,
+    "stimulus_id": "S01Q2",
+    "difficulty_level": null,
+    "condition": {
+      "question_type": "attribute",
+      "answer_category": "attribute",
+      "story_id": "S01",
+      "order_in_block": 2
+    },
+    "stimulus_start_ms": null,
+    "stimulus_end_ms": 12266.0,
+    "signal_ms": null,
+    "response_start_ms": 13157.0,
+    "response_end_ms": 15422.0,
+    "key_events": null,
+    "score": 100.0,
+    "outcome_label": "correct",
+    "response_delay_sec": 3.156,
+    "trial_duration_sec": null,
+    "session_elapsed_sec": 12.266,
+    "invalid": false,
+    "invalid_reason": null,
+    "low_confidence": null,
+    "analysis_failed": false,
+    "scoring_version": "rc-0.1",
+    "detail": {
+      "response_text_raw": "파란색",
+      "response_units": [
+        "파란색"
+      ],
+      "matched_units": [
+        "u1"
+      ],
+      "wrong_unit_types": [],
+      "extra_units": [],
+      "error_type": null,
+      "needs_review": false,
+      "t0_ms": 55853187.0,
+      "first_key_ms": 55854078.0,
+      "submit_ms": 55856343.0,
+      "first_key_latency_ms": 891.0,
+      "submit_latency_ms": 3156.0,
+      "typing_duration_ms": 2265.0,
+      "auto_cut": false,
+      "story_audio_ok": true,
+      "question_audio_ok": true,
+      "input_ok": true,
+      "config_snapshot_id": "b5c4a685355538f4"
+    }
+  }
+]

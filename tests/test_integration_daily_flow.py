@@ -8,7 +8,7 @@ import pytest
 from PyQt5.QtWidgets import QApplication, QWidget
 
 sys.path.insert(0, str(Path(__file__).parent))
-from flow_helpers import FakeSpeech, start_host, wait_until  # noqa: E402
+from flow_helpers import login_and_start, FakeSpeech, start_host, wait_until  # noqa: E402
 
 from core.integration.contracts import ActivitySessionResult, QualitySummary  # noqa: E402
 from core.integration.manifests import build_manifest  # noqa: E402
@@ -125,7 +125,7 @@ def _controller(tmp_path, registry, today=lambda: date(2026, 10, 8), **kwargs):
 
 
 def _login_and_start(controller):
-    controller._on_login_succeeded("u1")  # planner가 오늘의 활동을 고르고 첫 활동의 시작 화면으로 간다
+    login_and_start(controller, "u1")  # planner가 오늘의 활동을 고르고, 선호를 고른 뒤 첫 활동의 시작 화면으로 간다
 
 
 def _ids(controller):
@@ -318,7 +318,7 @@ def test_new_id_existing_id_and_duplicate_message(tmp_path, recorder):
     login = controller.login_screen
     login.new_id_input.setText("kid_a")
     login.create_button.click()
-    assert controller.user_id == "kid_a" and controller.stack.currentWidget() is controller._host
+    assert controller.user_id == "kid_a" and controller.stack.currentWidget() is controller.today_plan_screen  # 로그인 뒤 오늘의 활동(선호 선택)
     controller.close()
 
     controller2, _ = _controller(tmp_path, _registry())
@@ -329,7 +329,7 @@ def test_new_id_existing_id_and_duplicate_message(tmp_path, recorder):
     assert login2.error_label.text() == "이미 있는 ID입니다" and controller2.user_id is None
     login2.id_combo.setCurrentText("kid_a")
     login2.existing_button.click()
-    assert controller2.user_id == "kid_a"
+    assert controller2.user_id == "kid_a" and controller2.stack.currentWidget() is controller2.today_plan_screen
     controller2.close()
 
 

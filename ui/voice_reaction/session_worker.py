@@ -115,7 +115,13 @@ class VoiceReactionSessionWorker(QThread):
         self._all_events = []
         self._all_problems = []
         self._raw_problems: list[dict] = []  # 새 채점 체계용 원자료(문제별 발화 onset, 원 키 입력, 기준 음성 다시 듣기)
-        self.planned_problems = self.blocks * self.problems_per_block
+        # 요청한 문제 수가 출제 가능한 대본 수보다 많으면 가능한 만큼만 출제한다(경고 문구를 남긴다)
+        requested = self.blocks * self.problems_per_block
+        ready = len(available_script_ids(self.scripts, self.manifest))
+        self.planned_problems = min(requested, ready) if ready else requested
+        self.blocks = -(-self.planned_problems // self.problems_per_block) if self.planned_problems else self.blocks
+        self.shortfall_warning = (f"출제할 수 있는 대본이 {ready}개라 요청한 {requested}문제 중 {self.planned_problems}문제만 출제합니다."
+                                  if ready and requested > ready else None)
 
     # --- 외부(GUI 스레드)에서 호출 ---
     @property
@@ -185,7 +191,7 @@ class VoiceReactionSessionWorker(QThread):
         if not ids:
             raise RuntimeError("no voice-reaction script has rendered audio (run tts_prerender)")
         order: list[str] = []
-        while len(order) < self.planned_problems:
+        while len(order) < self.planned_problems:  # 정상 설정에서는 한 바퀴로 충분하다(문제 수는 대본 수를 넘지 않는다)
             round_ids = list(ids)
             random.shuffle(round_ids)
             order.extend(round_ids)
@@ -210,6 +216,8 @@ class VoiceReactionSessionWorker(QThread):
         index = 0
         for block in range(self.blocks):
             for _ in range(self.problems_per_block):
+                if index >= self.planned_problems:
+                    break
                 if self._stop_event.is_set():
                     return
                 if not self._run_problem_with_pause(index, problems[index], block + 1):

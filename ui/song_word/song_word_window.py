@@ -109,9 +109,13 @@ class SongWordWindow(QWidget):
         self.packs: list[SongPack] = list(packs) if isinstance(packs, (list, tuple)) else [packs]
         if not self.packs:
             raise ValueError("at least one song pack is required")
-        self.blocks = blocks
         self.problems_per_block = problems_per_block
-        self.planned_problems = blocks * problems_per_block
+        # 요청한 문제 수가 곡 수보다 많으면 가능한 만큼만 출제한다(되풀이하지 않는다)
+        requested = blocks * problems_per_block
+        self.planned_problems = min(requested, len(self.packs))
+        self.blocks = -(-self.planned_problems // problems_per_block)
+        self.shortfall_warning = (f"음원 팩이 {len(self.packs)}개라 요청한 {requested}문제 중 {self.planned_problems}문제만 출제합니다."
+                                  if requested > len(self.packs) else None)
         self.grace_ms = DEFAULT_GRACE_MS if grace_ms is None else grace_ms
         self.audio_player = audio_player
         self.worker: Optional[SongPlaybackWorker] = None

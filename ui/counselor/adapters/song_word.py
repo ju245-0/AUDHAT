@@ -64,10 +64,18 @@ def _false_alarm_rate(ctx):
 
 
 def _report(ctx):
-    report = (ctx.summary.metrics.get("report") if ctx.summary else None) or {}
+    metrics = (ctx.summary.metrics if ctx.summary else None) or {}
+    reports = [r for r in (metrics.get("reports") or []) if r.get("R") is not None]
+    if len(reports) > 1:  # 곡이 여러 개: 곡마다 보고한 횟수를 나란히
+        return MetricValue(text=" · ".join(f"곡{i} 보고 {r['R']}회 / 실제 {r['N']}회" for i, r in enumerate(reports, start=1)), n=len(reports))
+    report = metrics.get("report") or {}
     if report.get("R") is None:
         return MetricValue(unavailable_reason="보고 없음(보고 쪽은 점수에서 제외)")
     return MetricValue(text=f"보고 {report['R']}회 / 실제 {report['N']}회 (R−N {report['signed']:+d})", n=1)
+
+
+def _song_label(trial) -> str:
+    return f"곡{trial.item_index} ({(trial.condition or {}).get('pack_id', '')})" if trial.item_index else ""
 
 
 def _rt(ctx):
@@ -109,21 +117,21 @@ class SongWordReportAdapter(CounselorReportAdapter):
         return warnings
 
     def raw_table(self, ctx: ReportContext):
-        headers = ["기회", "시각(ms)", "자동 분류", "입력", "반응시간(ms)", "비고"]
-        rows = [["목표" if t.condition.get("opportunity") == "target" else "비목표", f"{t.condition.get('onset_ms', 0):.0f}",
+        headers = ["곡", "기회", "시각(ms)", "자동 분류", "입력", "반응시간(ms)", "비고"]
+        rows = [[_song_label(t), "목표" if t.condition.get("opportunity") == "target" else "비목표", f"{t.condition.get('onset_ms', 0):.0f}",
                  (t.detail or {}).get("auto", NO_RECORD_TEXT), str((t.detail or {}).get("input", "")),
                  "-" if t.response_delay_sec is None else f"{t.response_delay_sec * 1000:.0f}", (t.detail or {}).get("note", "")]
                 for t in ctx.trials]
         return headers, rows
 
     def trial_table(self, ctx: ReportContext):
-        headers = ["번호", "기회", "시각", "결과", "반응시간"]
+        headers = ["번호", "곡", "기회", "시각", "결과", "반응시간"]
         rows, styles = [], []
         for t in ctx.trials:
-            rows.append([str(t.trial_index), "목표" if t.condition.get("opportunity") == "target" else "비목표",
+            rows.append([str(t.trial_index), _song_label(t), "목표" if t.condition.get("opportunity") == "target" else "비목표",
                          f"{t.condition.get('onset_ms', 0) / 1000:.1f}초", OUTCOME_NAMES.get(t.outcome_label or "", t.outcome_label or NO_RECORD_TEXT),
                          "-" if t.response_delay_sec is None else f"{t.response_delay_sec * 1000:.0f} ms"])
-            styles.append({} if t.score is None else {"score_col": 3, "score": t.score / 100})
+            styles.append({} if t.score is None else {"score_col": 4, "score": t.score / 100})
         return headers, rows, styles
 
     def quality_cards(self, ctx: ReportContext) -> list[CardSpec]:

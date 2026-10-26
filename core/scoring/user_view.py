@@ -52,6 +52,29 @@ def _detail_lines(app_activity: str, ev: dict) -> list[str]:
     return []
 
 
+def _song_parts_view(cfg: dict, folder) -> tuple[dict | None, int | None, bool]:
+    """곡마다 평가한 값을 하나로 묶는다: 원자료 건수는 합치고, 점수는 곡별 점수의 평균(요약 점수가 있는 곡만). (ev, percent, test)"""
+    evaluations, test = [], False
+    for part, record in records.load_records(folder):
+        ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder, part)))
+        evaluations.append(ev)
+        test = test or bool(record.get("test_mode"))
+    if not evaluations:
+        return None, None, False
+    merged = dict(evaluations[0])
+    counts: dict[str, int] = {}
+    for ev in evaluations:
+        for key, value in ev["counts"].items():
+            counts[key] = counts.get(key, 0) + value
+    merged["counts"] = counts
+    merged["n"] = sum(ev["n"] for ev in evaluations)
+    reports = [ev.get("report_extra") or {} for ev in evaluations if (ev.get("report_extra") or {}).get("R") is not None]
+    merged["report_extra"] = ({"R": sum(r["R"] for r in reports), "N": sum(r["N"] for r in reports)} if reports else {})
+    scores = [ev["score"]["S"] for ev in evaluations if not ev["insufficient"] and ev["score"]]
+    percent = _percent(sum(scores) / len(scores)) if scores else None
+    return merged, percent, test
+
+
 def activity_card(repository, user_id: str, app_activity: str, session_id: str, today: date | None = None, cfg: dict | None = None) -> dict | None:
     """결과 카드에 붙일 값. 채점 기록이 없거나 자료가 부족하면 percent가 None이다(카드는 "완료"로 보인다)."""
     cfg = cfg or load_config()
@@ -59,9 +82,13 @@ def activity_card(repository, user_id: str, app_activity: str, session_id: str, 
     record = records.load_record(folder) if folder else None
     if record is None:
         return None
-    ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder)))
+    if app_activity == "song_word" and len(records.record_parts(folder)) > 1:
+        ev, percent, test = _song_parts_view(cfg, folder)
+        record = {**record, "test_mode": test}
+    else:
+        ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder)))
+        percent = None if ev["insufficient"] or not ev["score"] else _percent(ev["score"]["S"])
     lines = _detail_lines(app_activity, ev)
-    percent = None if ev["insufficient"] or not ev["score"] else _percent(ev["score"]["S"])
     previous = previous_week_value(repository, user_id, app_activity, today or date.today(), cfg, exclude_session=session_id)
     if percent is not None and previous is not None:
         lines.append(f"지난주 같은 활동: {previous}점 · 이번: {percent}점")  # 값만 나란히
@@ -85,10 +112,16 @@ def previous_week_value(repository, user_id: str, app_activity: str, today: date
         record = records.load_record(folder)
         if record is None or record.get("test_mode"):
             continue
-        ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder)))
-        if ev["insufficient"] or not ev["score"]:
-            continue
+        if app_activity == "song_word" and len(records.record_parts(folder)) > 1:
+            _ev, percent, _test = _song_parts_view(cfg, folder)
+            if percent is None:
+                continue
+        else:
+            ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder)))
+            if ev["insufficient"] or not ev["score"]:
+                continue
+            percent = _percent(ev["score"]["S"])
         key = (session_date, payload["started_at"])
         if best is None or key > best[0]:
-            best = (key, _percent(ev["score"]["S"]))
+            best = (key, percent)
     return None if best is None else best[1]

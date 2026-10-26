@@ -23,7 +23,7 @@ from ui.daily_flow.daily_flow_controller import DailyFlowController
 from integration_helpers import install_fake_dictation
 from test_integration_recall_adapter import _correct, _wire_responder
 from voice_response_helpers import drive, make_runner
-from flow_helpers import FakeSpeech, finish_flow, start_host, wait_until
+from flow_helpers import login_and_start, FakeSpeech, finish_flow, start_host, wait_until
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -121,7 +121,7 @@ def _run_two_days(tmp_path, monkeypatch, store, registry, hardware, kind, stt):
         speech = FakeSpeech()
         controller = DailyFlowController(tts, stt, registry=registry, services=build_services(tts=tts, stt=stt, speech=speech),
                                          integration_store=store, today=lambda d=day: date(2026, 10, d), speech=speech)
-        controller._on_login_succeeded("u1")
+        login_and_start(controller, "u1")
         ids = [e[0] for e in controller.entries]
         assert len(ids) == 3 and len(set(ids)) == 3  # 하루 3개, 중복 없음
         done = []

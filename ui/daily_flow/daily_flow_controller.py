@@ -14,17 +14,23 @@ from core.integration import test_mode as test_mode_module
 from core.integration.bootstrap import build_registry, default_services
 from core.integration.plans import make_plan
 from core.integration.planner import Planner
+from core.integration.preference import PreferenceStore
+from core.integration.result_gate import ResultGate
 from core.integration.registry import ActivityRegistry
 from core.integration.services import ServiceContainer
 from core.integration.storage import IntegrationStore, ReportRepository
+from core.integration.capacity import activity_capacity
 from core.integration.volume import planned_items_for, volume_for
 from core.scoring.user_view import activity_card
 from core.store import FlowSessionRepository
 from core.store.accounts import AccountRepository
 from speech.service import SpeechService, default_service
 from ui.daily_flow.gated_stack import GatedStack
+from ui.daily_flow.screen_home import HomeScreen
 from ui.daily_flow.screen_login import LoginScreen
+from ui.daily_flow.screen_my_records import MyRecordsScreen
 from ui.daily_flow.screen_result_reveal import ResultRevealScreen
+from ui.daily_flow.screen_today_plan import TodayPlanScreen
 from ui.design_tokens import app_stylesheet, load_app_font_family
 from ui.flow.activity_host import FlowHost
 from ui.flow.screen_test_settings import TestSettingsScreen
@@ -96,7 +102,8 @@ def format_session_records(record: dict | None) -> str:
 
 
 class DailyFlowController(QWidget):
-    """로그인 -> (활동 시작 화면 -> 안내 -> 블록 진행 -> 활동 종료 안내 -> 흥미도 평가) x 오늘의 활동 -> 오늘의 활동 평가 -> 결과 확인.
+    """로그인 -> 오늘의 활동(선호 선택, 하단 내비게이션: 홈 / 오늘의 활동 / 내 기록)
+    -> (활동 시작 화면 -> 안내 -> 블록 진행 -> 활동 종료 안내 -> 흥미도 평가) x 오늘의 활동 -> 오늘의 활동 평가 -> 결과 확인하기 -> 결과 -> 홈.
 
     - 활동은 레지스트리(ActivityRegistry)로만 접근하고, 활동 하나의 화면 흐름은 공통 FlowHost가 맡는다.
     - 일반 모드: planner가 5개 활동 중 오늘 할 활동을 고르고, 실행 순서는 무작위다.
@@ -148,10 +155,12 @@ class DailyFlowController(QWidget):
         self.registry = self._registry_override or build_registry(store=self.integration_store)
         self.flow_repo = FlowSessionRepository(self.integration_store.data_dir)
         self.planner = Planner(self.integration_store, rng=rng)
+        self.preferences = PreferenceStore(self.integration_store)
+        self.result_gate = ResultGate(self.integration_store)
 
         self.user_id: str | None = None
         self.daily_session_id: str | None = None
-        self.entries: list[tuple[str, int | None]] = []
+        self.entries: list[tuple[str, int | None, int | None]] = []  # (활동, 블록 수, 블록당 문제 수) - None이면 config 값
         self.current_activity_index = 0
         self.results: list = []
         self.errors: list[str] = []
@@ -184,21 +193,34 @@ class DailyFlowController(QWidget):
         layout.addWidget(self.test_panel)
 
         self.login_screen = LoginScreen(self.accounts)
+        self.today_plan_screen = TodayPlanScreen()
+        self.home_screen = HomeScreen()
+        self.records_screen = MyRecordsScreen()
         self.test_settings_screen = TestSettingsScreen()
         self.interest_screen = InterestScreen()
         self.evaluation_screen = DailyEvaluationScreen()
         self.results_ready_screen = ResultsReadyScreen()
         self.result_screen = ResultRevealScreen()
-        for screen in (self.login_screen, self.test_settings_screen, self.interest_screen, self.evaluation_screen,
-                       self.results_ready_screen, self.result_screen):
+        for screen in (self.login_screen, self.today_plan_screen, self.home_screen, self.records_screen, self.test_settings_screen,
+                       self.interest_screen, self.evaluation_screen, self.results_ready_screen, self.result_screen):
             self.stack.addWidget(screen)
         self.stack.protect(self.result_screen)
         self.stack.is_locked = lambda: not self._results_open
         self.stack.on_blocked = lambda name: self.errors.append(f"blocked: {name} before the results were requested")
         self.result_screen.gate_check = lambda: not self._results_open
+        # 홈 / 내 기록: 끝난 지난 세션 기록만 보여 주고, 결과를 아직 확인하지 않은 오늘 세션의 점수는 가린다
+        self.home_screen.today = self._today
+        self.home_screen.hidden_date = self.records_hidden_date
+        self.records_screen.hidden_date = self.records_hidden_date
+        self.home_screen.notice_check = self.unrated_notice
 
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
         self.login_screen.test_mode_requested.connect(self._on_test_mode_entered)
+        self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
+        self.today_plan_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
+        self.home_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
+        self.home_screen.switch_user_clicked.connect(self._on_switch_user)
+        self.records_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
         self.test_settings_screen.start_requested.connect(self._on_test_settings_started)
         self.test_settings_screen.back_button.clicked.connect(self._leave_test_mode)
         self.interest_screen.submitted.connect(self._on_interest_submitted)
@@ -222,6 +244,8 @@ class DailyFlowController(QWidget):
             self.registry = self._registry_override or build_registry(store=self.integration_store)
         self.flow_repo = FlowSessionRepository(self.integration_store.data_dir)
         self.planner = Planner(self.integration_store, rng=self._rng)
+        self.preferences = PreferenceStore(self.integration_store)
+        self.result_gate = ResultGate(self.integration_store)
         self.accounts = AccountRepository(self.integration_store.data_dir) if test else self.accounts
         self.test_banner.setVisible(test)
 
@@ -232,11 +256,56 @@ class DailyFlowController(QWidget):
     def _on_login_succeeded(self, user_id: str) -> None:
         self._use_mode(False)
         self.user_id = user_id
+        self.result_gate.bind(user_id)
+        self.home_screen.set_user(user_id)
+        self.records_screen.set_user(user_id)
         self.flow_repo.recover_abandoned(user_id)
+        self._go_to_today_plan()
+
+    # ------------------------------------------------------------ 오늘의 활동(선호 선택) / 홈 / 내 기록
+    def _go_to_today_plan(self) -> None:
+        """planner가 오늘 할 활동을 고르고(같은 날은 같은 계획), 가장 마음에 드는 활동 1개를 고르게 한다."""
         enabled_ids = [m.activity_id for m in self.registry.list()]
-        self._today_plan = self.planner.plan_today(user_id, self._today().isoformat(), enabled_ids)
-        self.entries = [(activity_id, None) for activity_id in self._today_plan.activities]  # 이미 무작위로 섞인 순서
+        self._today_plan = self.planner.plan_today(self.user_id, self._today().isoformat(), enabled_ids)
+        selectable = self.preferences.options(self.user_id, self._today_plan.activities)
+        self.today_plan_screen.set_preference_plan(self._today_plan.activities, self._display_names(), selectable)
+        self.stack.setCurrentWidget(self.today_plan_screen)
+
+    def _on_preference_confirmed(self, preferred_activity_id: str) -> None:
+        # 선택과 그날의 선택지를 기록한다(쏠림 방지에 쓰이는 참고 자료). 분량 가산은 PREFERENCE_ADJUSTS_VOLUME=False라 하지 않는다.
+        self.preferences.record(self.user_id, self._today().isoformat(), self._today_plan.activities, preferred_activity_id)
+        self.entries = [(activity_id, None, None) for activity_id in self._today_plan.activities]  # 이미 무작위로 섞인 순서
         self._begin_session()
+
+    def _on_bottom_nav(self, tab_id: str) -> None:
+        if tab_id == "home":
+            self.home_screen.refresh()
+            self.stack.setCurrentWidget(self.home_screen)
+        elif tab_id == "records":
+            self.records_screen.refresh()
+            self.stack.setCurrentWidget(self.records_screen)
+        elif tab_id == "today":
+            self._go_to_today_plan()
+
+    def _on_switch_user(self) -> None:
+        self.user_id = None
+        self.login_screen.refresh()
+        self.stack.setCurrentWidget(self.login_screen)
+
+    def records_hidden_date(self):
+        """결과를 아직 확인하지 않은 세션의 날짜(그 날짜의 점수만 가린다). 진행 중인 오늘 세션의 점수는 보이지 않는다."""
+        if self.test_mode or not self.user_id:
+            return None
+        return self.result_gate.pending_date(self.user_id)
+
+    def unrated_notice(self) -> bool:
+        """홈에 "결과를 아직 확인하지 않은 세션" 안내를 보여 줄지: 결과 확인 대기 중이고 지금 진행 중인 세션이 아닐 때."""
+        if not self.user_id or self.test_mode:
+            return False
+        pending = self.result_gate.pending_session(self.user_id)
+        if pending is None:
+            return False
+        return self.result_gate.phase(self.user_id) == "awaiting_rating" or pending != self.daily_session_id
 
     def _on_test_mode_entered(self) -> None:
         self._use_mode(True)
@@ -244,10 +313,11 @@ class DailyFlowController(QWidget):
         items = []
         for manifest in self.registry.list(include_disabled=True):
             try:
-                blocks = volume_for(manifest.activity_id).blocks
+                volume = volume_for(manifest.activity_id)
+                blocks, per_block = volume.blocks, volume.items_per_block  # 입력칸 기본값은 config(ACTIVITY_VOLUME)
             except Exception:  # noqa: BLE001
-                blocks = 1
-            items.append((manifest.activity_id, manifest.display_name, blocks))
+                blocks, per_block = 1, 1
+            items.append((manifest.activity_id, manifest.display_name, blocks, per_block, activity_capacity(manifest.activity_id)))
         self.test_settings_screen.set_activities(items)  # planner를 쓰지 않고 5개 활동을 모두 보여 준다
         self.stack.setCurrentWidget(self.test_settings_screen)
 
@@ -259,7 +329,7 @@ class DailyFlowController(QWidget):
 
     def _on_test_settings_started(self, selection: list) -> None:
         self._today_plan = None
-        self.entries = [(activity_id, blocks) for activity_id, blocks in selection]
+        self.entries = [(activity_id, blocks, per_block) for activity_id, blocks, per_block in selection]
         self._begin_session()
 
     def start_single(self, activity_id: str, user_id: str = "local_user", blocks: int | None = None) -> None:
@@ -267,15 +337,17 @@ class DailyFlowController(QWidget):
         self._use_mode(False)
         self.user_id = user_id
         self._today_plan = None
-        self.entries = [(activity_id, blocks)]
+        self.entries = [(activity_id, blocks, None)]
         self._begin_session()
 
     # ------------------------------------------------------------ 세션 시작
-    def _make_activity_plan(self, activity_id: str, blocks: int | None):
+    def _make_activity_plan(self, activity_id: str, blocks: int | None, per_block: int | None = None):
         day_index = self._today_plan.day_index if self._today_plan else 1
         plan = make_plan(activity_id, self.daily_session_id, self.user_id, day_index)
         if blocks is not None:
             plan.block_count = blocks
+        if per_block is not None:
+            plan.trials_per_block = per_block
         if self.test_mode:
             plan.settings_snapshot["test_mode"] = True  # 어댑터가 저장하는 result.json의 settings_snapshot에 들어간다
         return plan
@@ -289,8 +361,8 @@ class DailyFlowController(QWidget):
         self._result_panels = {}
         self._results_open = False
         plan_rows = []
-        for activity_id, blocks in self.entries:
-            plan = self._make_activity_plan(activity_id, blocks)
+        for activity_id, blocks, per_block in self.entries:
+            plan = self._make_activity_plan(activity_id, blocks, per_block)
             plan_rows.append({
                 "activity_id": activity_id, "display_name": names.get(activity_id, activity_id),
                 "planned_blocks": plan.block_count,
@@ -299,6 +371,8 @@ class DailyFlowController(QWidget):
         self.flow_repo.create_session(self.user_id, self.daily_session_id, plan_rows, mode="test" if self.test_mode else "daily",
                                       day=self._today().isoformat())
         self._session_active = True
+        if not self.test_mode:  # 결과를 확인하기 전까지 오늘 세션의 점수·결과는 홈/내 기록에도 나오지 않는다
+            self.result_gate.begin(self.user_id, self.daily_session_id, self._today().isoformat())
         self._start_current_activity()
 
     # ------------------------------------------------------------ 활동 실행
@@ -308,9 +382,9 @@ class DailyFlowController(QWidget):
         return names.get(following[0][0]) if following else None
 
     def _start_current_activity(self) -> None:
-        activity_id, blocks = self.entries[self.current_activity_index]
+        activity_id, blocks, per_block = self.entries[self.current_activity_index]
         self._current_manifest = self.registry.get(activity_id).manifest
-        plan = self._make_activity_plan(activity_id, blocks)
+        plan = self._make_activity_plan(activity_id, blocks, per_block)
         try:
             runner = self.registry.create(plan, self.services)
         except Exception as error:  # noqa: BLE001 - 필요한 서비스(예: STT)가 없는 활동은 건너뛰고 다음으로 간다
@@ -424,6 +498,8 @@ class DailyFlowController(QWidget):
             self._start_current_activity()
         else:
             self._cleanup_host()
+            if not self.test_mode:
+                self.result_gate.mark_ended(self.user_id, self.daily_session_id)  # 이제 평가와 "결과 확인하기"만 남았다
             self.evaluation_screen.reset()
             self.stack.setCurrentWidget(self.evaluation_screen)
             self._update_test_panel()
@@ -441,6 +517,8 @@ class DailyFlowController(QWidget):
 
     def _on_results_requested(self) -> None:
         self._results_open = True
+        if not self.test_mode:
+            self.result_gate.release(self.user_id, self.daily_session_id)  # 결과를 연 뒤에야 오늘 기록이 홈/내 기록에 나온다
         names = self._display_names()
         repository = ReportRepository(self.integration_store, include_test=self.test_mode)
         completed = [r for r in self.results if r.status == "completed" or (self.test_mode and r.status in ("aborted", "partial"))]
@@ -474,11 +552,15 @@ class DailyFlowController(QWidget):
 
     def _on_result_confirmed(self) -> None:
         self._results_open = False
-        self.user_id = None
-        if self.test_mode:
+        if self.test_mode:  # 테스트 모드는 홈/내 기록을 거치지 않고 로그인 화면으로 돌아간다
             self._use_mode(False)
-        self.login_screen.refresh()
-        self.stack.setCurrentWidget(self.login_screen)
+            self.user_id = None
+            self.login_screen.refresh()
+            self.stack.setCurrentWidget(self.login_screen)
+            return
+        self.home_screen.refresh()
+        self.records_screen.refresh()
+        self.stack.setCurrentWidget(self.home_screen)
 
     # ------------------------------------------------------------ 테스트 모드 컨트롤 패널 (일반 모드에서는 보이지 않는다)
     def _build_test_panel(self) -> QWidget:
@@ -563,6 +645,8 @@ class DailyFlowController(QWidget):
             runner.stop()  # 활동이 그때까지의 기록을 저장한다(partial)
         QApplication.processEvents()
         self.flow_repo.mark_interrupted(self.user_id, self.daily_session_id, reason="user")
+        if not self.test_mode:
+            self.result_gate.release(self.user_id, self.daily_session_id)  # 중단된 세션에는 공개할 결과가 없다
         self._session_active = False
         self._force_close = True
         self.close()

@@ -33,13 +33,11 @@ def load_session_evaluations(repository, user_id: str, start: date, end: date, c
             day = date.fromisoformat(session_date)
             if not (start <= day <= end):
                 continue
-            record = records.load_record(folder)
-            if record is None:
-                continue
-            corrections = records.effective_corrections(records.load_correction_log(folder))
-            out.append({"activity_id": app_aid, "config_activity": record["config_activity"], "session_id": payload["session_id"],
-                        "date": session_date, "test_mode": bool(record.get("test_mode") or payload.get("test_mode")),
-                        "evaluation": evaluate(cfg, record, corrections), "corrections": len(corrections)})
+            for part, record in records.load_records(folder):  # 노래 속 단어는 곡마다 채점 기록이 하나씩 있다
+                corrections = records.effective_corrections(records.load_correction_log(folder, part))
+                out.append({"activity_id": app_aid, "config_activity": record["config_activity"], "session_id": payload["session_id"],
+                            "date": session_date, "test_mode": bool(record.get("test_mode") or payload.get("test_mode")),
+                            "evaluation": evaluate(cfg, record, corrections), "corrections": len(corrections), "part": part})
     return out
 
 
