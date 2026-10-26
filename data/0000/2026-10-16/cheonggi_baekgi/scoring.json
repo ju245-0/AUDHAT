@@ -1,0 +1,935 @@
+{
+  "schema": "audhat-scoring-record/1",
+  "activity_id": "cheonggi_baekgi",
+  "config_activity": "flag_game",
+  "session_id": "SESSION_20261016_223001_9598bd",
+  "user_id": "0000",
+  "day_session_id": "SESSION_20261016_222820_74465b",
+  "created_at": "2026-10-16T22:32:58.670162",
+  "test_mode": false,
+  "config": {
+    "version": "0.1.0",
+    "status": "draft",
+    "sha256_16": "95db7b6e51c64fc6"
+  },
+  "audio_pack": {
+    "id": "cheonggi_baekgi",
+    "version": "97e7f4bf518fc4648ccc944802a53ae9287de104dc0e2e7951295b532023a287"
+  },
+  "raw": {
+    "trials": [
+      {
+        "instr": [
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 3
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 3
+          },
+          {
+            "type": "neg",
+            "key": "F"
+          }
+        ],
+        "resp": "JJJ/",
+        "rt": null,
+        "text": "F3,F3,~F2",
+        "item_id": "cb_F3_F3_nF2",
+        "trial_index": 1,
+        "block_index": 1,
+        "audio_onset_ms": 196452521.02226666,
+        "audio_offset_ms": 196459217.02226666,
+        "clauses": [
+          {
+            "count": 3,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 1580,
+            "onset_ms": 360,
+            "predicate_onset_ms": 1160
+          },
+          {
+            "count": 3,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 3340,
+            "onset_ms": 2120,
+            "predicate_onset_ms": 2990
+          },
+          {
+            "count": 2,
+            "key": "F",
+            "neg": true,
+            "offset_ms": 5515,
+            "onset_ms": 3885,
+            "predicate_onset_ms": 4620
+          }
+        ],
+        "key_events": [
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196454811.542,
+            "qt_event_ts": 196430
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196455009.3099,
+            "qt_event_ts": 196628
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196455213.7014,
+            "qt_event_ts": 196832
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196455388.3586,
+            "qt_event_ts": 197007
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196455634.9205,
+            "qt_event_ts": 197253
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196455805.8118,
+            "qt_event_ts": 197424
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196457124.7374,
+            "qt_event_ts": 198743
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196457354.8792,
+            "qt_event_ts": 198973
+          }
+        ],
+        "early_response": true
+      },
+      {
+        "instr": [
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 2
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 1
+          }
+        ],
+        "resp": "F",
+        "rt": null,
+        "text": "J2,F1",
+        "item_id": "cb_J2_F1",
+        "trial_index": 2,
+        "block_index": 1,
+        "audio_onset_ms": 196465551.21058336,
+        "audio_offset_ms": 196470255.21058336,
+        "clauses": [
+          {
+            "count": 2,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 1665,
+            "onset_ms": 400,
+            "predicate_onset_ms": 1315
+          },
+          {
+            "count": 1,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 3495,
+            "onset_ms": 2165,
+            "predicate_onset_ms": 2935
+          }
+        ],
+        "key_events": [
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196470539.8358,
+            "qt_event_ts": 212158
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196470773.4849,
+            "qt_event_ts": 212392
+          }
+        ],
+        "early_response": false
+      },
+      {
+        "instr": [
+          {
+            "type": "neg",
+            "key": "J"
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 2
+          }
+        ],
+        "resp": "/FF",
+        "rt": 564.7387333214283,
+        "text": "~J1,F2",
+        "item_id": "cb_nJ1_F2",
+        "trial_index": 3,
+        "block_index": 1,
+        "audio_onset_ms": 196476561.58826667,
+        "audio_offset_ms": 196481649.58826667,
+        "clauses": [
+          {
+            "count": 1,
+            "key": "J",
+            "neg": true,
+            "offset_ms": 2000,
+            "onset_ms": 395,
+            "predicate_onset_ms": 1235
+          },
+          {
+            "count": 2,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 3945,
+            "onset_ms": 2495,
+            "predicate_onset_ms": 3375
+          }
+        ],
+        "key_events": [
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196479417.6987,
+            "qt_event_ts": 221036
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196479516.7321,
+            "qt_event_ts": 221135
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196481071.327,
+            "qt_event_ts": 222690
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196481205.3462,
+            "qt_event_ts": 222824
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196481368.7318,
+            "qt_event_ts": 222987
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196481544.0558,
+            "qt_event_ts": 223162
+          }
+        ],
+        "early_response": true
+      },
+      {
+        "instr": [
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 1
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 2
+          },
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 2
+          }
+        ],
+        "resp": "J/FF/JJ",
+        "rt": 4270.035166680813,
+        "text": "J1,F2,J2",
+        "item_id": "cb_J1_F2_J2",
+        "trial_index": 4,
+        "block_index": 1,
+        "audio_onset_ms": 196487971.02933332,
+        "audio_offset_ms": 196494403.02933332,
+        "clauses": [
+          {
+            "count": 1,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 1600,
+            "onset_ms": 355,
+            "predicate_onset_ms": 1195
+          },
+          {
+            "count": 2,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 3375,
+            "onset_ms": 2130,
+            "predicate_onset_ms": 2945
+          },
+          {
+            "count": 2,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 5265,
+            "onset_ms": 3880,
+            "predicate_onset_ms": 4720
+          }
+        ],
+        "key_events": [
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196493841.0645,
+            "qt_event_ts": 235459
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196494034.9554,
+            "qt_event_ts": 235653
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196494912.6908,
+            "qt_event_ts": 236531
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196495120.1112,
+            "qt_event_ts": 236738
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196495356.642,
+            "qt_event_ts": 236975
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196495532.4509,
+            "qt_event_ts": 237151
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196495649.9834,
+            "qt_event_ts": 237268
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196495815.9107,
+            "qt_event_ts": 237434
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196496114.2585,
+            "qt_event_ts": 237733
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196496308.032,
+            "qt_event_ts": 237926
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196496767.7762,
+            "qt_event_ts": 238386
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196496915.5309,
+            "qt_event_ts": 238534
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196497005.6087,
+            "qt_event_ts": 238624
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196497153.538,
+            "qt_event_ts": 238772
+          }
+        ],
+        "early_response": true
+      },
+      {
+        "instr": [
+          {
+            "type": "neg",
+            "key": "J"
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 3
+          }
+        ],
+        "resp": "/FFF/",
+        "rt": null,
+        "text": "~J2,F3",
+        "item_id": "cb_nJ2_F3",
+        "trial_index": 1,
+        "block_index": 2,
+        "audio_onset_ms": 196527190.98749998,
+        "audio_offset_ms": 196532278.98749998,
+        "clauses": [
+          {
+            "count": 2,
+            "key": "J",
+            "neg": true,
+            "offset_ms": 2020,
+            "onset_ms": 400,
+            "predicate_onset_ms": 1315
+          },
+          {
+            "count": 3,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 3910,
+            "onset_ms": 2530,
+            "predicate_onset_ms": 3380
+          }
+        ],
+        "key_events": [
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196529880.397,
+            "qt_event_ts": 271499
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196530004.8651,
+            "qt_event_ts": 271623
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196532628.7707,
+            "qt_event_ts": 274247
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196532795.212,
+            "qt_event_ts": 274414
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196532891.1244,
+            "qt_event_ts": 274509
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196533028.6361,
+            "qt_event_ts": 274647
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196533195.3274,
+            "qt_event_ts": 274814
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196533361.5457,
+            "qt_event_ts": 274980
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196533686.8595,
+            "qt_event_ts": 275305
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196533866.0363,
+            "qt_event_ts": 275484
+          }
+        ],
+        "early_response": false
+      },
+      {
+        "instr": [
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 2
+          },
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 2
+          }
+        ],
+        "resp": "JJ/",
+        "rt": 2449.4625000059605,
+        "text": "F2,J2",
+        "item_id": "cb_F2_J2",
+        "trial_index": 2,
+        "block_index": 2,
+        "audio_onset_ms": 196538591.317,
+        "audio_offset_ms": 196543271.317,
+        "clauses": [
+          {
+            "count": 2,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 1615,
+            "onset_ms": 380,
+            "predicate_onset_ms": 1150
+          },
+          {
+            "count": 2,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 3495,
+            "onset_ms": 2105,
+            "predicate_onset_ms": 2955
+          }
+        ],
+        "key_events": [
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196542655.7795,
+            "qt_event_ts": 284274
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196542798.7353,
+            "qt_event_ts": 284417
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196542880.6318,
+            "qt_event_ts": 284499
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196543097.0843,
+            "qt_event_ts": 284715
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196543324.0343,
+            "qt_event_ts": 284942
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196543494.384,
+            "qt_event_ts": 285113
+          }
+        ],
+        "early_response": true
+      },
+      {
+        "instr": [
+          {
+            "type": "neg",
+            "key": "F"
+          },
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 1
+          },
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 1
+          }
+        ],
+        "resp": "/J/F",
+        "rt": 1237.443216651678,
+        "text": "~F1,J1,F1",
+        "item_id": "cb_nF1_J1_F1",
+        "trial_index": 3,
+        "block_index": 2,
+        "audio_onset_ms": 196549571.33348334,
+        "audio_offset_ms": 196556195.33348334,
+        "clauses": [
+          {
+            "count": 1,
+            "key": "F",
+            "neg": true,
+            "offset_ms": 1925,
+            "onset_ms": 365,
+            "predicate_onset_ms": 1165
+          },
+          {
+            "count": 1,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 3615,
+            "onset_ms": 2430,
+            "predicate_onset_ms": 3225
+          },
+          {
+            "count": 1,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 5500,
+            "onset_ms": 4150,
+            "predicate_onset_ms": 4895
+          }
+        ],
+        "key_events": [
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196552574.4363,
+            "qt_event_ts": 294193
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196552689.503,
+            "qt_event_ts": 294308
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196554423.7767,
+            "qt_event_ts": 296042
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196554616.9451,
+            "qt_event_ts": 296235
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196554759.3646,
+            "qt_event_ts": 296378
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196554967.7638,
+            "qt_event_ts": 296586
+          },
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196555388.7226,
+            "qt_event_ts": 297007
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196555573.1202,
+            "qt_event_ts": 297191
+          }
+        ],
+        "early_response": true
+      },
+      {
+        "instr": [
+          {
+            "type": "pos",
+            "key": "F",
+            "count": 1
+          },
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 2
+          },
+          {
+            "type": "pos",
+            "key": "J",
+            "count": 3
+          }
+        ],
+        "resp": "F/JJ/JJJ",
+        "rt": 123.25508332252502,
+        "text": "F1,J2,J3",
+        "item_id": "cb_F1_J2_J3",
+        "trial_index": 4,
+        "block_index": 2,
+        "audio_onset_ms": 196562491.5151167,
+        "audio_offset_ms": 196568899.5151167,
+        "clauses": [
+          {
+            "count": 1,
+            "key": "F",
+            "neg": false,
+            "offset_ms": 1565,
+            "onset_ms": 375,
+            "predicate_onset_ms": 1175
+          },
+          {
+            "count": 2,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 3305,
+            "onset_ms": 2100,
+            "predicate_onset_ms": 2950
+          },
+          {
+            "count": 3,
+            "key": "J",
+            "neg": false,
+            "offset_ms": 5200,
+            "onset_ms": 3830,
+            "predicate_onset_ms": 4755
+          }
+        ],
+        "key_events": [
+          {
+            "key": "F",
+            "event": "press",
+            "t_ms": 196564179.7702,
+            "qt_event_ts": 305798
+          },
+          {
+            "key": "F",
+            "event": "release",
+            "t_ms": 196564350.4937,
+            "qt_event_ts": 305969
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196564375.069,
+            "qt_event_ts": 305993
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196564623.2657,
+            "qt_event_ts": 306242
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196565589.7633,
+            "qt_event_ts": 307208
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196565700.9598,
+            "qt_event_ts": 307319
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196565778.427,
+            "qt_event_ts": 307397
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196565911.9151,
+            "qt_event_ts": 307530
+          },
+          {
+            "key": "SPACE",
+            "event": "press",
+            "t_ms": 196566114.8237,
+            "qt_event_ts": 307733
+          },
+          {
+            "key": "SPACE",
+            "event": "release",
+            "t_ms": 196566289.5993,
+            "qt_event_ts": 307908
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196567738.3139,
+            "qt_event_ts": 309357
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196567862.999,
+            "qt_event_ts": 309481
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196567953.3841,
+            "qt_event_ts": 309572
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196568050.425,
+            "qt_event_ts": 309669
+          },
+          {
+            "key": "J",
+            "event": "press",
+            "t_ms": 196568166.9269,
+            "qt_event_ts": 309785
+          },
+          {
+            "key": "J",
+            "event": "release",
+            "t_ms": 196568300.9289,
+            "qt_event_ts": 309919
+          }
+        ],
+        "early_response": true
+      }
+    ],
+    "practice_count": 2
+  },
+  "auto": {
+    "results": [
+      {
+        "n": 13,
+        "errors": [
+          {
+            "code": "WRG",
+            "detail": "시행 6 지시 1 (F2, 응답 'JJ')",
+            "orig": "WRG",
+            "c": 1.0
+          },
+          {
+            "code": "OMI",
+            "detail": "시행 6 지시 2 (J2, 응답 '')",
+            "orig": "OMI",
+            "c": 1.0
+          }
+        ],
+        "rt": [
+          564.7387333214283,
+          4270.035166680813,
+          1237.443216651678,
+          123.25508332252502
+        ],
+        "rows": [
+          {
+            "시행": 1,
+            "지시": "F3 F3 !F",
+            "응답": "JJJ/",
+            "지시별": "응답 조각 2개 ≠ 지시 3개",
+            "태그": "ALN(분석 제외)"
+          },
+          {
+            "시행": 2,
+            "지시": "J2 F1",
+            "응답": "F",
+            "지시별": "응답 조각 1개 ≠ 지시 2개",
+            "태그": "ALN(분석 제외)"
+          },
+          {
+            "시행": 3,
+            "지시": "!J F2",
+            "응답": "/FF",
+            "지시별": "!J ← '' 정답  |  F2 ← 'FF' 정답",
+            "태그": "정답, 정답"
+          },
+          {
+            "시행": 4,
+            "지시": "J1 F2 J2",
+            "응답": "J/FF/JJ",
+            "지시별": "J1 ← 'J' 정답  |  F2 ← 'FF' 정답  |  J2 ← 'JJ' 정답",
+            "태그": "정답, 정답, 정답"
+          },
+          {
+            "시행": 5,
+            "지시": "!J F3",
+            "응답": "/FFF/",
+            "지시별": "응답 조각 3개 ≠ 지시 2개",
+            "태그": "ALN(분석 제외)"
+          },
+          {
+            "시행": 6,
+            "지시": "F2 J2",
+            "응답": "JJ/",
+            "지시별": "F2 ← 'JJ' WRG  |  J2 ← '' OMI",
+            "태그": "WRG, OMI"
+          },
+          {
+            "시행": 7,
+            "지시": "!F J1 F1",
+            "응답": "/J/F",
+            "지시별": "!F ← '' 정답  |  J1 ← 'J' 정답  |  F1 ← 'F' 정답",
+            "태그": "정답, 정답, 정답"
+          },
+          {
+            "시행": 8,
+            "지시": "F1 J2 J3",
+            "응답": "F/JJ/JJJ",
+            "지시별": "F1 ← 'F' 정답  |  J2 ← 'JJ' 정답  |  J3 ← 'JJJ' 정답",
+            "태그": "정답, 정답, 정답"
+          }
+        ],
+        "notes": [
+          "정렬 실패(ALN) 비율이 30%를 넘어 활동 점수를 산출하지 않음(자료 부족)"
+        ],
+        "aln_rate": 0.375,
+        "counts": {
+          "시행": 8,
+          "ALN": 3,
+          "무응답": 0,
+          "OMI": 1,
+          "SHT": 0,
+          "INS": 0,
+          "NEG": 0,
+          "WRG": 1
+        }
+      }
+    ]
+  }
+}
