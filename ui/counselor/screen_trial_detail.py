@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (
 from activities.dictation.repository import apply_counselor_semantic_review, load_session_trials
 from activities.dictation.schema import TrialRecord, WordLevelError
 from report.interpretation_guard import VOICE_DATA_POLICY_NOTICE
+from ui.typography import css
 from ui.counselor_design_tokens import COLOR_CAPTION_TEXT, ERROR_TYPE_LABELS_KO
 from ui.counselor.widgets_common import ErrorTypeLegend, MetricCard, SectionTitle, WordChip
 
@@ -216,7 +217,7 @@ class TrialDetailScreen(QWidget):
 
         policy_label = QLabel(VOICE_DATA_POLICY_NOTICE)
         policy_label.setWordWrap(True)
-        policy_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; font-size: 10px;")
+        policy_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; {css('small')}")
         form.addRow("음성 원본 저장 여부", policy_label)
 
         return box

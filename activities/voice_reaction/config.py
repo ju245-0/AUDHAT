@@ -14,7 +14,9 @@ MODE = "3p"
 VOICE_POOL = ["ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"]
 SCRIPT_IDS = ["proto_001", "proto_002"]
 
-GUIDE_TEXT = "내 목소리를 맞추면 돼. 목소리가 바뀔 때, 내 목소리로 바뀌면 F, 다른 목소리로 바뀌면 J를 눌러. 바뀌지 않으면 누르지 마."
+# 활동 안내문(화면 글자 + 시스템 음성). 이 문장 하나만 고치면 된다.
+GUIDE_TEXT = ("먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 F, 다른 목소리로 바뀌면 J를 누르세요. "
+              "목소리가 바뀌지 않으면 아무것도 누르지 마세요.")
 CUE_TEXT = "이번엔 내 목소리를 맞추면 돼"
 
 SCRIPTS_PATH = "data/voice_scripts.json"

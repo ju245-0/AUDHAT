@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import (
 )
 
 from core.daily.daily_schema import ATTITUDE_TAGS
+from ui.typography import css
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_TITLE_TEXT, pill_button_style
 
 STAR_COUNT = 5
@@ -27,7 +28,7 @@ class _StarRating(QWidget):
 
         for i in range(1, STAR_COUNT + 1):
             label = QLabel("☆")
-            label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; font-size: 28px; background: transparent;")
+            label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; {css('heading')} background: transparent;")
             label.setCursor(Qt.PointingHandCursor)
             label.mousePressEvent = self._make_click_handler(i)
             layout.addWidget(label)
@@ -63,7 +64,7 @@ class ParticipationRatingScreen(QWidget):
 
         heading = QLabel("오늘의 총평")
         heading.setAlignment(Qt.AlignHCenter)
-        heading.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; font-size: 20px; font-weight: bold;")
+        heading.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; {css('title', True)}")
         outer.addWidget(heading)
 
         prompt = QLabel("오늘 활동에 얼마나 집중해서 참여했나요?")

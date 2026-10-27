@@ -22,6 +22,7 @@ from activities.song_word.pack import SongPack
 from activities.song_word.report import ReportInput, parse_report
 from core.flow.pause import PauseControl
 from ui.flow.key_gate import GlobalKeyFilter
+from ui.typography import set_font
 from ui.wrap_label import WrapLabel
 
 ACTIVITY_DISPLAY_NAME = "노래 속 단어 찾기"
@@ -157,23 +158,20 @@ class SongWordWindow(QWidget):
 
     # ------------------------------------------------------------ 화면
     @staticmethod
-    def _label(text: str, size: int = 12, bold: bool = False) -> QLabel:
+    def _label(text: str, role: str = "body", bold: bool = False) -> QLabel:
         label = WrapLabel(text)
         label.setAlignment(Qt.AlignCenter)
-        font = label.font()
-        font.setPointSize(size)
-        font.setBold(bold)
-        label.setFont(font)
+        set_font(label, role, bold)
         return label
 
     def _build_play(self) -> QWidget:
         page = QWidget()
         box = QVBoxLayout(page)
         box.addStretch(1)
-        box.addWidget(self._label("노래를 듣고 있어요", 16, True))
-        self.target_label = self._label("", 20, True)
+        box.addWidget(self._label("노래를 듣고 있어요", "heading", True))
+        self.target_label = self._label("", "title", True)
         box.addWidget(self.target_label)
-        box.addWidget(self._label("목표 단어가 들리면 Space를 눌러요.", 12))  # 중간에 정답·피드백은 보여주지 않는다
+        box.addWidget(self._label("목표 단어가 들리면 Space를 눌러요.", "body"))  # 중간에 정답·피드백은 보여주지 않는다
         box.addStretch(1)
         return page
 
@@ -181,13 +179,13 @@ class SongWordWindow(QWidget):
         page = QWidget()
         box = QVBoxLayout(page)
         box.addStretch(1)
-        box.addWidget(self._label(REPORT_QUESTION, 18, True))
+        box.addWidget(self._label(REPORT_QUESTION, "title", True))
         self.report_input = QLineEdit()
         self.report_input.setAlignment(Qt.AlignCenter)
         self.report_input.setValidator(QRegExpValidator(QRegExp(r"\d{0,3}")))  # 0 이상의 정수만 입력되게 한다
         self.report_input.setPlaceholderText("숫자")
         box.addWidget(self.report_input)
-        box.addWidget(self._label(REPORT_HINT, 10))
+        box.addWidget(self._label(REPORT_HINT, "small"))
         row = QHBoxLayout()
         self.submit_button = QPushButton("제출")
         self.skip_button = QPushButton("모르겠어요 / 건너뛰기")
@@ -320,6 +318,8 @@ class SongWordWindow(QWidget):
             reported = entry["report"].get("reported") if entry["report"] else None
             item.update({"response": "" if reported is None else str(reported), "rt_ms": presses[0]["t_ms"] if presses else None,
                          "outcome": "recorded"})
+        if not self._pack.verified:
+            item["note"] = "검증 전"  # 사람이 목표 시각을 확인하기 전의 곡: 일반 기록으로 집계하고 표시만 한다
         self.flow_item_recorded.emit(item)
         self.stack.setCurrentWidget(self.wait_screen)
         # 블록의 마지막 문제이면(또는 마지막 문제이면) 블록 종료를 알린다

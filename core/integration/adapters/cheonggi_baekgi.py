@@ -247,7 +247,7 @@ class CheonggiBaekgiRunner(ActivityRunner):
     def _settings_snapshot(self) -> dict:
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
-            "volume": self.volume.to_dict(), "block_count": self.plan.block_count,
+            "volume": self.plan_volume(self.volume), "planned_items": self.planned_items, "block_count": self.plan.block_count,
             "items_per_block": self._window.items_per_block, "practice_items": self.volume.practice_items,
             "clock_source": CLOCK_SOURCE, "seed": self._window.seed,
             "timing_quality": self._window.manifest.get("timing_quality"),

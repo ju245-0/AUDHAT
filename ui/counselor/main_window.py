@@ -69,6 +69,7 @@ class CounselorMainWindow(QWidget):
         self.daily_dir = daily_dir
         self.test_mode = test_mode
         self.today = today or date.today().isoformat()
+        self.preferred_sessions: dict[str, str] = {}  # 활동 -> 열 세션(하루 세션을 고른 상담가 화면이 정해 준다). 없으면 가장 최근 세션
 
         self.setStyleSheet(app_stylesheet(load_body_font_family()))
         self.setWindowTitle("AUDHAT - 상담가 모드")
@@ -235,6 +236,9 @@ class CounselorMainWindow(QWidget):
         if not choices:
             self._show_empty(activity_id)
             return
+        preferred = self.preferred_sessions.get(activity_id)
+        if not session_id and preferred and any(c.session_id == preferred for c in choices):
+            session_id = preferred
         target = session_id if session_id and any(c.session_id == session_id for c in choices) else choices[-1].session_id
         for i in range(self.session_selector.count()):
             if self.session_selector.itemData(i) == target:
@@ -243,6 +247,16 @@ class CounselorMainWindow(QWidget):
                 self.session_selector.blockSignals(False)
         self._update_info(choices)
         self._bind(activity_id, target)
+
+    def focus_flow_session(self, mapping: dict[str, str]) -> None:
+        """하루 세션 하나를 골랐을 때: 그 세션에서 한 활동별 세션을 각 활동 탭이 먼저 열게 하고, 첫 활동의 결과를 보여 준다.
+        mapping이 비어 있으면(그 세션에서 남은 활동 기록이 없으면) 전체 탭을 보여 준다."""
+        self.preferred_sessions = dict(mapping)
+        if not mapping:
+            self.select_activity(OVERALL_TAB_ID)
+            return
+        first = next((t.activity_id for t in self._tabs if t.activity_id in mapping), next(iter(mapping)))
+        self.select_activity(first, mapping[first])
 
     def _on_session_changed(self, index: int) -> None:
         if index >= 0 and self.activity_id and self.activity_id != OVERALL_TAB_ID:

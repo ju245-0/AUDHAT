@@ -175,3 +175,25 @@ def test_closing_before_start_creates_no_session_files(tmp_path):
     window.close()
 
     assert not (tmp_path / "sessions").exists()
+
+
+def test_there_is_no_click_the_window_text_and_the_keyboard_focus_goes_to_the_key_widget(tmp_path):
+    window, ft, pb, tts = make_window(tmp_path)
+    try:
+        window.show()
+        assert window.flow_focus_widget() is window.trial_screen  # FlowHost가 포커스를 여기로 준다
+        texts = [w.text() for w in window.waiting_screen.findChildren(QLabel)]
+        assert "".join(texts) == ""  # "창을 한 번 클릭해 주세요" 문구가 없다
+        window.flow_begin()
+        assert window.trial_screen.hasFocus() or window.trial_screen.isActiveWindow() is False  # 시작과 함께 포커스를 가져간다
+        window.show_waiting_focus()  # 포커스를 잃으면 문구 없이 자동으로 되찾는다
+        assert window._refocus_timer.isActive()
+        window.show_blank()
+        assert not window._refocus_timer.isActive()
+    finally:
+        window.close()
+
+
+def test_practice_intro_sentences_are_gone_from_the_texts_file():
+    texts = load_texts()
+    assert "practice_notice" not in texts and "main_notice" not in texts and "waiting_focus" not in texts

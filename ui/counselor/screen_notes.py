@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
 
 from core.integration.notes import CounselorNote, load_all_notes_for_user, save_note
 from core.integration.report import ReportContext
+from ui.typography import css
 from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_CARD_BACKGROUND
 from ui.counselor.widgets_common import SectionTitle
 
@@ -108,7 +109,7 @@ class NotesScreen(QWidget):
         layout = QVBoxLayout(card)
 
         header = QLabel(f"{note.timestamp} · 세션 {note.session_id}")
-        header.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; font-size: 10px; background: transparent;")
+        header.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; {css('small')} background: transparent;")
         layout.addWidget(header)
 
         body = QLabel(note.text)
@@ -117,7 +118,7 @@ class NotesScreen(QWidget):
 
         if note.tags:
             tags_label = QLabel(" · ".join(note.tags))
-            tags_label.setStyleSheet(f"color: {COLOR_ACCENT}; font-size: 10px; background: transparent;")
+            tags_label.setStyleSheet(f"color: {COLOR_ACCENT}; {css('small')} background: transparent;")
             layout.addWidget(tags_label)
 
         return card

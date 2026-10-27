@@ -9,6 +9,7 @@ from activities.dictation.config import BATCH_SIZE, compute_total_blocks
 from activities.dictation.question_bank import load_question_bank
 from activities.dictation.schema import TrialRecord
 from activities.dictation.session_ordering import build_balanced_session_order
+from ui.typography import css, font_for, set_font
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
 from ui.dictation_screens import ListeningScreen, SpeakingScreen
 from ui.dictation_session_worker import DictationSessionWorker
@@ -61,7 +62,7 @@ class DictationUserWindow(QWidget):
 
         top_bar = QHBoxLayout()
         wordmark = QLabel("AUDHAT")
-        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; font-size: 11px;")
+        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; {css('caption')}")
         top_bar.addWidget(wordmark, alignment=Qt.AlignLeft)
         top_bar.addStretch(1)
         root_layout.addLayout(top_bar)

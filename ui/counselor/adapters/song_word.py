@@ -18,7 +18,7 @@ ERROR_CATEGORIES = (
 _LIMITATIONS = (
     "이 활동의 점수는 참고용 지표이며 임상적 결론을 대신하지 않음",
     "반응 창 길이와 늦은 구간 폭은 임시값(미확정)일 수 있으며, 확정되면 같은 기록도 다시 계산해야 함",
-    "목표·비목표 기회의 시각을 사람이 확인하지 않은 음원 팩(verified: false)의 기록은 테스트 세션으로 다룸",
+    "목표·비목표 기회의 시각을 사람이 확인하기 전(검증 전)의 음원 팩 기록도 일반 기록으로 집계하며, \"검증 전\"으로만 표시함",
     "곡 친숙도, 보컬 두드러짐, 가사 명료도가 누락과 늦은 반응에 영향을 줄 수 있음",
     "사후 보고 오차는 기억 외에 실시간 집계 전략, 주의 이탈, 수량 판단의 영향이 섞여 있어 오차만으로 원인을 단정하지 않음",
     "구간별 기회 수가 적으면 비율이 크게 흔들림",
@@ -103,6 +103,9 @@ class SongWordReportAdapter(CounselorReportAdapter):
         MetricSpec("rt", "반응 시간(HIT·LAT)", None, "sub", _rt, ("overview",), "자체 설계", "요소 가중치와 별도 지표. 활동 점수에는 일부 반영"),
     )
 
+    def planned_trial_count(self, ctx: ReportContext) -> int | None:
+        return None  # 기록 단위가 문제 수와 달라(문제 1개에 여러 기회/전환) 계획 문제 수와 비교하지 않고 기록된 문항 수를 쓴다
+
     def overview_warnings(self, ctx: ReportContext) -> list[str]:
         warnings = []
         settings = ctx.settings()
@@ -111,6 +114,9 @@ class SongWordReportAdapter(CounselorReportAdapter):
         auto = (settings.get("pack") or {}).get("nontarget") or {}
         if auto.get("generated"):
             warnings.append(f"비목표 기회 자동 생성, 칸 {auto['step_ms']:g}ms, 총 {auto['count']}개")
+        unverified = [p.get("id") for p in settings.get("packs", []) if not p.get("verified")]
+        if unverified:
+            warnings.append("검증 전: " + ", ".join(dict.fromkeys(str(i) for i in unverified)))
         if ctx.result and ctx.result.test_mode:
             warnings.append("테스트 세션: 주간 집계와 보고서에서 제외됩니다")
         warnings += [w for w in (ctx.result.quality.warnings if ctx.result else []) if w.startswith("음원 팩 검증 실패")]

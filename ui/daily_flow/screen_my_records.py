@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QListWidget, QLis
 from core.daily.daily_aggregates import accuracy_trend, participation_days_in_period
 from ui.counselor_design_tokens import configure_matplotlib_for_korean
 from ui.daily_flow.bottom_nav import BottomNav
+from ui.typography import css, set_font
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT
 
 _PERIOD_LABELS = [("week", "이번 주"), ("month", "이번 달")]
@@ -28,10 +29,7 @@ class MyRecordsScreen(QWidget):
         outer.setSpacing(12)
 
         title = QLabel("내 기록")
-        font = title.font()
-        font.setPointSize(18)
-        font.setBold(True)
-        title.setFont(font)
+        set_font(title, "title", True)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
@@ -50,7 +48,7 @@ class MyRecordsScreen(QWidget):
         outer.addWidget(self.canvas)
 
         participation_label = QLabel("참여 기록")
-        participation_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        participation_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         outer.addWidget(participation_label)
 
         self.participation_list = QListWidget()

@@ -1,6 +1,7 @@
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ui.typography import size_px
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_TITLE_TEXT, pill_button_style
 
 
@@ -19,7 +20,7 @@ class FinishScreen(QWidget):
         title = QLabel("활동을 마쳤어요")
         title.setAlignment(Qt.AlignHCenter)
         font = title.font()
-        font.setPointSize(18)
+        font.setPixelSize(size_px("title"))
         font.setBold(True)
         title.setFont(font)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")

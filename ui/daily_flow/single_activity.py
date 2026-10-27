@@ -4,6 +4,7 @@ import sys
 from PyQt5.QtWidgets import QApplication
 
 from speech.service import default_service
+from ui.typography import apply_app_default_font
 
 
 def _arg(name: str, default: str) -> str:
@@ -14,6 +15,7 @@ def run_single(activity_id: str) -> None:
     from ui.daily_flow.daily_flow_controller import DailyFlowController
 
     app = QApplication(sys.argv)
+    apply_app_default_font(app)
     stt = None
     if activity_id == "dictation":
         from daily_main import build_stt

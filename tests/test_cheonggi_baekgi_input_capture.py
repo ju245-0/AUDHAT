@@ -122,10 +122,21 @@ def test_other_keys_are_counted_without_content(capture):
 
     _press(widget, Qt.Key_A, 0x1E, 0x41, text="a")
     _press(widget, Qt.Key_Shift, 0x2A, 0x10, modifiers=Qt.ShiftModifier)
-    _press(widget, Qt.Key_Return, 0x1C, 0x0D)
     _release(widget, Qt.Key_A, 0x1E, 0x41)
 
-    assert log["keys"] == [] and log["other"] == 3
+    assert log["keys"] == [] and log["other"] == 2
+
+
+def test_enter_is_reported_separately_and_is_neither_a_response_nor_an_other_key(capture):
+    widget, log = capture
+    enters = []
+    widget.enter_pressed.connect(enters.append)
+
+    _press(widget, Qt.Key_Return, 0x1C, 0x0D)
+    _release(widget, Qt.Key_Return, 0x1C, 0x0D)
+    _press(widget, Qt.Key_Enter, 0x1C, 0x0D)
+
+    assert len(enters) == 2 and log["keys"] == [] and log["other"] == 0
 
 
 def test_all_key_events_are_accepted_so_space_cannot_trigger_other_widgets(capture):

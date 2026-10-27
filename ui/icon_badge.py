@@ -13,7 +13,21 @@ class IconBadge(QWidget):
         self.icon_type = icon_type
         self.bg_color = QColor(bg_color)
         self.icon_color = QColor(icon_color)
-        self.setFixedSize(diameter, diameter)
+        self.base_diameter = diameter
+        self._apply_size()
+
+    def _apply_size(self) -> None:
+        """스피커 모양은 config.SPEAKER_ICON_SCALE배로 크게 그린다(다른 아이콘은 기본 크기)."""
+        from core.integration import config
+
+        scale = config.SPEAKER_ICON_SCALE if self.icon_type == "speaker" else 1.0
+        side = round(self.base_diameter * scale)
+        self.setFixedSize(side, side)
+
+    def set_icon_type(self, icon_type: str) -> None:
+        self.icon_type = icon_type
+        self._apply_size()
+        self.update()
 
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)

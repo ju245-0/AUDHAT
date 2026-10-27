@@ -146,7 +146,7 @@ class DictationRunner(ActivityRunner):
 
     def _settings_snapshot(self) -> dict:
         snapshot = dict(self.plan.settings_snapshot)
-        snapshot.update({"volume": self.volume.to_dict(), "batch_size": self.batch_size,
+        snapshot.update({"volume": self.plan_volume(self.volume), "planned_items": self.planned_items, "batch_size": self.batch_size,
                          "block_count": self.plan.block_count, "clock_source": CLOCK_SOURCE})
         return snapshot
 

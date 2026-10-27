@@ -199,20 +199,21 @@ def test_skipped_and_invalid_reports_are_recorded_with_their_status(tmp_path):
     runner.stop()
 
 
-def test_unverified_pack_is_saved_as_a_test_session_and_hidden_from_normal_views(tmp_path):
+def test_unverified_pack_is_counted_as_a_normal_record_and_only_labelled_before_verification(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME, verified=False)
     window = run_to_report(runner)
     finish(runner, window, "5")
-    assert any("테스트 세션" in w for w in runner.result.quality.warnings)
-    assert runner.result.test_mode and not runner.result.partial and runner.result.status == "completed"
-    assert records.load_record(_folder(store, runner))["test_mode"] is True
-    assert ReportRepository(store).list_sessions(USER, "song_word") == []  # 일반 조회·주간 집계·보고서에서 제외
-    assert len(ReportRepository(store, include_test=True).list_sessions(USER, "song_word")) == 1
+    assert any("검증 전" in w for w in runner.result.quality.warnings)
+    assert not any("테스트 세션" in w for w in runner.result.quality.warnings)
+    assert not runner.result.test_mode and not runner.result.partial and runner.result.status == "completed"
+    assert records.load_record(_folder(store, runner))["test_mode"] is False
+    assert len(ReportRepository(store).list_sessions(USER, "song_word")) == 1  # 일반 조회에 나온다
     from core.scoring.weekly import load_session_evaluations, summarize, week_range
 
     start, end = week_range(date.fromisoformat(runner.result.ended_at[:10]))
-    sessions = load_session_evaluations(ReportRepository(store, include_test=True), USER, start, end, CFG)
-    assert summarize(CFG, sessions, start, end)["sessions"] == 0 and summarize(CFG, sessions, start, end)["excluded"]["test_sessions"] == 1
+    sessions = load_session_evaluations(ReportRepository(store), USER, start, end, CFG)
+    weekly = summarize(CFG, sessions, start, end)
+    assert weekly["sessions"] == 1 and weekly["excluded"]["test_sessions"] == 0  # 주간 집계에 들어간다
     runner.stop()
 
 
@@ -283,17 +284,17 @@ def test_counselor_screen_shows_counts_first_temporary_values_and_report_numbers
     assert screen.evaluation["counts"]["OMI"] == 0 and screen.evaluation["auto_counts"]["OMI"] == 1
 
 
-def test_test_session_tab_and_labels_in_the_test_mode_counselor(tmp_path):
+def test_unverified_song_shows_in_the_normal_counselor_with_a_before_verification_label_only(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME, verified=False)
     finish(runner, run_to_report(runner), "5")
     runner.stop()
     registry = build_registry(store=store)
     normal = CounselorMainWindow(USER, None, service=build_report_service(registry, store), daily_dir=tmp_path / "d")
     try:
-        assert normal.tab_buttons["song_word"].isEnabled()  # 탭은 열리고, 안에서 테스트 세션만 있다고 안내한다
         normal.select_activity("song_word")
-        text = normal.stack.currentWidget().text()
-        assert "기록 없음" in text and "테스트 세션 기록만 있음. test mode 화면에서 확인하세요." in text
+        labels_text = " ".join(widget_texts(normal.stack.widget(0))["labels"])
+        assert "검증 전" in labels_text and "테스트 세션: 주간 집계와 보고서에서 제외됩니다" not in labels_text
+        assert "(테스트)" not in normal.session_selector.itemText(0)
     finally:
         normal.close()
     service = build_report_service(build_registry(store=store), store, include_test=True)
@@ -301,9 +302,8 @@ def test_test_session_tab_and_labels_in_the_test_mode_counselor(tmp_path):
     try:
         assert win.tab_buttons["song_word"].isEnabled()
         win.select_activity("song_word")
-        assert "(테스트)" in win.session_selector.itemText(0)
         warnings = " ".join(widget_texts(win.stack.widget(0))["labels"])
-        assert "임시값(미확정)" in warnings and "테스트 세션" in warnings
+        assert "임시값(미확정)" in warnings and "검증 전" in warnings
         for index in range(win.stack.count()):
             win.stack.setCurrentIndex(index)
             _APP.processEvents()

@@ -1,6 +1,7 @@
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
+from ui.typography import css
 from ui.counselor_design_tokens import COLOR_ACCENT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT
 
 from ui.counselor.labels import DISABLED_ITEM_LABEL, NAV_ITEMS  # noqa: E402  (이름은 labels.py 한 곳에서 관리)
@@ -20,9 +21,9 @@ class CounselorSidebar(QWidget):
         layout.setContentsMargins(20, 20, 12, 20)
 
         wordmark = QLabel("AUDHAT")
-        wordmark.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; font-weight: bold; font-size: 14px; background: transparent;")
+        wordmark.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; {css('instruction', True)} background: transparent;")
         mode_label = QLabel("상담가 모드")
-        mode_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; font-size: 11px; background: transparent;")
+        mode_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; {css('caption')} background: transparent;")
         layout.addWidget(wordmark)
         layout.addWidget(mode_label)
         layout.addSpacing(16)
@@ -30,7 +31,7 @@ class CounselorSidebar(QWidget):
         self.list_widget = QListWidget()
         self.list_widget.setStyleSheet(
             f"""
-            QListWidget {{ border: none; background: transparent; font-size: 12px; }}
+            QListWidget {{ border: none; background: transparent; {css('detail')} }}
             QListWidget::item {{ padding: 10px 8px; border-radius: 6px; color: {COLOR_TITLE_TEXT}; }}
             QListWidget::item:selected {{ background-color: {COLOR_ACCENT}; color: white; }}
             """

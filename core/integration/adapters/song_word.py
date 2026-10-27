@@ -2,7 +2,7 @@
 
 - 음원 팩(audio_packs/song_word/<pack_id>/)을 읽고 검증한다. 검증에 실패한 팩은 점수를 계산하지 않고 이유를 기록한다.
 - 반응 창·늦은 구간 폭·graceMs는 config에서 읽는다(임시값이면 기록과 화면에 "임시값(미확정)"으로 표시).
-- verified: false 팩의 기록은 자동으로 테스트 세션(test_mode)으로 저장된다(주간 집계·일반 보고서 제외).
+- verified: false(검증 전) 팩의 기록도 일반 기록으로 집계하고, 화면에는 "검증 전"이라고만 표시한다(경고 문구, 문항 비고, 곡 낮은 신뢰 표지).
 - 실시간 입력 자료와 사후 보고 자료는 분리해 저장한다(scoring.json의 raw.input.presses / raw.report). 정답 횟수는 보고 제출 뒤에야 쓰인다.
 - 분류는 엔진이 자동으로 한다. 상담가 정정은 별도 파일(scoring_corrections.json)에 쌓인다.
 """
@@ -64,8 +64,6 @@ class SongWordRunner(ActivityRunner):
         self._started_wall = now()
         self._result_panel: QWidget | None = None
         total = plan.block_count * self.problems_per_block
-        if any(not p.verified for p in self.packs[:total]):  # 사람이 확인하지 않은 팩의 기록은 자동으로 테스트 세션
-            plan.settings_snapshot["test_mode"] = True
         kwargs = dict(window_kwargs or {})
         grace = kwargs.pop("grace_ms", self.params["graceMs"] if self.params["graceMs"] is not None else DEFAULT_GRACE_MS)
         kwargs.pop("speak", None)
@@ -92,7 +90,8 @@ class SongWordRunner(ActivityRunner):
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
             "pack": {**self.pack.identity(), "nontarget": self.pack.nontarget_info()}, "target_word": self.pack.target_word,
-            "packs": [p.identity() for p in used], "problems_per_block": self.problems_per_block,
+            "packs": [p.identity() for p in used], "planned_items": self.planned_items,
+            "volume": self.plan_volume(self.volume), "problems_per_block": self.problems_per_block,
             "config": config_info(self.cfg),
             "window_ms": self.params["windowMs"], "late_tol_ms": self.params["lateTolMs"], "grace_ms": self.params["graceMs"],
             "response_window_temporary": self.params["response_window_temporary"], "late_tolerance_temporary": self.params["late_tolerance_temporary"],
@@ -119,7 +118,7 @@ class SongWordRunner(ActivityRunner):
             warnings.append(TEMPORARY_NOTICE)
         for pack in self._used_packs():
             if not pack.verified:
-                warnings.append("사람이 확인하지 않은 음원 팩(verified: false)이라 테스트 세션으로 저장됨")
+                warnings.append(f"검증 전 음원 팩: {pack.pack_id}")
             if pack.placeholder:
                 warnings.append("임시 값, 점수 의미 없음")
             warnings += [f"음원 팩 검증 실패: {e}" for e in pack.errors]

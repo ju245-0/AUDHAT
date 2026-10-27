@@ -25,6 +25,7 @@ from ui.cheonggi_baekgi.screens import (
     TrialScreen,
     WaitingScreen,
 )
+from ui.typography import css, font_for, set_font
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
 
 ACTIVITY_NAME = "청기백기"
@@ -150,7 +151,7 @@ class CheonggiBaekgiWindow(QWidget):
         root.setContentsMargins(24, 16, 24, 24)
         top_bar = QHBoxLayout()
         wordmark = QLabel("AUDHAT")
-        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; font-size: 11px;")
+        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; {css('caption')}")
         top_bar.addWidget(wordmark, alignment=Qt.AlignLeft)
         top_bar.addStretch(1)
         root.addLayout(top_bar)
@@ -159,13 +160,16 @@ class CheonggiBaekgiWindow(QWidget):
 
         self.trial_screen = TrialScreen()
         self.feedback_screen = PracticeFeedbackScreen(self.texts["practice_input_label"], self.texts["practice_target_label"])
-        self.waiting_screen = WaitingScreen(self.texts["waiting_focus"])
+        self.waiting_screen = WaitingScreen("")  # "창을 한 번 클릭해 주세요" 문구와 클릭 단계는 없다: 포커스는 자동으로 되찾는다
         self.block_wait_screen = QWidget()  # 블록 종료 화면은 FlowHost가 덮어 보여 준다
         self.result_screen = ResultScreen(self.texts["result_title"])
         for screen in (self.trial_screen, self.feedback_screen, self.waiting_screen, self.block_wait_screen, self.result_screen):
             self.stack.addWidget(screen)
         self.stack.setCurrentWidget(self.trial_screen)
 
+        self._refocus_timer = QTimer(self)
+        self._refocus_timer.setInterval(200)
+        self._refocus_timer.timeout.connect(self._grab_keyboard_focus)
         self.manifest = manifest if manifest is not None else load_manifest()
         self.pool = pool_from_manifest(self.manifest)
         self.seed = seed if seed is not None else random.SystemRandom().randrange(2**31)
@@ -191,6 +195,7 @@ class CheonggiBaekgiWindow(QWidget):
         self.playback.error.connect(c.on_playback_error)
         t.key_event.connect(c.on_key)
         t.other_key.connect(c.on_other_key)
+        t.enter_pressed.connect(c.on_enter)
         t.autorepeat_ignored.connect(c.on_autorepeat_ignored)
         t.focus_lost.connect(c.on_focus_lost)
         t.focus_regained.connect(c.on_focus_regained)
@@ -201,10 +206,22 @@ class CheonggiBaekgiWindow(QWidget):
         return sum(1 for p in self.plan if not p.is_practice)
 
     # ------------------------------------------------------------ FlowHost 훅
+    def flow_focus_widget(self):
+        return self.trial_screen  # 키 입력을 받는 위젯: FlowHost가 포커스를 여기로 준다
+
+    def _grab_keyboard_focus(self) -> None:
+        """창을 활성화하고 키 입력 위젯에 포커스를 준다(클릭 없이 바로 F, J, Space, Enter가 들어가게)."""
+        window = self.window()
+        if window is not None:
+            window.activateWindow()
+            window.raise_()
+        self.trial_screen.setFocus(Qt.OtherFocusReason)
+
     def flow_begin(self) -> None:
         if self._started:
             return
         self._started = True
+        self._grab_keyboard_focus()
         self.playback.preload([p.item.dsl for p in self.plan])
         self.controller.begin()
 
@@ -245,6 +262,7 @@ class CheonggiBaekgiWindow(QWidget):
 
     # ------------------------------------------------------------ ControllerView
     def show_blank(self) -> None:
+        self._refocus_timer.stop()
         self.trial_screen.set_icon_visible(False)
         self.stack.setCurrentWidget(self.trial_screen)
         self.trial_screen.start_monitoring()
@@ -262,7 +280,9 @@ class CheonggiBaekgiWindow(QWidget):
         self.stack.setCurrentWidget(self.feedback_screen)
 
     def show_waiting_focus(self) -> None:
+        """포커스를 잃었다: 아무 문구 없이 포커스를 자동으로 되찾는다(되찾으면 컨트롤러가 다음 문제를 이어 한다)."""
         self.stack.setCurrentWidget(self.waiting_screen)
+        self._refocus_timer.start()
 
     def show_block_end(self, block_index: int, trial_count: int) -> None:
         self.trial_screen.stop_monitoring()
@@ -270,6 +290,7 @@ class CheonggiBaekgiWindow(QWidget):
         self.flow_block_completed.emit(block_index, self.blocks)
 
     def session_complete(self) -> None:
+        self._refocus_timer.stop()
         self.trial_screen.stop_monitoring()
         self._finalize(None)
         if self.on_session_completed_override:
@@ -277,11 +298,13 @@ class CheonggiBaekgiWindow(QWidget):
         self.activity_completed.emit(self.controller.records)
 
     def session_ended(self, reason: str) -> None:
+        self._refocus_timer.stop()
         self.trial_screen.stop_monitoring()
         self._finalize(None)
         self.session_aborted.emit(reason)
 
     def stop_session(self) -> None:
+        self._refocus_timer.stop()
         """프로그램이 부르는 중단. controller.interrupt()를 쓰고 여러 번 불러도 안전하다(모달 없음)."""
         self.playback.stop()
         if self._started:
@@ -295,6 +318,7 @@ class CheonggiBaekgiWindow(QWidget):
             self.controller.finalize(mood_response)
 
     def closeEvent(self, event) -> None:
+        self._refocus_timer.stop()
         if self._started:
             self.playback.stop()
             self.controller.interrupt()  # 진행 중이면 현재 trial을 invalid로 저장하고 세션 종료

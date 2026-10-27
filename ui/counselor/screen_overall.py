@@ -4,6 +4,7 @@ from __future__ import annotations
 from PyQt5.QtWidgets import QGroupBox, QLabel, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from core.integration.overall import OverallSummary
+from ui.typography import css
 from ui.counselor.report_adapter import NO_RECORD_TEXT
 
 STATUS_LABELS = {"completed": "완료", "partial": "일부만 수행", "aborted": "중단", "not_done": "수행 기록 없음",
@@ -47,7 +48,7 @@ class OverallScreen(QScrollArea):
         names = summary.display_names
 
         title = QLabel(f"전체 · {summary.user_id}")
-        title.setStyleSheet("font-weight: bold; font-size: 16px;")
+        title.setStyleSheet(css("heading", True))
         layout.addWidget(title)
         layout.addWidget(_label(CAPTION))
 

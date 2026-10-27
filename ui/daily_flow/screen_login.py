@@ -3,6 +3,9 @@ from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButt
 
 from core.integration import config as integration_config
 from core.store.accounts import AccountError, AccountRepository
+from ui.typography import css, set_font
+from ui.typography import css, set_font
+from ui.typography import css, set_font
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_ACCENT_SPEAK, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
 
 DUPLICATE_ID_TEXT = "이미 있는 ID입니다"
@@ -28,10 +31,7 @@ class LoginScreen(QWidget):
 
         title = QLabel("AUDHAT")
         title.setAlignment(Qt.AlignHCenter)
-        font = title.font()
-        font.setPointSize(20)
-        font.setBold(True)
-        title.setFont(font)
+        set_font(title, "title", True)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
@@ -60,13 +60,13 @@ class LoginScreen(QWidget):
 
         self.error_label = QLabel("")
         self.error_label.setAlignment(Qt.AlignHCenter)
-        self.error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; font-size: 11px;")
+        self.error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; {css('caption')}")
         outer.addWidget(self.error_label)
 
         self.test_mode_button = QPushButton("테스트 모드")
         self.test_mode_button.setFlat(True)
         self.test_mode_button.setCursor(Qt.PointingHandCursor)
-        self.test_mode_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; font-size: 11px;")
+        self.test_mode_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; {css('caption')}")
         self.test_mode_button.clicked.connect(self._on_test_mode_clicked)
         outer.addWidget(self.test_mode_button, alignment=Qt.AlignHCenter)
 
@@ -88,7 +88,7 @@ class LoginScreen(QWidget):
 
         self.password_error_label = QLabel("")
         self.password_error_label.setAlignment(Qt.AlignHCenter)
-        self.password_error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; font-size: 11px;")
+        self.password_error_label.setStyleSheet(f"color: {COLOR_ACCENT_SPEAK}; background: transparent; {css('caption')}")
         outer.addWidget(self.password_error_label)
 
         self.refresh()
@@ -97,7 +97,7 @@ class LoginScreen(QWidget):
     def _caption(text: str) -> QLabel:
         label = QLabel(text)
         label.setAlignment(Qt.AlignHCenter)
-        label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         return label
 
     def refresh(self) -> None:

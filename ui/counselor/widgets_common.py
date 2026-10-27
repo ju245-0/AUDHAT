@@ -2,6 +2,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from report.interpretation_guard import FIXED_DISCLAIMER, VOICE_DATA_POLICY_NOTICE
+from ui.typography import css, size_px
 from ui.counselor_design_tokens import (
     COLOR_BODY_TEXT,
     COLOR_CAPTION_TEXT,
@@ -26,14 +27,14 @@ class MetricCard(QWidget):
 
         self.value_label = QLabel(value_text)
         font = self.value_label.font()
-        font.setPointSize(16)
+        font.setPixelSize(size_px("heading"))
         font.setBold(True)
         self.value_label.setFont(font)
         self.value_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
 
         caption_text_full = f"○ {caption_text}" if is_reference else caption_text
         self.caption_label = QLabel(caption_text_full)
-        self.caption_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        self.caption_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         self.caption_label.setWordWrap(True)
 
         layout.addWidget(self.value_label)
@@ -57,7 +58,7 @@ class ErrorTypeLegend(QWidget):
             chip = QLabel(f" {label} ")
             chip.setStyleSheet(
                 f"background-color: {colors['bg']}; color: {colors['text']}; "
-                f"border-radius: 8px; padding: 2px 8px; font-size: 10px;"
+                f"border-radius: 8px; padding: 2px 8px; {css('small')}"
             )
             layout.addWidget(chip)
         layout.addStretch(1)
@@ -71,7 +72,7 @@ class WordChip(QLabel):
         colors = ERROR_TYPE_COLORS.get(error_type_key, ERROR_TYPE_COLORS["correct"])
         self.setStyleSheet(
             f"background-color: {colors['bg']}; color: {colors['text']}; "
-            f"border-radius: 8px; padding: 4px 10px; font-size: 12px;"
+            f"border-radius: 8px; padding: 4px 10px; {css('detail')}"
         )
 
 
@@ -81,21 +82,21 @@ class DisclaimerBanner(QLabel):
     def __init__(self, parent=None):
         super().__init__(FIXED_DISCLAIMER, parent)
         self.setWordWrap(True)
-        self.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 10px; padding-top: 12px;")
+        self.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('small')} padding-top: 12px;")
 
 
 class VoiceDataPolicyBanner(QLabel):
     def __init__(self, parent=None):
         super().__init__(VOICE_DATA_POLICY_NOTICE, parent)
         self.setWordWrap(True)
-        self.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 10px; padding-top: 8px;")
+        self.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('small')} padding-top: 8px;")
 
 
 class SectionTitle(QLabel):
     def __init__(self, text: str, parent=None):
         super().__init__(text, parent)
         font = self.font()
-        font.setPointSize(13)
+        font.setPixelSize(size_px("body"))
         font.setBold(True)
         self.setFont(font)
         self.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
@@ -105,4 +106,4 @@ class CaptionLabel(QLabel):
     def __init__(self, text: str, parent=None):
         super().__init__(text, parent)
         self.setWordWrap(True)
-        self.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 11px;")
+        self.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; {css('caption')}")

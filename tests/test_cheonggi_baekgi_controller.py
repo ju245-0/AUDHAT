@@ -372,3 +372,94 @@ def test_skip_saves_the_current_trial_with_skip_tag_and_moves_on():
     controller.on_playback_finished()  # 끊긴 소리가 끝났다는 신호 -> 다음 문항
     clock.advance_to(clock.now + config.ITI_MS + 1)
     assert len(playback.played) == 2
+
+
+# ------------------------------------------------------------------ Enter로 문제 넘기기 (실제 기본 설정) + 자동 종료
+def test_enter_mode_is_the_real_default_and_the_old_auto_end_values_are_kept():
+    assert config.ENTER_TO_FINISH is True
+    assert not hasattr(config, "ENTER_MAX_WAIT_S")  # 60초 안전장치는 기존 자동 종료 시간으로 대체됐다
+    assert (config.MIN_RESPONSE_S, config.END_IDLE_MS, config.MAX_RESPONSE_S) == (5, 500, 8)
+
+
+def test_without_enter_the_trial_ends_by_the_old_rule_after_the_audio_ends():
+    controller, clock, view, playback, store = _make(MAIN_ONLY, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)  # 음원 1000~5000ms
+    _press(controller, clock, "F", 1500)
+    controller.on_playback_finished()
+    clock.advance_to(5000 + 4900)
+    assert store.trials == []  # 음원 종료 + MIN(5초) 전에는 넘어가지 않는다
+    clock.advance_to(5000 + 5000 + 1)
+    assert len(store.trials) == 1 and store.trials[0].end_reason == "idle"  # 마지막 입력 + 0.5초가 MIN보다 이르므로 MIN에서 종료
+
+
+def test_without_any_response_the_trial_closes_by_the_old_max_rule_as_no_response():
+    controller, clock, view, playback, store = _make(MAIN_ONLY, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    controller.on_playback_finished()
+    clock.advance_to(5000 + 5000 + 1)
+    record = store.trials[0]
+    assert record.key_events == [] and not record.invalid and record.end_reason == "idle"  # 무응답으로 기록(기존과 같다)
+    assert record.trial_responded is False
+
+
+def test_enter_ends_the_trial_earlier_than_the_auto_end():
+    controller, clock, view, playback, store = _make(MAIN_ONLY, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    _press(controller, clock, "F", 1500)
+    controller.on_playback_finished()
+    controller.on_enter(5600.0)  # 음원이 끝난 직후 Enter
+    assert len(store.trials) == 1 and store.trials[0].end_reason == "enter" and store.trials[0].trial_end_ms == 5600.0
+    clock.advance_to(60_000)
+    assert len(store.trials) == 1  # 자동 종료 예약은 취소됐다(기록이 두 번 생기지 않는다)
+
+
+def test_enter_during_playback_or_before_any_response_is_ignored():
+    controller, clock, view, playback, store = _make(MAIN_ONLY, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    controller.on_enter(1200.0)  # 음성이 재생되는 동안(응답도 없음)
+    _press(controller, clock, "F", 1500)
+    controller.on_enter(1600.0)  # 응답은 했지만 아직 음성이 끝나지 않았다
+    assert store.trials == []
+    controller.on_playback_finished()
+    controller.on_enter(5600.0)
+    assert len(store.trials) == 1
+    clock.advance_to(clock.now + config.ITI_MS)
+    controller.on_playback_started(clock.now + 5)
+    controller.on_playback_finished()
+    controller.on_enter(clock.now + 100)  # 다음 문제: 응답하기 전 Enter는 음성이 끝났어도 무시
+    assert len(store.trials) == 1 and controller.state is State.PLAYING
+
+
+def test_enter_is_not_recorded_and_reaction_times_do_not_include_the_wait_for_enter():
+    controller, clock, view, playback, store = _make(MAIN_ONLY, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    for key, t in (("F", 1500), ("SPACE", 1600), ("J", 1700), ("J", 1800)):
+        _press(controller, clock, key, t)
+    controller.on_playback_finished()
+    controller.on_enter(5800.0)
+    record = store.trials[0]
+    assert [e["key"] for e in record.key_events] == ["F", "SPACE", "J", "J"]  # Enter는 응답이 아니다
+    assert record.other_key_presses == 0
+    assert record.first_rt_onset_ms == pytest.approx(500.0)  # 첫 입력 - 음원 시작
+    assert record.trial_end_ms == 5800.0 and record.end_reason == "enter"
+
+
+def test_practice_trials_also_use_enter_and_the_auto_end():
+    controller, clock, view, playback, store = _make(WITH_PRACTICE, end_idle_ms=config.END_IDLE_MS)
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    _press(controller, clock, "F", 1500)
+    controller.on_playback_finished()
+    controller.on_enter(5600.0)
+    assert store.trials[0].is_practice and store.trials[0].end_reason == "enter"
+    clock.advance_to(clock.now + config.ITI_MS + 1)
+    assert len(playback.played) == 2
+    controller.on_playback_started(clock.now + 5)  # 두 번째 연습 문제는 Enter 없이 자동 종료로 넘어간다
+    controller.on_playback_finished()
+    clock.advance_to(clock.now + 5000 + 20_000)
+    assert len(store.trials) == 2 and store.trials[1].is_practice

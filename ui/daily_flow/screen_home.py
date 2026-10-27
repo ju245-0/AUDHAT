@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidg
 
 from core.daily.daily_aggregates import current_streak_days, this_week_participation, todays_summary
 from ui.daily_flow.bottom_nav import BottomNav
+from ui.typography import css, set_font
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_CARD_BACKGROUND, COLOR_TITLE_TEXT
 
 _WEEKDAY_LABELS_KO = ["월", "화", "수", "목", "금", "토", "일"]
@@ -29,16 +30,13 @@ class HomeScreen(QWidget):
         outer.setSpacing(16)
 
         title = QLabel("홈")
-        font = title.font()
-        font.setPointSize(18)
-        font.setBold(True)
-        title.setFont(font)
+        set_font(title, "title", True)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
 
         self.unrated_label = WrapLabel("아직 결과를 확인하지 않은 활동 기록이 있어요. 오늘의 활동을 마치고 \"결과 확인하기\"를 누르면 볼 수 있어요.")
         self.unrated_label.setWordWrap(True)
-        self.unrated_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; font-weight: bold;")
+        self.unrated_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; {css('body', True)}")
         self.unrated_label.setVisible(False)
         outer.addWidget(self.unrated_label)
 
@@ -46,7 +44,7 @@ class HomeScreen(QWidget):
         self.today_card.setStyleSheet(f"background-color: {COLOR_CARD_BACKGROUND}; border-radius: 12px;")
         today_layout = QVBoxLayout(self.today_card)
         self.today_label = QLabel("")
-        self.today_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; font-weight: bold;")
+        self.today_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent; {css('body', True)}")
         self.today_score_label = QLabel("")
         self.today_score_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent;")
         today_layout.addWidget(self.today_label)
@@ -54,11 +52,11 @@ class HomeScreen(QWidget):
         outer.addWidget(self.today_card)
 
         self.streak_label = QLabel("")
-        self.streak_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; font-weight: bold;")
+        self.streak_label.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN}; background: transparent; {css('body', True)}")
         outer.addWidget(self.streak_label)
 
         week_label = QLabel("이번 주 참여")
-        week_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        week_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         outer.addWidget(week_label)
 
         self.week_row = QHBoxLayout()
@@ -69,7 +67,7 @@ class HomeScreen(QWidget):
         self.switch_user_button = QPushButton("다른 ID로 시작하기")
         self.switch_user_button.setFlat(True)
         self.switch_user_button.setCursor(Qt.PointingHandCursor)
-        self.switch_user_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; font-size: 11px;")
+        self.switch_user_button.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; {css('caption')}")
         self.switch_user_button.clicked.connect(self.switch_user_clicked.emit)
         outer.addWidget(self.switch_user_button, alignment=Qt.AlignHCenter)
 
@@ -126,7 +124,7 @@ class HomeScreen(QWidget):
             dot.setStyleSheet(f"color: {COLOR_ACCENT_LISTEN if participated else COLOR_CAPTION_TEXT}; background: transparent;")
             day_label = QLabel(label)
             day_label.setAlignment(Qt.AlignHCenter)
-            day_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 10px;")
+            day_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('small')}")
             col.addWidget(dot)
             col.addWidget(day_label)
             self.week_row.addLayout(col)

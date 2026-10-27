@@ -3,6 +3,9 @@ from PyQt5.QtWidgets import QButtonGroup, QCheckBox, QGroupBox, QHBoxLayout, QLa
 
 from core.daily.daily_schema import PlannedActivity
 from core.daily.personalization import ActivityPlanItem
+from ui.typography import css, set_font
+from ui.typography import css, set_font
+from ui.typography import css, set_font
 from ui.wrap_label import WrapLabel
 from ui.daily_flow.bottom_nav import BottomNav
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
@@ -30,18 +33,18 @@ class TodayPlanScreen(QWidget):
         self.layout_.setAlignment(Qt.AlignCenter)
         self.layout_.setSpacing(14)
 
-        self.title_label = self._label("오늘의 활동", COLOR_TITLE_TEXT, 20, bold=True)
+        self.title_label = self._label("오늘의 활동", COLOR_TITLE_TEXT, "title", bold=True)
         self.layout_.addWidget(self.title_label)
 
-        self.count_label = self._label("", COLOR_BODY_TEXT, 12)
+        self.count_label = self._label("", COLOR_BODY_TEXT, "body")
         self.layout_.addWidget(self.count_label)
 
-        self.activity_list_label = self._label("", COLOR_TITLE_TEXT, 13)
+        self.activity_list_label = self._label("", COLOR_TITLE_TEXT, "body")
         self.layout_.addWidget(self.activity_list_label)
 
         self.adjustment_caption = QLabel("")
         self.adjustment_caption.setAlignment(Qt.AlignHCenter)
-        self.adjustment_caption.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        self.adjustment_caption.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         self.layout_.addWidget(self.adjustment_caption)
 
         self.adjustment_row = QHBoxLayout()
@@ -90,13 +93,10 @@ class TodayPlanScreen(QWidget):
             self._test_order.remove(activity_id)
         self.test_run_button.setEnabled(bool(self._test_order))
 
-    def _label(self, text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
+    def _label(self, text: str, color: str, role: str, bold: bool = False) -> QLabel:
         label = WrapLabel(text)
         label.setAlignment(Qt.AlignHCenter)
-        font = label.font()
-        font.setPointSize(point_size)
-        font.setBold(bold)
-        label.setFont(font)
+        set_font(label, role, bold)
         label.setStyleSheet(f"color: {color}; background: transparent;")
         label.setWordWrap(True)
         return label

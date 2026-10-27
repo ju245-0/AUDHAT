@@ -30,6 +30,7 @@ from ui.design_tokens import (
     pill_button_style,
 )
 from ui.icon_badge import IconBadge
+from ui.typography import size_px
 
 
 class RecallAnswerScreen(QWidget):
@@ -59,7 +60,7 @@ class RecallAnswerScreen(QWidget):
         self.answer_input = AnswerInput(answer_window_s=ANSWER_WINDOW_S, clock=clock)
         self.answer_input.setMinimumWidth(320)
         input_font = QFont(self.answer_input.font())
-        input_font.setPointSize(18)
+        input_font.setPixelSize(size_px("input"))
         self.answer_input.setFont(input_font)
         self.answer_input.setMinimumHeight(56)
         self.answer_input.setStyleSheet(
@@ -159,7 +160,7 @@ class FinalResultScreen(QWidget):
         self.title_label = QLabel("기억하고 답변하기 결과")
         self.title_label.setAlignment(Qt.AlignCenter)
         title_font = self.title_label.font()
-        title_font.setPointSize(18)
+        title_font.setPixelSize(size_px("title"))
         title_font.setBold(True)
         self.title_label.setFont(title_font)
         self.title_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
@@ -171,7 +172,7 @@ class FinalResultScreen(QWidget):
         self.result_table.setSelectionMode(QAbstractItemView.NoSelection)
         self.result_table.setWordWrap(True)
         table_font = self.result_table.font()
-        table_font.setPointSize(12)
+        table_font.setPixelSize(size_px("detail"))
         self.result_table.setFont(table_font)
         self.result_table.verticalHeader().hide()
         header = self.result_table.horizontalHeader()
@@ -187,7 +188,7 @@ class FinalResultScreen(QWidget):
         self.total_label = QLabel("")
         self.total_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         total_font = self.total_label.font()
-        total_font.setPointSize(12)
+        total_font.setPixelSize(size_px("body"))
         self.total_label.setFont(total_font)
         self.total_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent;")
         layout.addWidget(self.total_label)

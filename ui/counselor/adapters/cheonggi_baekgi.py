@@ -223,6 +223,8 @@ class CheonggiBaekgiReportAdapter(CounselorReportAdapter):
 
     def planned_trial_count(self, ctx: ReportContext):
         settings = ctx.settings()
+        if settings.get("planned_items"):
+            return int(settings["planned_items"])
         if settings.get("items_per_block") and settings.get("block_count"):
             return settings["items_per_block"] * settings["block_count"]  # 연습 trial은 문항 수에 넣지 않는다
         return super().planned_trial_count(ctx)

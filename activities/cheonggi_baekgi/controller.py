@@ -200,14 +200,28 @@ class SessionController:
         if trial is None or trial.offset_ms is None:
             return
         self.scheduler.cancel(trial.end_token)
+        # 자동 종료 시각은 원래 방식 그대로다(음원 종료 시각 기준). Enter는 이 시각보다 일찍 문제를 끝낼 뿐이다.
         t_end, _ = trial_end(trial.offset_ms, trial.last_press_ms, self.cfg)
         trial.end_token = self.scheduler.call_later(max(0.0, t_end - self.clock.now_ms()), self._finish_trial)
 
-    def _finish_trial(self) -> None:
+    def on_enter(self, t_ms: float) -> None:
+        """Enter: 응답을 마쳤다는 신호. 음원이 재생되는 동안, 또는 아직 아무 응답(F/J/Space)도 하지 않았다면 무시한다.
+        Enter는 응답으로 기록하지 않는다(key_events, 다른 키 횟수에도 들어가지 않는다). 반응 시간은 Enter와 무관하다."""
+        trial = self._active
+        if (not config.ENTER_TO_FINISH or trial is None or self.state is not State.PLAYING or self._playing
+                or trial.last_press_ms is None):
+            return
+        self.scheduler.cancel(trial.end_token)
+        self._finish_trial(enter_ms=t_ms)
+
+    def _finish_trial(self, enter_ms: float | None = None) -> None:
         trial = self._active
         if trial is None or self.state is not State.PLAYING:
             return
-        t_end, reason = trial_end(trial.offset_ms, trial.last_press_ms, self.cfg)
+        if enter_ms is not None:
+            t_end, reason = enter_ms, "enter"
+        else:  # Enter 없이 자동 종료: 응답이 없었으면 무응답 문제로 기록된다(기존과 같다)
+            t_end, reason = trial_end(trial.offset_ms, trial.last_press_ms, self.cfg)
         item = trial.planned.item
         events = [(e["key"], e["t_ms"], e["event"]) for e in trial.key_events]
         score = score_trial(item, events, trial.onset_ms, trial.offset_ms, self.cfg)

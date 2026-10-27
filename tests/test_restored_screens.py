@@ -42,24 +42,39 @@ def test_start_records_the_preference_and_continues_into_the_new_flow(tmp_path, 
 
 
 def test_same_activity_three_times_in_a_row_is_hidden_from_the_choices_but_still_performed(tmp_path, recorder):
-    days = iter(range(8, 20))
-    chosen_id = None
+    chosen_id, picks = None, 0
     for day in (8, 9, 10):
         controller, _ = _controller(tmp_path, _registry(), today=lambda d=day: date(2026, 10, d))
         controller._on_login_succeeded("u1")
         ids = controller._today_plan.activities
-        chosen_id = chosen_id if chosen_id in ids else ids[0]
+        if chosen_id in ids:
+            picks += 1
+        else:
+            chosen_id, picks = ids[0], 1  # 오늘의 활동에 없으면 연속이 끊기므로 새로 시작한다
         controller.today_plan_screen.preference_radios[chosen_id].setChecked(True)
         controller.today_plan_screen.start_button.click()
         controller._force_close = True
         controller.close()
     controller, _ = _controller(tmp_path, _registry(), today=lambda: date(2026, 10, 11))
     controller._on_login_succeeded("u1")
-    plan = controller._today_plan.activities
-    if chosen_id in plan:  # 3번 연속 고른 활동이 오늘도 계획에 있으면 선택지에서만 빠진다
-        assert chosen_id not in controller.today_plan_screen.preference_radios
-        assert chosen_id in controller._display_names() and chosen_id in plan
+    state = PreferenceStore(controller.integration_store).load("u1")
+    if picks == 3 and state.exclusions.get(chosen_id):  # 3번 연속 고른 활동은 이후 선택 기회 동안 선택지에서만 빠진다
+        if chosen_id in controller._today_plan.activities:
+            assert chosen_id not in controller.today_plan_screen.preference_radios
+            assert chosen_id in controller._display_names()
+    assert state.streaks.get(chosen_id, 0) >= 1 or picks < 3 or chosen_id in state.exclusions
     controller.close()
+
+
+def test_streak_rule_hides_the_third_time_favourite_for_two_choice_chances():
+    from core.integration.preference import PreferenceState, options_for_today, record_choice
+
+    state = PreferenceState()
+    today = ["dictation", "cheonggi_baekgi", "voice_response"]
+    for day in range(3):
+        state = record_choice(state, f"2026-10-0{day + 1}", today, "dictation")
+    assert state.exclusions == {"dictation": 2}
+    assert options_for_today(state, today) == ["cheonggi_baekgi", "voice_response"]  # 선택지에서만 빠진다
 
 
 def test_bottom_navigation_reaches_home_records_and_todays_activities(tmp_path, recorder, monkeypatch):

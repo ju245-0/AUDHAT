@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (
 )
 
 from ui.cheonggi_baekgi.input_capture import KeyCaptureWidget
+from ui.typography import size_px
 from ui.design_tokens import (
     COLOR_ACCENT_LISTEN,
     COLOR_ACCENT_SPEAK,
@@ -37,11 +38,11 @@ def _centered(parent: QWidget) -> QVBoxLayout:
     return layout
 
 
-def _label(text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
+def _label(text: str, color: str, role: str, bold: bool = False) -> QLabel:
     label = WrapLabel(text)
     label.setAlignment(Qt.AlignHCenter)
     font = label.font()
-    font.setPointSize(point_size)
+    font.setPixelSize(size_px(role))
     font.setBold(bold)
     label.setFont(font)
     label.setStyleSheet(f"color: {color}; background: transparent;")
@@ -57,7 +58,7 @@ class StartScreen(QWidget):
         super().__init__(parent)
         layout = _centered(self)
         layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        layout.addWidget(_label(title, COLOR_TITLE_TEXT, 22, bold=True))
+        layout.addWidget(_label(title, COLOR_TITLE_TEXT, "activity_name", bold=True))
         self.start_button = QPushButton(button_text)
         self.start_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
         self.start_button.setCursor(Qt.PointingHandCursor)
@@ -72,7 +73,7 @@ class GuideScreen(QWidget):
         super().__init__(parent)
         layout = _centered(self)
         layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.text_label = _label("", COLOR_BODY_TEXT, 13)
+        self.text_label = _label("", COLOR_BODY_TEXT, "instruction")
         layout.addWidget(self.text_label)
 
     def set_text(self, text: str) -> None:
@@ -100,8 +101,8 @@ class PracticeFeedbackScreen(QWidget):
         super().__init__(parent)
         self._input_label, self._target_label = input_label, target_label
         layout = _centered(self)
-        self.input_row = _label("", COLOR_TITLE_TEXT, 20, bold=True)
-        self.target_row = _label("", COLOR_BODY_TEXT, 20, bold=True)
+        self.input_row = _label("", COLOR_TITLE_TEXT, "heading", bold=True)
+        self.target_row = _label("", COLOR_BODY_TEXT, "heading", bold=True)
         layout.addWidget(self.input_row)
         layout.addWidget(self.target_row)
 
@@ -113,7 +114,7 @@ class PracticeFeedbackScreen(QWidget):
 class WaitingScreen(QWidget):
     def __init__(self, text: str, parent=None):
         super().__init__(parent)
-        _centered(self).addWidget(_label(text, COLOR_BODY_TEXT, 14))
+        _centered(self).addWidget(_label(text, COLOR_BODY_TEXT, "body"))
 
 
 class ResultScreen(QWidget):
@@ -126,19 +127,19 @@ class ResultScreen(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setSpacing(16)
-        layout.addWidget(_label(title, COLOR_TITLE_TEXT, 18, bold=True))
+        layout.addWidget(_label(title, COLOR_TITLE_TEXT, "title", bold=True))
         self.table = QTableWidget(0, len(self.HEADERS))
         self.table.setHorizontalHeaderLabels(self.HEADERS)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         self.table.verticalHeader().hide()
         font = self.table.font()
-        font.setPointSize(12)
+        font.setPixelSize(size_px("detail"))
         self.table.setFont(font)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Stretch)
         layout.addWidget(self.table, 1)
-        self.count_label = _label("", COLOR_BODY_TEXT, 12)
+        self.count_label = _label("", COLOR_BODY_TEXT, "body")
         self.count_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(self.count_label)
         close_button = QPushButton("마치기")

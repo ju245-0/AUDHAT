@@ -15,6 +15,7 @@ ITI_MS = 1000  # [가정]
 MIN_RESPONSE_S = 5  # [가정]
 END_IDLE_MS = 500  # 마지막 입력 후 종료까지 무입력 시간(사용자 지정, SPEC 가정값 2000에서 변경)
 MAX_RESPONSE_S = 8  # [가정]
+ENTER_TO_FINISH = True  # 응답을 마친 뒤 Enter를 누르면 바로 다음 문제로 넘어간다. Enter를 누르지 않으면 위 MIN/IDLE/MAX 자동 종료 시간이 지났을 때 넘어간다
 MARKER_WINDOW_MS = 200  # [가정]
 RTV_MIN_N = 10  # [가정]
 RT_CORRECT_ONLY = True
@@ -65,7 +66,7 @@ CONFIG_KEYS = (
     "ACTIVITY_ID", "BLOCKS", "TRIALS_PER_BLOCK", "PRACTICE_TRIALS", "PRACTICE_ITEMS",
     "KEYS", "REPEAT_COUNTS", "ACTION_COUNTS", "MAX_NEGATIONS", "NEG_POSITION_MAX_DIFF",
     "BALANCE_MAX_DIFF", "ASSEMBLY_MAX_ATTEMPTS", "PRACTICE_FEEDBACK", "PRACTICE_FEEDBACK_MS", "ITI_MS", "MIN_RESPONSE_S", "END_IDLE_MS",
-    "MAX_RESPONSE_S", "MARKER_WINDOW_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
+    "MAX_RESPONSE_S", "ENTER_TO_FINISH", "MARKER_WINDOW_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
     "TTS_VOICE", "TTS_RATE", "TTS_PITCH", "SCORING_VERSION",
 )
 
@@ -134,6 +135,7 @@ _RULES = {
     "PRACTICE_TRIALS": (lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0, "integer >= 0"),
     "PRACTICE_ITEMS": (_practice_items, "tuple of non-empty strings"),
     "PRACTICE_FEEDBACK": (_bool, "bool"),
+    "ENTER_TO_FINISH": (_bool, "bool"),
     "PRACTICE_FEEDBACK_MS": (_non_negative_number, "number >= 0"),
     "ITI_MS": (_non_negative_number, "number >= 0"),
     "MIN_RESPONSE_S": (_positive_number, "positive number"),

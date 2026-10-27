@@ -3,6 +3,12 @@ from typing import Optional
 
 from PyQt5.QtGui import QFontDatabase
 
+from ui.typography import css, widget_rules
+
+from ui.typography import css, widget_rules
+
+from ui.typography import css, widget_rules
+
 COLOR_BACKGROUND = "#FAF7F2"
 COLOR_ACCENT_LISTEN = "#3D8B85"
 COLOR_ACCENT_SPEAK = "#E07856"
@@ -46,7 +52,7 @@ def pill_button_style(background_color: str, text_color: str = "#FFFFFF") -> str
             border-radius: 28px;
             padding: 24px 48px;
             font-weight: bold;
-            font-size: 16px;
+            {css('button')}
         }}
         QPushButton:pressed {{
             background-color: {background_color};
@@ -60,4 +66,5 @@ def app_stylesheet(font_family: str) -> str:
             background-color: {COLOR_BACKGROUND};
             font-family: '{font_family}';
         }}
+        {widget_rules()}
     """

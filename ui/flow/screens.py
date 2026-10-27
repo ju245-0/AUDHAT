@@ -19,6 +19,9 @@ from ui.design_tokens import (
 from ui.dictation_screens import _CenteredScreen
 from ui.icon_badge import IconBadge
 from ui.instruction_text import instruction_label
+from ui.typography import css
+from ui.typography import css
+from ui.typography import css
 
 INTEREST_COLOR = "#F5C84C"  # 선택한 얼굴만 노란색
 INTEREST_FACES = (  # (점수, 표정, 이름) 왼쪽 = 매우 재미없음 -> 오른쪽 = 매우 재미있음
@@ -55,27 +58,26 @@ class ActivityStartScreen(_CenteredScreen):
         super().__init__(parent)
         self.icon = IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN)
         self.content_layout.addWidget(self.icon, alignment=Qt.AlignHCenter)
-        self.title_label = self._label("", COLOR_TITLE_TEXT, 22, bold=True)
+        self.title_label = self._label("", COLOR_TITLE_TEXT, "activity_name", bold=True)
         self.content_layout.addWidget(self.title_label)
         self.start_button = self._pill_button("시작하기", COLOR_ACCENT_LISTEN)
         self.start_button.clicked.connect(self.start_clicked.emit)
         self.content_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
-        self.overview_label = self._label("", COLOR_CAPTION_TEXT, 11)
+        self.overview_label = self._label("", COLOR_CAPTION_TEXT, "caption")
         self.content_layout.addWidget(self.overview_label)
         # 지난 세션 상담가 모드로 보기: 테스트 모드에서만 보인다
         self.counselor_link = QPushButton("지난 세션 상담가 모드로 보기")
         self.counselor_link.setFlat(True)
         self.counselor_link.setCursor(Qt.PointingHandCursor)
         self.counselor_link.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; border: none; "
-                                          "text-decoration: underline; font-size: 11px;")
+                                          f"text-decoration: underline; {css('caption')}")
         self.counselor_link.clicked.connect(self.counselor_clicked.emit)
         self.counselor_link.setVisible(False)
         self.content_layout.addWidget(self.counselor_link, alignment=Qt.AlignHCenter)
 
     def configure(self, activity_id: str, display_name: str, blocks: int, seconds: float | None,
                   show_counselor_link: bool = False) -> None:
-        self.icon.icon_type = ACTIVITY_ICONS.get(activity_id, "headphone")
-        self.icon.update()
+        self.icon.set_icon_type(ACTIVITY_ICONS.get(activity_id, "headphone"))  # 스피커 모양이면 크기도 함께 바뀐다
         self.title_label.setText(display_name)
         self.overview_label.setText(overview_text(blocks, seconds))
         self.counselor_link.setVisible(show_counselor_link)
@@ -87,7 +89,7 @@ class InstructionScreen(_CenteredScreen):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.title_label = self._label("", COLOR_TITLE_TEXT, 20, bold=True)
+        self.title_label = self._label("", COLOR_TITLE_TEXT, "title", bold=True)
         self.content_layout.addWidget(self.title_label)
         self.text_label = instruction_label("", color=COLOR_BODY_TEXT)
         self.content_layout.addWidget(self.text_label, alignment=Qt.AlignHCenter)
@@ -105,9 +107,9 @@ class BlockEndScreen(_CenteredScreen):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.content_layout.addWidget(IconBadge("check", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.count_label = self._label("", COLOR_TITLE_TEXT, 28, bold=True)
+        self.count_label = self._label("", COLOR_TITLE_TEXT, "big_number", bold=True)
         self.content_layout.addWidget(self.count_label)
-        self.message_label = self._label("블록을 마쳤어요", COLOR_BODY_TEXT, 14)
+        self.message_label = self._label("블록을 마쳤어요", COLOR_BODY_TEXT, "body")
         self.content_layout.addWidget(self.message_label)
         self.continue_button = self._pill_button("계속하기", COLOR_ACCENT_LISTEN)
         self.continue_button.clicked.connect(self.continue_clicked.emit)
@@ -131,7 +133,7 @@ class _Face(QWidget):
         self.name_label = QLabel(name)
         self.name_label.setAlignment(Qt.AlignHCenter)
         self.name_label.setWordWrap(True)
-        self.name_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 10px;")
+        self.name_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; {css('small')}")
         box.addWidget(self.name_label)
 
     def set_selected(self, selected: bool) -> None:
@@ -151,9 +153,9 @@ class InterestScreen(_CenteredScreen):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._selected: int | None = None
-        self.title_label = self._label("", COLOR_TITLE_TEXT, 16, bold=True)
+        self.title_label = self._label("", COLOR_TITLE_TEXT, "heading", bold=True)
         self.content_layout.addWidget(self.title_label)
-        self.content_layout.addWidget(self._label("이 활동은 얼마나 재미있었나요?", COLOR_BODY_TEXT, 12))
+        self.content_layout.addWidget(self._label("이 활동은 얼마나 재미있었나요?", COLOR_BODY_TEXT, "body"))
         row = QHBoxLayout()
         row.setSpacing(6)
         self.faces: dict[int, _Face] = {}
@@ -197,8 +199,8 @@ class DailyEvaluationScreen(_CenteredScreen):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.content_layout.addWidget(self._label("오늘의 활동 평가하기", COLOR_TITLE_TEXT, 20, bold=True))
-        self.content_layout.addWidget(self._label("오늘 한 활동을 자유롭게 적어 주세요.", COLOR_BODY_TEXT, 12))
+        self.content_layout.addWidget(self._label("오늘의 활동 평가하기", COLOR_TITLE_TEXT, "title", bold=True))
+        self.content_layout.addWidget(self._label("오늘 한 활동을 자유롭게 적어 주세요.", COLOR_BODY_TEXT, "body"))
         self.text_edit = QPlainTextEdit()
         self.text_edit.setFixedSize(340, 180)
         self.text_edit.setPlaceholderText("여기에 적어 주세요")
@@ -219,7 +221,7 @@ class ResultsReadyScreen(_CenteredScreen):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.content_layout.addWidget(IconBadge("check", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.content_layout.addWidget(self._label("오늘의 활동을 모두 마쳤어요", COLOR_TITLE_TEXT, 18, bold=True))
+        self.content_layout.addWidget(self._label("오늘의 활동을 모두 마쳤어요", COLOR_TITLE_TEXT, "title", bold=True))
         self.results_button = self._pill_button("결과 확인하기", COLOR_ACCENT_LISTEN)
         self.results_button.clicked.connect(self.confirmed.emit)
         self.content_layout.addWidget(self.results_button, alignment=Qt.AlignHCenter)

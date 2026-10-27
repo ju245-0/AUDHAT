@@ -1,6 +1,7 @@
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ui.typography import size_px
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_ICON_BG_TEAL, COLOR_TITLE_TEXT, pill_button_style
 from ui.icon_badge import IconBadge
 
@@ -21,7 +22,7 @@ class TransitionScreen(QWidget):
         title = QLabel("오늘 활동을 모두 마쳤어요!")
         title.setAlignment(Qt.AlignHCenter)
         font = title.font()
-        font.setPointSize(16)
+        font.setPixelSize(size_px("heading"))
         font.setBold(True)
         title.setFont(font)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")

@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import QAbstractButton, QApplication, QStackedWidget, QVBox
 
 from core.flow.rewards import RewardPicker, activity_end_message
 from core.integration.instructions import instruction_for
+from core.integration.korean import to_spoken
 from ui.flow.input_dot import InputDot
 from ui.flow.key_gate import GlobalKeyFilter
 from ui.flow.screens import ActivityStartScreen, BlockEndScreen, InstructionScreen
@@ -93,7 +94,9 @@ class FlowHost(QWidget):
 
     # ------------------------------------------------------------ 음성(시스템 음성, 공통 TTS 모듈)
     def _speak(self, text: str, then=None) -> None:
+        """시스템 음성은 모두 여기를 거친다: 순서를 나타내는 말은 "첫 번째, 두 번째"로 읽히게 바꾼다(화면 글자는 그대로)."""
         self.spoken.append(text)
+        text = to_spoken(text)
         self._pending_speech = (text, then)
         self._speech_token += 1
         token = self._speech_token
@@ -138,10 +141,12 @@ class FlowHost(QWidget):
             QApplication.instance().installEventFilter(self._button_watcher)
         self.runner.start()
         self.runner.begin()
-        self.activity_widget.setFocus()
+        self._focus_activity()
         self.started.emit()
 
-    def _on_any_key(self, _key: int, _text: str, _ts: float) -> bool:
+    def _on_any_key(self, key: int, _text: str, _ts: float) -> bool:
+        if key in (Qt.Key_Return, Qt.Key_Enter):
+            return False  # Enter는 응답이 아니라 "다음으로" 신호라서 입력 표시를 하지 않는다
         if self.phase == "activity" and not self.paused:
             self.input_dot.flash()  # 정답·오답과 무관하게 "입력이 들어갔다"만 보여 준다
         return False
@@ -173,7 +178,14 @@ class FlowHost(QWidget):
             self.stack.setCurrentWidget(self.activity_widget)
         self.runner.continue_after_block()
         if not self._last_block:
-            self.activity_widget.setFocus()
+            self._focus_activity()
+
+    def _focus_activity(self) -> None:
+        """키보드 포커스를 활동이 키를 받을 위젯으로 준다(창 활성화 포함). 클릭 없이 바로 키 입력이 들어가게 한다."""
+        window = self.window()
+        if window is not None:
+            window.activateWindow()
+        self.runner.focus_widget().setFocus(Qt.OtherFocusReason)
 
     # ------------------------------------------------------------ 일시정지 / 이어하기
     def pause(self) -> None:
@@ -197,7 +209,7 @@ class FlowHost(QWidget):
             text, then = pending
             self._speak(text, then)
         if self.phase == "activity":
-            self.activity_widget.setFocus()
+            self._focus_activity()
 
     def skip_item(self) -> None:
         """테스트 모드 Skip."""

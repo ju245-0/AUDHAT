@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QStackedWidget,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -30,7 +31,7 @@ from core.store.flow_sessions import NO_RECORD_INTERRUPTED
 from ui.design_tokens import app_stylesheet, load_app_font_family
 
 INTEREST_NAMES = {1: "매우 재미없음", 2: "재미없음", 3: "보통", 4: "재미있음", 5: "매우 재미있음"}
-ITEM_COLUMNS = ["번호", "블록", "자극", "응답", "반응시간(ms)", "결과", "값", "태그"]
+ITEM_COLUMNS = ["번호", "블록", "자극", "응답", "반응시간(ms)", "결과", "값", "태그", "비고"]
 
 
 def interest_text(activity: dict) -> str:
@@ -111,7 +112,7 @@ class SessionDetailView(QScrollArea):
             table.setMinimumHeight(min(260, 32 + 28 * max(1, len(activity["items"]))))
             for row, item in enumerate(activity["items"]):
                 values = [item.get("index"), item.get("block"), item.get("stimulus"), item.get("response"), item.get("rt_ms"),
-                          item.get("outcome"), item.get("value"), ", ".join(item.get("tags") or [])]
+                          item.get("outcome"), item.get("value"), ", ".join(item.get("tags") or []), item.get("note")]
                 for column, value in enumerate(values):
                     table.setItem(row, column, QTableWidgetItem(_cell(value)))
             self._layout.addWidget(table)
@@ -126,13 +127,21 @@ class SessionDetailView(QScrollArea):
 
 
 class AccountBrowser(QWidget):
-    """ID 목록 | 세션 목록 | 세션 상세."""
+    """ID 목록 | 세션 목록 | (세션 기록 탭, 활동별 결과 탭).
 
-    def __init__(self, catalog: SessionCatalog, parent=None, detail_opener=None):
+    "활동별 결과" 탭은 예전 상담가 화면(전체 탭 + 활동 탭 + 개요·원자료·시행 목록·채점 결과 등 화면)을 그대로 보여 준다.
+    세션을 고르면 그 세션에서 한 활동별 세션이 각 활동 탭에서 먼저 열린다. 옛 기록도 같은 저장소(ReportRepository)를 읽어 계속 보인다.
+    service_factory가 없으면 활동별 결과 탭은 만들지 않는다."""
+
+    def __init__(self, catalog: SessionCatalog, parent=None, service_factory=None, test_mode: bool = False, daily_dir=None):
         super().__init__(parent)
         self.catalog = catalog
-        self.detail_opener = detail_opener
+        self.service_factory = service_factory
+        self.test_mode = test_mode
+        self.daily_dir = daily_dir
         self._records: list[dict] = []
+        self._service = None
+        self._analysis: dict[str, QWidget] = {}  # 계정 -> 활동별 결과 화면
         layout = QHBoxLayout(self)
 
         left = QVBoxLayout()
@@ -147,14 +156,18 @@ class AccountBrowser(QWidget):
         self.session_list = QListWidget()
         self.session_list.setMaximumWidth(260)
         middle.addWidget(self.session_list)
-        self.analysis_button = QPushButton("활동별 상세 분석 보기")
-        self.analysis_button.setEnabled(False)
-        self.analysis_button.clicked.connect(self._open_analysis)
-        middle.addWidget(self.analysis_button)
         layout.addLayout(middle)
 
+        self.detail_tabs = QTabWidget()
         self.detail = SessionDetailView()
-        layout.addWidget(self.detail, stretch=1)
+        self.detail_tabs.addTab(self.detail, "세션 기록")
+        self.analysis_stack = QStackedWidget()
+        self.analysis_placeholder = QLabel("세션을 선택하면 활동별 결과가 여기에 보입니다.")
+        self.analysis_placeholder.setAlignment(Qt.AlignCenter)
+        self.analysis_stack.addWidget(self.analysis_placeholder)
+        if service_factory is not None:
+            self.detail_tabs.addTab(self.analysis_stack, "활동별 결과")
+        layout.addWidget(self.detail_tabs, stretch=1)
 
         self.id_list.currentRowChanged.connect(self._on_user_selected)
         self.session_list.currentRowChanged.connect(self._on_session_selected)
@@ -168,7 +181,7 @@ class AccountBrowser(QWidget):
         self.id_list.blockSignals(False)
         self.session_list.clear()
         self.detail.show_record(None)
-        self.analysis_button.setEnabled(False)
+        self.analysis_stack.setCurrentWidget(self.analysis_placeholder)
 
     def current_user(self) -> str | None:
         item = self.id_list.currentItem()
@@ -177,6 +190,7 @@ class AccountBrowser(QWidget):
     def _on_user_selected(self, row: int) -> None:
         self.session_list.clear()
         self.detail.show_record(None)
+        self.analysis_stack.setCurrentWidget(self.analysis_placeholder)
         user_id = self.current_user()
         self._records = self.catalog.sessions(user_id) if user_id else []
         for record in self._records:
@@ -186,46 +200,71 @@ class AccountBrowser(QWidget):
             self.session_list.addItem(item)
         if not self._records:
             self.session_list.addItem("(세션 없음)")
-        self.analysis_button.setEnabled(bool(user_id) and self.detail_opener is not None)
 
     def _on_session_selected(self, row: int) -> None:
         if 0 <= row < len(self._records):
-            self.detail.show_record(self._records[row])
+            record = self._records[row]
+            self.detail.show_record(record)
+            self._show_analysis(record)
 
-    def _open_analysis(self) -> None:
-        if self.detail_opener is not None and self.current_user():
-            self.detail_opener(self.current_user())
+    # ------------------------------------------------------------ 활동별 결과 탭(예전 상담가 화면)
+    def service(self):
+        if self._service is None and self.service_factory is not None:
+            self._service = self.service_factory()
+        return self._service
+
+    def activity_sessions_of(self, user_id: str, flow_session_id: str) -> dict[str, str]:
+        """하루 세션(flow_session_id)에서 한 활동별 세션: {활동: 활동 세션 id}. 활동 결과 사본의 day_session_id로 이어진다."""
+        service = self.service()
+        mapping: dict[str, str] = {}
+        if service is None:
+            return mapping
+        for tab in service.tabs(user_id):
+            for _date, _folder, payload in service.repository.session_folders(user_id, tab.activity_id):
+                if payload.get("day_session_id") == flow_session_id:
+                    mapping[tab.activity_id] = payload["session_id"]  # 같은 활동이 여러 번이면 마지막 것
+        return mapping
+
+    def _show_analysis(self, record: dict) -> None:
+        if self.service_factory is None:
+            return
+        from ui.counselor.main_window import CounselorMainWindow
+
+        user_id = record["user_id"]
+        window = self._analysis.get(user_id)
+        if window is None:
+            window = CounselorMainWindow(user_id, None, service=self.service(), parent=self, daily_dir=self.daily_dir,
+                                         test_mode=self.test_mode)
+            self._analysis[user_id] = window
+            self.analysis_stack.addWidget(window)
+        window.focus_flow_session(self.activity_sessions_of(user_id, record["session_id"]))
+        self.analysis_stack.setCurrentWidget(window)
 
 
 class CounselorHome(QTabWidget):
-    """상담가 모드 창: "일반 기록" 탭과 "테스트 기록" 탭."""
+    """상담가 모드 창: "일반 기록" 탭과 "테스트 기록" 탭. 각 탭은 ID 목록 → 세션 목록 → (세션 기록 / 활동별 결과)."""
 
     def __init__(self, initial_tab: str = "normal", data_dir: Path = DATA_DIR, test_root: Path | None = None, parent=None):
         super().__init__(parent)
+        from core.integration.bootstrap import build_registry, build_report_service
+        from core.integration.storage import IntegrationStore
+
         self.setStyleSheet(app_stylesheet(load_app_font_family()))
         self.setWindowTitle("AUDHAT 상담가 모드")
-        self.resize(1000, 640)
+        self.resize(1280, 800)
         test_root = Path(test_root) if test_root else test_mode_module.default_test_root()
-        self.normal_browser = AccountBrowser(SessionCatalog(data_dir), detail_opener=self._open_normal_analysis)
-        self.test_browser = AccountBrowser(SessionCatalog(test_root / "data", test_root / "daily"))
+        normal_store = IntegrationStore(Path(data_dir))
+        test_store = test_mode_module.test_store(test_root)
+
+        def normal_service():
+            return build_report_service(build_registry(store=normal_store), normal_store)
+
+        def test_service():
+            return build_report_service(test_mode_module.build_test_registry(test_store, test_root), test_store, include_test=True)
+
+        self.normal_browser = AccountBrowser(SessionCatalog(data_dir), service_factory=normal_service)
+        self.test_browser = AccountBrowser(SessionCatalog(test_root / "data", test_root / "daily"), service_factory=test_service,
+                                           test_mode=True, daily_dir=test_mode_module.daily_dir(test_root))
         self.addTab(self.normal_browser, "일반 기록")
         self.addTab(self.test_browser, "테스트 기록")
         self.setCurrentWidget(self.test_browser if initial_tab == "test" else self.normal_browser)
-        self._analysis_windows: list = []
-
-    def _open_normal_analysis(self, user_id: str) -> None:
-        """기존 활동별 상담가 화면(점수·오류 분석)을 연다."""
-        from core.integration.bootstrap import build_report_service
-        from ui.counselor.main_window import CounselorMainWindow
-
-        service = build_report_service()
-        latest = None
-        for tab in service.tabs(user_id):
-            if tab.has_data:
-                for choice in service.sessions(user_id, tab.activity_id):
-                    candidate = (choice.started_at, tab.activity_id, choice.session_id)
-                    latest = candidate if latest is None or candidate > latest else latest
-        window = CounselorMainWindow(user_id=user_id, session_id=latest[2] if latest else None, service=service,
-                                     activity_id=latest[1] if latest else None)
-        window.show()
-        self._analysis_windows.append(window)

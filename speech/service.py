@@ -143,6 +143,10 @@ class SpeechService:
 
     # --- 재생
     def speak(self, text: str, role: str = SYSTEM_ROLE, voice: Optional[str] = None) -> None:
+        if voice is None and role == SYSTEM_ROLE:  # 시스템 문구는 서수("1번째")를 "첫 번째"처럼 읽히게 바꿔서 말한다
+            from core.integration.korean import to_spoken
+
+            text = to_spoken(text)
         voice = voice or self.voice_for(role)
         self.spoken.append((voice, text))
         if self._cancelled.is_set():

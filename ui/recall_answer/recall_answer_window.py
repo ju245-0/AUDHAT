@@ -19,6 +19,7 @@ from activities.recall_answer.scoring import ScoreResult, score_response
 from activities.recall_answer.tts_audio_sequence import RecallTTSAudioSequence
 from core.flow.pause import PauseControl
 from speech.tts import TextToSpeech
+from ui.typography import css, font_for, set_font
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
 from ui.recall_answer.screens import RecallAnswerScreen
 from ui.recall_answer.session_worker import RecallAnswerSessionWorker
@@ -88,7 +89,7 @@ class RecallAnswerWindow(QWidget):
         layout.setContentsMargins(24, 16, 24, 24)
         top_bar = QHBoxLayout()
         wordmark = QLabel("AUDHAT")
-        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; font-size: 11px;")
+        wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; {css('caption')}")
         top_bar.addWidget(wordmark, alignment=Qt.AlignLeft)
         top_bar.addStretch(1)
         layout.addLayout(top_bar)

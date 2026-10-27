@@ -2,6 +2,9 @@
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QLabel
 
+from ui.typography import css
+from ui.typography import css
+from ui.typography import css
 from ui.wrap_label import WrapLabel
 
 def instruction_label(text: str, color: str = "#6B6459") -> QLabel:
@@ -9,6 +12,6 @@ def instruction_label(text: str, color: str = "#6B6459") -> QLabel:
     label = WrapLabel(text)
     label.setAlignment(Qt.AlignHCenter)
     label.setWordWrap(True)
-    label.setStyleSheet(f"color: {color}; background: transparent; font-size: 14px;")
+    label.setStyleSheet(f"color: {color}; background: transparent; {css('instruction')}")
     label.setMaximumWidth(420)
     return label

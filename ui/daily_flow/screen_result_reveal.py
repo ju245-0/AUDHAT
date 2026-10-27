@@ -6,6 +6,7 @@ from PyQt5.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_ICON_BG_TEAL, COLOR_TITLE_TEXT, pill_button_style
 from ui.icon_badge import IconBadge
+from ui.typography import css, set_font
 
 
 class ResultRevealScreen(QWidget):
@@ -27,22 +28,19 @@ class ResultRevealScreen(QWidget):
 
         self.summary_label = QLabel("")
         self.summary_label.setAlignment(Qt.AlignHCenter)
-        font = self.summary_label.font()
-        font.setPointSize(16)
-        font.setBold(True)
-        self.summary_label.setFont(font)
+        set_font(self.summary_label, "heading", True)
         self.summary_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(self.summary_label)
 
         self.score_label = QLabel("")
         self.score_label.setAlignment(Qt.AlignHCenter)
-        self.score_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 14px;")
+        self.score_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; {css('body')}")
         outer.addWidget(self.score_label)
 
         self.detail_label = WrapLabel("")  # 활동별 맞은 횟수 같은 원자료 요약(사용자에게 보여줄 값만)
         self.detail_label.setAlignment(Qt.AlignHCenter)
         self.detail_label.setWordWrap(True)
-        self.detail_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; font-size: 12px;")
+        self.detail_label.setStyleSheet(f"color: {COLOR_BODY_TEXT}; background: transparent; {css('detail')}")
         outer.addWidget(self.detail_label)
 
         self._panel_holder = QVBoxLayout()

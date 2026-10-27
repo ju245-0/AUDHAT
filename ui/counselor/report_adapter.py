@@ -45,7 +45,10 @@ class CounselorReportAdapter(ReportAdapter):
 
     # ------------------------------------------------------------ 세션 개요
     def planned_trial_count(self, ctx: ReportContext) -> int | None:
-        volume = ctx.settings().get("volume") or {}
+        settings = ctx.settings()
+        if settings.get("planned_items"):  # 실제 출제 계획(테스트 모드 설정·문제은행 부족 반영)
+            return int(settings["planned_items"])
+        volume = settings.get("volume") or {}
         if volume.get("items_per_block") and volume.get("blocks"):
             return volume["items_per_block"] * volume["blocks"]
         return None

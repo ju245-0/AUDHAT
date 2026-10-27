@@ -158,6 +158,9 @@ class VoiceResponseReportAdapter(CounselorReportAdapter):
     )
 
     # ------------------------------------------------------------ 개요
+    def planned_trial_count(self, ctx: ReportContext) -> int | None:
+        return None  # 기록 단위가 문제 수와 달라(문제 1개에 여러 기회/전환) 계획 문제 수와 비교하지 않고 기록된 문항 수를 쓴다
+
     def overview_warnings(self, ctx: ReportContext) -> list[str]:
         warnings = []
         if _duplicate(ctx):

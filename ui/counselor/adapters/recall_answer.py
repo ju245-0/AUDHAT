@@ -118,6 +118,8 @@ class RecallAnswerReportAdapter(CounselorReportAdapter):
     # ------------------------------------------------------------ 개요 / 목록
     def planned_trial_count(self, ctx: ReportContext) -> int | None:
         settings = ctx.settings()
+        if settings.get("planned_questions"):
+            return int(settings["planned_questions"])
         if settings.get("block_count") and settings.get("questions_per_block"):
             return settings["block_count"] * settings["questions_per_block"]  # 이야기 1개당 질문 수 x 블록 수
         return super().planned_trial_count(ctx)

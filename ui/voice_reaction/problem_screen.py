@@ -3,6 +3,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidg
 
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_ICON_BG_TEAL, COLOR_TITLE_TEXT, pill_button_style
 from ui.icon_badge import IconBadge
+from ui.typography import size_px
 
 
 class ProblemScreen(QWidget):
@@ -31,6 +32,11 @@ class ProblemScreen(QWidget):
         self.j_card = self._key_card("J")
         cards_row.addWidget(self.f_card)
         cards_row.addWidget(self.j_card)
+        for card in (self.f_card, self.j_card):  # 숨겨도 자리는 그대로 두어 화면이 흔들리지 않게 한다
+            policy = card.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            card.setSizePolicy(policy)
+            card.hide()  # F/J 표시는 제시문(대화)이 나오는 동안만 보인다
         outer.addLayout(cards_row)
 
         # 키 입력 확인 점(동그라미)은 삭제했다: 키보드로 입력하는 활동에는 입력 피드백을 화면에 두지 않는다.
@@ -55,7 +61,7 @@ class ProblemScreen(QWidget):
         card = QLabel(label)
         card.setAlignment(Qt.AlignCenter)
         font = card.font()
-        font.setPointSize(28)
+        font.setPixelSize(size_px("key_card"))
         font.setBold(True)
         card.setFont(font)
         side = max(90, card.fontMetrics().height() + 24)  # 화면 배율이 커도 글자가 카드 밖으로 잘리지 않게
@@ -68,6 +74,10 @@ class ProblemScreen(QWidget):
     def set_cue_buttons_visible(self, visible: bool) -> None:
         self.listen_again_button.setVisible(visible)
         self.start_now_button.setVisible(visible)
+
+    def set_key_cards_visible(self, visible: bool) -> None:
+        self.f_card.setVisible(visible)
+        self.j_card.setVisible(visible)
 
     def set_voice_playing(self, playing: bool) -> None:
         self.voice_icon.setVisible(playing)

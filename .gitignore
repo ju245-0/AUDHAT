@@ -5,6 +5,25 @@ __pycache__/
 
 # 실제 사용자 훈련 수행 데이터 (민감 정보 - 샘플 문제 은행은 제외 대상 아님)
 data/sessions/*.json
+data/sessions/
+
+# data/ 아래 계정별 폴더(날짜별 활동 결과, flow 세션, plans, 선호·게이트 상태), 테스트 모드 기록, 테스트가 남긴 임시 폴더(data/u/ 등)는
+# 모두 사용자 기록이라 올리지 않는다. 아래 앱 실행에 필요한 폴더만 다시 포함한다(!).
+data/*/
+!data/cheonggi_baekgi/
+!data/recall_answer/
+!data/voice_reaction/
+!data/question_bank.d/
+# 앱 폴더 안의 사용자 기록(세션 기록·녹음)은 다시 제외한다. 문제은행·음원·manifest는 그대로 포함된다.
+data/cheonggi_baekgi/sessions/
+data/recall_answer/sessions/
+data/voice_reaction/sessions/
+# 청기백기 개발 검수 산출물(검수용 그림·음원·빌드 로그, 입력 장치 진단)
+data/cheonggi_baekgi/probe/
+data/cheonggi_baekgi/diag/
+
+# 세션 보기 그림 출력
+reports/*.png
 
 # 상담가 메모 (민감 정보)
 notes/

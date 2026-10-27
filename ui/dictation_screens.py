@@ -12,6 +12,9 @@ from ui.design_tokens import (
     pill_button_style,
 )
 from ui.icon_badge import IconBadge
+from ui.typography import font_for, set_font
+from ui.typography import font_for, set_font
+from ui.typography import font_for, set_font
 
 
 from ui.wrap_label import WrapLabel  # noqa: E402
@@ -31,13 +34,11 @@ class _CenteredScreen(QWidget):
         outer.addLayout(self.content_layout)
         outer.addStretch(1)
 
-    def _label(self, text: str, color: str, point_size: int, bold: bool = False) -> QLabel:
+    def _label(self, text: str, color: str, role: str, bold: bool = False) -> QLabel:
+        """role: 글씨 크기 역할 이름(ui/typography.py, 값은 config.UI_FONT)"""
         label = WrapLabel(text)
         label.setAlignment(Qt.AlignHCenter)
-        font = label.font()
-        font.setPointSize(point_size)
-        font.setBold(bold)
-        label.setFont(font)
+        set_font(label, role, bold)
         label.setStyleSheet(f"color: {color}; background: transparent;")
         return label
 
@@ -57,7 +58,7 @@ class StartScreen(_CenteredScreen):
         super().__init__(parent)
 
         self.content_layout.addWidget(IconBadge("headphone", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.content_layout.addWidget(self._label("받아 말하기", COLOR_TITLE_TEXT, 22, bold=True))
+        self.content_layout.addWidget(self._label("받아 말하기", COLOR_TITLE_TEXT, "activity_name", bold=True))
 
         from ui.dictation_session_worker import INTRO_ANNOUNCEMENT_TEXT
         from ui.instruction_text import instruction_label
@@ -68,7 +69,7 @@ class StartScreen(_CenteredScreen):
         self.start_button.clicked.connect(self.start_clicked.emit)
         self.content_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
 
-        self.caption_label = self._label("", COLOR_CAPTION_TEXT, 11)
+        self.caption_label = self._label("", COLOR_CAPTION_TEXT, "caption")
         self.content_layout.addWidget(self.caption_label)
 
     def set_session_info(self, total_sentences: int, estimated_minutes: int) -> None:
@@ -101,7 +102,7 @@ class BlockCheckpointScreen(_CenteredScreen):
 
         self.content_layout.addWidget(IconBadge("check", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
         # 블록 이후의 보상은 음성으로만 전달한다: 화면에는 글자를 두지 않는다(아이콘과 계속하기 버튼만).
-        self.count_label = self._label("", COLOR_TITLE_TEXT, 28, bold=True)
+        self.count_label = self._label("", COLOR_TITLE_TEXT, "big_number", bold=True)
         self.count_label.hide()
 
         self.continue_button = self._pill_button("계속하기", COLOR_ACCENT_LISTEN)
@@ -122,9 +123,7 @@ class _SummaryCard(QWidget):
         value_label = QLabel(value_text)
         value_label.setAlignment(Qt.AlignHCenter)
         font = value_label.font()
-        font.setPointSize(20)
-        font.setBold(True)
-        value_label.setFont(font)
+        value_label.setFont(font_for("heading", True, font))
         value_label.setMinimumHeight(value_label.fontMetrics().height() + 4)  # 화면 배율이 커도 숫자가 잘리지 않게
         value_label.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
 
@@ -146,8 +145,8 @@ class CompleteScreen(_CenteredScreen):
         super().__init__(parent)
 
         self.content_layout.addWidget(IconBadge("check", COLOR_ICON_BG_TEAL, COLOR_ACCENT_LISTEN), alignment=Qt.AlignHCenter)
-        self.content_layout.addWidget(self._label("오늘의 받아 말하기를 마쳤어요", COLOR_TITLE_TEXT, 18, bold=True))
-        self.content_layout.addWidget(self._label("수고 많았어요", COLOR_BODY_TEXT, 12))
+        self.content_layout.addWidget(self._label("오늘의 받아 말하기를 마쳤어요", COLOR_TITLE_TEXT, "title", bold=True))
+        self.content_layout.addWidget(self._label("수고 많았어요", COLOR_BODY_TEXT, "body"))
 
         cards_row = QHBoxLayout()
         cards_row.setSpacing(16)

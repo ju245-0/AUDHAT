@@ -25,6 +25,7 @@ def perf_counter_ms() -> float:
 class KeyCaptureWidget(QWidget):
     key_event = pyqtSignal(str, str, float, int)  # key(F|J|SPACE), event(press|release), t_ms, qt_event_ts
     other_key = pyqtSignal()
+    enter_pressed = pyqtSignal(float)  # Enter를 누른 순간(ms). 응답으로 기록하지 않고 "다른 키" 횟수에도 넣지 않는다
     autorepeat_ignored = pyqtSignal()
     focus_lost = pyqtSignal()
     focus_regained = pyqtSignal()
@@ -62,6 +63,10 @@ class KeyCaptureWidget(QWidget):
             self._gate.release(event.key())
         elif not self._gate.press(event.key()):  # 자동 반복 표시 없이 들어온 "뗀 적 없는 같은 키" 눌림
             self.autorepeat_ignored.emit()
+            return
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if phase == "press":
+                self.enter_pressed.emit(t_ms)
             return
         key = classify_key(event.nativeScanCode(), event.nativeVirtualKey())
         if key is None:

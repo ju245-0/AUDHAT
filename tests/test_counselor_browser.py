@@ -1,6 +1,11 @@
 """상담가 모드: 전체 계정 ID 목록 -> 세션 목록(날짜순, 중단 표시) -> 세션 한 화면(활동별 기록, 흥미도, 오늘의 활동 평가)."""
 from PyQt5.QtWidgets import QApplication, QLabel
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
 from core.store import FlowSessionRepository
 from core.store.accounts import AccountRepository
 from core.store.catalog import SessionCatalog
@@ -85,3 +90,81 @@ def test_interest_text_handles_scores_marks_and_legacy_mood():
     assert interest_text({"interest": "no record_중단"}) == "no record_중단"
     assert interest_text({"interest": None, "legacy_mood": {"rating": "tired", "label": "조금 힘듦"}}) == "기분 평가(이전 기록): 조금 힘듦"
     assert interest_text({"interest": None}) == "-"
+
+
+# ------------------------------------------------------------------ 활동별 결과 탭(예전 상담가 화면) 복원
+def test_selecting_a_session_shows_the_old_activity_result_tabs_bound_to_that_session(tmp_path):
+    import test_song_multi_records as m
+    from core.integration.bootstrap import build_registry, build_report_service
+    from core.integration.storage import IntegrationStore
+
+    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
+    old_user = m.USER
+    m.USER = "kid_a"
+    try:
+        runner = m._run(tmp_path, store, blocks=1, per_block=1, reports=("5",))
+    finally:
+        m.USER = old_user
+    AccountRepository(tmp_path / "data").create("kid_a")
+    repo = FlowSessionRepository(tmp_path / "data")
+    plan = [{"activity_id": "song_word", "display_name": "노래 속 단어 찾기", "planned_blocks": 1, "planned_items": 1}]
+    repo.create_session("kid_a", "DAY1", plan)  # 활동 결과 사본의 day_session_id("DAY1")와 같은 하루 세션
+    repo.finish_session("kid_a", "DAY1")
+    browser = AccountBrowser(SessionCatalog(tmp_path / "data", None),
+                             service_factory=lambda: build_report_service(build_registry(store=store), store))
+    try:
+        browser.id_list.setCurrentRow(browser.catalog.user_ids().index("kid_a"))
+        assert browser.activity_sessions_of("kid_a", "DAY1") == {"song_word": runner.session_id}
+        browser.session_list.setCurrentRow(0)
+        assert [browser.detail_tabs.tabText(i) for i in range(browser.detail_tabs.count())] == ["세션 기록", "활동별 결과"]
+        window = browser.analysis_stack.currentWidget()
+        assert window.activity_id == "song_word" and window.session_id == runner.session_id  # 그 세션의 결과가 먼저 열린다
+        assert list(window.tab_buttons) == ["__overall__", "dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
+        assert window.stack.count() >= 11 and window.session_selector.count() >= 1  # 예전 화면 구성: 개요·원자료·시행·채점 결과 등
+    finally:
+        browser.close()
+    runner.stop()
+
+
+def test_a_session_without_activity_result_copies_opens_the_overall_tab(tmp_path):
+    from core.integration.bootstrap import build_registry, build_report_service
+    from core.integration.storage import IntegrationStore
+
+    store = IntegrationStore(tmp_path / "data", tmp_path / "notes", tmp_path / "reviews")
+    AccountRepository(tmp_path / "data").create("kid_b")
+    FlowSessionRepository(tmp_path / "data").create_session("kid_b", "S_EMPTY", PLAN)
+    browser = AccountBrowser(SessionCatalog(tmp_path / "data", None),
+                             service_factory=lambda: build_report_service(build_registry(store=store), store))
+    try:
+        browser.id_list.setCurrentRow(browser.catalog.user_ids().index("kid_b"))
+        browser.session_list.setCurrentRow(0)
+        assert browser.analysis_stack.currentWidget().activity_id == "__overall__"
+    finally:
+        browser.close()
+
+
+def test_the_test_records_tab_shows_the_same_result_tabs_from_the_test_store(tmp_path):
+    import test_song_multi_records as m
+    from core.integration import test_mode as tm
+    from ui.counselor.account_browser import CounselorHome
+
+    store = tm.test_store(tmp_path / "test_root")
+    old_user = m.USER
+    m.USER = "TEST"
+    try:
+        runner = m._run(tmp_path, store, test_mode=True, blocks=1, per_block=1, reports=("5",))
+    finally:
+        m.USER = old_user
+    FlowSessionRepository(tmp_path / "test_root" / "data").create_session(
+        "TEST", "DAY1", [{"activity_id": "song_word", "display_name": "노래 속 단어 찾기", "planned_blocks": 1, "planned_items": 1}], mode="test")
+    home = CounselorHome(initial_tab="test", data_dir=tmp_path / "data", test_root=tmp_path / "test_root")
+    try:
+        browser = home.test_browser
+        browser.id_list.setCurrentRow(0)
+        browser.session_list.setCurrentRow(0)
+        window = browser.analysis_stack.currentWidget()
+        assert window.test_mode and window.activity_id == "song_word" and window.session_id == runner.session_id
+        assert "(테스트)" in window.session_selector.itemText(0) or "테스트" in window.session_selector.itemText(0)
+    finally:
+        home.close()
+    runner.stop()

@@ -286,7 +286,7 @@ class VoiceResponseRunner(ActivityRunner):
         cfg = self._config_values()
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
-            "volume": self.volume.to_dict(), "block_count": self.plan.block_count,
+            "volume": self.plan_volume(self.volume), "planned_items": self.planned_items, "block_count": self.plan.block_count,
             "problems_per_block": self.problems_per_block, "clock_source": CLOCK_SOURCE,
             "mode": cfg.MODE, "gap_ms": cfg.GAP_MS, "normal_ms": cfg.NORMAL_MS, "window_ms": cfg.WINDOW_MS,
             "implausible_ms": cfg.IMPLAUSIBLE_MS, "duplicate_input_suspected": duplicate,

@@ -10,6 +10,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from core.integration.capacity import shortfall_message
+from ui.typography import css, set_font
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
 
 
@@ -80,10 +81,7 @@ class TestSettingsScreen(QWidget):
         outer.setAlignment(Qt.AlignCenter)
         title = QLabel("테스트 모드 설정")
         title.setAlignment(Qt.AlignHCenter)
-        font = title.font()
-        font.setPointSize(18)
-        font.setBold(True)
-        title.setFont(font)
+        set_font(title, "title", True)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")
         outer.addWidget(title)
         hint = QLabel("할 활동을 고르고, 활동마다 블록 수와 블록당 문제 수, 순서를 정하세요.")
@@ -96,11 +94,11 @@ class TestSettingsScreen(QWidget):
         self.warning_label = QLabel("")
         self.warning_label.setAlignment(Qt.AlignHCenter)
         self.warning_label.setWordWrap(True)
-        self.warning_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        self.warning_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         outer.addWidget(self.warning_label)
         self.error_label = QLabel("")
         self.error_label.setAlignment(Qt.AlignHCenter)
-        self.error_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; font-size: 11px;")
+        self.error_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         outer.addWidget(self.error_label)
         self.start_button = QPushButton("시작")
         self.start_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))

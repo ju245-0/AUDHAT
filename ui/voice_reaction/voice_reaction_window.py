@@ -97,7 +97,7 @@ class VoiceReactionWindow(QWidget):
         self.worker.cue_stage_started.connect(self._on_cue_stage_started)
         self.worker.cue_playback_done.connect(self._on_cue_playback_done)
         self.worker.beep_started.connect(self._on_beep_started)
-        self.worker.problem_ended.connect(lambda: self.problem_screen.set_voice_playing(False))
+        self.worker.problem_ended.connect(lambda: (self.problem_screen.set_voice_playing(False), self.problem_screen.set_key_cards_visible(False)))
         self.worker.block_completed.connect(self.flow_block_completed.emit)
         self.worker.problem_recorded.connect(self.flow_item_recorded.emit)
         self.worker.start()
@@ -136,6 +136,7 @@ class VoiceReactionWindow(QWidget):
 
     def flow_pause(self) -> None:
         self._awaiting_cue_choice = False
+        self.problem_screen.set_key_cards_visible(False)
         if self.worker:
             self.worker.pause()
         else:
@@ -150,12 +151,14 @@ class VoiceReactionWindow(QWidget):
 
     def flow_skip_item(self) -> None:
         self._awaiting_cue_choice = False
+        self.problem_screen.set_key_cards_visible(False)
         if self.worker:
             self.worker.skip_current()
 
     # ------------------------------------------------------------ 화면
     def _on_cue_stage_started(self) -> None:
         self.stack.setCurrentWidget(self.problem_screen)
+        self.problem_screen.set_key_cards_visible(False)
         self.problem_screen.set_voice_playing(True)
         self.problem_screen.set_cue_buttons_visible(False)
         self._awaiting_cue_choice = False
@@ -167,6 +170,7 @@ class VoiceReactionWindow(QWidget):
 
     def _on_beep_started(self) -> None:
         self.problem_screen.set_cue_buttons_visible(False)
+        self.problem_screen.set_key_cards_visible(True)  # 제시문(대화)이 나오는 동안만 F/J를 보여 준다
         self.problem_screen.set_voice_playing(True)  # 문제가 끝날 때까지 아이콘 유지(화면 변화 없음)
         self._awaiting_cue_choice = False
 

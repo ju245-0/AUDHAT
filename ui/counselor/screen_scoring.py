@@ -196,7 +196,7 @@ class ScoringScreen(QWidget):
         if params.get("late_tolerance_temporary"):
             marks.append("늦은 구간 폭")
         text = (f"반응 창 {params.get('window_ms')} ms · 늦은 구간 폭 {params.get('late_tol_ms')} ms · 마지막 반응 대기 {params.get('grace_ms')} ms · "
-                f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '목표 시각: 직접 측정한 값(검증 전), verified: false'})")
+                f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '검증 전'})")
         self.song_params_label = CaptionLabel(text)
         self.body_layout.addWidget(self.song_params_label)
         if marks:

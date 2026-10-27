@@ -33,6 +33,14 @@ class ActivityRunner(QObject):
     shows_input_dot = False  # 키·버튼 반응을 입력하는 활동이면 True(입력 표시 점을 보여 준다)
     planned_items = 0  # 이 실행에서 기록될 문항 수(중단 시 남은 문항을 "no record_중단"으로 채우는 기준)
 
+    def plan_volume(self, volume) -> dict:
+        """설정 스냅샷에 남기는 분량: config 기본값이 아니라 이번에 실제로 계획된 블록 수 x 블록당 문제 수(테스트 모드 설정 포함)."""
+        data = volume.to_dict()
+        per_block = self.plan.trials_per_block or volume.items_per_block
+        data.update({"items_per_block": per_block, "blocks": self.plan.block_count,
+                     "total_items": per_block * self.plan.block_count})
+        return data
+
     def __init__(self, plan: ActivityPlan, parent=None):
         super().__init__(parent)
         self.plan = plan
@@ -66,6 +74,12 @@ class ActivityRunner(QObject):
         method = getattr(window, name, None)
         if method is not None:
             method(*args)
+
+    def focus_widget(self) -> QWidget:
+        """활동이 키 입력을 받을 위젯(창이 flow_focus_widget()을 구현하면 그것, 아니면 창 자신)."""
+        window = self.widget()
+        getter = getattr(window, "flow_focus_widget", None)
+        return getter() if getter is not None else window
 
     def begin(self) -> None:
         """안내문이 끝난 뒤 활동 본체를 시작한다(활동 자체의 시작 화면·안내 음성은 건너뛴다)."""

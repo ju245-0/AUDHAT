@@ -3,6 +3,12 @@ from typing import Optional
 
 from PyQt5.QtGui import QFontDatabase
 
+from ui.typography import widget_rules
+
+from ui.typography import widget_rules
+
+from ui.typography import widget_rules
+
 COLOR_BACKGROUND = "#F5F3EF"
 COLOR_CARD_BACKGROUND = "#FFFFFF"
 COLOR_REFERENCE_CARD_BACKGROUND = "#F1EDE5"  # "점수 아님" 참고 지표 카드 (일반 카드와 구분)
@@ -127,4 +133,5 @@ def app_stylesheet(body_font_family: str) -> str:
             border: none;
             padding: 6px;
         }}
+        {widget_rules()}
     """

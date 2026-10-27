@@ -277,3 +277,23 @@ def test_closing_the_window_never_opens_its_own_dialog_the_flow_controller_asks_
 
     assert stopped == [1]  # "활동을 중단하시겠습니까?" 확인은 DailyFlowController가 앱 단위로 맡는다
     window.worker = None
+
+
+def test_snapshot_records_the_actual_plan_not_the_config_default(patched):
+    """테스트 모드에서 2블록 x 2문제로 돌리면 상담가 개요가 4/6이 아니라 4/4여야 한다."""
+    from dataclasses import replace
+
+    from core.integration.volume import volume_for
+
+    _calls, _sessions, tmp = patched
+    store = IntegrationStore(tmp / "data", tmp / "notes", tmp / "reviews")
+    spec = replace(volume_for("dictation"), blocks=2, items_per_block=2)
+    plan = make_plan("dictation", "DAY1", "u1", 2, volume=spec)
+    runner = DictationRunner(plan, _services(), store=store, sessions_dir=_sessions)
+    runner.start()
+    try:
+        snapshot = runner._settings_snapshot()
+        assert snapshot["planned_items"] == 4
+        assert (snapshot["volume"]["blocks"], snapshot["volume"]["items_per_block"], snapshot["volume"]["total_items"]) == (2, 2, 4)
+    finally:
+        runner.widget().close()

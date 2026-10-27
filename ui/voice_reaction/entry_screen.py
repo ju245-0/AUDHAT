@@ -2,6 +2,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui.design_tokens import COLOR_TITLE_TEXT
+from ui.typography import size_px
 
 
 class EntryScreen(QWidget):
@@ -15,7 +16,7 @@ class EntryScreen(QWidget):
         title = QLabel("목소리 반응하기")
         title.setAlignment(Qt.AlignHCenter)
         font = title.font()
-        font.setPointSize(22)
+        font.setPixelSize(size_px("activity_name"))
         font.setBold(True)
         title.setFont(font)
         title.setStyleSheet(f"color: {COLOR_TITLE_TEXT}; background: transparent;")

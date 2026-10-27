@@ -66,7 +66,7 @@ def test_block_end_screen_shows_check_count_and_message_but_never_the_reward_tex
         texts = _visible_texts(host.block_end_screen)
         assert "1 / 3" in texts and "블록을 마쳤어요" in texts
         reward = speech.system_texts[-1]
-        assert "1번째" in reward
+        assert "첫 번째" in reward and "1번째" not in reward  # 음성으로는 "첫 번째"로 읽는다(화면의 "1 / 3"은 숫자 그대로)
         assert reward not in texts  # 보상 메시지는 음성으로만
         assert host.block_end_screen.continue_button.text() == "계속하기"
         assert not [t for t in texts if "점" in t or "정답" in t]
@@ -252,3 +252,75 @@ def test_skip_is_forwarded_only_while_the_activity_runs():
         assert runner.skips == 1
     finally:
         host.shutdown()
+
+
+def test_every_spoken_block_message_uses_korean_ordinals():
+    from core.integration.korean import ordinal_word, to_spoken
+
+    assert [ordinal_word(n) for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 20, 21, 22, 30, 99)] == [
+        "첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "여섯 번째", "일곱 번째", "여덟 번째", "아홉 번째", "열 번째", "열한 번째",
+        "열두 번째", "열세 번째", "스무 번째", "스물한 번째", "스물두 번째", "서른 번째", "아흔아홉 번째"]
+    assert ordinal_word(100) == "100 번째" and to_spoken("3번째 블록, 10초 안에, 2 / 5") == "세 번째 블록, 10초 안에, 2 / 5"  # 서수만 바꾼다
+    for template in config.BLOCK_REWARD_MESSAGES:
+        for m in range(1, 8):
+            spoken = to_spoken(template.format(M=m))
+            assert "번째" in spoken and not any(ch.isdigit() for ch in spoken), spoken
+    host, runner, speech = make_host("dictation", blocks=3)
+    try:
+        _begin(host)
+        runner.block_completed.emit(2, 3)
+        assert "두 번째" in speech.system_texts[-1]
+    finally:
+        host.shutdown()
+
+
+def test_the_common_speech_service_also_converts_system_sentences():
+    from speech.service import SpeechService
+
+    class Backend:
+        calls = []
+
+        def speak(self, text, voice, cancelled):
+            self.calls.append((voice, text))
+
+        def stop(self):
+            pass
+
+    backend = Backend()
+    service = SpeechService(voices={"system": "S", "dictation_sentence": "M"}, primary=backend, fallback_backend=backend)
+    service.speak("1번째 블록을 마쳤습니다.")
+    service.speak("1번째 문장", role="dictation_sentence")  # 활동 자극 음성은 그대로 읽는다
+    assert backend.calls == [("S", "첫 번째 블록을 마쳤습니다."), ("M", "1번째 문장")]
+
+
+def test_enter_never_flashes_the_input_dot_but_other_keys_do():
+    host, runner, speech = make_host("cheonggi_baekgi", shows_dot=True)
+    host.show()
+    try:
+        _begin(host)
+        QTest.keyClick(host.activity_widget, Qt.Key_Return)
+        QTest.keyClick(host.activity_widget, Qt.Key_Enter)
+        assert host.input_dot.shown_count == 0  # Enter는 응답이 아니라 "다음으로" 신호
+        QTest.keyClick(host.activity_widget, Qt.Key_A)
+        assert host.input_dot.shown_count == 1  # 그 밖의 키는 정해진 키가 아니어도 "입력이 들어갔다"만 표시한다
+    finally:
+        host.shutdown()
+        host.close()
+
+
+def test_all_five_start_screens_show_the_blocks_and_estimated_time_from_config():
+    from core.integration.volume import volume_for
+
+    for activity_id in ("dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"):
+        volume = volume_for(activity_id)
+        host, runner, speech = make_host(activity_id, blocks=volume.blocks)
+        host.show()
+        try:
+            seconds = host.manifest.block_spec.est_block_seconds * volume.blocks
+            minutes = max(1, -(-int(seconds) // 60))
+            label = host.start_screen.overview_label
+            assert label.text() == f"오늘은 블록 {volume.blocks}개 · 예상 시간 약 {minutes}분", activity_id
+            assert label.isVisible() and label.height() > 0, activity_id
+        finally:
+            host.shutdown()
+            host.close()

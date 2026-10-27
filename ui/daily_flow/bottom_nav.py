@@ -2,6 +2,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_CAPTION_TEXT
+from ui.typography import css
 
 TABS = [("home", "홈"), ("today", "오늘의 활동"), ("records", "내 기록")]
 
@@ -41,4 +42,4 @@ class BottomNav(QWidget):
             button.setChecked(is_active)
             color = COLOR_ACCENT_LISTEN if is_active else COLOR_CAPTION_TEXT
             weight = "bold" if is_active else "normal"
-            button.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {color}; font-weight: {weight}; }}")
+            button.setStyleSheet(f"QPushButton {{ background: transparent; border: none; color: {color}; font-weight: {weight}; {css('button')} }}")
