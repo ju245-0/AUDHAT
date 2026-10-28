@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QGuiApplication
 
 from core.integration import config
 
@@ -37,6 +37,20 @@ def widget_rules() -> str:
         QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox, QCheckBox, QRadioButton {{ font-size: {size_px('body')}px; }}
         QListWidget, QTableWidget, QHeaderView {{ font-size: {size_px('detail')}px; }}
     """
+
+
+def enable_high_dpi() -> None:
+    """윈도우 화면 배율을 앱에 반영한다(QApplication을 만들기 전에 불러야 한다). config.HIGH_DPI_SCALING이 False면 아무것도 하지 않는다.
+    배율이 150%처럼 정수가 아니어도 그대로 따르도록 PassThrough 정책을 쓴다(Qt 5.14 이상)."""
+    if not getattr(config, "HIGH_DPI_SCALING", True):
+        return
+    from PyQt5.QtCore import QCoreApplication, Qt
+
+    QCoreApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+    QCoreApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
+    policy = getattr(Qt, "HighDpiScaleFactorRoundingPolicy", None)
+    if policy is not None and hasattr(QGuiApplication, "setHighDpiScaleFactorRoundingPolicy"):
+        QGuiApplication.setHighDpiScaleFactorRoundingPolicy(policy.PassThrough)
 
 
 def apply_app_default_font(app) -> None:

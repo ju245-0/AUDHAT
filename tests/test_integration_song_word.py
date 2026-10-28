@@ -393,14 +393,15 @@ def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_p
 
 
 # ------------------------------------------------------------------ 음성 안내 · 블록 보상
-def test_activity_itself_speaks_nothing_guide_and_reward_belong_to_the_flow_host(tmp_path):
+def test_activity_itself_speaks_only_the_target_word_cue_guide_and_reward_belong_to_the_flow_host(tmp_path):
     runner, store = make_runner(tmp_path, ON_TIME)
     tts = runner.services.tts
     window = run_to_report(runner)
-    assert tts.spoken == []  # 안내문은 FlowHost가 시스템 음성으로 먼저 읽는다
+    cue = f"제시어는 {runner.pack.target_word}입니다."
+    assert tts.spoken == [cue]  # 안내문은 FlowHost가 먼저 읽고, 활동은 곡이 시작되기 전에 제시어만 읽는다
     assert len(window._presses) == len(ON_TIME)
     finish(runner, window)
-    assert tts.spoken == []  # 블록 보상도 FlowHost가 음성으로만 낸다
+    assert tts.spoken == [cue]  # 블록 보상도 FlowHost가 음성으로만 낸다(활동은 더 읽지 않는다)
     assert not [w for w in window.wait_screen.findChildren(QLabel) if w.text()]  # 이 창에는 보상 글자가 없다
 
 

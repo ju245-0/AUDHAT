@@ -23,8 +23,6 @@ class RewardPicker:
 
 
 def activity_end_message(activity_name: str, next_activity_name: str | None) -> str:
-    """"{A} 활동을 마쳤습니다. 수고하셨습니다. 다음 활동으로 넘어가겠습니다. 다음 활동은 {B}입니다." 마지막 활동이면 앞 두 문장만."""
-    text = config.ACTIVITY_END_MESSAGE.format(A=activity_name)
-    if next_activity_name:
-        text += config.ACTIVITY_NEXT_MESSAGE.format(B=next_activity_name)
-    return text
+    """"{A} 활동을 마쳤습니다. 수고하셨습니다." 마지막 활동이든 아니든 같은 문구다(다음 활동 안내는 하지 않는다).
+    next_activity_name은 호출하는 쪽과의 호환을 위해 받지만 문구에는 쓰지 않는다."""
+    return config.ACTIVITY_END_MESSAGE.format(A=activity_name)

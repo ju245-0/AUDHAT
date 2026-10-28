@@ -87,8 +87,11 @@ def test_voice_reaction_key_cards_show_only_while_the_dialog_plays():
         assert screen.f_card.isHidden() and not screen.start_now_button.isHidden()
         window._on_beep_started()  # 대화(제시문)가 시작되면 보인다
         assert not screen.f_card.isHidden() and not screen.j_card.isHidden()
+        assert screen.f_caption.text() == "목표 목소리" and screen.j_caption.text() == "비목표 목소리"  # 카드 아래 설명
+        assert not screen.f_caption.isHidden() and not screen.j_caption.isHidden()
+        assert screen.f_caption.minimumWidth() >= screen.f_caption.fontMetrics().horizontalAdvance("목표 목소리")  # 글씨에 맞춰 늘어남
         window.flow_pause()  # 일시정지하면 다시 숨긴다
-        assert screen.f_card.isHidden()
+        assert screen.f_card.isHidden() and screen.f_caption.isHidden() and screen.j_caption.isHidden()
         window._on_beep_started()
         screen.set_key_cards_visible(False)  # problem_ended와 같은 처리
         assert screen.j_card.isHidden()

@@ -8,10 +8,12 @@ import sys
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
 from core.scoring.dev_check import is_dev_mode
+from ui.typography import enable_high_dpi
 from ui.dev.scoring_check_window import DEV_ONLY_TEXT, ScoringCheckWindow
 
 
 def main():
+    enable_high_dpi()
     app = QApplication(sys.argv)
     if not is_dev_mode():
         QMessageBox.information(None, "AUDHAT", DEV_ONLY_TEXT)

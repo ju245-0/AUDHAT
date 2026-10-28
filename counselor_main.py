@@ -7,11 +7,12 @@ import sys
 from PyQt5.QtWidgets import QApplication
 
 from ui.counselor.account_browser import CounselorHome
-from ui.typography import apply_app_default_font
+from ui.typography import apply_app_default_font, enable_high_dpi
 
 
 def main():
     """상담가 모드(일반 기록 + 테스트 기록 탭). 시작하면 전체 계정 ID 목록부터 보여 준다."""
+    enable_high_dpi()  # QApplication보다 먼저
     app = QApplication(sys.argv)
     apply_app_default_font(app)
     window = CounselorHome()

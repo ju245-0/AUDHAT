@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import QApplication
 from speech.qwen_stt import QwenSTT
 from speech.qwen_streaming_stt import QwenStreamingSTT
 from speech.service import default_service
-from ui.typography import apply_app_default_font
+from ui.typography import apply_app_default_font, enable_high_dpi
 from ui.daily_flow.daily_flow_controller import DailyFlowController
 
 KEY_HELP = ("QWEN_API_KEY를 찾지 못했습니다. 받아 말하기는 건너뜁니다. 다음 중 하나로 지정하세요: (1) 프로젝트 폴더의 .env 파일에 한 줄 `QWEN_API_KEY=키`, "
@@ -27,6 +27,7 @@ def build_stt():
 
 
 def main():
+    enable_high_dpi()  # QApplication보다 먼저
     app = QApplication(sys.argv)
     apply_app_default_font(app)  # 글씨 크기는 core/integration/config.py의 UI_FONT에서만 정한다
     stt, reason = build_stt()

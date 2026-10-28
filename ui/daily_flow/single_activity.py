@@ -4,7 +4,7 @@ import sys
 from PyQt5.QtWidgets import QApplication
 
 from speech.service import default_service
-from ui.typography import apply_app_default_font
+from ui.typography import apply_app_default_font, enable_high_dpi
 
 
 def _arg(name: str, default: str) -> str:
@@ -14,6 +14,7 @@ def _arg(name: str, default: str) -> str:
 def run_single(activity_id: str) -> None:
     from ui.daily_flow.daily_flow_controller import DailyFlowController
 
+    enable_high_dpi()  # QApplication보다 먼저
     app = QApplication(sys.argv)
     apply_app_default_font(app)
     stt = None

@@ -67,6 +67,9 @@ class SongWordRunner(ActivityRunner):
         kwargs = dict(window_kwargs or {})
         grace = kwargs.pop("grace_ms", self.params["graceMs"] if self.params["graceMs"] is not None else DEFAULT_GRACE_MS)
         kwargs.pop("speak", None)
+        tts = getattr(services, "tts", None)
+        if tts is not None and "cue_speaker" not in kwargs:
+            kwargs["cue_speaker"] = tts.speak  # 곡마다 시작 전에 "제시어는 ...입니다."(시스템 음성)
         self._window = SongWordWindow(self.packs, grace_ms=grace, audio_player=kwargs.pop("audio_player", None),
                                       blocks=plan.block_count, problems_per_block=self.problems_per_block, **kwargs)
         self.planned_items = self._window.planned_problems

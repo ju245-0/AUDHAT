@@ -120,7 +120,7 @@ def test_last_block_plays_only_the_activity_end_message_not_a_block_reward():
         before = len(speech.system_texts)
         runner.block_completed.emit(2, 2)
         spoken = speech.system_texts[before:]
-        assert spoken == ["받아 말하기 활동을 마쳤습니다. 수고하셨습니다. 다음 활동으로 넘어가겠습니다. 다음 활동은 청기백기입니다."]
+        assert spoken == ["받아 말하기 활동을 마쳤습니다. 수고하셨습니다."]
         assert host.block_end_screen.count_label.text() == "2 / 2"
         assert wait_until(lambda: host.block_end_screen.continue_button.isEnabled())
         host.block_end_screen.continue_button.click()
@@ -131,7 +131,7 @@ def test_last_block_plays_only_the_activity_end_message_not_a_block_reward():
 
 def test_last_activity_end_message_stops_after_the_thanks():
     assert activity_end_message("노래 속 단어 찾기", None) == "노래 속 단어 찾기 활동을 마쳤습니다. 수고하셨습니다."
-    assert activity_end_message("받아 말하기", "청기백기").endswith("다음 활동은 청기백기입니다.")
+    assert activity_end_message("받아 말하기", "청기백기") == activity_end_message("받아 말하기", None) == "받아 말하기 활동을 마쳤습니다. 수고하셨습니다."  # 다음 활동 안내 없음
     host, runner, speech = make_host("song_word", blocks=1, next_name=None)
     try:
         _begin(host)

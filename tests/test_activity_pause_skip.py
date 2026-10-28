@@ -183,6 +183,42 @@ def test_each_problem_is_a_song_with_its_own_report_and_blocks_follow_problems_p
     window.close()
 
 
+def test_the_target_word_cue_is_spoken_before_every_song_after_the_instruction(tmp_path):
+    """"제시어는 {목표 단어}입니다."가 곡마다 노래가 시작되기 전에 읽힌다(목표 단어는 음원 팩 설정에서 온다)."""
+    from activities.song_word.pack import load_pack
+    from core.scoring.engine import load_config
+    from test_integration_song_word import make_pack_root
+    from ui.song_word.song_word_window import SongWordWindow
+
+    pack = load_pack("t_pack", load_config(), make_pack_root(tmp_path))
+    player = _Player()
+    order = []
+    original_play = player.play
+
+    def play(path, on_onset=None):
+        order.append("play")
+        return original_play(path, on_onset)
+
+    player.play = play
+    window = SongWordWindow([pack] * 2, grace_ms=10, audio_player=player, blocks=2, problems_per_block=1,
+                            cue_speaker=lambda text: order.append(text))
+    player.window = window
+    blocks = []
+    window.flow_block_completed.connect(lambda m, n: blocks.append(m))
+    window.flow_begin()
+    try:
+        _drive_until_report(window)
+        window.submit_report("5")
+        assert _wait(lambda: len(blocks) == 1)
+        window.flow_continue_block()
+        _drive_until_report(window)
+        cue = f"제시어는 {pack.target_word}입니다."
+        assert order == [cue, "play", cue, "play"]
+        assert window.target_label.text() == f"목표 단어: {pack.target_word}"  # 화면 표시는 그대로
+    finally:
+        window.close()
+
+
 def test_pause_restarts_the_song_from_the_beginning_with_the_restart_tag(tmp_path):
     player = _Player()
     player.hold = True

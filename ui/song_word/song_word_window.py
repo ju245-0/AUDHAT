@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QStacke
 from activities.song_word.pack import SongPack
 from activities.song_word.report import ReportInput, parse_report
 from core.flow.pause import PauseControl
+from core.integration.config import SONG_CUE_TEXT
 from ui.flow.key_gate import GlobalKeyFilter
 from ui.typography import set_font
 from ui.wrap_label import WrapLabel
@@ -49,8 +50,10 @@ class SongPlaybackWorker(QThread):
     done = pyqtSignal()
     failed = pyqtSignal(str)
 
-    def __init__(self, pack: SongPack, grace_ms: float, audio_player=None, parent=None, on_play_start=None):
+    def __init__(self, pack: SongPack, grace_ms: float, audio_player=None, parent=None, on_play_start=None,
+                 cue_text: Optional[str] = None, cue_speaker=None):
         super().__init__(parent)
+        self.cue_text, self.cue_speaker = cue_text, cue_speaker  # 노래가 시작되기 전에 읽어 주는 제시어 안내(시스템 음성)
         self.pack, self.grace_ms, self.audio_player = pack, grace_ms, audio_player
         self.on_play_start = on_play_start  # 재생을 부르기 직전에 입력 수집을 시작하는 콜백(이 스레드에서 바로 호출)
         self._stop = threading.Event()
@@ -69,6 +72,13 @@ class SongPlaybackWorker(QThread):
 
     def run(self) -> None:
         try:
+            if self.cue_text and self.cue_speaker is not None:
+                try:
+                    self.cue_speaker(self.cue_text)  # 끝날 때까지 기다린다. 일시정지로 끊기면 stop()이 불려 아래에서 멈춘다
+                except Exception:  # noqa: BLE001 - 제시어 음성이 안 나와도 활동은 계속한다
+                    pass
+                if self._stop.is_set():
+                    return
             if self.on_play_start is not None:
                 self.on_play_start()
             if self.pack.audio_path is not None:
@@ -105,8 +115,9 @@ class SongWordWindow(QWidget):
     flow_item_recorded = pyqtSignal(dict)
 
     def __init__(self, packs, grace_ms: Optional[float] = None, audio_player=None, parent=None, *, blocks: int = 1,
-                 problems_per_block: int = 1):
+                 problems_per_block: int = 1, cue_speaker=None):
         super().__init__(parent)
+        self.cue_speaker = cue_speaker  # 곡이 시작되기 전에 "제시어는 {목표 단어}입니다."를 읽는 함수(없으면 읽지 않는다)
         self.packs: list[SongPack] = list(packs) if isinstance(packs, (list, tuple)) else [packs]
         if not self.packs:
             raise ValueError("at least one song pack is required")
@@ -246,7 +257,9 @@ class SongWordWindow(QWidget):
         self.setFocus()
         self._presses.clear()
         self._t0 = None
-        self.worker = SongPlaybackWorker(self._pack, self.grace_ms, self.audio_player, on_play_start=self._begin_listening)
+        cue = SONG_CUE_TEXT.format(word=self._pack.target_word) if self.cue_speaker is not None and self._pack.target_word else None
+        self.worker = SongPlaybackWorker(self._pack, self.grace_ms, self.audio_player, on_play_start=self._begin_listening,
+                                         cue_text=cue, cue_speaker=self.cue_speaker)
         self.worker.onset.connect(self._on_onset)
         self.worker.done.connect(self._on_playback_done)
         self.worker.failed.connect(self._on_failed)

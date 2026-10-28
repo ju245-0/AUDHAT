@@ -199,7 +199,7 @@ def test_the_end_message_of_each_activity_names_the_next_activity(tmp_path, reco
     host = controller._host
     host.runner.block_completed.emit(host.runner.plan.block_count, host.runner.plan.block_count)
     spoken = controller.fake_speech.system_texts[-1]
-    assert spoken == f"{names[ids[0]]} 활동을 마쳤습니다. 수고하셨습니다. 다음 활동으로 넘어가겠습니다. 다음 활동은 {names[ids[1]]}입니다."
+    assert spoken == f"{names[ids[0]]} 활동을 마쳤습니다. 수고하셨습니다."
     controller.close()
 
 
