@@ -17,7 +17,7 @@ from pathlib import Path
 from core.integration.storage import DATA_DIR, RESERVED_USER_IDS, StorageError, _DATE, _SAFE, _write_json
 
 ACCOUNTS_FILE = "accounts.json"
-NON_USER_FOLDERS = RESERVED_USER_IDS | {"test_mode", "__pycache__", "daily", "question_bank.d", "audio_packs"}
+NON_USER_FOLDERS = RESERVED_USER_IDS | {"test_mode", "demo_mode", "__pycache__", "daily", "question_bank.d", "audio_packs"}
 _RECORD_MARKERS = ("plans", "flow")  # 계정 폴더 안에만 있는 하위 폴더(날짜 폴더 YYYY-MM-DD도 같은 표지)
 
 

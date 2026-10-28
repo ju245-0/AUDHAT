@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from PyQt5.QtWidgets import (
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -47,11 +48,10 @@ class NotesScreen(QWidget):
         self.text_edit.setPlaceholderText("관찰 내용을 자유롭게 기록하세요...")
         outer.addWidget(self.text_edit)
 
-        tags_row = QHBoxLayout()
+        tags_row = QGridLayout()  # 한 줄에 다 늘어놓으면 창 최소 너비가 너무 커져서 3칸씩 줄바꿈한다
         self.tag_chips = [_TagChip(label) for label in QUICK_TAGS]
-        for chip in self.tag_chips:
-            tags_row.addWidget(chip)
-        tags_row.addStretch(1)
+        for number, chip in enumerate(self.tag_chips):
+            tags_row.addWidget(chip, number // 3, number % 3)
         outer.addLayout(tags_row)
 
         save_button = QPushButton("메모 저장")

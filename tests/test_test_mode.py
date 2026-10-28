@@ -146,9 +146,9 @@ def test_counselor_home_has_separate_normal_and_test_tabs_reading_different_stor
     plan = [{"activity_id": "dictation", "display_name": "받아 말하기", "planned_blocks": 1, "planned_items": 1}]
     FlowSessionRepository(tmp_path / "data").create_session("normal_kid", "SESSION_N1", plan, mode="daily")
     FlowSessionRepository(tmp_path / "test_root" / "data").create_session("TEST", "SESSION_T1", plan, mode="test")
-    window = CounselorHome(initial_tab="test", data_dir=tmp_path / "data", test_root=tmp_path / "test_root")
+    window = CounselorHome(initial_tab="test", data_dir=tmp_path / "data", test_root=tmp_path / "test_root", demo_root=tmp_path / "demo_root")
     try:
-        assert [window.tabText(i) for i in range(window.count())] == ["일반 기록", "테스트 기록"]
+        assert [window.tabText(i) for i in range(window.count())] == ["일반 기록", "테스트 기록", "시연 기록"]
         assert window.currentWidget() is window.test_browser
         assert [window.test_browser.id_list.item(i).text() for i in range(window.test_browser.id_list.count())] == ["TEST"]
         assert "normal_kid" in [window.normal_browser.id_list.item(i).text() for i in range(window.normal_browser.id_list.count())]

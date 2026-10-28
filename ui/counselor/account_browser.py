@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from core.integration import demo_mode as demo_mode_module
 from core.integration import test_mode as test_mode_module
 from core.integration.storage import DATA_DIR
 from core.store.catalog import SessionCatalog, session_label
@@ -133,8 +134,11 @@ class AccountBrowser(QWidget):
     세션을 고르면 그 세션에서 한 활동별 세션이 각 활동 탭에서 먼저 열린다. 옛 기록도 같은 저장소(ReportRepository)를 읽어 계속 보인다.
     service_factory가 없으면 활동별 결과 탭은 만들지 않는다."""
 
-    def __init__(self, catalog: SessionCatalog, parent=None, service_factory=None, test_mode: bool = False, daily_dir=None):
+    def __init__(self, catalog: SessionCatalog, parent=None, service_factory=None, test_mode: bool = False, daily_dir=None,
+                 kind: str | None = None):
+        """kind: "normal" | "test" | "demo"(추이 그래프가 읽는 기록). 없으면 test_mode로 정한다(True = "test")."""
         super().__init__(parent)
+        self.kind = kind or ("test" if test_mode else "normal")
         self.catalog = catalog
         self.service_factory = service_factory
         self.test_mode = test_mode
@@ -167,12 +171,10 @@ class AccountBrowser(QWidget):
         self.analysis_stack.addWidget(self.analysis_placeholder)
         if service_factory is not None:
             self.detail_tabs.addTab(self.analysis_stack, "활동별 결과")
-        self.trend_view = None
-        if not test_mode:  # 추이 그래프는 일반 기록만 쓴다(테스트 모드 기록은 넣지 않는다)
-            from ui.counselor.trend_graph import TrendGraphView
+        from ui.counselor.trend_graph import TrendGraphView
 
-            self.trend_view = TrendGraphView(catalog.data_dir)
-            self.detail_tabs.addTab(self.trend_view, "추이")
+        self.trend_view = TrendGraphView(catalog.data_dir, kind=self.kind)  # 일반/테스트/시연 기록은 각자 위치와 표시로 따로 읽는다
+        self.detail_tabs.addTab(self.trend_view, "추이")
         layout.addWidget(self.detail_tabs, stretch=1)
 
         self.id_list.currentRowChanged.connect(self._on_user_selected)
@@ -250,9 +252,10 @@ class AccountBrowser(QWidget):
 
 
 class CounselorHome(QTabWidget):
-    """상담가 모드 창: "일반 기록" 탭과 "테스트 기록" 탭. 각 탭은 ID 목록 → 세션 목록 → (세션 기록 / 활동별 결과)."""
+    """상담가 모드 창: "일반 기록", "테스트 기록", "시연 기록" 탭. 각 탭은 ID 목록 → 세션 목록 → (세션 기록 / 활동별 결과 / 추이)."""
 
-    def __init__(self, initial_tab: str = "normal", data_dir: Path = DATA_DIR, test_root: Path | None = None, parent=None):
+    def __init__(self, initial_tab: str = "normal", data_dir: Path = DATA_DIR, test_root: Path | None = None, parent=None,
+                 demo_root: Path | None = None):
         super().__init__(parent)
         from core.integration.bootstrap import build_registry, build_report_service
         from core.integration.storage import IntegrationStore
@@ -273,6 +276,16 @@ class CounselorHome(QTabWidget):
         self.normal_browser = AccountBrowser(SessionCatalog(data_dir), service_factory=normal_service)
         self.test_browser = AccountBrowser(SessionCatalog(test_root / "data", test_root / "daily"), service_factory=test_service,
                                            test_mode=True, daily_dir=test_mode_module.daily_dir(test_root))
+        # 시연 기록: 시연 모드를 만들 때 연결된다. 그 전에는 비어 있다(위치와 표시는 core/integration/demo_mode.py)
+        demo_root = Path(demo_root) if demo_root else demo_mode_module.default_demo_root()
+        demo_store = demo_mode_module.demo_store(demo_root)
+
+        def demo_service():
+            return build_report_service(build_registry(store=demo_store), demo_store, include_test=True)
+
+        self.demo_browser = AccountBrowser(SessionCatalog(demo_root / "data", demo_root / "daily"), service_factory=demo_service,
+                                           test_mode=True, kind="demo", daily_dir=demo_mode_module.daily_dir(demo_root))
         self.addTab(self.normal_browser, "일반 기록")
         self.addTab(self.test_browser, "테스트 기록")
-        self.setCurrentWidget(self.test_browser if initial_tab == "test" else self.normal_browser)
+        self.addTab(self.demo_browser, "시연 기록")
+        self.setCurrentWidget({"test": self.test_browser, "demo": self.demo_browser}.get(initial_tab, self.normal_browser))

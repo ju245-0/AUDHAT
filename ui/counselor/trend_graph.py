@@ -1,11 +1,13 @@
-"""상담가 모드 추이 그래프: ID를 고르면 그 사용자의 세션(시도)별 점수 추이를 matplotlib로 그린다. 일반 기록만 쓴다.
+"""상담가 모드 추이 그래프: ID를 고르면 그 사용자의 세션(시도)별 점수 추이를 matplotlib로 그린다.
+일반 추이는 일반 기록만, 테스트 추이는 테스트 모드(0000) 기록만, 시연 추이는 시연 모드(0001) 기록만 쓴다(kind). 모양과 기능은 같다.
 
-탭 3개: "세션 총점"(활동 점수의 평균), "활동별 점수"(활동마다 한 줄, 켜고 끌 수 있음), "청각 요소별"(SEL/SUS/PRO/MEM 지수 + 버튼 활동 반응시간 중앙값).
+탭 3개: "세션 총점"(활동 점수의 평균), "활동별 점수"(활동마다 한 줄, 켜고 끌 수 있음), "청각 요소별"(SEL/SUS/PRO/MEM 지수 + 버튼 활동 반응시간 중앙값; 요소와 활동은 체크박스로 넣고 뺀다).
 점 하나 = 세션 하나. 세션 이름은 config.GRAPH_SESSION_LABEL(예: 10/29-1)을 따른다. 점수는 볼 때마다 원자료에서 다시 계산한다(core/scoring/trend.py).
 표시: 이전 기록 = 사각형, 일부 완료 = 주황 테두리, 상담가 정정 반영 = 별(★). 점수가 없는 활동·요소는 점을 찍지 않고 선은 점수가 있는 점끼리만 잇는다.
 """
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from pathlib import Path
 
@@ -14,9 +16,10 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
+from core.integration import config
 from core.integration.storage import DATA_DIR
 from core.scoring import trend
 from core.scoring.engine import ELEMENT_KEYS, load_config
@@ -30,6 +33,12 @@ ELEMENT_COLORS = {"SEL": "#3D8B85", "SUS": "#6E8CAE", "PRO": "#C9803D", "MEM": "
 TOTAL_COLOR = "#2F7D73"
 PARTIAL_EDGE, CORRECTED_COLOR = "#E08A00", "#222222"
 MODE_ACTIVE, MODE_ALL = "active", "all"
+
+
+def fs(size: float) -> float:
+    """그래프 안쪽 글씨 크기(pt). config.TREND_GRAPH_FONT_SCALE만큼 키운다."""
+    return size * float(getattr(config, "TREND_GRAPH_FONT_SCALE", 1.0))
+
 RANGE_FROM_START, RANGE_MONTH = "start", "month"
 NO_ACTIVITY_TEXT = "활동 없음"
 
@@ -75,7 +84,7 @@ class _HoverCanvas(FigureCanvasQTAgg):
             return
         ax, x, y, text = hit
         if note is None:
-            note = ax.annotate("", xy=(x, y), xytext=(12, 12), textcoords="offset points", fontsize=9, zorder=10,
+            note = ax.annotate("", xy=(x, y), xytext=(12, 12), textcoords="offset points", fontsize=fs(9), zorder=10,
                                bbox={"boxstyle": "round", "fc": "#FFFDF8", "ec": "#9C9184"}, arrowprops={"arrowstyle": "-", "color": "#9C9184"})
             self._notes[ax] = note
         note.xy = (x, y)
@@ -101,10 +110,11 @@ def _style_axes(ax, slots: list, ylabel: str, ylim=(0, 105)) -> None:
     ax.set_xlim(-0.6, max(len(slots) - 0.4, 0.6))
     if ylim:
         ax.set_ylim(*ylim)
-    ax.set_ylabel(ylabel)
+    ax.set_ylabel(ylabel, fontsize=fs(9))
     ax.set_xticks(range(len(slots)))
     rotation = 90 if len(slots) > 20 else (45 if len(slots) > 8 else 0)
-    ax.set_xticklabels([s.label for s in slots], rotation=rotation, ha="right" if rotation == 45 else "center", fontsize=7 if rotation == 90 else 8)
+    ax.set_xticklabels([s.label for s in slots], rotation=rotation, ha="right" if rotation == 45 else "center", fontsize=fs(7 if rotation == 90 else 8))
+    ax.tick_params(axis="y", labelsize=fs(8))
     for tick, slot in zip(ax.get_xticklabels(), slots):
         if slot.point is None:
             tick.set_color("#9C9184")
@@ -140,7 +150,7 @@ def _draw_series(canvas: _HoverCanvas, ax, slots: list, values: list, color: str
 
 def _marker_legend_handles() -> list:
     return [Line2D([0], [0], marker="s", color="#555555", markerfacecolor="white", linestyle="", label="이전 기록"),
-            Line2D([0], [0], marker="o", markerfacecolor="none", markeredgecolor=PARTIAL_EDGE, markersize=11, linestyle="", label="일부 완료"),
+            Line2D([0], [0], marker="o", markerfacecolor="none", markeredgecolor=PARTIAL_EDGE, markersize=fs(11) * 0.7, linestyle="", label="일부 완료"),
             Line2D([0], [0], marker="*", color=CORRECTED_COLOR, linestyle="", label="상담가 정정 반영")]
 
 
@@ -149,7 +159,7 @@ def plot_total(canvas: _HoverCanvas, slots: list) -> None:
     fig.clear()
     canvas.reset_hover()
     ax = fig.add_subplot(111)
-    _style_axes(ax, slots, "세션 총점(활동 점수 평균)")
+    _style_axes(ax, slots, "세션 총점")
     values, texts, partial, corrected, legacy = [], [], [], [], []
     for slot in slots:
         point = slot.point
@@ -194,16 +204,21 @@ def plot_activities(canvas: _HoverCanvas, slots: list, visible: set) -> None:
     canvas.draw_idle()
 
 
-def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict) -> None:
+def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict, visible_elements=None, visible_rt=None) -> None:
+    """visible_elements: 그래프에 넣을 요소(SEL/SUS/PRO/MEM), visible_rt: 반응시간 그래프에 넣을 활동. None이면 모두."""
+    visible_elements = set(ELEMENT_KEYS) if visible_elements is None else set(visible_elements)
+    visible_rt = set(trend.BUTTON_ACTIVITIES) if visible_rt is None else set(visible_rt)
     fig = canvas.figure
     fig.clear()
     canvas.reset_hover()
     top, bottom = fig.subplots(2, 1, gridspec_kw={"height_ratios": [3, 1.4]}, sharex=False)
-    _style_axes(top, slots, "요소 지수(100 x (1 − R), 높을수록 좋음)")
+    _style_axes(top, slots, "요소 지수(높을수록 좋음)")
     names = {k: cfg["elements"][k]["name"] for k in ELEMENT_KEYS}
     cache = {id(slot): (slot.point.elements(cfg) if slot.point else {}) for slot in slots}
     any_value = False
     for key in ELEMENT_KEYS:
+        if key not in visible_elements:
+            continue
         values, texts, partial, corrected, legacy = [], [], [], [], []
         for slot in slots:
             point = slot.point
@@ -218,9 +233,11 @@ def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict) -> None:
         _draw_series(canvas, top, slots, values, ELEMENT_COLORS[key], f"{key} {names[key]}", texts, partial, corrected, legacy)
     _finish(top, slots, [1] if any_value else [], legend_extra=True)
     # 반응시간(ms): 버튼 활동별로 따로(활동마다 기준이 달라 합치지 않는다)
-    _style_axes(bottom, slots, "반응시간 중앙값(ms)", ylim=None)
+    _style_axes(bottom, slots, "반응시간(ms)", ylim=None)
     any_rt = False
     for aid in trend.BUTTON_ACTIVITIES:
+        if aid not in visible_rt:
+            continue
         values, texts, partial, corrected, legacy = [], [], [], [], []
         for slot in slots:
             point = slot.point
@@ -233,32 +250,36 @@ def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict) -> None:
         any_rt = any_rt or any(v is not None for v in values)
         _draw_series(canvas, bottom, slots, values, ACTIVITY_COLORS[aid], ACTIVITY_NAMES[aid], texts, partial, corrected, legacy)
     if any_rt:
-        bottom.legend(loc="upper right", fontsize=8, frameon=False, ncol=3)
+        bottom.legend(loc="upper right", fontsize=fs(8), frameon=False, ncol=3)
         bottom.set_ylim(bottom=0)
     else:
-        bottom.text(0.5, 0.5, "반응시간 자료가 없습니다", transform=bottom.transAxes, ha="center", va="center", color="#9C9184")
-    fig.tight_layout()
+        bottom.text(0.5, 0.5, "반응시간 자료가 없습니다", transform=bottom.transAxes, ha="center", va="center", color="#9C9184", fontsize=fs(9))
+    with warnings.catch_warnings():  # 창이 아주 작을 때 나오는 배치 경고는 무시한다
+        warnings.simplefilter("ignore")
+        fig.tight_layout()
     canvas.draw_idle()
 
 
 def _finish(ax, slots: list, values: list, legend_extra: bool = False) -> None:
     if not slots:
-        ax.text(0.5, 0.5, "표시할 세션이 없습니다", transform=ax.transAxes, ha="center", va="center", color="#9C9184")
+        ax.text(0.5, 0.5, "표시할 세션이 없습니다", transform=ax.transAxes, ha="center", va="center", color="#9C9184", fontsize=fs(9))
         return
     if not any(v is not None for v in values):
-        ax.text(0.5, 0.5, "점수가 있는 세션이 없습니다", transform=ax.transAxes, ha="center", va="center", color="#9C9184")
+        ax.text(0.5, 0.5, "점수가 있는 세션이 없습니다", transform=ax.transAxes, ha="center", va="center", color="#9C9184", fontsize=fs(9))
         return
     handles, labels = ax.get_legend_handles_labels()
     handles += _marker_legend_handles()
-    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=4 if legend_extra else 4, fontsize=8, frameon=False)
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2 if legend_extra else 3, fontsize=fs(8), frameon=False)
 
 
 class TrendGraphView(QWidget):
     """계정 하나의 추이. set_user()로 계정을 바꾸고, 보기 모드와 기간을 바꿀 때마다 다시 그린다(점수는 원자료에서 다시 계산)."""
 
-    def __init__(self, data_dir: Path = DATA_DIR, parent=None, today: date | None = None):
+    def __init__(self, data_dir: Path = DATA_DIR, parent=None, today: date | None = None, kind: str = trend.KIND_NORMAL):
+        """kind: "normal"(일반 기록만) | "test"(테스트 모드 기록만) | "demo"(시연 모드 기록만). 저장 위치(data_dir)도 종류마다 따로 쓴다."""
         super().__init__(parent)
         configure_matplotlib_for_korean()
+        self.kind = kind
         self.data_dir = Path(data_dir)
         self.today = today or trend.now_date()
         self.user_id: str | None = None
@@ -268,10 +289,13 @@ class TrendGraphView(QWidget):
         self.range_mode = RANGE_FROM_START
         self.month: tuple[int, int] = (self.today.year, self.today.month)  # 월별을 고르면 기본은 이번 달
         self.visible_activities: set[str] = set(ACTIVITY_NAMES)
+        self.visible_elements: set[str] = set(ELEMENT_KEYS)          # 처음에는 모두 체크
+        self.visible_rt: set[str] = set(trend.BUTTON_ACTIVITIES)
         self._dirty = {0, 1, 2}  # 아직 새로 그리지 않은 탭(보고 있는 탭만 바로 그린다: 세션이 많아도 느려지지 않게)
 
         layout = QVBoxLayout(self)
-        controls = QHBoxLayout()
+        controls = QHBoxLayout()  # 한 줄이 너무 길어지지 않게 보기 / 기간을 두 줄로 나눈다(창 최소 너비를 키우지 않는다)
+        range_controls = QHBoxLayout()
         controls.addWidget(QLabel("보기:"))
         self.active_button = QPushButton("활동한 날만 보기")
         self.all_button = QPushButton("전부 보기")
@@ -282,19 +306,20 @@ class TrendGraphView(QWidget):
             group.addButton(button)
             controls.addWidget(button)
         self.active_button.setChecked(True)
-        controls.addSpacing(16)
-        controls.addWidget(QLabel("기간:"))
+        controls.addStretch(1)
+        range_controls.addWidget(QLabel("기간:"))
         self.range_combo = QComboBox()
         self.range_combo.addItem("처음부터", RANGE_FROM_START)
         self.range_combo.addItem("월별", RANGE_MONTH)
-        controls.addWidget(self.range_combo)
+        range_controls.addWidget(self.range_combo)
         self.prev_button = QPushButton("◀ 이전 달")
         self.month_combo = QComboBox()
         self.next_button = QPushButton("다음 달 ▶")
         for widget in (self.prev_button, self.month_combo, self.next_button):
-            controls.addWidget(widget)
-        controls.addStretch(1)
+            range_controls.addWidget(widget)
+        range_controls.addStretch(1)
         layout.addLayout(controls)
+        layout.addLayout(range_controls)
         self.note = QLabel("")
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
@@ -306,19 +331,41 @@ class TrendGraphView(QWidget):
         self.tabs.addTab(self._tab(self.total_canvas), "세션 총점")  # 나중에 하루 한 세션으로 운영하면 "하루 총점"으로 바꾼다
         activity_tab = QWidget()
         box = QVBoxLayout(activity_tab)
-        checks = QHBoxLayout()
+        checks = QGridLayout()  # 줄바꿈되도록 3칸씩
         self.activity_checks: dict[str, QCheckBox] = {}
-        for aid, name in ACTIVITY_NAMES.items():
+        for number, (aid, name) in enumerate(ACTIVITY_NAMES.items()):
             check = QCheckBox(name)
             check.setChecked(True)
             check.toggled.connect(self._on_activity_toggled)
             self.activity_checks[aid] = check
-            checks.addWidget(check)
-        checks.addStretch(1)
+            checks.addWidget(check, number // 3, number % 3)
         box.addLayout(checks)
         box.addWidget(self.activity_canvas)
         self.tabs.addTab(activity_tab, "활동별 점수")
-        self.tabs.addTab(self._tab(self.element_canvas), "청각 요소별")
+        element_tab = QWidget()
+        element_box = QHBoxLayout(element_tab)
+        element_checks = QVBoxLayout()  # 체크박스는 그래프 오른쪽에 세로로 둔다(그래프가 세로 공간을 최대한 쓰도록)
+        element_checks.addWidget(QLabel("청각 요소(위 그래프)"))
+        self.element_checks: dict[str, QCheckBox] = {}
+        for key in ELEMENT_KEYS:
+            check = QCheckBox(f"{key} {self.cfg['elements'][key]['name']}")
+            check.setChecked(True)
+            check.toggled.connect(self._on_element_toggled)
+            self.element_checks[key] = check
+            element_checks.addWidget(check)
+        element_checks.addSpacing(12)
+        element_checks.addWidget(QLabel("반응시간(아래 그래프)"))
+        self.rt_checks: dict[str, QCheckBox] = {}
+        for aid in trend.BUTTON_ACTIVITIES:
+            check = QCheckBox(ACTIVITY_NAMES[aid])
+            check.setChecked(True)
+            check.toggled.connect(self._on_rt_toggled)
+            self.rt_checks[aid] = check
+            element_checks.addWidget(check)
+        element_checks.addStretch(1)
+        element_box.addWidget(self.element_canvas, stretch=1)
+        element_box.addLayout(element_checks)
+        self.tabs.addTab(element_tab, "청각 요소별")
         layout.addWidget(self.tabs, stretch=1)
         self.tabs.currentChanged.connect(self._draw_tab)
 
@@ -342,7 +389,7 @@ class TrendGraphView(QWidget):
         self.refresh()
 
     def refresh(self, use_cache: bool = True) -> None:
-        self.sessions = trend.build_sessions(self.user_id, self.data_dir, self.cfg, use_cache) if self.user_id else []
+        self.sessions = trend.build_sessions(self.user_id, self.data_dir, self.cfg, use_cache, self.kind) if self.user_id else []
         self._fill_months()
         self.redraw()
 
@@ -386,6 +433,16 @@ class TrendGraphView(QWidget):
             self.month = tuple(data)
             self.redraw()
 
+    def _on_element_toggled(self, _checked: bool) -> None:
+        self.visible_elements = {key for key, check in self.element_checks.items() if check.isChecked()}
+        self._dirty.add(2)
+        self._draw_tab(self.tabs.currentIndex())
+
+    def _on_rt_toggled(self, _checked: bool) -> None:
+        self.visible_rt = {aid for aid, check in self.rt_checks.items() if check.isChecked()}
+        self._dirty.add(2)
+        self._draw_tab(self.tabs.currentIndex())
+
     def _on_activity_toggled(self, _checked: bool) -> None:
         self.visible_activities = {aid for aid, check in self.activity_checks.items() if check.isChecked()}
         self.redraw_activities()
@@ -419,7 +476,7 @@ class TrendGraphView(QWidget):
         scored = [s for s in slots if s.point is not None and s.point.total is not None]
         self.note.setText("" if self.user_id else "계정을 선택하면 추이가 보입니다.")
         if self.user_id and not self.sessions:
-            self.note.setText("이 계정의 일반 기록이 없습니다.")
+            self.note.setText(f"이 계정의 {trend.KIND_LABELS.get(self.kind, '')} 기록이 없습니다.")
         elif self.user_id and slots and not scored:
             self.note.setText("선택한 기간에는 점수가 있는 세션이 없습니다.")
         self._dirty = {0, 1, 2}
@@ -439,7 +496,7 @@ class TrendGraphView(QWidget):
         elif index == 1:
             plot_activities(self.activity_canvas, slots, self.visible_activities)
         else:
-            plot_elements(self.element_canvas, slots, self.cfg)
+            plot_elements(self.element_canvas, slots, self.cfg, self.visible_elements, self.visible_rt)
 
     def draw_all(self) -> None:
         """세 탭을 모두 지금 그린다(화면 밖 탭도). 내보내기나 검사용."""

@@ -39,11 +39,14 @@ def _add_flow(data, session_id, day, started, mode="daily"):
     repo.create_session(USER, session_id, [{"activity_id": "song_word", "display_name": "노래", "planned_blocks": 1, "planned_items": 1}], mode=mode, day=day)
 
 
-def _add_activity(data, day, activity, session_id, day_session_id, record=None, status="completed", started=None, test_mode=False, parts=None):
+def _add_activity(data, day, activity, session_id, day_session_id, record=None, status="completed", started=None, test_mode=False, parts=None,
+                  demo_mode=False):
     folder = data / USER / day / f"{activity}-{session_id}"
     folder.mkdir(parents=True)
     payload = {"session_id": session_id, "day_session_id": day_session_id, "status": status, "test_mode": test_mode, "activity_id": activity,
                "started_at": started or f"{day}T10:00:00"}
+    if demo_mode:
+        payload["demo_mode"] = True
     (folder / "result.json").write_text(json.dumps(payload), encoding="utf-8")
     for number, rec in enumerate(parts if parts is not None else ([record] if record else []), start=1):
         records.save_record(folder, rec, number)
@@ -281,15 +284,137 @@ def test_no_account_or_no_records_shows_a_message_not_an_error(tmp_path):
         view.close()
 
 
-def test_only_the_normal_counselor_browser_has_the_trend_tab(tmp_path):
+def test_every_counselor_browser_has_a_trend_tab_of_its_own_kind(tmp_path):
     from core.store.catalog import SessionCatalog
     from ui.counselor.account_browser import AccountBrowser
 
     normal = AccountBrowser(SessionCatalog(tmp_path / "data", None))
     test = AccountBrowser(SessionCatalog(tmp_path / "t", None), test_mode=True)
+    demo = AccountBrowser(SessionCatalog(tmp_path / "d", None), test_mode=True, kind="demo")
     try:
-        assert normal.trend_view is not None and normal.detail_tabs.tabText(normal.detail_tabs.count() - 1) == "추이"
-        assert test.trend_view is None  # 테스트 모드 기록은 추이에 넣지 않는다
+        for browser, kind in ((normal, "normal"), (test, "test"), (demo, "demo")):
+            assert browser.trend_view.kind == kind and browser.detail_tabs.tabText(browser.detail_tabs.count() - 1) == "추이"
     finally:
-        normal.close()
-        test.close()
+        for browser in (normal, test, demo):
+            browser.close()
+
+
+# ------------------------------------------------------------------ 일반 / 테스트 / 시연 추이는 서로 섞이지 않는다
+def _kind_world(tmp_path):
+    """세 위치에 각자의 기록을 두고, 다른 종류의 표시가 붙은 기록을 일부러 섞어 넣는다."""
+    normal, test, demo = tmp_path / "data", tmp_path / "test" / "data", tmp_path / "demo" / "data"
+    for data, mode in ((normal, "daily"), (test, "test"), (demo, "demo")):
+        _add_flow(data, "F1", "2026-10-27", "2026-10-27T09:00:00", mode=mode)
+    _add_activity(normal, "2026-10-27", "song_word", "N1", "F1", _song_record())
+    _add_activity(test, "2026-10-27", "song_word", "T1", "F1", _song_record([ON_TIME[0]]), test_mode=True)
+    _add_activity(demo, "2026-10-27", "song_word", "D1", "F1", _song_record([ON_TIME[0], ON_TIME[1]]), demo_mode=True)
+    # 섞어 넣은 기록: 일반 위치에 시연 표시, 테스트 위치에 일반 표시, 시연 위치에 테스트 표시
+    _add_activity(normal, "2026-10-27", "recall_answer", "N2", "F1", _recall_record(), demo_mode=True)
+    _add_activity(test, "2026-10-27", "recall_answer", "T2", "F1", _recall_record())
+    _add_activity(demo, "2026-10-27", "recall_answer", "D2", "F1", _recall_record(), test_mode=True)
+    return normal, test, demo
+
+
+def test_normal_test_and_demo_trends_never_mix(tmp_path):
+    normal, test, demo = _kind_world(tmp_path)
+    got = {}
+    for kind, data in (("normal", normal), ("test", test), ("demo", demo)):
+        sessions = trend.build_sessions(USER, data, CFG, kind=kind)
+        assert len(sessions) == 1
+        got[kind] = {a: round(p.score, 1) for a, p in sessions[0].activities.items()}
+    assert set(got["normal"]) == {"song_word"} and set(got["test"]) == {"song_word"} and set(got["demo"]) == {"song_word"}  # 다른 종류 표시가 붙은 기록은 빠진다
+    assert len({got["normal"]["song_word"], got["test"]["song_word"], got["demo"]["song_word"]}) == 3  # 각자 자기 기록의 점수
+    # 위치를 바꿔 읽어도(예: 일반 위치를 테스트로 읽기) 표시가 다른 기록은 나오지 않는다
+    assert trend.build_sessions(USER, normal, CFG, kind="test") == [] or all(not s.activities for s in trend.build_sessions(USER, normal, CFG, kind="test"))
+    assert all(not s.activities for s in trend.build_sessions(USER, demo, CFG, kind="normal"))
+    assert trend.record_kind({"demo_mode": True, "test_mode": True}) == "demo" and trend.record_kind({"test_mode": True}) == "test" and trend.record_kind({}) == "normal"
+
+
+def test_counselor_home_has_normal_test_and_demo_tabs_and_opens_the_requested_one(tmp_path):
+    from ui.counselor.account_browser import CounselorHome
+
+    normal, test, demo = _kind_world(tmp_path)
+    for initial, expected in (("normal", "일반 기록"), ("test", "테스트 기록"), ("demo", "시연 기록")):
+        home = CounselorHome(initial_tab=initial, data_dir=normal, test_root=test.parent, demo_root=demo.parent)
+        try:
+            assert [home.tabText(i) for i in range(3)] == ["일반 기록", "테스트 기록", "시연 기록"] and home.tabText(home.currentIndex()) == expected
+            assert [home.normal_browser.trend_view.kind, home.test_browser.trend_view.kind, home.demo_browser.trend_view.kind] == ["normal", "test", "demo"]
+            views = {"normal": home.normal_browser.trend_view, "test": home.test_browser.trend_view, "demo": home.demo_browser.trend_view}
+            for kind, view in views.items():
+                view.set_user(USER)
+                assert len(view.sessions) == 1 and set(view.sessions[0].activities) == {"song_word"}, kind
+        finally:
+            home.close()
+
+
+def test_test_and_demo_trends_have_the_same_graphs_and_view_modes_as_the_normal_trend(tmp_path):
+    normal, test, demo = _kind_world(tmp_path)
+    for kind, data in (("normal", normal), ("test", test), ("demo", demo)):
+        view = TrendGraphView(data, today=TODAY, kind=kind)
+        try:
+            view.set_user(USER)
+            assert [view.tabs.tabText(i) for i in range(3)] == ["세션 총점", "활동별 점수", "청각 요소별"]
+            view.set_mode("all")
+            view.set_range_mode("month")
+            assert view.month == (2026, 10) and view.slots()[-1].date == "2026-10-29"
+            view.draw_all()
+            assert [s.label for s in view.slots() if s.point] == ["10/27-1"]  # 세션 표시 방식도 같다
+            view.step_month(-1)
+            assert all(s.point is None for s in view.slots())
+        finally:
+            view.close()
+
+
+def test_empty_message_names_the_kind(tmp_path):
+    for kind, word in (("normal", "일반"), ("test", "테스트"), ("demo", "시연")):
+        view = TrendGraphView(tmp_path / "x", today=TODAY, kind=kind)
+        try:
+            view.set_user("nobody")
+            assert f"{word} 기록이 없습니다" in view.note.text()
+        finally:
+            view.close()
+
+
+# ------------------------------------------------------------------ 청각 요소별 탭의 체크박스
+def _line_labels(ax):
+    return {c.get_label() for c in ax.collections if c.get_label() and not c.get_label().startswith("_")}
+
+
+def test_element_and_rt_checkboxes_start_checked_and_add_or_remove_lines(world):
+    view = _view(world)
+    try:
+        view.tabs.setCurrentIndex(2)
+        assert all(c.isChecked() for c in view.element_checks.values()) and all(c.isChecked() for c in view.rt_checks.values())  # 처음에는 모두 체크
+        assert list(view.element_checks) == ["SEL", "SUS", "PRO", "MEM"] and list(view.rt_checks) == ["voice_response", "cheonggi_baekgi", "song_word"]
+        top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
+        assert {"SEL 청각적 선택적 주의", "MEM 청각적 기억"} <= _line_labels(top)
+        view.element_checks["SEL"].setChecked(False)
+        top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
+        labels = _line_labels(top)
+        assert "SEL 청각적 선택적 주의" not in labels and "SUS 청각적 지속적 주의" in labels and "MEM 청각적 기억" in labels
+        view.element_checks["SEL"].setChecked(True)
+        top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
+        assert "SEL 청각적 선택적 주의" in _line_labels(top)
+        bottom = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("반응시간"))
+        assert "노래 속 단어 찾기" in _line_labels(bottom)
+        view.rt_checks["song_word"].setChecked(False)
+        bottom = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("반응시간"))
+        assert "노래 속 단어 찾기" not in _line_labels(bottom)
+        assert view.visible_rt == {"voice_response", "cheonggi_baekgi"}
+    finally:
+        view.close()
+
+
+def test_checkboxes_work_in_the_test_and_demo_trends_too(tmp_path):
+    _normal, test, demo = _kind_world(tmp_path)
+    for kind, data in (("test", test), ("demo", demo)):
+        view = TrendGraphView(data, today=TODAY, kind=kind)
+        try:
+            view.set_user(USER)
+            view.tabs.setCurrentIndex(2)
+            assert all(c.isChecked() for c in list(view.element_checks.values()) + list(view.rt_checks.values()))
+            view.element_checks["PRO"].setChecked(False)
+            top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
+            assert not any(label.startswith("PRO") for label in _line_labels(top)), kind
+        finally:
+            view.close()

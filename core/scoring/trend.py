@@ -31,7 +31,20 @@ APP_ACTIVITIES = ("voice_response", "cheonggi_baekgi", "dictation", "recall_answ
 BUTTON_ACTIVITIES = ("voice_response", "cheonggi_baekgi", "song_word")  # 반응시간(누름 기준)을 점수와 별도로 보여 주는 활동
 INSUFFICIENT = "자료 부족"
 
+KIND_NORMAL, KIND_TEST, KIND_DEMO = "normal", "test", "demo"
+FLOW_MODE_OF_KIND = {KIND_NORMAL: "daily", KIND_TEST: "test", KIND_DEMO: "demo"}  # flow 세션 기록의 mode 값
+KIND_LABELS = {KIND_NORMAL: "일반", KIND_TEST: "테스트", KIND_DEMO: "시연"}
+
 _cache: dict[str, tuple[tuple, "ActivityPoint"]] = {}
+
+
+def record_kind(payload: dict) -> str:
+    """활동 결과 사본(result.json)이 어느 기록인지: 시연(demo_mode) > 테스트(test_mode) > 일반."""
+    if payload.get("demo_mode"):
+        return KIND_DEMO
+    if payload.get("test_mode"):
+        return KIND_TEST
+    return KIND_NORMAL
 
 
 def clear_cache() -> None:
@@ -180,12 +193,16 @@ def _started(payload: dict) -> str:
     return str(payload.get("started_at") or "")
 
 
-def build_sessions(user_id: str, data_dir: Path = DATA_DIR, cfg: dict | None = None, use_cache: bool = True) -> list[SessionPoint]:
-    """한 계정의 일반 기록 세션 목록(시작 시각순). 점수가 없는 세션도 자리는 남는다(점만 없다)."""
+def build_sessions(user_id: str, data_dir: Path = DATA_DIR, cfg: dict | None = None, use_cache: bool = True,
+                   kind: str = KIND_NORMAL) -> list[SessionPoint]:
+    """한 계정의 세션 목록(시작 시각순). kind: "normal" 일반 기록만, "test" 테스트 모드(0000) 기록만, "demo" 시연 모드(0001) 기록만.
+    세 기록은 저장 위치가 달라 data_dir로 나뉘고, 표시(mode, test_mode, demo_mode)도 한 번 더 걸러서 섞이지 않게 한다.
+    점수가 없는 세션도 자리는 남는다(점만 없다)."""
     cfg = cfg or load_config()
     cfg_hash = config_hash(cfg)
     data_dir = Path(data_dir)
-    flow_sessions = [s for s in FlowSessionRepository(data_dir).list_sessions(user_id) if (s.get("mode") or "daily") == "daily"]
+    wanted_mode = FLOW_MODE_OF_KIND[kind]
+    flow_sessions = [s for s in FlowSessionRepository(data_dir).list_sessions(user_id) if (s.get("mode") or "daily") == wanted_mode]
     by_id: dict[str, SessionPoint] = {}
     per_day: dict[str, int] = {}
     for record in sorted(flow_sessions, key=lambda s: (s.get("started_at") or "", s.get("session_id", ""))):
@@ -195,10 +212,10 @@ def build_sessions(user_id: str, data_dir: Path = DATA_DIR, cfg: dict | None = N
             key=record["session_id"], session_id=record["session_id"], date=day, order=per_day[day], kind="flow",
             started_at=str(record.get("started_at") or ""), status=str(record.get("status") or ""))
     legacy: dict[str, SessionPoint] = {}
-    repository = ReportRepository(IntegrationStore(data_dir))  # 일반 기록만(테스트 모드 기록은 include_test일 때만 나온다)
+    repository = ReportRepository(IntegrationStore(data_dir), include_test=kind != KIND_NORMAL)  # 일반 조회는 테스트·시연 기록을 빼고 준다
     for app_activity in APP_ACTIVITIES:
         for day, folder, payload in repository.session_folders(user_id, app_activity):
-            if payload.get("test_mode"):
+            if record_kind(payload) != kind:
                 continue
             point = activity_point(cfg, cfg_hash, folder, payload, app_activity, use_cache)
             owner = by_id.get(payload.get("day_session_id") or "")

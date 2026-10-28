@@ -604,8 +604,10 @@ class DailyFlowController(QWidget):
     def open_counselor_window(self):
         from ui.counselor.account_browser import CounselorHome
 
+        from ui.scaled_window import scaled
+
         window = CounselorHome(initial_tab="test", test_root=self.test_root, parent=None)
-        window.show()
+        scaled(window, "counselor").show()  # config.SCREEN_SCALE["counselor"] 비율(1.0이면 래퍼 없이 그대로)
         self.counselor_windows.append(window)
         return window
 

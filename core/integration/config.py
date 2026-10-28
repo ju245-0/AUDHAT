@@ -109,6 +109,7 @@ SCREEN_SCALE = {
     "today_plan": 0.5,
     "activity_start": 0.5,
     "block_end": 0.5,
+    "counselor": 0.5,        # 상담가 모드 전체(ID 목록, 세션 기록, 활동별 결과, 추이 그래프, 테스트·시연 기록 탭): 창째로 같은 비율(ui/scaled_window.py)
 }
 SPEAKER_ICON_SCALE = 2.0  # 스피커 모양 아이콘(제시문 재생 표시)의 크기 배율. 다른 아이콘은 그대로
 UI_FONT = {
@@ -129,10 +130,14 @@ UI_FONT = {
 # ---------------------------------------------------------------- 상담가 추이 그래프
 # 가로축 세션 이름: "date-order" = 10/29-1(그날의 세션 순서), "date" = 10/29. 하루 한 세션으로 운영하면 "date"로 바꾼다(core/scoring/trend.py).
 GRAPH_SESSION_LABEL = "date-order"
+# 추이 그래프 안쪽(축 이름, 눈금, 범례, 말풍선, 안내 글씨)의 글씨 배율. 상담가 모드를 SCREEN_SCALE["counselor"]로 줄였을 때 그래프 글씨만 따로 키운다.
+TREND_GRAPH_FONT_SCALE = 2.0
 
 # ---------------------------------------------------------------- 테스트 모드
 # 로그인 화면의 "테스트 모드" 버튼을 누르면 이 비밀번호를 묻는다. 코드를 고치지 않고 이 값만 바꾸면 된다.
 TEST_MODE_PASSWORD = "0000"
+# 시연 모드(아직 로그인 화면에 연결하지 않았다). 연결할 때 이 비밀번호로 들어가고, 기록은 core/integration/demo_mode.py의 위치·표시를 쓴다.
+DEMO_MODE_PASSWORD = "0001"
 
 # ---- [가정] 값 모음: 파일럿에서 실측/확정하면 위 상수만 바꾼다 ----
 MESSAGES_ARE_ASSUMED = True
