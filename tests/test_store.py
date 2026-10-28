@@ -76,11 +76,11 @@ def test_every_item_is_written_to_disk_the_moment_it_is_recorded(tmp_path):
 def test_interest_and_daily_evaluation_are_saved_and_the_session_completes(tmp_path):
     repo = FlowSessionRepository(tmp_path)
     repo.create_session("u1", "S1", PLAN)
-    repo.set_interest("u1", "S1", "dictation", 5)
+    repo.set_participation_level("u1", "S1", "dictation", 5)
     repo.set_daily_evaluation("u1", "S1", "여러 줄\n평가")
     repo.finish_session("u1", "S1")
     record = repo.load("u1", "S1")
-    assert record["activities"][0]["interest"] == 5 and record["daily_evaluation"]["text"] == "여러 줄\n평가"
+    assert record["activities"][0]["participation_level"] == 5 and "interest" not in record["activities"][0] and record["daily_evaluation"]["text"] == "여러 줄\n평가"
     assert record["status"] == "completed"
 
 
@@ -97,7 +97,7 @@ def test_interruption_fills_every_unwritten_cell_with_no_record_interrupted(tmp_
     assert first["items"][0]["stimulus"] == "a" and [i["value"] for i in first["items"][1:]] == [NO_RECORD_INTERRUPTED] * 3
     assert second["status"] == third["status"] == NO_RECORD_INTERRUPTED  # 남은 활동
     assert [i["value"] for i in second["items"]] == [NO_RECORD_INTERRUPTED] * 2  # 남은 문항
-    assert [a["interest"] for a in record["activities"]] == [NO_RECORD_INTERRUPTED] * 3  # 흥미도
+    assert [a["participation_level"] for a in record["activities"]] == [NO_RECORD_INTERRUPTED] * 3  # 참여도 평가
     assert record["daily_evaluation"] == NO_RECORD_INTERRUPTED  # 오늘의 활동 평가
     assert NO_RECORD_INTERRUPTED == "no record_중단"
 
@@ -105,9 +105,9 @@ def test_interruption_fills_every_unwritten_cell_with_no_record_interrupted(tmp_
 def test_interruption_keeps_values_already_recorded_and_a_completed_session_cannot_be_interrupted(tmp_path):
     repo = FlowSessionRepository(tmp_path)
     repo.create_session("u1", "S1", PLAN)
-    repo.set_interest("u1", "S1", "dictation", 4)
+    repo.set_participation_level("u1", "S1", "dictation", 4)
     repo.mark_interrupted("u1", "S1")
-    assert repo.load("u1", "S1")["activities"][0]["interest"] == 4  # 이미 있던 값은 덮지 않는다
+    assert repo.load("u1", "S1")["activities"][0]["participation_level"] == 4  # 이미 있던 값은 덮지 않는다
     repo.create_session("u1", "S2", PLAN)
     repo.finish_session("u1", "S2")
     repo.mark_interrupted("u1", "S2")

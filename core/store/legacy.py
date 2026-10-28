@@ -1,7 +1,7 @@
 """흐름 기록(core.store.flow_sessions) 이전에 저장된 하루 세션을 같은 모양으로 읽는다(읽기 전용).
 
 옛 기록은 data/daily/{user}/ 의 today_plan / mood_checks / participation / daily_summary 와
-data/{user}/{날짜}/{활동}/ 의 result·trials 로 흩어져 있다. 기분 평가(mood_checks)는 지금의 "흥미도 평가" 자리에
+data/{user}/{날짜}/{활동}/ 의 result·trials 로 흩어져 있다. 기분 평가(mood_checks)는 예전 "흥미도 평가" 자리에
 "legacy_mood"로 넣어서 상담가 모드에서 계속 읽을 수 있게 한다(값을 흥미도 점수로 바꾸지 않는다).
 """
 from __future__ import annotations

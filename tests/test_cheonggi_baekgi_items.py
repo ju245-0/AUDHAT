@@ -216,3 +216,50 @@ def test_default_arguments_follow_the_activity_config():
     plan = assemble_session(1, pool)
 
     assert len([t for t in plan if not t.is_practice]) == config.BLOCKS * config.TRIALS_PER_BLOCK == 8
+
+
+# ------------------------------------------------------------------ 문장 생성 규칙: 긍정 1개 이상, 부정은 지시가 2개 이상인 문장에만
+def _rule_violations(item) -> list[str]:
+    problems = []
+    if item.num_positive_actions < 1:
+        problems.append("긍정 지시 없음")
+    if item.num_negations and item.num_actions < 2:
+        problems.append("부정 지시 하나뿐")
+    return problems
+
+
+def test_every_pooled_and_manifest_item_has_a_positive_instruction_and_negations_only_in_multi_instruction_items():
+    import json
+    from pathlib import Path
+
+    from activities.cheonggi_baekgi import config as cb_config
+
+    pool = enumerate_pool(include_practice=True)
+    assert pool and not [i.dsl for i in pool if _rule_violations(i)]
+    manifest = json.loads((Path(cb_config.MANIFEST_PATH)).read_text(encoding="utf-8"))
+    from_manifest = [parse_dsl(e["dsl"] if isinstance(e, dict) else e) for e in manifest["items"]]
+    assert from_manifest and not [i.dsl for i in from_manifest if _rule_violations(i)]
+
+
+@pytest.mark.parametrize("dsl", ["~J2", "~F1", "~J3"])
+def test_a_single_negation_only_item_is_never_valid(dsl):
+    with pytest.raises(ValueError):
+        validate_item(dsl)  # "J를 두 번 누르지 마세요."처럼 부정 지시 하나뿐인 문장은 만들 수 없다
+    assert not is_valid_item(parse_dsl(dsl))
+
+
+def test_single_negation_stays_invalid_even_if_the_config_allowed_single_instruction_items(monkeypatch):
+    from activities.cheonggi_baekgi import config as cb_config
+
+    monkeypatch.setattr(cb_config, "ACTION_COUNTS", (1, 2, 3))
+    monkeypatch.setattr(cb_config, "MAX_NEGATIONS", {1: 0, 2: 1, 3: 2})
+    assert not is_valid_item(parse_dsl("~J2"))
+    assert is_valid_item(parse_dsl("J2"))  # 긍정 하나뿐인 문장은 괜찮다
+    assert not [i.dsl for i in enumerate_pool() if _rule_violations(i)]
+
+
+@pytest.mark.parametrize("per_block,blocks", [(4, 2), (10, 3), (6, 2), (3, 2), (2, 1), (1, 3)])
+def test_randomly_assembled_sessions_never_contain_a_rule_violating_item(per_block, blocks):
+    for seed in range(60):
+        plan = assemble_session(seed, enumerate_pool(), per_block, blocks)
+        assert plan and not [t.item.dsl for t in plan if _rule_violations(t.item)], seed

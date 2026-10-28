@@ -10,12 +10,12 @@
       "activity_id", "display_name", "order", "status": "pending" | "in_progress" | "completed" | "interrupted" | "no record_중단",
       "planned_blocks", "planned_items", "started_at", "ended_at",
       "items": [{"index", "block", "stimulus", "response", "rt_ms", "outcome", "value", "tags", "recorded_at", ...}],
-      "interest": null | 1..5 | "no record_중단", "interest_at"
+      "participation_level": null | 1..5 | "no record_중단", "participation_level_at"  (참여도 평가; 옛 기록은 "interest"/"interest_at" = 흥미도 평가)
   }],
   "daily_evaluation": null | {"text", "at"} | "no record_중단"
 }
 
-중단되면 그때까지 쓰지 못한 모든 칸(남은 문항, 남은 활동, 흥미도, 오늘의 활동 평가)에 "no record_중단"을 채운다.
+중단되면 그때까지 쓰지 못한 모든 칸(남은 문항, 남은 활동, 참여도 평가, 오늘의 활동 평가)에 "no record_중단"을 채운다.
 앱이 비정상 종료돼 in_progress로 남은 세션은 recover_abandoned()가 같은 방식으로 채워 "중단"으로 바꾼다.
 테스트 모드에서 건너뛴 문항의 value는 "skip", 일시정지 뒤 다시 재생한 문항에는 tags에 "재시작"이 들어간다.
 """
@@ -106,7 +106,7 @@ class FlowSessionRepository:
         activities = [{
             "activity_id": p["activity_id"], "display_name": p.get("display_name", p["activity_id"]), "order": i + 1,
             "status": "pending", "planned_blocks": p.get("planned_blocks"), "planned_items": p.get("planned_items"),
-            "started_at": None, "ended_at": None, "items": [], "interest": None, "interest_at": None,
+            "started_at": None, "ended_at": None, "items": [], "participation_level": None, "participation_level_at": None,
         } for i, p in enumerate(plan)]
         record = {
             "schema": SCHEMA, "session_id": session_id, "user_id": user_id, "mode": mode, "status": "in_progress",
@@ -145,11 +145,12 @@ class FlowSessionRepository:
         activity["ended_at"] = self._now()
         self._save(record)
 
-    def set_interest(self, user_id: str, session_id: str, activity_id: str, rating: int) -> None:
+    def set_participation_level(self, user_id: str, session_id: str, activity_id: str, rating: int) -> None:
+        """활동 참여도 평가(1~5)를 저장한다. 필드 이름은 participation_level(하루 끝 "참여 평가"의 participation_rating과 다르다)."""
         record = self._require(user_id, session_id)
         activity = self._activity(record, activity_id)
-        activity["interest"] = int(rating)
-        activity["interest_at"] = self._now()
+        activity["participation_level"] = int(rating)
+        activity["participation_level_at"] = self._now()
         self._save(record)
 
     def set_daily_evaluation(self, user_id: str, session_id: str, text: str) -> None:
@@ -188,7 +189,10 @@ class FlowSessionRepository:
             if status in ("pending", "in_progress", "interrupted") and planned:
                 for _ in range(max(0, planned - len(activity["items"]))):
                     activity["items"].append({"index": len(activity["items"]) + 1, "value": NO_RECORD_INTERRUPTED, "tags": []})
-            if activity["interest"] is None:
+            if "participation_level" in activity:
+                if activity["participation_level"] is None:
+                    activity["participation_level"] = NO_RECORD_INTERRUPTED
+            elif activity.get("interest") is None:  # 옛 형식(흥미도 평가) 기록
                 activity["interest"] = NO_RECORD_INTERRUPTED
         if record["daily_evaluation"] is None:
             record["daily_evaluation"] = NO_RECORD_INTERRUPTED

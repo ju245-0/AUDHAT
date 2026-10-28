@@ -1,4 +1,4 @@
-"""상담가 모드 첫 화면: 계정 ID 목록 -> 세션 목록(날짜순, 중단은 "중단") -> 세션 한 화면(활동 5개 기록, 활동별 흥미도, 오늘의 활동 평가).
+"""상담가 모드 첫 화면: 계정 ID 목록 -> 세션 목록(날짜순, 중단은 "중단") -> 세션 한 화면(활동 5개 기록, 활동별 참여도 평가(옛 기록은 흥미도 평가), 오늘의 활동 평가).
 
 "일반 기록"과 "테스트 기록" 탭이 따로 있고, 두 탭은 서로 다른 저장소(data/ 와 data/test_mode/)만 읽는다.
 """
@@ -31,8 +31,23 @@ from core.store.catalog import SessionCatalog, session_label
 from core.store.flow_sessions import NO_RECORD_INTERRUPTED
 from ui.design_tokens import app_stylesheet, load_app_font_family
 
-INTEREST_NAMES = {1: "매우 재미없음", 2: "재미없음", 3: "보통", 4: "재미있음", 5: "매우 재미있음"}
+INTEREST_NAMES = {1: "매우 재미없음", 2: "재미없음", 3: "보통", 4: "재미있음", 5: "매우 재미있음"}  # 옛 흥미도 평가(이전 기록)
+PARTICIPATION_NAMES = {1: "전혀 참여하지 않았어요", 2: "조금 참여했어요", 3: "보통이에요", 4: "적극적으로 참여했어요", 5: "매우 적극적으로 참여했어요"}
 ITEM_COLUMNS = ["번호", "블록", "자극", "응답", "반응시간(ms)", "결과", "값", "태그", "비고"]
+
+
+def participation_text(activity: dict) -> str:
+    value = activity.get("participation_level")
+    if isinstance(value, int):
+        return f"{value} / 5 ({PARTICIPATION_NAMES.get(value, '')})"
+    return "-" if value is None else str(value)
+
+
+def evaluation_label_and_text(activity: dict) -> tuple[str, str]:
+    """활동 끝 평가 한 줄. 새 기록은 "참여도 평가", 예전 기록(interest 필드)은 "흥미도 평가(이전 기록)"로 계속 보인다."""
+    if "participation_level" in activity or "interest" not in activity:
+        return "참여도 평가", participation_text(activity)
+    return "흥미도 평가(이전 기록)", interest_text(activity)
 
 
 def interest_text(activity: dict) -> str:
@@ -65,7 +80,7 @@ def _cell(value) -> str:
 
 
 class SessionDetailView(QScrollArea):
-    """세션 하나를 한 화면에: 활동별 기록 표 + 활동별 흥미도 + 오늘의 활동 평가."""
+    """세션 하나를 한 화면에: 활동별 기록 표 + 활동별 참여도 평가 + 오늘의 활동 평가."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -118,7 +133,8 @@ class SessionDetailView(QScrollArea):
                     table.setItem(row, column, QTableWidgetItem(_cell(value)))
             self._layout.addWidget(table)
             self.tables.append(table)
-            interest = QLabel(f"흥미도 평가: {interest_text(activity)}")
+            label, text = evaluation_label_and_text(activity)
+            interest = QLabel(f"{label}: {text}")
             self._layout.addWidget(interest)
             self.interest_labels.append(interest)
         self.evaluation_label = QLabel(f"오늘의 활동 평가: {evaluation_text(record)}")

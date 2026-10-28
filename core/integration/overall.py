@@ -1,4 +1,4 @@
-"""상담가 "전체" 탭의 자료. 활동 구성, 완료 분량, planner 배분표, 선호 선택 기록, 흥미도·참여 자기보고 요약, 활동별 품질 요약.
+"""상담가 "전체" 탭의 자료. 활동 구성, 완료 분량, planner 배분표, 선호 선택 기록, 참여도·참여 자기보고 요약, 활동별 품질 요약.
 
 영역 점수 합산과 활동 간 순위는 만들지 않는다(점수 열 자체가 없다). 자기보고 요약 문구는 interpretation_guard를 거친다.
 """
@@ -84,16 +84,18 @@ def _guarded(lines: list[str]) -> list[str]:
     return [passed for passed in (render_observation(line) for line in lines) if passed]
 
 
-def _flow_interests(user_id: str, data_dir: Path | None) -> list[int]:
-    """새 흐름 기록(core.store)의 활동별 흥미도 평가(점수가 있는 것만)."""
+def _flow_ratings(user_id: str, data_dir: Path | None) -> tuple[list[int], list[int]]:
+    """새 흐름 기록(core.store)의 활동별 (참여도 평가, 옛 흥미도 평가) 점수 목록(점수가 있는 것만)."""
     from core.integration.storage import DATA_DIR
     from core.store.flow_sessions import FlowSessionRepository
 
     try:
         sessions = FlowSessionRepository(data_dir or DATA_DIR).list_sessions(user_id)
     except Exception:  # noqa: BLE001 - 자기보고 요약이 전체 탭을 막으면 안 된다
-        return []
-    return [a["interest"] for s in sessions for a in s["activities"] if isinstance(a.get("interest"), int)]
+        return [], []
+    activities = [a for s in sessions for a in s["activities"]]
+    return ([a["participation_level"] for a in activities if isinstance(a.get("participation_level"), int)],
+            [a["interest"] for a in activities if isinstance(a.get("interest"), int)])
 
 
 def selfreport_lines(user_id: str, daily_dir: Path | None = None, display_names: dict[str, str] | None = None,
@@ -109,7 +111,7 @@ def selfreport_lines(user_id: str, daily_dir: Path | None = None, display_names:
         counts: dict[str, int] = {}
         for mood in moods:
             counts[mood.mood_rating] = counts.get(mood.mood_rating, 0) + 1
-        lines.append(f"이전 기분 평가 기록(지금의 흥미도 평가) {len(moods)}건: " + " · ".join(
+        lines.append(f"이전 기분 평가 기록(이전 흥미도 평가) {len(moods)}건: " + " · ".join(
             f"{MOOD_LABELS.get(key, key)} {n}" for key, n in counts.items()))
         by_activity: dict[str, dict[str, int]] = {}
         for mood in moods:
@@ -118,12 +120,13 @@ def selfreport_lines(user_id: str, daily_dir: Path | None = None, display_names:
         for activity_id, bucket in by_activity.items():
             lines.append(f"{names.get(activity_id, activity_id)}: " + " · ".join(
                 f"{MOOD_LABELS.get(key, key)} {n}" for key, n in bucket.items()))
-    interests = _flow_interests(user_id, data_dir)
+    levels, interests = _flow_ratings(user_id, data_dir)
+    if levels:
+        lines.append(f"활동 참여도 평가 {len(levels)}건, 평균 {sum(levels) / len(levels):.1f}점(5점 만점)")
     if interests:
-        mean = sum(interests) / len(interests)
-        lines.append(f"활동 흥미도 평가 {len(interests)}건, 평균 {mean:.1f}점(5점 만점)")
-    if not moods and not interests:
-        lines.append("흥미도 평가 기록이 없음")
+        lines.append(f"활동 흥미도 평가(이전 기록) {len(interests)}건, 평균 {sum(interests) / len(interests):.1f}점(5점 만점)")
+    if not moods and not interests and not levels:
+        lines.append("참여도 평가 기록이 없음")
     if ratings:
         mean = sum(r.participation_rating for r in ratings) / len(ratings)
         lines.append(f"참여 평가 {len(ratings)}회, 평균 {mean:.1f}점(5점 만점)")

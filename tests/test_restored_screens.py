@@ -98,7 +98,7 @@ def test_results_then_home_shows_the_finished_session_and_a_new_id_can_be_starte
     for _i in controller.entries:
         start_host(controller)
         controller._runner.complete(score=77.0)
-        controller.interest_screen.submitted.emit(3)
+        controller.participation_screen.submitted.emit(3)
     controller.evaluation_screen.submitted.emit("")
     controller.results_ready_screen.confirmed.emit()
     assert recorder.summaries and recorder.summaries[0].date == "2026-10-08"
@@ -124,7 +124,7 @@ def test_records_and_home_hide_todays_pending_session_until_the_results_are_open
     for _i in controller.entries:
         start_host(controller)
         controller._runner.complete(score=90.0)
-        controller.interest_screen.submitted.emit(5)
+        controller.participation_screen.submitted.emit(5)
     assert controller.result_gate.phase("u1") == "awaiting_rating"  # 평가만 남은 단계에서도 가린다
     controller.evaluation_screen.submitted.emit("")
     assert controller.records_hidden_date() == today
@@ -139,7 +139,7 @@ def test_unconfirmed_results_show_a_notice_on_home_after_restart_and_the_old_day
     for _i in controller.entries:
         start_host(controller)
         controller._runner.complete()
-        controller.interest_screen.submitted.emit(2)
+        controller.participation_screen.submitted.emit(2)
     controller.evaluation_screen.submitted.emit("")  # 결과 확인하기를 누르지 않고 종료
     controller._force_close = True
     controller.close()

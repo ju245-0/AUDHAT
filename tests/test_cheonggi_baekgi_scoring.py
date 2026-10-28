@@ -234,3 +234,36 @@ def test_scoring_module_is_pure():
     source = open(module.__file__, encoding="utf-8").read()
     for forbidden in ("import time", "import socket", "import requests", "open(", "PyQt5"):
         assert forbidden not in source
+
+
+# ------------------------------------------------------------------ 입력 규칙: 지시 사이는 Space, 부정 지시 자리는 아무 키도 누르지 않는 것이 정답
+def _press_events(keys: str, start: float = 1000.0):
+    names = {"F": "F", "J": "J", " ": "SPACE"}
+    return [(names[ch], start + 100 * i, "press") for i, ch in enumerate(keys)]
+
+
+def test_the_negation_slot_is_empty_and_instructions_are_separated_by_space():
+    from activities.cheonggi_baekgi.items import parse_dsl
+    from activities.cheonggi_baekgi.scoring import ScoringConfig, score_trial
+
+    item = parse_dsl("F2,~J2,J3")  # F를 2번 누르고, J를 2번 누르지 말고, J를 3번 눌러.
+    assert item.target_events.replace("\u2423", " ") == "FF  JJJ"  # F, F, Space, Space, J, J, J (Enter는 따로 다음 문제로 넘어가는 키)
+    cfg = ScoringConfig.from_config()
+    right = score_trial(item, _press_events("FF  JJJ"), 0.0, 500.0, cfg)
+    assert right.trial_accuracy and right.instruction_correct == [True, True, True] and right.labels == []
+    pressed = score_trial(item, _press_events("FF JJ JJJ"), 0.0, 500.0, cfg)  # 부정 지시 자리에서 J를 눌렀다
+    assert not pressed.trial_accuracy and pressed.negation_correct == [False] and "2:Negation violation" in pressed.labels
+    missing_space = score_trial(item, _press_events("FF JJJ"), 0.0, 500.0, cfg)  # Space가 모자라다
+    assert not missing_space.trial_accuracy and "T:Delimiter error" in missing_space.labels
+    silent = score_trial(item, [], 0.0, 500.0, cfg)
+    assert "T:No response" in silent.labels  # 긍정 지시가 있는 문장에서 아무것도 안 누르면 무응답
+
+
+def test_enter_is_not_counted_as_an_answer_key():
+    from activities.cheonggi_baekgi.items import parse_dsl
+    from activities.cheonggi_baekgi.scoring import ScoringConfig, score_trial
+
+    item = parse_dsl("F2,~J2,J3")
+    events = _press_events("FF  JJJ") + [("ENTER", 1800.0, "press")]
+    result = score_trial(item, events, 0.0, 500.0, ScoringConfig.from_config())
+    assert result.trial_accuracy and result.response_events == "FF\u2423\u2423JJJ"

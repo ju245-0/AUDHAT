@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import QApplication, QPushButton
 from core.integration import config
 from ui import typography
 from ui.design_tokens import app_stylesheet, pill_button_style
-from ui.flow.screens import ActivityStartScreen, BlockEndScreen, DailyEvaluationScreen, InstructionScreen, InterestScreen, ResultsReadyScreen
+from ui.flow.screens import ActivityStartScreen, BlockEndScreen, DailyEvaluationScreen, InstructionScreen, ParticipationScreen, ResultsReadyScreen
 from ui.daily_flow.screen_login import LoginScreen
 from ui.daily_flow.screen_today_plan import TodayPlanScreen
 
@@ -43,7 +43,7 @@ def test_scale_multiplies_every_role_at_once(monkeypatch):
 
 
 def test_the_same_role_has_the_same_size_on_every_screen():
-    start, instruction, interest, evaluation, ready = ActivityStartScreen(), InstructionScreen(), InterestScreen(), DailyEvaluationScreen(), ResultsReadyScreen()
+    start, instruction, interest, evaluation, ready = ActivityStartScreen(), InstructionScreen(), ParticipationScreen(), DailyEvaluationScreen(), ResultsReadyScreen()
     login, plan = LoginScreen(), TodayPlanScreen()
     title = config.UI_FONT["title"]
     assert _px(instruction.title_label) == _px(plan.title_label) == title  # 화면 제목

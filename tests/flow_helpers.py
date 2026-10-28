@@ -78,7 +78,7 @@ def pass_block_end(controller, timeout=5.0):
 
 def finish_flow(controller, rating=4, evaluation="오늘 총평"):
     """마지막 활동의 흥미도 평가부터 오늘의 활동 평가, 결과 확인하기까지."""
-    controller.interest_screen.submitted.emit(rating)
+    controller.participation_screen.submitted.emit(rating)
     controller.evaluation_screen.submitted.emit(evaluation)
     controller.results_ready_screen.confirmed.emit()
 

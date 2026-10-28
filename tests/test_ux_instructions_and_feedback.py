@@ -7,7 +7,7 @@ from ui.flow.screens import (
     BlockEndScreen,
     DailyEvaluationScreen,
     InstructionScreen,
-    InterestScreen,
+    ParticipationScreen,
     ResultsReadyScreen,
     overview_text,
 )
@@ -53,14 +53,16 @@ def test_block_end_screen_has_no_reward_label_only_check_count_message_and_butto
     assert [b.text() for b in screen.findChildren(QPushButton)] == ["계속하기"]
 
 
-def test_interest_screen_five_faces_in_a_row_with_single_yellow_selection_and_disabled_next():
-    screen = InterestScreen()
+def test_participation_screen_five_faces_in_a_row_with_single_yellow_selection_and_disabled_next():
+    screen = ParticipationScreen()
     screen.configure("받아 말하기")
     screen.show()
     names = [screen.faces[v].name_label.text() for v in range(1, 6)]
-    assert names[0] == "매우 재미없음" and names[-1] == "매우 재미있음" and len(names) == 5
+    assert names == ["전혀 참여하지 않았어요", "조금 참여했어요", "보통이에요", "적극적으로 참여했어요", "매우 적극적으로 참여했어요"]
+    assert screen.title_label.text() == "받아 말하기 활동 참여도 평가"
+    assert any(label.text() == "이번 활동에 얼마나 적극적으로 참여했나요?" for label in screen.findChildren(QLabel))
     xs = [screen.faces[v].mapTo(screen, screen.faces[v].rect().topLeft()).x() for v in range(1, 6)]
-    assert xs == sorted(xs) and len(set(xs)) == 5  # 가로 배치, 왼쪽이 매우 재미없음
+    assert xs == sorted(xs) and len(set(xs)) == 5  # 가로 배치, 왼쪽이 전혀 참여하지 않았어요
     assert not screen.next_button.isEnabled()  # 선택하기 전에는 "다음"이 비활성
     assert all(not f.selected for f in screen.faces.values())
     screen.select(2)

@@ -173,9 +173,9 @@ def test_full_flow_sequence_with_interest_after_each_activity_and_no_score_scree
         start_host(controller)
         assert ("begin", activity_id) in FakeRunner.log
         controller._runner.complete()
-        assert controller.stack.currentWidget() is controller.interest_screen  # 활동 직후에는 흥미도 평가(점수 없음)
+        assert controller.stack.currentWidget() is controller.participation_screen  # 활동 직후에는 흥미도 평가(점수 없음)
         assert controller.stack.currentWidget() is not controller.result_screen
-        controller.interest_screen.submitted.emit(3 + index % 2)
+        controller.participation_screen.submitted.emit(3 + index % 2)
     assert controller.stack.currentWidget() is controller.evaluation_screen
     controller.evaluation_screen.submitted.emit("오늘은 재미있었다")
     assert controller.stack.currentWidget() is controller.results_ready_screen  # 결과 확인하기를 누를 때까지 결과는 없다
@@ -185,7 +185,7 @@ def test_full_flow_sequence_with_interest_after_each_activity_and_no_score_scree
     # 세션 기록: 활동별 흥미도 + 오늘의 활동 평가가 저장됐다
     record = controller.flow_repo.load("u1", controller.daily_session_id)
     assert record["status"] == "completed"
-    assert [a["interest"] for a in record["activities"]] == [3, 4, 3]
+    assert [a["participation_level"] for a in record["activities"]] == [3, 4, 3]
     assert record["daily_evaluation"]["text"] == "오늘은 재미있었다"
     controller.close()
 
@@ -218,7 +218,7 @@ def test_next_activity_starts_only_after_the_previous_runner_stopped(tmp_path, r
     ids = _ids(controller)
     start_host(controller)
     controller._runner.complete()
-    controller.interest_screen.submitted.emit(3)
+    controller.participation_screen.submitted.emit(3)
     log = FakeRunner.log
     assert log.index(("stop", ids[0])) < log.index(("create", ids[1]))
     controller.close()
@@ -231,7 +231,7 @@ def test_stop_that_never_finishes_is_logged_and_the_flow_continues(tmp_path, rec
     _login_and_start(controller)
     start_host(controller)
     controller._runner.complete()
-    assert wait_until(lambda: controller.stack.currentWidget() is controller.interest_screen)
+    assert wait_until(lambda: controller.stack.currentWidget() is controller.participation_screen)
     assert any("did not finish" in e for e in controller.errors)
     controller.close()
 
@@ -287,7 +287,7 @@ def test_closing_and_answering_yes_saves_everything_so_far_as_interrupted_with_n
     first, second, third = record["activities"]
     assert first["status"] == "interrupted" and first["items"][0]["stimulus"] == "a"
     assert second["status"] == "no record_중단" and third["status"] == "no record_중단"
-    assert all(a["interest"] == "no record_중단" for a in record["activities"])
+    assert all(a["participation_level"] == "no record_중단" for a in record["activities"])
     assert record["daily_evaluation"] == "no record_중단"
     assert [i for i in first["items"][1:] if i["value"] != "no record_중단"] == []  # 남은 문항
     assert ("stop", first["activity_id"]) in FakeRunner.log
@@ -309,7 +309,7 @@ def test_closing_during_interest_rating_also_asks(tmp_path, recorder):
     assert asked == [1]
     record = controller.flow_repo.load("u1", controller.daily_session_id)
     assert record["status"] == "interrupted" and record["activities"][0]["status"] == "completed"
-    assert record["activities"][0]["interest"] == "no record_중단"
+    assert record["activities"][0]["participation_level"] == "no record_중단"
 
 
 # ------------------------------------------------------------------ 로그인

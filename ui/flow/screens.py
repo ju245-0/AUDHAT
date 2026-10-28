@@ -1,4 +1,4 @@
-"""하루 흐름의 공통 화면: 활동 시작, 안내문, 블록 종료, 흥미도 평가, 오늘의 활동 평가, 결과 확인 대기.
+"""하루 흐름의 공통 화면: 활동 시작, 안내문, 블록 종료, 참여도 평가, 오늘의 활동 평가, 결과 확인 대기.
 
 스타일은 기존 디자인(베이지 배경, 청록색 둥근 버튼, 연한 원형 아이콘 배경)을 그대로 쓴다.
 점수·정답 여부·결과는 이 화면들 어디에도 넣지 않는다(2-6).
@@ -24,13 +24,14 @@ from ui.typography import css
 from ui.typography import css
 from ui.typography import css
 
-INTEREST_COLOR = "#F5C84C"  # 선택한 얼굴만 노란색
-INTEREST_FACES = (  # (점수, 표정, 이름) 왼쪽 = 매우 재미없음 -> 오른쪽 = 매우 재미있음
-    (1, "very_tired", "매우 재미없음"),
-    (2, "tired", "재미없음"),
-    (3, "neutral", "보통"),
-    (4, "ok", "재미있음"),
-    (5, "good", "매우 재미있음"),
+PARTICIPATION_COLOR = "#F5C84C"  # 선택한 얼굴만 노란색
+PARTICIPATION_QUESTION = "이번 활동에 얼마나 적극적으로 참여했나요?"
+PARTICIPATION_FACES = (  # (점수, 표정, 이름) 왼쪽 = 전혀 참여하지 않았어요 -> 오른쪽 = 매우 적극적으로 참여했어요
+    (1, "very_tired", "전혀 참여하지 않았어요"),
+    (2, "tired", "조금 참여했어요"),
+    (3, "neutral", "보통이에요"),
+    (4, "ok", "적극적으로 참여했어요"),
+    (5, "good", "매우 적극적으로 참여했어요"),
 )
 ACTIVITY_ICONS = {  # 활동별 아이콘(기존 IconBadge 종류만 사용)
     "dictation": "headphone", "recall_answer": "speaker", "cheonggi_baekgi": "headphone",
@@ -141,15 +142,16 @@ class _Face(QWidget):
 
     def set_selected(self, selected: bool) -> None:
         self.selected = selected
-        self.icon.set_bg_color(INTEREST_COLOR if selected else COLOR_ICON_BG_TEAL)
+        self.icon.set_bg_color(PARTICIPATION_COLOR if selected else COLOR_ICON_BG_TEAL)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         self._on_click(self.value)
         super().mousePressEvent(event)
 
 
-class InterestScreen(_CenteredScreen):
-    """2-5. 활동 흥미도 평가. 선택한 얼굴만 노란색, 선택 전에는 "다음"이 비활성이다."""
+class ParticipationScreen(_CenteredScreen):
+    """2-5. 활동 참여도 평가(얼마나 적극적으로 참여했는가). 선택한 얼굴만 노란색, 선택 전에는 "다음"이 비활성이다.
+    예전 "흥미도 평가"(얼마나 재미있었나)를 바꾼 화면이다. 얼굴 그림·선택 표시·다음 버튼 동작은 그대로다."""
 
     submitted = pyqtSignal(int)
 
@@ -158,11 +160,11 @@ class InterestScreen(_CenteredScreen):
         self._selected: int | None = None
         self.title_label = self._label("", COLOR_TITLE_TEXT, "heading", bold=True)
         self.content_layout.addWidget(self.title_label)
-        self.content_layout.addWidget(self._label("이 활동은 얼마나 재미있었나요?", COLOR_BODY_TEXT, "body"))
+        self.content_layout.addWidget(self._label(PARTICIPATION_QUESTION, COLOR_BODY_TEXT, "body"))
         row = QHBoxLayout()
         row.setSpacing(6)
         self.faces: dict[int, _Face] = {}
-        for value, mood, name in INTEREST_FACES:
+        for value, mood, name in PARTICIPATION_FACES:
             face = _Face(value, mood, name, self.select)
             face.set_selected(False)
             self.faces[value] = face
@@ -178,7 +180,7 @@ class InterestScreen(_CenteredScreen):
         return self._selected
 
     def configure(self, display_name: str) -> None:
-        self.title_label.setText(f"{display_name} 활동 흥미도 평가")
+        self.title_label.setText(f"{display_name} 활동 참여도 평가")
         self._selected = None
         self.next_button.setEnabled(False)
         for face in self.faces.values():

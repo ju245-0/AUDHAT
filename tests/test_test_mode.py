@@ -129,7 +129,7 @@ def test_test_records_go_to_the_separate_store_and_never_touch_the_normal_one(tm
     start_host(controller)
     controller._host.item_recorded.emit({"block": 1, "stimulus": "s", "response": "r", "tags": []})
     controller._runner.complete()
-    controller.interest_screen.submitted.emit(5)
+    controller.participation_screen.submitted.emit(5)
     test_data = tmp_path / "test_root" / "data" / "TEST"
     assert (test_data / "flow").is_dir()  # 테스트 모드 전용 저장소
     assert not (normal_data / "TEST").exists()  # 일반 저장소에는 아무 것도 만들지 않는다
@@ -239,15 +239,15 @@ def test_test_mode_runs_end_to_end_with_the_same_flow_as_daily(tmp_path, recorde
     controller.test_settings_screen.start_button.click()
     start_host(controller)
     controller._runner.complete()
-    assert controller.stack.currentWidget() is controller.interest_screen
-    controller.interest_screen.submitted.emit(2)
+    assert controller.stack.currentWidget() is controller.participation_screen
+    controller.participation_screen.submitted.emit(2)
     assert controller.stack.currentWidget() is controller.evaluation_screen
     controller.evaluation_screen.submitted.emit("테스트 총평")
     controller.results_ready_screen.confirmed.emit()
     assert controller.stack.currentWidget() is controller.result_screen
     catalog = SessionCatalog(tmp_path / "test_root" / "data", None)
     sessions = catalog.sessions("TEST")
-    assert sessions and sessions[-1]["activities"][0]["interest"] == 2 and sessions[-1]["daily_evaluation"]["text"] == "테스트 총평"
+    assert sessions and sessions[-1]["activities"][0]["participation_level"] == 2 and sessions[-1]["daily_evaluation"]["text"] == "테스트 총평"
     controller.close()
 
 

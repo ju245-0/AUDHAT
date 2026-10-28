@@ -5,7 +5,7 @@ from PyQt5.QtWidgets import QApplication, QPushButton
 from core.integration import config
 from ui.daily_flow.screen_login import LoginScreen
 from ui.daily_flow.screen_today_plan import TodayPlanScreen
-from ui.flow.screens import ActivityStartScreen, BlockEndScreen, InterestScreen
+from ui.flow.screens import ActivityStartScreen, BlockEndScreen, ParticipationScreen
 from ui.screen_scale import rescale_screen, scale_css, scale_for
 
 _APP = QApplication.instance() or QApplication([])
@@ -58,7 +58,7 @@ def test_login_and_today_plan_scale_including_widgets_added_later(monkeypatch):
 
 def test_screens_not_in_the_list_keep_their_current_size(monkeypatch):
     monkeypatch.setattr(config, "SCREEN_SCALE", FOUR)
-    interest = InterestScreen()
+    interest = ParticipationScreen()
     assert interest.title_label.font().pixelSize() == config.UI_FONT["heading"]
     assert interest.next_button.styleSheet().count("padding: 24px 48px") == 1
     monkeypatch.setattr(config, "SCREEN_SCALE", {})

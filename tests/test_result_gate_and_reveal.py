@@ -59,8 +59,8 @@ def test_cards_are_revealed_one_by_one_only_after_pressing_show_results(tmp_path
     for activity_id in ids:
         start_host(controller)
         controller._runner.complete(score=scores[activity_id])
-        assert controller.stack.currentWidget() is controller.interest_screen  # 활동 사이에는 점수가 보이지 않는다
-        controller.interest_screen.submitted.emit(3)
+        assert controller.stack.currentWidget() is controller.participation_screen  # 활동 사이에는 점수가 보이지 않는다
+        controller.participation_screen.submitted.emit(3)
     controller.evaluation_screen.submitted.emit("")
     assert controller.stack.currentWidget() is controller.results_ready_screen
     assert controller.result_screen.cards == []  # 아직 아무 결과도 그려지지 않았다

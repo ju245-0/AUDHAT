@@ -62,7 +62,7 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert all(q.total_trials > 0 for q in by.values() if q.sessions)
         # 4. 자기보고: 가드를 거쳤고 자유 의견 원문은 보이지 않는다
         text = "\n".join(summary.selfreport_lines)
-        assert "이전 기분 평가 기록(지금의 흥미도 평가) 3건" in text and "활동 흥미도 평가 6건" in text and "참여 평가 3회" in text and "평균 4.3점" in text
+        assert "이전 기분 평가 기록(이전 흥미도 평가) 3건" in text and "활동 참여도 평가 6건" in text and "참여 평가 3회" in text and "평균 4.3점" in text
         assert "ADHD" not in text and "자유 의견이 남은 평가 1회" in text
         assert all(find_blacklisted_term(line) is None for line in summary.selfreport_lines)
         assert _guarded(["진단 결과입니다", "기록이 있음"]) == ["기록이 있음"]
@@ -94,6 +94,6 @@ def test_overall_tab_opens_for_a_user_without_any_data(tmp_path):
         summary = win.overall_summary
         assert summary.day_rows == [] and summary.preference_history == []
         assert all(r.planned_days == 0 for r in summary.planner_rows)
-        assert "흥미도 평가 기록이 없음" in summary.selfreport_lines and "참여 평가 기록이 없음" in summary.selfreport_lines
+        assert "참여도 평가 기록이 없음" in summary.selfreport_lines and "참여 평가 기록이 없음" in summary.selfreport_lines
     finally:
         win.close()

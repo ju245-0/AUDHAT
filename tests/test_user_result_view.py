@@ -78,7 +78,7 @@ def test_result_reveal_flow_uses_the_new_summary_values_per_activity(tmp_path, r
     for _ in ids:
         start_host(controller)
         controller._runner.complete(score=1.0)  # 옛 점수(1%)는 새 요약이 있으면 쓰이지 않는다
-        controller.interest_screen.submitted.emit(4)
+        controller.participation_screen.submitted.emit(4)
     controller.evaluation_screen.submitted.emit("")
     controller.results_ready_screen.confirmed.emit()
     screen = controller.result_screen

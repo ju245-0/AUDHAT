@@ -61,7 +61,7 @@ def test_flow_and_activity_screens_are_not_clipped_with_large_fonts(tmp_path):
     from ui.daily_flow.screen_login import LoginScreen
     from ui.dictation_user_window import DictationUserWindow
     from ui.flow.screens import (ActivityStartScreen, BlockEndScreen, DailyEvaluationScreen, InstructionScreen,
-                                 InterestScreen, ResultsReadyScreen)
+                                 ParticipationScreen, ResultsReadyScreen)
     from ui.recall_answer.recall_answer_window import RecallAnswerWindow
     from ui.song_word.song_word_window import SongWordWindow
     from ui.voice_reaction.voice_reaction_window import VoiceReactionWindow
@@ -81,7 +81,7 @@ def test_flow_and_activity_screens_are_not_clipped_with_large_fonts(tmp_path):
             windows[f"instruction_{activity_id}"] = screen
         block = BlockEndScreen()
         block.configure(2, 3)
-        interest = InterestScreen()
+        interest = ParticipationScreen()
         interest.configure("목소리 반응하기")
         windows.update({"block": block, "interest": interest, "evaluation": DailyEvaluationScreen(),
                         "results_ready": ResultsReadyScreen(), "login": LoginScreen(),

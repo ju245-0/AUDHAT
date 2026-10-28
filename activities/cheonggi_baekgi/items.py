@@ -105,7 +105,9 @@ def parse_dsl(dsl: str) -> Item:
 def is_valid_item(item: Item) -> bool:
     if item.num_actions not in config.ACTION_COUNTS:
         return False
-    if item.num_positive_actions < 1:
+    if item.num_positive_actions < 1:  # 모든 문장에 "눌러"(긍정) 지시가 1개 이상
+        return False
+    if item.num_negations and item.num_actions < 2:  # "누르지 마"(부정) 지시는 지시가 2개 이상인 문장에만 (부정 하나뿐인 문장은 없다)
         return False
     return item.num_negations <= config.MAX_NEGATIONS[item.num_actions]
 

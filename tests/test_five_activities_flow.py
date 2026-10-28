@@ -69,8 +69,8 @@ def _drive(controller, hardware):
             QApplication.processEvents()
             time.sleep(0.005)
         finish(runner, window, "5")
-        assert controller.stack.currentWidget() is controller.interest_screen
-        controller.interest_screen.submitted.emit(4)
+        assert controller.stack.currentWidget() is controller.participation_screen
+        controller.participation_screen.submitted.emit(4)
         return "song_word"
     return _drive_current(controller, hardware, "real")
 

@@ -34,7 +34,7 @@ from ui.daily_flow.screen_today_plan import TodayPlanScreen
 from ui.design_tokens import app_stylesheet, load_app_font_family
 from ui.flow.activity_host import FlowHost
 from ui.flow.screen_test_settings import TestSettingsScreen
-from ui.flow.screens import DailyEvaluationScreen, InterestScreen, ResultsReadyScreen
+from ui.flow.screens import DailyEvaluationScreen, ParticipationScreen, ResultsReadyScreen
 
 STOP_QUESTION = "활동을 중단하시겠습니까?"
 TEST_USER_ID = "TEST"
@@ -93,8 +93,10 @@ def format_session_records(record: dict | None) -> str:
             if item.get("tags"):
                 parts.append("태그 " + ",".join(item["tags"]))
             lines.append(" | ".join(parts))
-        if activity.get("interest") is not None:
-            lines.append(f"  흥미도: {activity['interest']}")
+        if activity.get("participation_level") is not None:
+            lines.append(f"  참여도: {activity['participation_level']}")
+        elif activity.get("interest") is not None:
+            lines.append(f"  흥미도(이전 기록): {activity['interest']}")
     if record.get("daily_evaluation") is not None:
         evaluation = record["daily_evaluation"]
         lines.append("오늘의 활동 평가: " + (evaluation["text"] if isinstance(evaluation, dict) else str(evaluation)))
@@ -103,7 +105,7 @@ def format_session_records(record: dict | None) -> str:
 
 class DailyFlowController(QWidget):
     """로그인 -> 오늘의 활동(선호 선택, 하단 내비게이션: 홈 / 오늘의 활동 / 내 기록)
-    -> (활동 시작 화면 -> 안내 -> 블록 진행 -> 활동 종료 안내 -> 흥미도 평가) x 오늘의 활동 -> 오늘의 활동 평가 -> 결과 확인하기 -> 결과 -> 홈.
+    -> (활동 시작 화면 -> 안내 -> 블록 진행 -> 활동 종료 안내 -> 참여도 평가) x 오늘의 활동 -> 오늘의 활동 평가 -> 결과 확인하기 -> 결과 -> 홈.
 
     - 활동은 레지스트리(ActivityRegistry)로만 접근하고, 활동 하나의 화면 흐름은 공통 FlowHost가 맡는다.
     - 일반 모드: planner가 5개 활동 중 오늘 할 활동을 고르고, 실행 순서는 무작위다.
@@ -197,12 +199,12 @@ class DailyFlowController(QWidget):
         self.home_screen = HomeScreen()
         self.records_screen = MyRecordsScreen()
         self.test_settings_screen = TestSettingsScreen()
-        self.interest_screen = InterestScreen()
+        self.participation_screen = ParticipationScreen()
         self.evaluation_screen = DailyEvaluationScreen()
         self.results_ready_screen = ResultsReadyScreen()
         self.result_screen = ResultRevealScreen()
         for screen in (self.login_screen, self.today_plan_screen, self.home_screen, self.records_screen, self.test_settings_screen,
-                       self.interest_screen, self.evaluation_screen, self.results_ready_screen, self.result_screen):
+                       self.participation_screen, self.evaluation_screen, self.results_ready_screen, self.result_screen):
             self.stack.addWidget(screen)
         self.stack.protect(self.result_screen)
         self.stack.is_locked = lambda: not self._results_open
@@ -223,7 +225,7 @@ class DailyFlowController(QWidget):
         self.records_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
         self.test_settings_screen.start_requested.connect(self._on_test_settings_started)
         self.test_settings_screen.back_button.clicked.connect(self._leave_test_mode)
-        self.interest_screen.submitted.connect(self._on_interest_submitted)
+        self.participation_screen.submitted.connect(self._on_participation_submitted)
         self.evaluation_screen.submitted.connect(self._on_evaluation_submitted)
         self.results_ready_screen.confirmed.connect(self._on_results_requested)
         self.result_screen.confirmed.connect(self._on_result_confirmed)
@@ -333,7 +335,7 @@ class DailyFlowController(QWidget):
         self._begin_session()
 
     def start_single(self, activity_id: str, user_id: str = "local_user", blocks: int | None = None) -> None:
-        """활동 하나만 같은 흐름(시작 화면 -> 안내 -> 블록 -> 종료 안내 -> 흥미도 -> 평가 -> 결과)으로 실행한다(개발·점검용 단독 실행)."""
+        """활동 하나만 같은 흐름(시작 화면 -> 안내 -> 블록 -> 종료 안내 -> 참여도 -> 평가 -> 결과)으로 실행한다(개발·점검용 단독 실행)."""
         self._use_mode(False)
         self.user_id = user_id
         self._today_plan = None
@@ -477,19 +479,19 @@ class DailyFlowController(QWidget):
             self.errors.append(f"{self._current_manifest.activity_id} stop() did not finish in time")
             go()
 
-    # ------------------------------------------------------------ 활동 종료 -> 흥미도 평가
+    # ------------------------------------------------------------ 활동 종료 -> 참여도 평가
     def _after_activity_finished(self) -> None:
         manifest = self._current_manifest
         if self._host is not None:
             self._host.shutdown()
         self.flow_repo.finish_activity(self.user_id, self.daily_session_id, manifest.activity_id, "completed")
-        # 활동 종료 안내 음성은 마지막 블록 종료 화면에서 이미 재생했다(FlowHost). 이어서 흥미도 평가를 보여 준다.
-        self.interest_screen.configure(manifest.display_name)
-        self.stack.setCurrentWidget(self.interest_screen)
+        # 활동 종료 안내 음성은 마지막 블록 종료 화면에서 이미 재생했다(FlowHost). 이어서 참여도 평가를 보여 준다.
+        self.participation_screen.configure(manifest.display_name)
+        self.stack.setCurrentWidget(self.participation_screen)
         self._update_test_panel()
 
-    def _on_interest_submitted(self, rating: int) -> None:
-        self.flow_repo.set_interest(self.user_id, self.daily_session_id, self._current_manifest.activity_id, rating)
+    def _on_participation_submitted(self, rating: int) -> None:
+        self.flow_repo.set_participation_level(self.user_id, self.daily_session_id, self._current_manifest.activity_id, rating)
         self._advance_after_activity()
 
     def _advance_after_activity(self) -> None:

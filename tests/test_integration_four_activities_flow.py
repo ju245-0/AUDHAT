@@ -81,8 +81,8 @@ def _drive_current(controller, hardware, kind):
         runner.complete()
     QApplication.processEvents()
     assert runner.result is not None and runner.result.status == "completed", activity_id
-    assert controller.stack.currentWidget() is controller.interest_screen  # 활동 직후에는 흥미도 평가(점수 화면 없음)
-    controller.interest_screen.submitted.emit(4)
+    assert controller.stack.currentWidget() is controller.participation_screen  # 활동 직후에는 흥미도 평가(점수 화면 없음)
+    controller.participation_screen.submitted.emit(4)
     return activity_id
 
 
