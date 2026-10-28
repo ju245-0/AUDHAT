@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
 
+from core.data_root import DATA_ROOT
 from core.daily.daily_schema import DailySummary, MoodCheck, ParticipationRating, TodayPlan
 
-DAILY_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "daily"
+DAILY_DATA_DIR = DATA_ROOT / "daily"
 
 
 def _user_dir(user_id: str, base_dir: Path = DAILY_DATA_DIR) -> Path:

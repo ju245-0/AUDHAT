@@ -3,7 +3,9 @@ import json
 from pathlib import Path
 from typing import Optional
 
-ACCOUNTS_PATH = Path(__file__).resolve().parents[2] / "data" / "accounts.json"
+from core.data_root import DATA_ROOT
+
+ACCOUNTS_PATH = DATA_ROOT / "accounts.json"
 
 
 def _hash_password(password: str) -> str:

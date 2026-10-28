@@ -17,11 +17,12 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.data_root import DATA_ROOT
 from core.integration.contracts import ActivitySessionResult, canonical_activity_id
 from core.integration.schema import CommonSessionSummary, CommonTrial
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = DATA_ROOT  # 사용자 기록 위치(AUDHAT_DATA_DIR 환경변수로 바꿀 수 있다. core/data_root.py)
 NOTES_DIR = REPO_ROOT / "notes"
 REVIEWS_DIR = REPO_ROOT / "reviews"
 

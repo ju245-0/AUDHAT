@@ -2,11 +2,13 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from core.data_root import DATA_ROOT
+
 from activities.dictation.question_bank import load_question_bank
 from activities.dictation.schema import SessionSummaryRecord, TrialRecord
 from activities.dictation.scoring import compute_sentence_meaning_score
 
-DEFAULT_SESSIONS_DIR = Path(__file__).resolve().parents[2] / "data" / "sessions"
+DEFAULT_SESSIONS_DIR = DATA_ROOT / "sessions"
 
 
 def _trials_path(session_id: str, base_dir: Path = DEFAULT_SESSIONS_DIR) -> Path:

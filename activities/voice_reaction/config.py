@@ -1,3 +1,5 @@
+from core.data_root import DATA_ROOT as _DATA_ROOT
+
 GAP_MS = 500
 NORMAL_MS = 800
 WINDOW_MS = 1000
@@ -22,4 +24,4 @@ CUE_TEXT = "이번엔 내 목소리를 맞추면 돼"
 SCRIPTS_PATH = "data/voice_scripts.json"
 AUDIO_DIR = "data/voice_reaction/audio"
 MANIFEST_PATH = "data/voice_reaction/manifest.json"
-SESSIONS_DIR = "data/voice_reaction/sessions"
+SESSIONS_DIR = str(_DATA_ROOT / "voice_reaction" / "sessions")  # 기록 위치(AUDHAT_DATA_DIR을 따른다). 절대 경로라 저장소 루트 기준 결합에서도 그대로 쓰인다

@@ -30,7 +30,7 @@ def test_accounts_are_ids_only_with_a_reserved_password_slot_and_duplicates_are_
 
 def test_old_accounts_json_keeps_ids_and_drops_the_password_hashes_and_folders_count_as_ids(tmp_path):
     (tmp_path / "accounts.json").write_text(json.dumps({"dd": "abc123hash", "0000": "def"}), encoding="utf-8")
-    (tmp_path / "local_user").mkdir()
+    (tmp_path / "local_user" / "2026-10-15").mkdir(parents=True)
     for reserved in ("sessions", "recall_answer", "cheonggi_baekgi", "test_mode", "daily", "__pycache__"):
         (tmp_path / reserved).mkdir()
     accounts = AccountRepository(tmp_path)
@@ -39,6 +39,18 @@ def test_old_accounts_json_keeps_ids_and_drops_the_password_hashes_and_folders_c
     stored = json.loads((tmp_path / "accounts.json").read_text(encoding="utf-8"))
     assert stored["version"] == 2 and "abc123hash" not in json.dumps(stored)  # 옛 해시는 쓰지 않는다
     assert set(accounts.list_ids()) == {"0000", "dd", "local_user", "new_one"}
+
+
+def test_non_account_folders_are_not_listed_even_if_registered_by_mistake(tmp_path):
+    """계정 목록은 폴더 이름 추측이 아니라 accounts.json + 계정 기록 폴더(plans/flow/날짜 폴더)로 정한다."""
+    for name in ("question_bank.d", "audio_packs", "voice_reaction", "no_record_yet"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "voice_reaction" / "audio").mkdir()
+    (tmp_path / "kid_flow" / "flow").mkdir(parents=True)
+    (tmp_path / "kid_plan" / "plans").mkdir(parents=True)
+    (tmp_path / "accounts.json").write_text(json.dumps({"version": 2, "accounts": {"question_bank.d": {}, "kid_a": {}}}), encoding="utf-8")
+    accounts = AccountRepository(tmp_path)
+    assert accounts.list_ids() == ["kid_a", "kid_flow", "kid_plan"]
 
 
 @pytest.mark.parametrize("bad", ["", "  ", "a/b", "..", "sessions", "test_mode", "a b!"])

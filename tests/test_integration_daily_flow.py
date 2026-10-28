@@ -334,7 +334,8 @@ def test_new_id_existing_id_and_duplicate_message(tmp_path, recorder):
 
 
 def test_login_screen_has_no_password_field_and_existing_folders_are_listed(tmp_path, recorder):
-    (tmp_path / "data" / "local_user").mkdir(parents=True)
+    (tmp_path / "data" / "local_user" / "2026-10-15").mkdir(parents=True)  # 계정 기록 폴더 = 날짜/plans/flow 폴더가 있는 폴더
+    (tmp_path / "data" / "question_bank.d").mkdir(parents=True)  # 계정이 아닌 폴더는 목록에 나오지 않는다
     controller, _ = _controller(tmp_path, _registry())
     login = controller.login_screen
     assert [login.id_combo.itemText(i) for i in range(login.id_combo.count())] == ["local_user"]

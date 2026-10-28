@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from core.data_root import DATA_ROOT as _DATA_ROOT
+
 ACTIVITY_ID = "cheonggi_baekgi"
 
 BLOCKS = 2  # 프로토타입: 블록 수(통합 흐름에서는 core/integration/config.py ACTIVITY_VOLUME이 정한다)
@@ -57,7 +59,7 @@ BUILD_SUBSET_N = 150
 BUILD_REVIEW_FRACTION = 0.10
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SESSIONS_DIR = REPO_ROOT / "data" / "cheonggi_baekgi" / "sessions"
+SESSIONS_DIR = _DATA_ROOT / "cheonggi_baekgi" / "sessions"  # 기록 위치(AUDHAT_DATA_DIR을 따른다)
 AUDIO_DIR = REPO_ROOT / "data" / "cheonggi_baekgi" / "audio"
 MANIFEST_PATH = REPO_ROOT / "data" / "cheonggi_baekgi" / "manifest.json"
 

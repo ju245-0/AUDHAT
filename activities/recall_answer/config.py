@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from core.data_root import DATA_ROOT as _DATA_ROOT
+
 # 블록 수와 블록당 문제 수는 core/integration/config.py ACTIVITY_VOLUME["recall_answer"]가 정한다(단독 실행 기본값만 여기).
 # 이 활동에서 문제 1개 = 지문 1개 + 질문 2개(QUESTIONS_PER_BLOCK).
 BLOCKS_PER_SESSION = 2
@@ -45,7 +47,7 @@ AUDIO_EXTENSION = ".mp3"
 STORY_START_SIGNAL_HZ = 880
 QUESTION_START_SIGNAL_HZ = 1320
 CONTENT_START_SIGNAL_DURATION_MS = 160
-SESSIONS_DIR = REPO_ROOT / "data" / "recall_answer" / "sessions"
+SESSIONS_DIR = _DATA_ROOT / "recall_answer" / "sessions"  # 기록 위치(AUDHAT_DATA_DIR을 따른다)
 
 def config_snapshot_id() -> str:
     """Deterministic id of the scoring/timing configuration (same config -> same id)."""
