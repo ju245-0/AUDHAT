@@ -28,6 +28,7 @@
     return out;
   }
   function nEff(act, d) {
+    if (act.score_method === "hit_late_extra") return d.n + d.errors.filter((e) => e.code === "COM").length;   // 정답 수 + 추가 입력 수
     if (act.score_method !== "target_nontarget") return d.n;
     return Object.values(activeSides(act, d)).reduce((s, x) => s + x.n, 0);
   }
@@ -39,6 +40,16 @@
   }
   function maxBurden(act, d, E) {
     const N = nEff(act, d), X = {};
+    if (act.score_method === "hit_late_extra") {   // 점수에 안 들어가는 오류(사후 보고 CNT)는 기회 1개(보고 1회)로 따로 센다
+      const outside = act.outside_score_codes || [];
+      const main = Object.entries(act.weights).filter(([key]) => !outside.includes(key.split(":")[0])).map(([, r]) => r);
+      E.forEach((k) => (X[k] = N * mean(main.map((r) => r[k]))));
+      outside.forEach((code) => {
+        const rows = Object.entries(act.weights).filter(([key]) => key.split(":")[0] === code).map(([, r]) => r);
+        if (rows.length) E.forEach((k) => (X[k] += (d.n_rep || 0) * mean(rows.map((r) => r[k]))));
+      });
+      return X;
+    }
     if (act.score_method !== "target_nontarget") {
       const rows = Object.values(act.weights); E.forEach((k) => (X[k] = N * mean(rows.map((r) => r[k])))); return X;
     }
@@ -55,7 +66,7 @@
   function scoreActivity(cfg, aid, d) {
     const act = cfg.activities[aid], E = elems(cfg), sev = cfg.scoring.severity;
     const L = {}; E.forEach((k) => (L[k] = 0));
-    const rows = [];
+    const rows = [], outside = act.outside_score_codes || []; let Ls = 0;
     d.errors.forEach((e) => {
       const def = cfg.error_types[e.code];
       if (!def || !def.in_score) return;
@@ -63,11 +74,11 @@
       const base = e.c !== undefined ? e.c : (sev[e.code] !== undefined ? sev[e.code] : sev.default);
       const c = base * sideFactor(act, d, e.code);
       const row = weightRow(act, e.code, e.attr);
-      E.forEach((k) => (L[k] += c * row[k]));
+      E.forEach((k) => { L[k] += c * row[k]; if (!outside.includes(e.code)) Ls += c * row[k]; });
     });
     const N = nEff(act, d);
     const sc = cfg.scoring.activity_score;
-    let B = N ? E.reduce((s, k) => s + L[k], 0) / N : null;
+    let B = N ? Ls / N : null;
     let S = B === null ? null : sc.scale * (1 - (sc.clamp ? Math.min(1, B) : B));
     const X = maxBurden(act, d, E);
     // 반응 시간
@@ -114,55 +125,65 @@
   }
 
   /* ---------------- 분류기: 버튼 활동 ---------------- */
-  function splitSegments(opps, duration) {
-    const half = duration / 2, seg = [{ name: "초반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }, { name: "후반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }];
+  function splitSegments(opps, duration) {   // 노래 속 단어 찾기 초반/후반: 목표 기회 {kind:"T", t, res, rt}, 추가 입력 {kind:"E", t, res:"COM"}
+    const half = duration / 2, seg = [{ name: "초반", T: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }, { name: "후반", T: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }];
     opps.forEach((o) => {
       const s = seg[o.t < half ? 0 : 1];
       if (o.kind === "T") { s.T++; if (o.res === "HIT") { s.hit++; s.rt.push(o.rt); } else if (o.res === "LAT") { s.lat++; s.rt.push(o.rt); } else s.omi++; }
-      else { s.N++; if (o.res === "COM") s.com++; }
+      else s.com++;
     });
-    return seg.map((s) => ({ name: s.name, 목표기회: s.T, 비목표기회: s.N, HIT율: s.T ? s.hit / s.T : null, 누락률: s.T ? s.omi / s.T : null, COM율: s.N ? s.com / s.N : null, RT중앙값: median(s.rt) }));
+    return seg.map((s) => ({ name: s.name, 목표기회: s.T, HIT율: s.T ? s.hit / s.T : null, 누락률: s.T ? s.omi / s.T : null, 추가입력: s.com, RT중앙값: median(s.rt) }));
   }
 
+  /* 노래 속 단어 찾기: 정답(목표 단어 시각) 하나마다 hit / late / miss + 추가 입력.
+     hit = 정답 시각 ~ +hit 범위(windowMs) 안에서 처음 누름, late = 그 뒤 ~ +late 범위(lateTolMs) 안에서 처음 누름(오류 크기 = 1 - late_weight),
+     miss(OMI) = 둘 다 안 누름. 추가 입력(COM) = 범위 밖 입력, 이미 처리된 정답에 또 누른 입력, 정답 시각보다 일찍 누른 입력.
+     두 정답의 범위가 겹치면 입력은 아직 처리되지 않은 가장 이른 정답에 배정한다. 범위 경계는 포함한다. 비목표 기회·정상 거부는 없다. */
   function songWord(cfg, inp) {
-    const W = inp.windowMs, tol = inp.lateTolMs, implaus = (cfg.activities.song_word.rt || {}).implausible_ms || 150;
-    const opps = [];
-    inp.targets.forEach((t) => opps.push({ kind: "T", t, press: null, extra: [] }));
-    inp.nontargets.forEach((t) => opps.push({ kind: "N", t, press: null, extra: [] }));
-    opps.sort((a, b) => a.t - b.t);
-    const notes = [], unassigned = [], inpErr = [];
-    // 반응 창 중첩 검사
-    for (let i = 0; i < opps.length - 1; i++) if (opps[i + 1].t < opps[i].t + W) notes.push("반응 창 중첩: " + opps[i].t + " ms와 " + opps[i + 1].t + " ms (음원 팩 검증에서 걸러야 함)");
+    const W = inp.windowMs || 0, tol = inp.lateTolMs || 0, act = cfg.activities.song_word, implaus = (act.rt || {}).implausible_ms || 150;
+    const lateWeight = (act.late_hit || {}).weight !== undefined ? act.late_hit.weight : 0.5;
+    const targets = [...inp.targets].sort((a, b) => a - b);
+    const notes = [];
+    for (let i = 0; i < targets.length - 1; i++) if (targets[i + 1] - targets[i] < W + tol) notes.push("정답 범위 중첩: " + targets[i] + " ms와 " + targets[i + 1] + " ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)");
+    const judged = targets.map(() => null), extras = [], inpErr = [];
     const presses = [...inp.presses].sort((a, b) => a - b);
     let prev = null;
     presses.forEach((p) => {
       if (prev !== null && p - prev <= 1) { inpErr.push(p); prev = p; return; }
       prev = p;
-      let hit = opps.find((o) => o.kind === "T" && p >= o.t && p <= o.t + W);
-      let zone = "normal";
-      if (!hit) { hit = opps.find((o) => o.kind === "T" && p > o.t + W && p <= o.t + W + tol); zone = "late"; }
-      if (!hit) { hit = opps.find((o) => o.kind === "N" && p >= o.t && p <= o.t + W); zone = "non"; }
-      if (!hit) { unassigned.push(p); return; }
-      if (hit.press !== null) { hit.extra.push(p); return; }
-      hit.press = p; hit.zone = zone;
-    });
-    const errors = [], rt = [], rows = []; let hits = 0, lats = 0;
-    opps.forEach((o) => {
-      if (o.kind === "T") {
-        if (o.press === null) { o.res = "OMI"; errors.push(evt("OMI", { detail: "목표 " + o.t + " ms" })); }
-        else if (o.zone === "normal") { o.res = "HIT"; o.rt = o.press - o.t; hits++; rt.push(o.rt); }
-        else { o.res = "LAT"; o.rt = o.press - o.t; lats++; rt.push(o.rt); errors.push(evt("LAT", { detail: "목표 " + o.t + " ms, RT " + o.rt + " ms" })); }
-      } else {
-        if (o.press !== null) { o.res = "COM"; o.rt = o.press - o.t; errors.push(evt("COM", { detail: "비목표 " + o.t + " ms에서 입력 " + o.press + " ms" })); }
-        else o.res = "정상 거부";
+      let slot = null;
+      for (let i = 0; i < targets.length; i++) {
+        if (judged[i] !== null) continue;
+        const t = targets[i];
+        if (p >= t && p <= t + W) { slot = [i, "hit"]; break; }
+        if (p > t + W && p <= t + W + tol) { slot = [i, "late"]; break; }
       }
-      rows.push({ 기회: o.kind === "T" ? "목표" : "비목표", 시각: o.t, 입력: o.press, 판정: o.res, RT: o.rt !== undefined && o.kind === "T" ? o.rt : null, 비고: o.extra.length ? "추가 입력 " + o.extra.length + "회(기록만)" : (o.rt !== undefined && o.kind === "T" && o.rt < implaus ? "RT " + implaus + " ms 미만: 예기 반응 의심" : "") });
+      if (slot) { judged[slot[0]] = { press: p, zone: slot[1] }; return; }
+      const again = targets.some((t, i) => judged[i] !== null && p >= t && p <= t + W + tol);
+      extras.push({ press: p, reason: again ? "이미 처리된 정답에 또 누름" : "어떤 정답의 범위에도 속하지 않음(정답 시각보다 일찍 또는 범위 뒤)" });
     });
-    unassigned.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "UNA", RT: null, 비고: "어느 기회에도 속하지 않음(점수 제외)" }));
+    const errors = [], rt = [], rtHit = [], rtLate = [], rows = [], opps = []; let hits = 0, lats = 0;
+    targets.forEach((t, i) => {
+      const j = judged[i]; let res, note = "", rtv = null;
+      if (j === null) { res = "OMI"; errors.push(evt("OMI", { detail: "목표 " + t + " ms" })); }
+      else {
+        rtv = j.press - t; rt.push(rtv);
+        if (j.zone === "hit") { res = "HIT"; hits++; rtHit.push(rtv); }
+        else { res = "LAT"; lats++; rtLate.push(rtv); errors.push(evt("LAT", { c: 1 - lateWeight, detail: "목표 " + t + " ms, RT " + rtv + " ms" })); }
+        if (rtv < implaus) note = "RT " + implaus + " ms 미만: 예기 반응 의심";
+      }
+      opps.push({ kind: "T", t, res, rt: rtv });
+      rows.push({ 기회: "목표", 시각: t, 입력: j === null ? null : j.press, 판정: res, RT: rtv, 비고: note });
+    });
+    extras.forEach((e) => {
+      errors.push(evt("COM", { detail: "추가 입력 " + e.press + " ms: " + e.reason }));
+      opps.push({ kind: "E", t: e.press, res: "COM" });
+      rows.push({ 기회: "추가 입력", 시각: e.press, 입력: e.press, 판정: "추가 입력", RT: null, 비고: e.reason });
+    });
     inpErr.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "INP", RT: null, 비고: "중복 입력(점수 제외)" }));
-    const T = inp.targets.length, Nn = inp.nontargets.length;
+    const T = targets.length;
     // 사후 보고: 노래 종료 후 보고한 목표 단어 횟수 R vs 실제 횟수 N (실시간 입력과 분리해 기록)
-    const pr = cfg.activities.song_word.post_report || { enabled: false };
+    const pr = act.post_report || { enabled: false };
     let report = null, nRep = 0;
     if (pr.enabled) {
       const Nact = inp.actualCount !== undefined && inp.actualCount !== null ? inp.actualCount : T;
@@ -177,9 +198,11 @@
         else if (Nact <= 0) notes.push("실제 목표 단어 수가 0이라 사후 보고를 채점하지 않음");
       }
     }
-    const dur = inp.durationMs || Math.max(...opps.map((o) => o.t + W), 1);
-    return { n: T, n_nt: Nn, n_rep: nRep, report, errors, rt, rows, notes, counts: { HIT: hits, LAT: lats, OMI: errors.filter((e) => e.code === "OMI").length, COM: errors.filter((e) => e.code === "COM").length, UNA: unassigned.length, INP: inpErr.length },
-      rates: { hit: T ? hits / T : null, lat: T ? lats / T : null, omi: T ? errors.filter((e) => e.code === "OMI").length / T : null, com: Nn ? errors.filter((e) => e.code === "COM").length / Nn : null },
+    const dur = inp.durationMs || Math.max(...targets.map((t) => t + W + tol), 1);
+    const omi = errors.filter((e) => e.code === "OMI").length;
+    return { n: T, n_rep: nRep, report, errors, rt, rt_hit: rtHit, rt_late: rtLate, rows, notes,
+      counts: { HIT: hits, LAT: lats, OMI: omi, COM: extras.length, INP: inpErr.length },
+      rates: { hit: T ? hits / T : null, lat: T ? lats / T : null, omi: T ? omi / T : null },
       segments: splitSegments(opps, dur) };
   }
 

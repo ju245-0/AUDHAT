@@ -65,9 +65,12 @@ def active_sides(act, data):
 
 
 def n_eff(act, data):
-    """전체 기회 수. 쪽별로 따로 정규화하는 활동은 쪽 기회 수의 합"""
+    """전체 기회 수. 쪽별로 따로 정규화하는 활동은 쪽 기회 수의 합.
+    hit_late_extra(노래 속 단어 찾기): 정답 수 + 추가 입력(COM) 수"""
     if act.get("score_method") == "target_nontarget":
         return sum(n for n, _ in active_sides(act, data).values())
+    if act.get("score_method") == "hit_late_extra":
+        return data["n"] + sum(1 for e in data["errors"] if e["code"] == "COM")
     return data["n"]
 
 
@@ -86,6 +89,16 @@ def side_factor(act, data, code):
 def max_burden(cfg, act, data, elems):
     """요소별 최대 가능 부담 X_k (노출 보정용)"""
     N = n_eff(act, data)
+    if act.get("score_method") == "hit_late_extra":
+        # 점수(정답률)에 들어가지 않는 오류(사후 보고 CNT)는 기회 1개(보고 1회)로 따로 센다
+        outside = set(act.get("outside_score_codes") or [])
+        main = [r for key, r in act["weights"].items() if key.split(":")[0] not in outside]
+        out = {k: N * sum(r[k] for r in main) / len(main) for k in elems}
+        for code in outside:
+            rows = [r for key, r in act["weights"].items() if key.split(":")[0] == code]
+            for k in elems:
+                out[k] += data.get("n_rep", 0) * sum(r[k] for r in rows) / len(rows)
+        return out
     if act.get("score_method") != "target_nontarget":
         rows = list(act["weights"].values())
         return {k: N * sum(r[k] for r in rows) / len(rows) for k in elems}
@@ -108,6 +121,8 @@ def score(cfg, events):
             continue
         act = cfg["activities"][aid]
         L = {k: 0.0 for k in elems}
+        outside = set(act.get("outside_score_codes") or [])      # 요소 부담(L)에는 넣지만 활동 점수(B, S)에는 넣지 않는 오류(예: 사후 보고 CNT)
+        Ls = 0.0
         for e in data["errors"]:
             if not cfg["error_types"][e["code"]]["in_score"]:
                 continue                      # INP, STT 제외
@@ -115,8 +130,10 @@ def score(cfg, events):
             row = weight_row(act, e["code"], e.get("attr"))
             for k in elems:
                 L[k] += c * row[k]
+                if e["code"] not in outside:
+                    Ls += c * row[k]
         N = n_eff(act, data)
-        B = sum(L.values()) / N
+        B = Ls / N
         sc = cfg["scoring"]["activity_score"]
         S = sc["scale"] * (1 - min(1, B)) if sc["clamp"] else sc["scale"] * (1 - B)
         Xk = max_burden(cfg, act, data, elems)

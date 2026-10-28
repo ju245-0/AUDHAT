@@ -37,8 +37,9 @@ def _count(errors: list[dict], code: str) -> int:
 
 # ---------------------------------------------------------------- 구간 나누기(버튼 활동)
 def split_segments(opps: list[dict], duration: float) -> list[dict]:
+    """노래 속 단어 찾기의 초반/후반. opps: 목표 기회 {"t", "res"(HIT|LAT|OMI), "rt"}, 추가 입력 {"t", "res": "COM"}."""
     half = duration / 2
-    seg = [dict(name="초반", T=0, N=0, hit=0, omi=0, com=0, lat=0, rt=[]), dict(name="후반", T=0, N=0, hit=0, omi=0, com=0, lat=0, rt=[])]
+    seg = [dict(name="초반", T=0, hit=0, omi=0, com=0, lat=0, rt=[]), dict(name="후반", T=0, hit=0, omi=0, com=0, lat=0, rt=[])]
     for o in opps:
         s = seg[0 if o["t"] < half else 1]
         if o["kind"] == "T":
@@ -52,30 +53,31 @@ def split_segments(opps: list[dict], duration: float) -> list[dict]:
             else:
                 s["omi"] += 1
         else:
-            s["N"] += 1
-            if o.get("res") == "COM":
-                s["com"] += 1
-    return [{"name": s["name"], "목표기회": s["T"], "비목표기회": s["N"],
-             "HIT율": s["hit"] / s["T"] if s["T"] else None, "누락률": s["omi"] / s["T"] if s["T"] else None,
-             "COM율": s["com"] / s["N"] if s["N"] else None, "RT중앙값": _median(s["rt"])} for s in seg]
+            s["com"] += 1
+    return [{"name": s["name"], "목표기회": s["T"], "HIT율": s["hit"] / s["T"] if s["T"] else None,
+             "누락률": s["omi"] / s["T"] if s["T"] else None, "추가입력": s["com"], "RT중앙값": _median(s["rt"])} for s in seg]
 
 
 # ---------------------------------------------------------------- 노래 속 단어 찾기
 def song_word(cfg: dict, inp: dict) -> dict:
+    """정답(목표 단어 시각) 하나마다 hit / late / miss, 그리고 추가 입력.
+    - hit: 정답 시각 ~ +hit 범위(windowMs) 안에서 처음 누름. late: 그 뒤 ~ +late 범위(lateTolMs) 안에서 처음 누름(오류 크기 = 1 - late_weight).
+    - miss(OMI): 두 범위 모두에서 안 누름.
+    - 추가 입력(COM): 어떤 정답의 범위에도 속하지 않는 입력, 이미 hit/late로 판정된 뒤의 입력, 정답 시각보다 일찍 누른 입력.
+    - 두 정답의 범위가 겹치면 입력은 아직 처리되지 않은 가장 이른 정답에 배정한다. 범위 경계는 포함한다.
+    비목표 기회와 "정상 거부"는 없다(inp["nontargets"]가 있어도 쓰지 않는다)."""
     W, tol = inp["windowMs"] or 0, inp["lateTolMs"] or 0  # JS에서 null은 0으로 계산된다(앱은 null이면 분류를 호출하지 않는다)
-    implaus = (cfg["activities"]["song_word"].get("rt") or {}).get("implausible_ms") or 150
-    opps: list[dict] = []
-    for t in inp["targets"]:
-        opps.append({"kind": "T", "t": t, "press": None, "extra": []})
-    for t in inp["nontargets"]:
-        opps.append({"kind": "N", "t": t, "press": None, "extra": []})
-    opps.sort(key=lambda o: o["t"])
+    act = cfg["activities"]["song_word"]
+    implaus = (act.get("rt") or {}).get("implausible_ms") or 150
+    late_weight = (act.get("late_hit") or {}).get("weight", 0.5)
+    targets = sorted(inp["targets"])
     notes: list[str] = []
-    unassigned: list[float] = []
+    for a, b in zip(targets, targets[1:]):
+        if b - a < W + tol:
+            notes.append(f"정답 범위 중첩: {_fmt(a)} ms와 {_fmt(b)} ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)")
+    judged: list[dict | None] = [None] * len(targets)  # {"press", "zone"}
+    extras: list[dict] = []
     inp_err: list[float] = []
-    for i in range(len(opps) - 1):
-        if opps[i + 1]["t"] < opps[i]["t"] + W:
-            notes.append(f"반응 창 중첩: {_fmt(opps[i]['t'])} ms와 {_fmt(opps[i + 1]['t'])} ms (음원 팩 검증에서 걸러야 함)")
     presses = sorted(inp["presses"])
     prev = None
     for p in presses:
@@ -84,56 +86,62 @@ def song_word(cfg: dict, inp: dict) -> dict:
             prev = p
             continue
         prev = p
-        hit = next((o for o in opps if o["kind"] == "T" and o["t"] <= p <= o["t"] + W), None)
-        zone = "normal"
-        if hit is None:
-            hit = next((o for o in opps if o["kind"] == "T" and o["t"] + W < p <= o["t"] + W + tol), None)
-            zone = "late"
-        if hit is None:
-            hit = next((o for o in opps if o["kind"] == "N" and o["t"] <= p <= o["t"] + W), None)
-            zone = "non"
-        if hit is None:
-            unassigned.append(p)
+        slot = None
+        for i, t in enumerate(targets):
+            if judged[i] is not None:
+                continue
+            if t <= p <= t + W:
+                slot = (i, "hit")
+                break
+            if t + W < p <= t + W + tol:
+                slot = (i, "late")
+                break
+        if slot is not None:
+            judged[slot[0]] = {"press": p, "zone": slot[1]}
             continue
-        if hit["press"] is not None:
-            hit["extra"].append(p)
-            continue
-        hit["press"], hit["zone"] = p, zone
+        if any(t <= p <= t + W + tol for i, t in enumerate(targets) if judged[i] is not None):
+            reason = "이미 처리된 정답에 또 누름"
+        else:
+            reason = "어떤 정답의 범위에도 속하지 않음(정답 시각보다 일찍 또는 범위 뒤)"
+        extras.append({"press": p, "reason": reason})
     errors: list[dict] = []
     rt: list[float] = []
+    rt_hit: list[float] = []
+    rt_late: list[float] = []
     rows: list[dict] = []
+    opps: list[dict] = []
     hits = lats = 0
-    for o in opps:
-        if o["kind"] == "T":
-            if o["press"] is None:
-                o["res"] = "OMI"
-                errors.append(evt("OMI", detail=f"목표 {_fmt(o['t'])} ms"))
-            elif o["zone"] == "normal":
-                o["res"], o["rt"] = "HIT", o["press"] - o["t"]
-                hits += 1
-                rt.append(o["rt"])
-            else:
-                o["res"], o["rt"] = "LAT", o["press"] - o["t"]
-                lats += 1
-                rt.append(o["rt"])
-                errors.append(evt("LAT", detail=f"목표 {_fmt(o['t'])} ms, RT {_fmt(o['rt'])} ms"))
+    for i, t in enumerate(targets):
+        j = judged[i]
+        note = ""
+        rtv = None
+        if j is None:
+            res = "OMI"
+            errors.append(evt("OMI", detail=f"목표 {_fmt(t)} ms"))
         else:
-            if o["press"] is not None:
-                o["res"], o["rt"] = "COM", o["press"] - o["t"]
-                errors.append(evt("COM", detail=f"비목표 {_fmt(o['t'])} ms에서 입력 {_fmt(o['press'])} ms"))
+            rtv = j["press"] - t
+            rt.append(rtv)
+            if j["zone"] == "hit":
+                res = "HIT"
+                hits += 1
+                rt_hit.append(rtv)
             else:
-                o["res"] = "정상 거부"
-        has_rt = "rt" in o and o["kind"] == "T"
-        rows.append({"기회": "목표" if o["kind"] == "T" else "비목표", "시각": o["t"], "입력": o["press"], "판정": o["res"],
-                     "RT": o["rt"] if has_rt else None,
-                     "비고": f"추가 입력 {len(o['extra'])}회(기록만)" if o["extra"] else (
-                         f"RT {implaus} ms 미만: 예기 반응 의심" if has_rt and o["rt"] < implaus else "")})
-    for p in unassigned:
-        rows.append({"기회": "—", "시각": None, "입력": p, "판정": "UNA", "RT": None, "비고": "어느 기회에도 속하지 않음(점수 제외)"})
+                res = "LAT"
+                lats += 1
+                rt_late.append(rtv)
+                errors.append(evt("LAT", c=1 - late_weight, detail=f"목표 {_fmt(t)} ms, RT {_fmt(rtv)} ms"))
+            if rtv < implaus:
+                note = f"RT {implaus} ms 미만: 예기 반응 의심"
+        opps.append({"kind": "T", "t": t, "res": res, "rt": rtv})
+        rows.append({"기회": "목표", "시각": t, "입력": None if j is None else j["press"], "판정": res, "RT": rtv, "비고": note})
+    for e in extras:
+        errors.append(evt("COM", detail=f"추가 입력 {_fmt(e['press'])} ms: {e['reason']}"))
+        opps.append({"kind": "E", "t": e["press"], "res": "COM"})
+        rows.append({"기회": "추가 입력", "시각": e["press"], "입력": e["press"], "판정": "추가 입력", "RT": None, "비고": e["reason"]})
     for p in inp_err:
         rows.append({"기회": "—", "시각": None, "입력": p, "판정": "INP", "RT": None, "비고": "중복 입력(점수 제외)"})
-    T, Nn = len(inp["targets"]), len(inp["nontargets"])
-    pr = cfg["activities"]["song_word"].get("post_report") or {"enabled": False}
+    T = len(targets)
+    pr = act.get("post_report") or {"enabled": False}
     report, n_rep = None, 0
     if pr.get("enabled"):
         actual = inp.get("actualCount")
@@ -153,11 +161,12 @@ def song_word(cfg: dict, inp: dict) -> dict:
                 errors.append(evt("CNT", c=size, detail=f"보고 {_fmt(reported)}회 / 실제 {_fmt(n_act)}회 ({'+' if diff > 0 else ''}{_fmt(diff)})"))
             elif n_act <= 0:
                 notes.append("실제 목표 단어 수가 0이라 사후 보고를 채점하지 않음")
-    dur = inp.get("durationMs") or max([o["t"] + W for o in opps] + [1])
-    return {"n": T, "n_nt": Nn, "n_rep": n_rep, "report": report, "errors": errors, "rt": rt, "rows": rows, "notes": notes,
-            "counts": {"HIT": hits, "LAT": lats, "OMI": _count(errors, "OMI"), "COM": _count(errors, "COM"), "UNA": len(unassigned), "INP": len(inp_err)},
-            "rates": {"hit": hits / T if T else None, "lat": lats / T if T else None, "omi": _count(errors, "OMI") / T if T else None,
-                      "com": _count(errors, "COM") / Nn if Nn else None},
+    dur = inp.get("durationMs") or max([t + W + tol for t in targets] + [1])
+    omi = _count(errors, "OMI")
+    return {"n": T, "n_rep": n_rep, "report": report, "errors": errors, "rt": rt, "rt_hit": rt_hit, "rt_late": rt_late, "rows": rows,
+            "notes": notes,
+            "counts": {"HIT": hits, "LAT": lats, "OMI": omi, "COM": len(extras), "INP": len(inp_err)},
+            "rates": {"hit": hits / T if T else None, "lat": lats / T if T else None, "omi": omi / T if T else None},
             "segments": split_segments(opps, dur)}
 
 

@@ -116,7 +116,7 @@ def test_selecting_a_session_shows_the_old_activity_result_tabs_bound_to_that_se
         browser.id_list.setCurrentRow(browser.catalog.user_ids().index("kid_a"))
         assert browser.activity_sessions_of("kid_a", "DAY1") == {"song_word": runner.session_id}
         browser.session_list.setCurrentRow(0)
-        assert [browser.detail_tabs.tabText(i) for i in range(browser.detail_tabs.count())] == ["세션 기록", "활동별 결과"]
+        assert [browser.detail_tabs.tabText(i) for i in range(browser.detail_tabs.count())] == ["세션 기록", "활동별 결과", "추이"]
         window = browser.analysis_stack.currentWidget()
         assert window.activity_id == "song_word" and window.session_id == runner.session_id  # 그 세션의 결과가 먼저 열린다
         assert list(window.tab_buttons) == ["__overall__", "dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]

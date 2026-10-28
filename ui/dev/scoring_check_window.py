@@ -33,8 +33,8 @@ DEV_ONLY_TEXT = "개발 모드에서만 열립니다(--dev 또는 AUDHAT_DEV=1).
 FIELDS = {
     "voice_react": [("ref", "기준 목소리", False), ("win", "정상 구간 끝 (ms)", False), ("late", "늦은 구간 끝 (ms)", False),
                     ("utt", "발화: 한 줄에 '화자 시작ms'", True), ("press", "입력: 한 줄에 '키 시각ms'", True)],
-    "song_word": [("win", "정상 반응 창 (ms)", False), ("tol", "늦은 구간 허용 폭 (ms)", False), ("dur", "곡 길이 (ms)", False),
-                  ("targets", "목표 단어 시각", True), ("non", "비목표 기회 시각", True), ("press", "버튼 입력 시각", True), ("rep", "사후 보고(비우면 없음)", False)],
+    "song_word": [("win", "hit 범위 (ms)", False), ("tol", "late 범위 (ms)", False), ("dur", "곡 길이 (ms)", False),
+                  ("targets", "목표 단어 시각", True), ("press", "버튼 입력 시각", True), ("rep", "사후 보고(비우면 없음)", False)],
     "flag_game": [("lines", "한 줄에 '지시 > 응답 @RT' (예: 청2 !백 > 청청/ @640)", True)],
     "repeat_say": [("lines", "한 줄에 '원문 | 응답 | 신뢰도 | 지연ms'", True)],
     "memory_answer": [("lines", "한 줄에 '질문유형 | 허용답(쉼표) | 응답 | 지연ms | 검토'", True)],

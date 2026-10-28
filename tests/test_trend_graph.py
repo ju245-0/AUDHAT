@@ -1,0 +1,295 @@
+"""상담가 추이 그래프: 세션별 점수를 원자료에서 다시 계산해 모으고, 세션 총점·활동별 점수·요소 지수·반응시간을 matplotlib로 그린다."""
+import copy
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+from PyQt5.QtWidgets import QApplication
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_song_word_scoring import ON_TIME, _raw  # noqa: E402
+
+from core.integration import config as integration_config  # noqa: E402
+from core.scoring import records, trend  # noqa: E402
+from core.scoring.engine import load_config  # noqa: E402
+from core.scoring.session import build_record  # noqa: E402
+from core.store.flow_sessions import FlowSessionRepository  # noqa: E402
+from ui.counselor.trend_graph import TrendGraphView  # noqa: E402
+
+_APP = QApplication.instance() or QApplication([])
+CFG = load_config()
+USER = "tg"
+TODAY = date(2026, 10, 29)
+RECALL_ROWS = [{"accepted": ["사과"], "resp": "사과", "rt": 900, "qtype": "fact", "review": False},
+               {"accepted": ["배"], "resp": "", "rt": None, "qtype": "inference", "review": False}]
+
+
+def _song_record(presses=ON_TIME, report="5"):
+    return build_record("song_word", _raw(presses, report), session_id="S", user_id=USER, day_session_id="D", cfg=CFG)
+
+
+def _recall_record(rows=RECALL_ROWS):
+    return build_record("recall_answer", {"rows": rows}, session_id="S", user_id=USER, day_session_id="D", cfg=CFG)
+
+
+def _add_flow(data, session_id, day, started, mode="daily"):
+    repo = FlowSessionRepository(data, now=lambda: started)
+    repo.create_session(USER, session_id, [{"activity_id": "song_word", "display_name": "노래", "planned_blocks": 1, "planned_items": 1}], mode=mode, day=day)
+
+
+def _add_activity(data, day, activity, session_id, day_session_id, record=None, status="completed", started=None, test_mode=False, parts=None):
+    folder = data / USER / day / f"{activity}-{session_id}"
+    folder.mkdir(parents=True)
+    payload = {"session_id": session_id, "day_session_id": day_session_id, "status": status, "test_mode": test_mode, "activity_id": activity,
+               "started_at": started or f"{day}T10:00:00"}
+    (folder / "result.json").write_text(json.dumps(payload), encoding="utf-8")
+    for number, rec in enumerate(parts if parts is not None else ([record] if record else []), start=1):
+        records.save_record(folder, rec, number)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    trend.clear_cache()
+    yield
+    trend.clear_cache()
+
+
+@pytest.fixture
+def world(tmp_path):
+    data = tmp_path / "data"
+    _add_flow(data, "F1", "2026-10-27", "2026-10-27T09:00:00")
+    _add_flow(data, "F2", "2026-10-27", "2026-10-27T15:00:00")
+    _add_flow(data, "F3", "2026-10-28", "2026-10-28T09:00:00")
+    _add_flow(data, "F4", "2026-10-28", "2026-10-28T20:00:00")  # 활동 기록이 하나도 없는 세션(중단)
+    _add_activity(data, "2026-10-27", "song_word", "A1", "F1", _song_record())
+    _add_activity(data, "2026-10-27", "recall_answer", "A2", "F1", _recall_record())
+    _add_activity(data, "2026-10-27", "song_word", "A3", "F2", _song_record([ON_TIME[0]]))
+    _add_activity(data, "2026-10-28", "recall_answer", "A4", "F3", _recall_record(), status="partial")
+    _add_activity(data, "2026-10-28", "song_word", "A5", "F3", None)  # 원자료가 없다
+    _add_activity(data, "2026-10-28", "song_word", "T1", "F3", _song_record(), test_mode=True)  # 테스트 기록은 쓰지 않는다
+    _add_activity(data, "2026-10-15", "song_word", "L1", "OLD_DAY", _song_record())  # 통합 이전의 옛 기록(하루 흐름 세션 없음)
+    _add_activity(data, "2026-10-15", "recall_answer", "L2", "OLD_DAY_2", _recall_record())
+    return data
+
+
+def test_sessions_are_flow_sessions_plus_one_previous_record_session_per_old_date(world):
+    sessions = trend.build_sessions(USER, world, CFG)
+    assert [(s.kind, s.date, s.order) for s in sessions] == [("legacy", "2026-10-15", 0), ("flow", "2026-10-27", 1), ("flow", "2026-10-27", 2),
+                                                             ("flow", "2026-10-28", 1), ("flow", "2026-10-28", 2)]
+    legacy = sessions[0]
+    assert set(legacy.activities) == {"song_word", "recall_answer"}  # 같은 날짜의 옛 활동 기록은 한 세션으로 묶는다
+    assert [trend.session_label(s) for s in sessions] == ["10/15 이전", "10/27-1", "10/27-2", "10/28-1", "10/28-2"]
+    assert sessions[4].activities == {} and sessions[4].total is None  # 기록이 없는 세션은 자리만 있고 점은 없다
+
+
+def test_total_is_the_plain_average_of_activity_scores_and_skips_activities_without_a_score(world):
+    first, second, third = trend.build_sessions(USER, world, CFG)[1:4]
+    scores = {a: p.score for a, p in first.activities.items()}
+    assert set(scores) == {"song_word", "recall_answer"} and first.total == pytest.approx(sum(scores.values()) / 2)
+    assert second.total == pytest.approx(second.activities["song_word"].score)
+    assert set(third.activities) == {"recall_answer"}  # 원자료가 없는 노래 기록과 테스트 기록은 점수에 넣지 않는다
+    assert third.activities["recall_answer"].partial and third.partial_any  # 일부 완료는 완료한 문항으로 계산해 포함하고 표시한다
+
+
+def test_activity_without_a_score_leaves_the_session_average_alone(tmp_path):
+    data = tmp_path / "data"
+    _add_flow(data, "F1", "2026-10-27", "2026-10-27T09:00:00")
+    bad = _raw(ON_TIME, "5")
+    bad["pack_errors"] = ["음원 팩 오류"]  # 점수를 계산하지 않는 곡
+    _add_activity(data, "2026-10-27", "song_word", "A1", "F1", build_record("song_word", bad, session_id="S", user_id=USER, day_session_id="D", cfg=CFG))
+    _add_activity(data, "2026-10-27", "recall_answer", "A2", "F1", _recall_record())
+    session = trend.build_sessions(USER, data, CFG)[0]
+    assert session.activities["song_word"].score is None and "음원 팩" in session.activities["song_word"].reason
+    assert session.total == pytest.approx(session.activities["recall_answer"].score)
+
+
+def test_corrections_are_reflected_and_marked(world):
+    folder = next((world / USER / "2026-10-27").glob("song_word-A3"))
+    before = trend.build_sessions(USER, world, CFG)[2].activities["song_word"]
+    records.add_correction(folder, item="T6000", kind="set_outcome", codes=[], note="눌렀음")
+    after = trend.build_sessions(USER, world, CFG)[2].activities["song_word"]  # 정정 파일이 바뀌면 캐시를 쓰지 않고 다시 계산한다
+    assert after.corrected and not before.corrected and after.score > before.score
+
+
+def test_scores_are_recalculated_from_raw_data_when_the_scoring_config_changes(world):
+    session = trend.build_sessions(USER, world, CFG)[1]
+    changed = copy.deepcopy(CFG)
+    changed["activities"]["song_word"]["late_hit"]["weight"] = 0.0
+    late_folder = next((world / USER / "2026-10-27").glob("song_word-A1"))
+    assert trend.build_sessions(USER, world, changed)[1].activities["song_word"].score == session.activities["song_word"].score  # 이 곡에는 late가 없다
+    # 가중치 행을 바꾸면 요소 값이 바뀐다(저장된 점수가 아니라 원자료에서 다시 계산)
+    weights = copy.deepcopy(CFG)
+    weights["activities"]["memory_answer"]["weights"]["NRS"] = {"SEL": 0.0, "SUS": 0.0, "PRO": 0.0, "MEM": 1.0}
+    old_mem = session.elements(CFG)["MEM"]["R"]
+    new_mem = trend.build_sessions(USER, world, weights)[1].elements(weights)["MEM"]["R"]
+    assert new_mem != old_mem
+    assert late_folder.exists()
+
+
+def test_elements_use_exposure_corrected_ratio_and_a_minimum_can_hide_them_later(world):
+    session = trend.build_sessions(USER, world, CFG)[1]
+    elements = session.elements(CFG)
+    for key, value in elements.items():
+        assert value is not None and value["index"] == pytest.approx(100 * (1 - min(1, value["R"])))
+    hidden = copy.deepcopy(CFG)
+    hidden["scoring"]["element_profile"]["min_opportunities_by_element"] = {"SEL": 1000, "SUS": None, "PRO": None, "MEM": None}
+    shown = session.elements(hidden)
+    assert shown["SEL"] is None and shown["SUS"] is not None  # 자료 부족인 요소는 점을 찍지 않는다
+    assert CFG["scoring"]["element_profile"]["min_opportunities_by_element"] == {"SEL": None, "SUS": None, "PRO": None, "MEM": None}  # 지금은 기준 없음
+
+
+def test_label_style_comes_from_the_config(world, monkeypatch):
+    session = trend.build_sessions(USER, world, CFG)[2]
+    assert trend.session_label(session) == "10/27-2"
+    monkeypatch.setattr(integration_config, "GRAPH_SESSION_LABEL", "date")
+    assert trend.session_label(session) == "10/27"
+
+
+def test_axis_slots_active_all_and_month(world):
+    sessions = trend.build_sessions(USER, world, CFG)
+    active = trend.axis_slots(sessions, "active", TODAY)
+    assert [s.label for s in active] == ["10/15 이전", "10/27-1", "10/27-2", "10/28-1", "10/28-2"] and all(s.point for s in active)
+    everything = trend.axis_slots(sessions, "all", TODAY)  # 첫 기록일(10/15)부터 오늘(10/29)까지
+    assert len(everything) == 15 - 1 + 1 + 2  # 10/15~10/29 = 15일, 10/27·10/28은 세션 2개씩이라 +2
+    empty = [s for s in everything if s.point is None]
+    assert len(empty) == 15 - 3 and all(s.label.endswith("활동 없음") for s in empty)  # 세션이 없는 날은 날짜 하나만 "활동 없음"
+    month = trend.axis_slots(sessions, "all", TODAY, (2026, 10))
+    assert month[0].date == "2026-10-01" and month[-1].date == "2026-10-29"  # 이번 달은 오늘까지만(오늘 이후는 표시하지 않는다)
+    assert [s.label for s in trend.axis_slots(sessions, "active", TODAY, (2026, 10))] == ["10/15 이전", "10/27-1", "10/27-2", "10/28-1", "10/28-2"]
+    assert trend.axis_slots(sessions, "active", TODAY, (2026, 9)) == []  # 월별이면 활동한 날만 보기에서도 그 달 세션만
+    nothing = trend.axis_slots(sessions, "all", TODAY, (2026, 9))  # 기록이 없는 달도 고를 수 있고 모든 날짜가 "활동 없음"
+    assert len(nothing) == 30 and all(s.point is None for s in nothing)
+    assert trend.axis_slots(sessions, "all", TODAY, (2026, 11)) == []  # 아직 오지 않은 달은 표시할 날짜가 없다
+
+
+def test_month_options_include_empty_months_and_end_at_this_month(world):
+    options = trend.month_options(trend.build_sessions(USER, world, CFG), TODAY)
+    assert options[-1] == (2026, 10) and (2026, 9) in options and options[0] == (2025, 11) and len(options) == 12
+
+
+# ------------------------------------------------------------------ 화면
+def _view(world, **kwargs):
+    view = TrendGraphView(world, today=TODAY, **kwargs)
+    view.set_user(USER)
+    return view
+
+
+def test_only_the_visible_tab_is_drawn_until_another_tab_is_opened(world):
+    view = _view(world)
+    try:
+        assert view.total_canvas.figure.axes and not view.element_canvas.figure.axes  # 보고 있는 탭만 그린다
+        view.tabs.setCurrentIndex(2)
+        assert view.element_canvas.figure.axes
+        view.set_mode("all")  # 자료가 바뀌면 보고 있는 탭을 다시 그리고 나머지는 열 때 다시 그린다
+        assert view._dirty == {0, 1}
+    finally:
+        view.close()
+
+
+def test_view_has_three_tabs_default_modes_and_this_month_for_monthly(world):
+    view = _view(world)
+    try:
+        assert [view.tabs.tabText(i) for i in range(3)] == ["세션 총점", "활동별 점수", "청각 요소별"]
+        assert view.mode == "active" and view.range_mode == "start" and not view.month_combo.isVisibleTo(view)
+        view.set_range_mode("month")
+        assert view.month == (2026, 10) and view.month_combo.currentText() == "2026년 10월" and view.month_combo.isVisibleTo(view)
+        view.step_month(-1)
+        assert view.month == (2026, 9) and view.slots() == []  # 월별이면 활동한 날만 보기에서도 그 달 세션만
+        view.set_mode("all")
+        assert len(view.slots()) == 30 and all(s.point is None for s in view.slots())  # 기록이 없는 달: 모두 "활동 없음"
+        view.step_month(1)
+        view.step_month(1)
+        assert view.month == (2026, 10)  # 이번 달 다음은 없다
+        assert view.slots()[-1].date == "2026-10-29"
+    finally:
+        view.close()
+
+
+def test_charts_draw_points_only_where_scores_exist_and_lines_skip_empty_days(world):
+    view = _view(world)
+    try:
+        view.set_mode("all")
+        view.set_range_mode("month")
+        view.draw_all()
+        slots = view.slots()
+        ax = view.total_canvas.figure.axes[0]
+        line = ax.get_lines()[0]
+        xs = [int(x) for x in line.get_xdata()]
+        assert [slots[i].label for i in xs] == ["10/15 이전", "10/27-1", "10/27-2", "10/28-1"]  # 점수가 있는 세션만, 사이의 칸은 건너뛰고 잇는다
+        assert [int(round(y)) for y in line.get_ydata()] == [round(s.point.total) for s in (slots[i] for i in xs)]
+        assert [t.get_text() for t in ax.get_xticklabels()][0].endswith("활동 없음")
+        assert [a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소")]
+    finally:
+        view.close()
+
+
+def test_activity_lines_can_be_switched_on_and_off(world):
+    view = _view(world)
+    try:
+        view.draw_all()
+        ax = view.activity_canvas.figure.axes[0]
+        labels = {line.get_label() for line in ax.collections if line.get_label() and not line.get_label().startswith("_")}
+        assert {"노래 속 단어 찾기", "기억하고 답변하기"} <= labels
+        view.activity_checks["song_word"].setChecked(False)
+        view.draw_all()
+        ax = view.activity_canvas.figure.axes[0]
+        labels = {line.get_label() for line in ax.collections if line.get_label() and not line.get_label().startswith("_")}
+        assert "노래 속 단어 찾기" not in labels and "기억하고 답변하기" in labels
+    finally:
+        view.close()
+
+
+def test_hover_text_names_the_session_and_the_score_and_marks_the_special_points(world):
+    view = _view(world)
+    try:
+        canvas = view.total_canvas
+        texts = [t for _a, _x, _y, t in canvas.hover_points]
+        assert any("2026-10-28" in t and "일부 완료" in t for t in texts)  # 일부 완료
+        assert any("2026-10-15 이전 기록" in t for t in texts)  # 옛 기록
+        ax, x, y, text = canvas.hover_points[1]
+        px, py = ax.transData.transform((x, y))
+        hit = canvas.point_at(px + 3, py - 2, ax)
+        assert hit is not None and hit[3] == text and "세션 총점" in text and "2026-10-" in text
+        assert canvas.point_at(px + 300, py + 300, ax) is None
+    finally:
+        view.close()
+
+
+def test_corrected_points_are_marked_with_a_star(world):
+    folder = next((world / USER / "2026-10-27").glob("song_word-A3"))
+    records.add_correction(folder, item="T6000", kind="set_outcome", codes=[], note="눌렀음")
+    view = _view(world)
+    try:
+        view.draw_all()
+        assert any("상담가 정정 반영" in t for _a, _x, _y, t in view.total_canvas.hover_points)
+        assert any(c.get_paths() and c.get_sizes().size and c.get_sizes()[0] == 60 for c in view.total_canvas.figure.axes[0].collections)  # 별 표시
+    finally:
+        view.close()
+
+
+def test_no_account_or_no_records_shows_a_message_not_an_error(tmp_path):
+    view = TrendGraphView(tmp_path / "data", today=TODAY)
+    try:
+        view.set_user(None)
+        assert "계정을 선택" in view.note.text()
+        view.set_user("nobody")
+        assert "일반 기록이 없습니다" in view.note.text()
+    finally:
+        view.close()
+
+
+def test_only_the_normal_counselor_browser_has_the_trend_tab(tmp_path):
+    from core.store.catalog import SessionCatalog
+    from ui.counselor.account_browser import AccountBrowser
+
+    normal = AccountBrowser(SessionCatalog(tmp_path / "data", None))
+    test = AccountBrowser(SessionCatalog(tmp_path / "t", None), test_mode=True)
+    try:
+        assert normal.trend_view is not None and normal.detail_tabs.tabText(normal.detail_tabs.count() - 1) == "추이"
+        assert test.trend_view is None  # 테스트 모드 기록은 추이에 넣지 않는다
+    finally:
+        normal.close()
+        test.close()

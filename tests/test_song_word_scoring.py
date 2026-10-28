@@ -1,4 +1,5 @@
-"""노래 속 단어 찾기: 목표 5개 · 비목표 기회 4개 가정의 시나리오를 엔진 입력 -> 자동 분류 -> 점수까지 확인하고, 파이썬과 JS 엔진 결과가 같은지 본다."""
+"""노래 속 단어 찾기: 정답(목표 단어) 5개 시나리오를 엔진 입력 -> 자동 분류(hit/late/miss + 추가 입력) -> 점수까지 확인하고,
+파이썬과 JS 엔진 결과가 같은지 본다. 비목표 기회와 "정상 거부"는 없다."""
 import copy
 from types import SimpleNamespace
 
@@ -13,10 +14,9 @@ from core.scoring.session import build_record, evaluate
 CFG = load_config()
 PARAMS = song_word_params(CFG)
 TARGETS = [2000, 6000, 10000, 14000, 18000]
-NONTARGETS = [4000, 8000, 12000, 16000]
-PACK = SimpleNamespace(duration_ms=22000, target_onsets_ms=TARGETS, nontarget_opportunities_ms=NONTARGETS, actual_count=5, target_word="놀이",
+PACK = SimpleNamespace(duration_ms=22000, target_onsets_ms=TARGETS, actual_count=5, target_word="놀이",
                        errors=[], identity=lambda: {"id": "t", "version": "1", "verified": True, "placeholder": False}, placeholder=False)
-ON_TIME = [t + 400 for t in TARGETS]  # 정상 구간(800ms) 안
+ON_TIME = [t + 400 for t in TARGETS]  # hit 범위(800ms) 안
 
 
 def _raw(presses, report="skip", pack=PACK, params=PARAMS, other=()):
@@ -35,79 +35,120 @@ def _counts(ev):
     return {k: ev["counts"][k] for k in ("HIT", "LAT", "OMI", "COM", "CNT", "UNA", "INP")}
 
 
+def _classify(targets, presses, window=800, tol=400):
+    from core.scoring import classifiers as cl
+
+    return cl.song_word(CFG, {"windowMs": window, "lateTolMs": tol, "targets": targets, "presses": presses, "durationMs": 30000,
+                              "reported": None, "actualCount": len(targets)})
+
+
 def test_config_values_are_read_from_config_and_marked_temporary():
     assert PARAMS == {"windowMs": 800, "lateTolMs": 400, "graceMs": 1200, "response_window_temporary": True, "late_tolerance_temporary": True}
+    assert CFG["activities"]["song_word"]["late_hit"]["weight"] == 0.5  # late를 정답으로 인정하는 비율(config에서 바꾼다)
 
 
-def test_all_targets_on_time_gives_five_hits():
+def test_all_targets_on_time_gives_five_hits_and_no_non_target_rows():
     ev = _eval(_raw(ON_TIME, "5"))
     assert _counts(ev) == {"HIT": 5, "LAT": 0, "OMI": 0, "COM": 0, "CNT": 0, "UNA": 0, "INP": 0}
-    assert [r["auto"] for r in ev["rows"]] == ["HIT", "정상 거부", "HIT", "정상 거부", "HIT", "정상 거부", "HIT", "정상 거부", "HIT"]
-    # 오류가 없으면 점수는 반응 속도 부담만 반영: 100 x (1 - 0.2 x (400-150)/(1500-150))
-    assert ev["score"]["S"] == pytest.approx(100 * (1 - 0.2 * (400 - 150) / (1500 - 150)), abs=0.06)
+    assert [r["auto"] for r in ev["rows"]] == ["HIT"] * 5  # 비목표 기회·정상 거부 행이 없다
+    assert ev["score"]["S"] == pytest.approx(100.0)  # 반응이 느려도 정답률에는 영향이 없다
     assert ev["rt"]["median"] == 400 and ev["song"]["temporary"] is True
+    assert ev["song_metrics"]["rt_hit_median"] == 400 and ev["song_metrics"]["rt_late_median"] is None
 
 
-def test_one_late_response_inside_tolerance_is_lat_and_the_rest_hit():
+def test_the_stated_example_three_hits_one_late_two_extra_inputs_is_fifty_percent():
+    presses = [ON_TIME[0], ON_TIME[1], ON_TIME[2], TARGETS[3] + 1000, 3000, 21000]  # 5번째 정답은 miss, 3000은 이미 처리된 정답에 또 누름
+    ev = _eval(_raw(presses, "5"))
+    assert (ev["counts"]["HIT"], ev["counts"]["LAT"], ev["counts"]["OMI"], ev["counts"]["COM"]) == (3, 1, 1, 2)
+    assert ev["score"]["S"] == pytest.approx((3 + 0.5 * 1) / (5 + 2) * 100)  # = 50
+    metrics = ev["song_metrics"]
+    assert (metrics["hit"], metrics["late"], metrics["miss"], metrics["extra"], metrics["accuracy"]) == (3, 1, 1, 2, pytest.approx(50.0))
+
+
+def test_late_response_is_counted_with_the_late_weight_and_a_miss_is_a_miss():
     presses = list(ON_TIME)
     presses[2] = TARGETS[2] + 1000  # 800 < 1000 <= 800 + 400
     ev = _eval(_raw(presses, "5"))
     assert _counts(ev) == {"HIT": 4, "LAT": 1, "OMI": 0, "COM": 0, "CNT": 0, "UNA": 0, "INP": 0}
-    assert ev["error_distribution"] == {"LAT": 1}
-    assert ev["rt"]["n"] == 5  # LAT도 반응시간 분석에 들어간다(HIT 아님, 속도 페널티 유형)
+    assert ev["score"]["S"] == pytest.approx(90.0)  # (4 + 0.5) / 5
+    assert ev["rt"]["n"] == 5 and ev["song_metrics"]["rt_late_median"] == 1000  # late의 반응시간도 따로 보인다
+    miss = _eval(_raw([p for i, p in enumerate(ON_TIME) if i != 1], "5"))
+    assert _counts(miss)["OMI"] == 1 and miss["score"]["S"] == pytest.approx(80.0)
 
 
-def test_no_input_on_one_target_is_omission():
-    ev = _eval(_raw([p for i, p in enumerate(ON_TIME) if i != 1], "5"))
-    assert _counts(ev) == {"HIT": 4, "LAT": 0, "OMI": 1, "COM": 0, "CNT": 0, "UNA": 0, "INP": 0}
+def test_late_weight_comes_from_config():
+    cfg = copy.deepcopy(CFG)
+    cfg["activities"]["song_word"]["late_hit"]["weight"] = 0.8
+    presses = list(ON_TIME)
+    presses[0] = TARGETS[0] + 1000
+    assert _eval(_raw(presses, "5"), cfg)["score"]["S"] == pytest.approx((4 + 0.8) / 5 * 100)
 
 
-def test_space_on_a_nontarget_opportunity_is_com():
-    ev = _eval(_raw(ON_TIME + [NONTARGETS[1] + 300], "5"))
-    assert _counts(ev) == {"HIT": 5, "LAT": 0, "OMI": 0, "COM": 1, "CNT": 0, "UNA": 0, "INP": 0}
-    assert next(r for r in ev["rows"] if r["item"] == "N8000")["auto"] == "COM"
+@pytest.mark.parametrize("presses,reason", [
+    (ON_TIME + [21000], "범위"),                       # 어떤 정답의 범위에도 속하지 않는 입력
+    ([ON_TIME[0], ON_TIME[0] + 300, *ON_TIME[1:]], "이미 처리"),  # 한 정답에 hit 범위에서 2번 -> hit 1 + 추가 입력 1
+    ([1500, *ON_TIME], "범위"),                         # 정답 시각보다 일찍 누름
+])
+def test_extra_inputs_each_count_as_one_extra_and_lower_the_score(presses, reason):
+    ev = _eval(_raw(presses, "5"))
+    assert ev["counts"]["COM"] == 1 and ev["counts"]["HIT"] == 5 and reason in next(r["note"] for r in ev["rows"] if r["auto"] == "추가 입력")
+    assert ev["score"]["S"] == pytest.approx(5 / 6 * 100, abs=0.06)
 
 
-def test_space_outside_every_window_is_una_and_does_not_change_the_score():
-    baseline = _eval(_raw(ON_TIME, "5"))
-    ev = _eval(_raw(ON_TIME + [21000], "5"))
-    assert ev["counts"]["UNA"] == 1 and ev["quality"]["flags"]["UNA"] == 1
-    assert ev["score"]["S"] == baseline["score"]["S"] and ev["error_distribution"] == baseline["error_distribution"]
+def test_one_hit_plus_two_late_presses_on_one_target_is_one_hit_and_two_extra():
+    result = _classify([2000], [2300, 2900, 3100])  # hit 범위 1번, late 범위 2번
+    assert result["counts"]["HIT"] == 1 and result["counts"]["COM"] == 2 and result["counts"]["LAT"] == 0
+    twice = _classify([2000], [2300, 2500])  # hit 범위에서 2번
+    assert twice["counts"]["HIT"] == 1 and twice["counts"]["COM"] == 1
 
 
-def test_other_keys_are_unassigned_input_quality_flags_only():
+def test_range_boundaries_are_inclusive_and_an_input_before_the_target_is_extra():
+    for press, expected in ((2000, "HIT"), (2800, "HIT"), (2801, "LAT"), (3200, "LAT"), (3201, "추가 입력"), (1999, "추가 입력")):
+        result = _classify([2000], [press])
+        assert result["rows"][0 if expected != "추가 입력" else 1]["판정"] == expected or expected == "추가 입력" and result["counts"]["COM"] == 1, press
+    assert _classify([2000], [1999])["counts"] == {"HIT": 0, "LAT": 0, "OMI": 1, "COM": 1, "INP": 0}
+
+
+def test_overlapping_ranges_assign_each_input_to_the_earliest_unjudged_target():
+    near = [1000, 1500]  # 간격 500 < hit + late = 1200
+    both = _classify(near, [1200, 1700])
+    assert [r["판정"] for r in both["rows"][:2]] == ["HIT", "HIT"] and both["counts"]["COM"] == 0
+    assert any("범위 중첩" in n for n in both["notes"])
+    one = _classify(near, [1200])  # 하나만 누르면 가장 이른 정답이 받고 나머지는 miss
+    assert [r["판정"] for r in one["rows"][:2]] == ["HIT", "OMI"]
+    shared = _classify(near, [2000])  # 두 정답 모두의 범위 안(첫 정답은 late, 둘째는 hit): 가장 이른 정답에 배정
+    assert [r["판정"] for r in shared["rows"][:2]] == ["LAT", "OMI"]
+
+
+def test_other_keys_and_duplicates_are_quality_flags_only():
     ev = _eval(_raw(ON_TIME, "5", other=[(3000, "F"), (9000, "ENTER")]))
     assert ev["counts"]["UNA"] == 2 and ev["quality"]["flags"]["UNA"] == 2
     assert ev["score"]["S"] == _eval(_raw(ON_TIME, "5"))["score"]["S"]
+    dup = _eval(_raw(ON_TIME + [ON_TIME[0] + 0.5], "5"))
+    assert dup["counts"]["INP"] == 1 and dup["quality"]["flags"]["INP"] == 1 and dup["counts"]["HIT"] == 5 and dup["counts"]["COM"] == 0
 
 
-def test_report_equal_to_actual_count_has_no_count_error():
-    ev = _eval(_raw(ON_TIME, "5"))
-    assert ev["report_extra"]["size"] == 0 and ev["report_extra"]["signed"] == 0 and ev["counts"]["CNT"] == 0
-
-
-def test_report_of_three_for_five_is_cnt_size_point_four():
-    ev = _eval(_raw(ON_TIME, "3"))
-    report = ev["report_extra"]
+def test_report_is_not_part_of_the_score_but_still_feeds_the_memory_element():
+    exact = _eval(_raw(ON_TIME, "5"))
+    assert exact["report_extra"]["size"] == 0 and exact["counts"]["CNT"] == 0
+    three = _eval(_raw(ON_TIME, "3"))
+    report = three["report_extra"]
     assert report["R"] == 3 and report["N"] == 5 and report["signed"] == -2 and report["size"] == pytest.approx(0.4)
     assert report["press_minus_report"] == 2 and report["abs_press_minus_report"] == 2  # B - R: 기록만
-    cnt = [e for e in ev["errors"] if e["code"] == "CNT"]
+    cnt = [e for e in three["errors"] if e["code"] == "CNT"]
     assert len(cnt) == 1 and cnt[0]["c"] == pytest.approx(0.4) and report["status"] == "실제보다 적게 보고"
-    assert ev["score"]["S"] < _eval(_raw(ON_TIME, "5"))["score"]["S"]  # 보고 오차가 점수에 반영
-    assert ev["elements"]["L"]["MEM"] > 0  # CNT는 기억(MEM) 쪽 가중치가 크다
+    assert three["score"]["S"] == exact["score"]["S"] == pytest.approx(100.0)  # 정답률에는 넣지 않는다
+    assert three["song_metrics"]["report_accuracy"] == pytest.approx(0.6) and exact["song_metrics"]["report_accuracy"] == 1.0
+    assert three["elements"]["L"]["MEM"] > 0 and exact["elements"]["L"]["MEM"] == 0  # MEM에는 계속 반영한다
 
 
-def test_missing_or_invalid_report_drops_the_report_side_from_the_score():
-    with_report = _eval(_raw(ON_TIME, "5"))
+def test_missing_or_invalid_report_has_no_report_accuracy_and_no_memory_burden():
     for report, status in (("skip", NO_RESPONSE), (None, NO_RESPONSE), ("다섯", INVALID), ("-1", INVALID), ("2.5", INVALID)):
         ev = _eval(_raw(ON_TIME, report))
         assert ev["report_extra"]["R"] is None and "보고 없음" in ev["report_extra"]["status"], report
-        assert ev["counts"]["CNT"] == 0 and ev["score"]["S"] is not None
+        assert ev["counts"]["CNT"] == 0 and ev["score"]["S"] == pytest.approx(100.0) and ev["song_metrics"]["report_accuracy"] is None
         assert parse_report(None if report == "skip" else report, skipped=report == "skip").status == status
-    # 보고 쪽을 빼고 나머지 가중치를 다시 나눈다: 오류 없이 반응만 한 경우 점수는 같다
-    assert _eval(_raw(ON_TIME, "skip"))["score"]["S"] == pytest.approx(with_report["score"]["S"], abs=0.1)
-    invalid = _eval(_raw(ON_TIME, "다섯"))
-    assert any("숫자로 해석할 수 없어" in n for n in invalid["quality"]["notes"])
+    assert any("숫자로 해석할 수 없어" in n for n in _eval(_raw(ON_TIME, "다섯"))["quality"]["notes"])
 
 
 def test_report_parsing():
@@ -117,7 +158,13 @@ def test_report_parsing():
     assert parse_report("x").status == INVALID and parse_report("１２").status == INVALID
 
 
-def test_null_window_or_tolerance_means_no_score_insufficient_data():
+def test_extra_inputs_also_raise_the_elements_maximum_burden():
+    base = _eval(_raw(ON_TIME, "5"))["elements"]["X"]
+    more = _eval(_raw(ON_TIME + [21000, 21500], "5"))["elements"]["X"]
+    assert all(more[k] > base[k] for k in ("SEL", "SUS", "PRO"))  # 분모(정답 + 추가 입력)가 늘면 X도 늘어난다
+
+
+def test_null_range_means_no_score_insufficient_data():
     for key in ("window", "tolerance"):
         cfg = copy.deepcopy(CFG)
         if key == "window":
@@ -131,34 +178,40 @@ def test_null_window_or_tolerance_means_no_score_insufficient_data():
 
 
 def test_invalid_pack_is_not_scored_and_shows_the_reason():
-    bad = SimpleNamespace(**{**PACK.__dict__, "errors": ["목표 2000 ms의 반응 창과 비목표 기회 2500 ms가 겹침"]})
+    bad = SimpleNamespace(**{**PACK.__dict__, "errors": ["target_onsets_ms는 오름차순(중복 없음)으로 정렬돼 있어야 함"]})
     ev = _eval(_raw(ON_TIME, "5", pack=bad))
-    assert ev["score"] is None and "음원 팩 검증 실패" in ev["insufficient"] and "겹침" in ev["insufficient"]
+    assert ev["score"] is None and "음원 팩 검증 실패" in ev["insufficient"] and "오름차순" in ev["insufficient"]
 
 
-def test_duplicate_press_within_one_ms_is_inp():
-    ev = _eval(_raw(ON_TIME + [ON_TIME[0] + 0.5], "5"))
-    assert ev["counts"]["INP"] == 1 and ev["quality"]["flags"]["INP"] == 1 and ev["counts"]["HIT"] == 5
-
-
-def test_counselor_correction_replaces_one_opportunity_and_keeps_the_original():
+def test_counselor_correction_replaces_one_item_keeps_the_original_and_extra_inputs_can_be_excluded():
     raw = _raw([p for i, p in enumerate(ON_TIME) if i != 1], "5")
     corrected = _eval(raw, corrections=[{"kind": "set_outcome", "item": "T6000", "codes": []}])
-    assert corrected["counts"]["OMI"] == 0 and corrected["auto_counts"]["OMI"] == 1
+    assert corrected["counts"]["OMI"] == 0 and corrected["auto_counts"]["OMI"] == 1 and corrected["score"]["S"] == pytest.approx(100.0)
+    late = _eval(raw, corrections=[{"kind": "set_outcome", "item": "T6000", "codes": ["LAT"]}])
+    assert late["score"]["S"] == pytest.approx(90.0)  # late는 late 가중치만큼만 인정
+    with_extra = _raw(ON_TIME + [21000], "5")
+    assert _eval(with_extra)["score"]["S"] == pytest.approx(5 / 6 * 100, abs=0.06)
+    excluded = _eval(with_extra, corrections=[{"kind": "set_outcome", "item": "E21000", "codes": []}])
+    assert excluded["counts"]["COM"] == 0 and excluded["score"]["S"] == pytest.approx(100.0)
 
 
+OVERLAP_PACK = SimpleNamespace(**{**PACK.__dict__, "target_onsets_ms": [2000, 2500, 9000, 14000, 18000]})
 SCENARIOS = {
-    "all_hit": (ON_TIME, "5"), "late": ([*ON_TIME[:2], TARGETS[2] + 1000, *ON_TIME[3:]], "5"), "omission": (ON_TIME[:1] + ON_TIME[2:], "5"),
-    "com": (ON_TIME + [NONTARGETS[1] + 300], "5"), "una": (ON_TIME + [21000], "5"), "report3": (ON_TIME, "3"), "no_report": (ON_TIME, "skip"),
-    "mixed": ([ON_TIME[0], TARGETS[1] + 1100, 4100, 15000, 19500, 21500], "7"),
+    "all_hit": (ON_TIME, "5", PACK), "late": ([*ON_TIME[:2], TARGETS[2] + 1000, *ON_TIME[3:]], "5", PACK), "omission": (ON_TIME[:1] + ON_TIME[2:], "5", PACK),
+    "outside": (ON_TIME + [21000], "5", PACK), "double": ([ON_TIME[0], ON_TIME[0] + 300, *ON_TIME[1:]], "5", PACK), "early": ([1500, *ON_TIME], "5", PACK),
+    "report3": (ON_TIME, "3", PACK), "no_report": (ON_TIME, "skip", PACK),
+    "mixed": ([ON_TIME[0], TARGETS[1] + 1100, 4100, 15000, 19500, 21500], "7", PACK),
+    "overlap": ([2200, 2900, 9100, 14400], "4", OVERLAP_PACK),
 }
 
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
 def test_python_classifier_and_score_match_the_js_engine(name):
-    presses, report = SCENARIOS[name]
-    raw = _raw(presses, report)
+    presses, report, pack = SCENARIOS[name]
+    raw = _raw(presses, report, pack=pack)
     assert compare_classifier(CFG, "song_word", raw) == []
     ev = _eval(raw)
     js = js_engine().with_cfg("scoreActivity", "song_word", ev["d"])
     assert ev["score"]["S"] == pytest.approx(js["S"], abs=0.051) and ev["score"]["B"] == pytest.approx(js["B"], abs=0.0006)
+    for key in ("SEL", "SUS", "PRO", "MEM"):
+        assert ev["elements"]["L"][key] == pytest.approx(js["L"][key], abs=1e-6) and ev["elements"]["X"][key] == pytest.approx(js["X"][key], abs=1e-6)

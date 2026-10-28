@@ -9,7 +9,7 @@ from core.scoring.engine import load_config
 
 CFG = load_config()
 GOOD = {"pack_id": "t", "version": "1", "duration_ms": 20000, "target_word": "놀이", "target_onsets_ms": [2000, 8000, 14000],
-        "nontarget_opportunities_ms": [5000, 11000, 17000], "actual_count": 3, "verified": True, "audio_file": None}
+        "actual_count": 3, "verified": True, "audio_file": None}
 
 
 def _write(tmp_path, meta, name="t"):
@@ -42,10 +42,6 @@ def test_valid_pack_passes_with_identity(tmp_path):
     ({"target_onsets_ms": [2000, -5, 14000]}, "0 이상"),
     ({"target_onsets_ms": [2000, 8000, 99999]}, "duration_ms"),
     ({"target_onsets_ms": [8000, 2000, 14000]}, "오름차순"),
-    ({"nontarget_opportunities_ms": [5000, 5000]}, "오름차순"),
-    ({"nontarget_opportunities_ms": [2500, 11000, 17000]}, "겹침"),          # 목표 2000 + 800 + 400 = 3200 안
-    ({"nontarget_opportunities_ms": [1500, 11000, 17000]}, "겹침"),          # 비목표 창(1500~2300)이 목표 시각을 덮음
-    ({"target_onsets_ms": [2000, 2500, 14000]}, "겹침"),                      # 목표끼리 창 폭(800)보다 가까움
     ({"target_onsets_ms": []}, "하나도 없음"),
     ({"actual_count": -1}, "정수"),
     ({"verified": "yes"}, "true/false"),
@@ -67,92 +63,35 @@ def test_missing_required_field_and_missing_pack(tmp_path):
         load_pack("nope", CFG, tmp_path)
 
 
-def test_count_mismatch_is_a_warning_and_null_config_skips_the_overlap_check(tmp_path):
+def test_old_non_target_fields_are_ignored_not_required(tmp_path):
+    """비목표 기회는 더 이상 쓰지 않는다: 옛 팩에 남아 있어도 오류가 아니고, 없어도 된다."""
+    old = {**GOOD, "nontarget_opportunities_ms": [2500, 5000], "nontarget_auto": {"step_ms": 1200}}
+    pack = load_pack("t", CFG, _write(tmp_path, old))
+    assert pack.ok and pack.warnings == [] and not hasattr(pack, "nontarget_opportunities_ms")
+
+
+def test_count_mismatch_is_a_warning_and_null_config_skips_the_gap_check(tmp_path):
     assert load_pack("t", CFG, _write(tmp_path, {**GOOD, "actual_count": 4})).warnings == ["actual_count(4)가 target_onsets_ms 길이(3)와 다름"]
     null_cfg = copy.deepcopy(CFG)
     null_cfg["activities"]["song_word"]["response_window_ms"] = None
-    overlapping = {**GOOD, "nontarget_opportunities_ms": [2100, 11000, 17000]}
-    pack = load_pack("t", null_cfg, _write(tmp_path, overlapping))
-    assert pack.ok and any("겹침 검사를 건너뜀" in w for w in pack.warnings)  # 점수는 config 쪽에서 "자료 부족"으로 처리된다
+    close = {**GOOD, "target_onsets_ms": [2000, 2100, 14000]}
+    pack = load_pack("t", null_cfg, _write(tmp_path, close))
+    assert pack.ok and any("정답 간격 검사를 건너뜀" in w for w in pack.warnings)  # 점수는 config 쪽에서 "자료 부족"으로 처리된다
 
 
-# ------------------------------------------------------------------ 비목표 기회 자동 생성 (nontarget_auto)
-AUTO = {**GOOD, "nontarget_opportunities_ms": [], "nontarget_auto": {"step_ms": 1200}, "duration_ms": 10000, "target_onsets_ms": [3000, 7000],
-        "actual_count": 2}
-WINDOW, TOL = 800, 400  # config 값(여기서는 비교 기준으로만 읽는다)
-
-
-def _auto_pack(tmp_path, cfg=CFG, **changes):
-    return load_pack("t", cfg, _write(tmp_path, {**AUTO, **changes}))
-
-
-def test_generated_opportunities_never_overlap_target_windows_and_pass_the_normal_validation(tmp_path):
-    act = CFG["activities"]["song_word"]
-    window, tol = act["response_window_ms"], act["late_hit"]["tolerance_ms"]
-    pack = _auto_pack(tmp_path)
-    assert pack.ok, pack.errors  # 기존 로더 검증(범위·정렬·겹침)을 그대로 통과
-    assert pack.nontarget_generated and pack.nontarget_step_ms == 1200
-    for n in pack.nontarget_opportunities_ms:
-        for t in pack.target_onsets_ms:
-            assert not (t <= n < t + window + tol), (n, t)          # 요청한 기준: [t, t + 창 + 늦은 구간)
-            assert not (t - window <= n <= t + window + tol), (n, t)  # 검증 기준(비목표 반응 창이 목표 시각을 덮지 않음)
-    assert pack.nontarget_opportunities_ms == [0, 1200, 4800, 6000, 8400, 9600]  # 0부터 1200 간격에서 목표 창과 겹치는 칸을 뺀 것(2400·3600은 3000의 창, 6600·7200·7800은 7000의 창)
-    assert pack.nontarget_info() == {"generated": True, "step_ms": 1200.0, "count": 6}
-
-
-def test_generated_opportunities_do_not_exceed_the_audio_length(tmp_path):
-    for duration in (10000, 9599, 9600, 4321):
-        pack = _auto_pack(tmp_path, duration_ms=duration, target_onsets_ms=[3000], actual_count=1)
-        assert pack.ok, pack.errors
-        assert pack.nontarget_opportunities_ms and max(pack.nontarget_opportunities_ms) <= duration
-    short = _auto_pack(tmp_path, duration_ms=3100, target_onsets_ms=[3000], actual_count=1)
-    assert all(n <= 3100 for n in short.nontarget_opportunities_ms)
-
-
-def test_direct_values_win_and_automatic_generation_is_skipped(tmp_path):
-    pack = _auto_pack(tmp_path, nontarget_opportunities_ms=[5000, 9000])
-    assert pack.ok and pack.nontarget_opportunities_ms == [5000, 9000]
-    assert not pack.nontarget_generated and pack.nontarget_step_ms is None and pack.nontarget_info()["generated"] is False
-
-
-def test_default_step_is_window_plus_tolerance_from_config_and_other_steps_are_honored(tmp_path):
-    meta = {k: v for k, v in AUTO.items() if k != "nontarget_auto"}
-    default = load_pack("t", CFG, _write(tmp_path, {**meta, "nontarget_auto": {}}))
-    assert default.nontarget_step_ms == WINDOW + TOL
+def test_two_targets_closer_than_hit_plus_late_warn_but_the_pack_stays_usable(tmp_path):
+    reach = CFG["activities"]["song_word"]["response_window_ms"] + CFG["activities"]["song_word"]["late_hit"]["tolerance_ms"]  # 1200
+    tight = load_pack("t", CFG, _write(tmp_path, {**GOOD, "target_onsets_ms": [2000, 2000 + reach - 1, 14000]}))
+    assert tight.ok and any("범위가 겹침" in w and "1199" in w for w in tight.warnings), tight.warnings
+    exact = load_pack("t", CFG, _write(tmp_path / "b", {**GOOD, "target_onsets_ms": [2000, 2000 + reach, 14000]}))
+    assert exact.ok and not any("범위가 겹침" in w for w in exact.warnings)  # 간격이 hit+late와 같으면 겹치지 않는다
+    wide = load_pack("t", CFG, _write(tmp_path / "c", GOOD))
+    assert wide.warnings == []
     changed = copy.deepcopy(CFG)
-    changed["activities"]["song_word"]["late_hit"]["tolerance_ms"] = 700  # 값은 config에서만 바꾼다
-    assert load_pack("t", changed, _write(tmp_path / "b", {**meta, "nontarget_auto": {}})).nontarget_step_ms == 1500
-    assert _auto_pack(tmp_path / "c", nontarget_auto={"step_ms": 1000}).nontarget_step_ms == 1000
-    assert not _auto_pack(tmp_path / "d", nontarget_auto={"step_ms": 0}).ok  # 잘못된 칸은 검증 실패
-    small = _auto_pack(tmp_path / "e", nontarget_auto={"step_ms": 500})
-    assert not small.ok and any("겹침" in e for e in small.errors)  # 칸이 반응 창보다 작으면 기존 겹침 검사가 막는다
+    changed["activities"]["song_word"]["late_hit"]["tolerance_ms"] = 7000  # 범위 길이는 config에서만 바꾼다
+    assert any("범위가 겹침" in w for w in load_pack("t", changed, _write(tmp_path / "d", GOOD)).warnings)
 
 
-def test_changing_target_times_changes_the_generated_opportunities(tmp_path):
-    a = _auto_pack(tmp_path / "a", target_onsets_ms=[3000, 7000])
-    b = _auto_pack(tmp_path / "b", target_onsets_ms=[3500, 7000])
-    assert a.nontarget_opportunities_ms != b.nontarget_opportunities_ms
-    assert 2400 not in a.nontarget_opportunities_ms and 2400 in b.nontarget_opportunities_ms  # 목표가 3000 -> 3500으로 옮겨지면 2400이 풀린다
-
-
-def test_null_config_cannot_generate_and_does_not_crash(tmp_path):
-    null_cfg = copy.deepcopy(CFG)
-    null_cfg["activities"]["song_word"]["response_window_ms"] = None
-    pack = _auto_pack(tmp_path, cfg=null_cfg)
-    assert not pack.nontarget_generated and pack.nontarget_opportunities_ms == [] and any("자동 생성하지 못함" in w for w in pack.warnings)
-
-
-def test_com_is_classified_on_an_automatically_generated_opportunity(tmp_path):
-    from core.scoring.engine import song_word_params
-    from core.scoring.raw import song_raw
-    from core.scoring.session import build_record, evaluate
-
-    pack = _auto_pack(tmp_path)
-    opportunity = pack.nontarget_opportunities_ms[3]  # 6000
-    presses = [{"t_ms": t + 400, "key": "SPACE"} for t in pack.target_onsets_ms] + [{"t_ms": opportunity + 300, "key": "SPACE"}]
-    raw = song_raw(pack, song_word_params(CFG), presses, {"status": "NO_RESPONSE", "reported": None})
-    assert raw["pack"]["nontarget"] == {"generated": True, "step_ms": 1200.0, "count": 6}  # 기록(scoring.json)에 자동 생성 사실이 남는다
-    ev = evaluate(CFG, build_record("song_word", raw, session_id="S", user_id="u", day_session_id="D", cfg=CFG))
-    assert ev["counts"]["COM"] == 1 and ev["counts"]["HIT"] == 2 and ev["d"]["n_nt"] == 6
-    assert next(r for r in ev["rows"] if r["item"] == "N6000")["auto"] == "COM"
-    assert ev["song"]["pack"]["nontarget"]["generated"] is True
+def test_the_repository_dev_pack_has_no_overlapping_ranges():
+    rabbit = load_pack("dev_rabbit_play", CFG)
+    assert not any("범위가 겹침" in w for w in rabbit.warnings), rabbit.warnings  # 가장 가까운 두 정답(21741, 22964)도 1223ms > 1200ms

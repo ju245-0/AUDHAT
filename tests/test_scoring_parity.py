@@ -116,10 +116,10 @@ def test_memory_answer_classification_examples():
 
 
 def test_song_word_classification_and_report_example():
-    inp = {"windowMs": 1000, "lateTolMs": 500, "targets": [1000, 5000, 9000], "nontargets": [3000, 7000],
+    inp = {"windowMs": 1000, "lateTolMs": 500, "targets": [1000, 5000, 9000],
            "presses": [1300, 5900, 3200, 8000, 3200.5, 12000], "reported": 4, "actualCount": 3, "durationMs": 14000}
     result = cl.song_word(CFG, inp)
-    assert result["counts"] == {"HIT": 2, "LAT": 0, "OMI": 1, "COM": 2, "UNA": 1, "INP": 1}
+    assert result["counts"] == {"HIT": 2, "LAT": 0, "OMI": 1, "COM": 3, "INP": 1}  # 추가 입력: 3200, 8000, 12000(어느 정답의 범위에도 속하지 않음)
     assert result["report"]["size"] == pytest.approx(1 / 3) and result["report"]["signed"] == 1
     none = cl.song_word(CFG, {**inp, "reported": None})
     assert none["n_rep"] == 0 and "보고 없음" in none["report"]["status"]

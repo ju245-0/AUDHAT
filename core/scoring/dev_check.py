@@ -22,7 +22,7 @@ ACT_ORDER = ("voice_react", "song_word", "flag_game", "repeat_say", "memory_answ
 # audhat_record_check.html의 예시 입력(그대로)
 SAMPLES = {
     "voice_react": {"ref": "A", "win": 800, "late": 1000, "utt": "A 0\nB 3000\nB 6000\nA 9000\nC 12000\nC 15000", "press": "J 3500\nF 6300\nF 9900\nJ 13500"},
-    "song_word": {"win": 800, "tol": 400, "dur": 60000, "targets": "3000, 10000, 20000, 40000, 50000", "non": "6000, 15000, 30000, 45000",
+    "song_word": {"win": 800, "tol": 400, "dur": 60000, "targets": "3000, 10000, 20000, 40000, 50000",
                   "press": "3400, 10900, 15200, 41000, 2000, 6100", "rep": "4"},
     "flag_game": {"lines": "청2 !백 > 청청/\n청2 > 백백백 @700\n청1 청1 > 청\n청2 > \n!청 > \n청2 백1 > 청청/백 @640\n백1 청2 !백 > 백/청청/ @590"},
     "repeat_say": {"lines": "나는 어제 친구와 영화를 봤다 | 나는 친구와 어제 영화를 봤다 | 0.95 | 900\n오늘 날씨가 매우 좋다 | 오늘 날씨가 좋다 | 0.97 | 1100\n"
@@ -62,7 +62,7 @@ def parse_inputs(config_aid: str, fields: dict) -> dict:
         reported = _num(str(fields.get("rep", "")))
         targets = _numbers(fields["targets"])
         return {"input": {"windowMs": _num(str(fields["win"])), "lateTolMs": _num(str(fields["tol"])), "targets": targets,
-                          "nontargets": _numbers(fields["non"]), "presses": _numbers(fields["press"]), "durationMs": _num(str(fields["dur"])),
+                          "presses": _numbers(fields["press"]), "durationMs": _num(str(fields["dur"])),
                           "reported": reported, "actualCount": len(targets)}}
     if config_aid == "flag_game":
         trials = [cl.parse_flag_line(line) for line in fields["lines"].splitlines() if line.strip()]
@@ -101,7 +101,7 @@ def song_fields_from_raw(raw: dict) -> dict:
     join = lambda values: ", ".join(f"{v:g}" for v in values)  # noqa: E731
     report = (raw.get("report") or {}).get("reported")
     return {"win": inp["windowMs"] if inp["windowMs"] is not None else "", "tol": inp["lateTolMs"] if inp["lateTolMs"] is not None else "",
-            "dur": f"{inp['durationMs']:g}", "targets": join(inp["targets"]), "non": join(inp["nontargets"]), "press": join(inp["presses"]),
+            "dur": f"{inp['durationMs']:g}", "targets": join(inp["targets"]), "press": join(inp["presses"]),
             "rep": "" if report is None else str(report)}
 
 

@@ -138,6 +138,11 @@ class ReportService:
             if context is None:
                 raise
             return context
+        rescore = getattr(adapter, "rescore", None)
+        if rescore is not None:  # 채점 규칙이 바뀌었을 수 있는 활동은 저장된 결과가 아니라 원자료에서 다시 계산한 값을 보여 준다
+            folder = self.repository.session_folder(user_id, activity_id, session_id)
+            if folder is not None:
+                loaded = rescore(loaded, folder)
         return ReportContext(user_id, activity_id, session_id, registered.manifest, adapter, loaded.trials,
                              loaded.summary, loaded.result, legacy=False, session_date=loaded.session_date)
 

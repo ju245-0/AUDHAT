@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (
 from core.integration.report import ReportContext
 from core.scoring import records
 from core.scoring.engine import ELEMENT_KEYS, load_config
-from core.scoring.session import CORRECTION_CHOICES, INSUFFICIENT, evaluate
+from core.scoring.session import CORRECTION_CHOICES, INSUFFICIENT, SONG_EXTRA_CHOICES, evaluate
 from report.interpretation_guard import render_observation
 from ui.counselor.widgets_common import CaptionLabel, MetricCard, SectionTitle
 from ui.counselor_design_tokens import COLOR_ACCENT
@@ -46,12 +46,13 @@ def fmt_pct(value) -> str:
 
 
 class CorrectionDialog(QDialog):
-    def __init__(self, config_activity: str, label: str, parent=None):
+    def __init__(self, config_activity: str, label: str, parent=None, choices: dict | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"정정 — {label}")
         form = QFormLayout(self)
         self.choice = QComboBox()
-        for name in CORRECTION_CHOICES[config_activity]:
+        self.choices = choices or CORRECTION_CHOICES[config_activity]
+        for name in self.choices:
             self.choice.addItem(name)
         self.note = QLineEdit()
         form.addRow("정정할 분류", self.choice)
@@ -148,6 +149,7 @@ class ScoringScreen(QWidget):
             layout.addWidget(CaptionLabel(TEST_SESSION_BANNER))
         self._song_info(ev)
         self._raw_counts(ev)
+        self._song_summary(ev)
         self._error_distribution(ev)
         self._elements(ev)
         self._reaction_time(ev)
@@ -156,10 +158,15 @@ class ScoringScreen(QWidget):
         self._quality(ev)
         self._holds(ev)
         self._item_rows(ev)
+        self._song_timeline(ev)
         layout.addWidget(CaptionLabel(self.cfg["report"]["disclaimer"].strip()))
         layout.addStretch(1)
 
+    SONG_LABELS = {"HIT": "hit 정반응", "LAT": "late 늦은 정반응", "OMI": "miss 누락", "COM": "추가 입력", "CNT": "등장 횟수 보고 오차"}
+
     def _label(self, code: str) -> str:
+        if self.record.get("config_activity") == "song_word" and code in self.SONG_LABELS:
+            return self.SONG_LABELS[code]
         return self.cfg["error_types"].get(code, {}).get("label", code) if code != "HIT" else "정반응"
 
     def _raw_counts(self, ev: dict) -> None:
@@ -177,13 +184,29 @@ class ScoringScreen(QWidget):
             self.report_label = CaptionLabel(self._report_text(extra, ev))
             self.body_layout.addWidget(self.report_label)
 
+    def _song_summary(self, ev: dict) -> None:
+        """노래 속 단어 찾기: 정답률(= 활동 점수), 보고 정확도(정답률과 따로), hit·late 반응시간 중앙값(정답률과 따로)."""
+        m = ev.get("song_metrics")
+        if not m:
+            return
+        self.body_layout.addWidget(SectionTitle("정답률과 따로 보는 값"))
+        accuracy = "-" if m["accuracy"] is None else f"{m['accuracy']:.0f}%"
+        self.song_accuracy_label = CaptionLabel(
+            f"정답률 {accuracy} = (hit {m['hit']} + late 가중치 x late {m['late']}) ÷ (정답 {m['targets']} + 추가 입력 {m['extra']}) · miss {m['miss']}")
+        self.body_layout.addWidget(self.song_accuracy_label)
+        report = "보고 없음" if m["report_accuracy"] is None else f"{m['report_accuracy'] * 100:.0f}%"
+        hit_rt = "-" if m["rt_hit_median"] is None else f"{m['rt_hit_median']:.0f} ms"
+        late_rt = "-" if m["rt_late_median"] is None else f"{m['rt_late_median']:.0f} ms"
+        self.song_extra_label = CaptionLabel(f"보고 정확도 {report} (정답률에 넣지 않음) · 반응시간 중앙값 hit {hit_rt} · late {late_rt} (정답률에 넣지 않음)")
+        self.body_layout.addWidget(self.song_extra_label)
+
     @staticmethod
     def _report_text(extra: dict, ev: dict) -> str:
         status = (ev.get("song") or {}).get("report") or {}
         if extra.get("R") is None:
-            return f"사후 보고: 보고 없음({status.get('status', '-')}) · 실제 목표 단어 수 N={extra.get('N')} · 보고 쪽은 점수에서 제외 (실시간 입력과 분리해 저장)"
+            return f"사후 보고: 보고 없음({status.get('status', '-')}) · 실제 목표 단어 수 N={extra.get('N')} · 보고 정확도는 정답률과 따로 표시 (실시간 입력과 분리해 저장)"
         return (f"사후 보고: 보고 R={extra['R']} · 실제 N={extra['N']} · R−N={extra['signed']:+d} · |R−N|={extra['abs']} · 입력 수 B={extra['B']} · "
-                f"B−R={extra['press_minus_report']:+d} · |B−R|={extra['abs_press_minus_report']} (R−N·B−R은 기록만, 점수 제외) · 보고 오차 크기 {extra['size']:.2f}")
+                f"B−R={extra['press_minus_report']:+d} · |B−R|={extra['abs_press_minus_report']} (R−N·B−R은 기록만) · 보고 오차 크기 {extra['size']:.2f} · 보고 정확도 {(1 - extra['size']) * 100:.0f}%")
 
     def _song_info(self, ev: dict) -> None:
         song = ev.get("song")
@@ -192,20 +215,16 @@ class ScoringScreen(QWidget):
         params, pack = song["params"], song.get("pack") or {}
         marks = []
         if params.get("response_window_temporary"):
-            marks.append("반응 창 길이")
+            marks.append("hit 범위 길이")
         if params.get("late_tolerance_temporary"):
-            marks.append("늦은 구간 폭")
-        text = (f"반응 창 {params.get('window_ms')} ms · 늦은 구간 폭 {params.get('late_tol_ms')} ms · 마지막 반응 대기 {params.get('grace_ms')} ms · "
+            marks.append("late 범위 길이")
+        text = (f"hit 범위 {params.get('window_ms')} ms · late 범위 {params.get('late_tol_ms')} ms · 마지막 반응 대기 {params.get('grace_ms')} ms · "
                 f"음원 팩 {pack.get('id')} {pack.get('version')} ({'사람이 확인함' if pack.get('verified') else '검증 전'})")
         self.song_params_label = CaptionLabel(text)
         self.body_layout.addWidget(self.song_params_label)
         if marks:
             self.temporary_label = CaptionLabel(f"임시값(미확정): {', '.join(marks)} — 확정되면 같은 기록을 다시 계산해야 합니다.")
             self.body_layout.addWidget(self.temporary_label)
-        auto = pack.get("nontarget") or {}
-        if auto.get("generated"):
-            self.nontarget_label = CaptionLabel(f"비목표 기회 자동 생성, 칸 {auto['step_ms']:g}ms, 총 {auto['count']}개")
-            self.body_layout.addWidget(self.nontarget_label)
         if pack.get("placeholder"):
             self.body_layout.addWidget(CaptionLabel("임시 값, 점수 의미 없음"))
 
@@ -245,7 +264,7 @@ class ScoringScreen(QWidget):
         self.body_layout.addWidget(CaptionLabel("오류 비율을 먼저 보고 참고 지수는 보조로만 봅니다. 하나의 오류가 여러 요소와 관련될 수 있어 가중치로 나눠 반영합니다."))
 
     def _reaction_time(self, ev: dict) -> None:
-        self.body_layout.addWidget(SectionTitle("반응 시간 (요소 가중치와 별도 지표)"))
+        self.body_layout.addWidget(SectionTitle("반응 시간 (요소 가중치와 별도 지표)" if not ev.get("song_metrics") else "반응 시간 (요소 가중치·정답률과 별도 지표)"))
         rt = ev["rt"]
         cv = rt.get("cv")
         text = (f"n={rt['n']} · 중앙값 {fmt_ms(rt.get('median'))} · 범위 {fmt_ms(rt.get('min'))} ~ {fmt_ms(rt.get('max'))} · "
@@ -258,9 +277,11 @@ class ScoringScreen(QWidget):
             self.body_layout.addWidget(CaptionLabel("발화 시작 지연은 기록만 하며 점수·요소·주간 집계에 쓰지 않습니다."))
         elif ev["score"] and ev["score"]["rt_penalty"] is not None:
             self.body_layout.addWidget(CaptionLabel(f"활동 요약 점수에는 반응 속도 부담 {ev['score']['rt_penalty']:.2f}이 일부 반영됩니다(config rt_scoring)."))
+        elif ev.get("song_metrics"):
+            self.body_layout.addWidget(CaptionLabel("반응 시간은 정답률에 넣지 않고 hit·late 중앙값을 따로 보여 줍니다."))
 
     def _summary_score(self, ev: dict) -> None:
-        self.body_layout.addWidget(SectionTitle("활동 요약 점수 (참고 요약)"))
+        self.body_layout.addWidget(SectionTitle("활동 요약 점수 (참고 요약)" if not ev.get("song_metrics") else "활동 점수 = 정답률 (곡이 여러 개면 곡별 정답률의 평균)"))
         if ev["insufficient"] or not ev["score"]:
             self.score_label = CaptionLabel(ev["insufficient"] or INSUFFICIENT)
         else:
@@ -277,7 +298,7 @@ class ScoringScreen(QWidget):
             return
         self.body_layout.addWidget(SectionTitle("지속적 주의 보조 지표 (오류 가중 합산과 별도)"))
         for s in seg:
-            extra = f" · 비목표 n={s['n_nontarget']} · 오경보율 {fmt_pct(s['com_rate'])}" if "com_rate" in s else ""
+            extra = f" · 추가 입력 {s['extra_inputs']}회" if "extra_inputs" in s else ""
             self.body_layout.addWidget(CaptionLabel(f"{s['name']}: n={s['n']} · 정확도 {fmt_pct(s['accuracy'])} · 누락률 {fmt_pct(s['omission_rate'])}{extra}"))
         self.body_layout.addWidget(CaptionLabel("구간별 기회 수가 적으면 비율이 크게 흔들립니다. 지속적 주의 저하로 단정하지 않습니다."))
 
@@ -314,10 +335,23 @@ class ScoringScreen(QWidget):
             self.body_layout.addWidget(wrapper)
 
     def _open_dialog(self, row: dict) -> None:
-        dialog = CorrectionDialog(self.record["config_activity"], row["label"], self)
+        choices = SONG_EXTRA_CHOICES if row.get("extra") else None  # 노래 속 단어 찾기의 추가 입력: 유지하거나 점수에서 제외
+        dialog = CorrectionDialog(self.record["config_activity"], row["label"], self, choices)
         if dialog.exec_() == QDialog.Accepted:
-            codes = CORRECTION_CHOICES[self.record["config_activity"]][dialog.choice.currentText()]
+            codes = dialog.choices[dialog.choice.currentText()]
             self.apply_correction(row["item"], "set_outcome", codes=codes, note=dialog.note.text())
+
+    def _song_timeline(self, ev: dict) -> None:
+        """노래 속 단어 찾기: 이 곡의 정답 시각·hit/late 범위·실제 누른 시점 그림(곡을 바꾸면 그 곡의 그림)."""
+        song = ev.get("song")
+        if not song:
+            return
+        from ui.counselor.song_timeline import data_from_rows, timeline_panel
+
+        params = song["params"]
+        title = f"곡 {self.part} ({(song.get('pack') or {}).get('id', '')})" if getattr(self, "part", None) else "이 곡"
+        self.song_timeline_panel = timeline_panel([data_from_rows(title, ev["rows"], params.get("window_ms"), params.get("late_tol_ms"))], "정답 타이밍")
+        self.body_layout.addWidget(self.song_timeline_panel)
 
     def _item_rows(self, ev: dict) -> None:
         self.body_layout.addWidget(SectionTitle("시행별 판정 (엔진 자동 분류 / 상담가 정정)"))

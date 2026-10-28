@@ -32,10 +32,10 @@ from ui.song_word.song_word_window import DEFAULT_GRACE_MS, SongWordWindow
 
 ACTIVITY_ID = "song_word"
 CLOCK_SOURCE = "perf_counter"
-SCORING_VERSION = "sw-0.1"
+SCORING_VERSION = "sw-0.2"  # 0.2: 정답 hit/late/miss + 추가 입력 규칙(비목표 기회·정상 거부 없음)
 TEMPORARY_NOTICE = "반응 창 길이와 늦은 구간 폭이 임시값(미확정)입니다"
-OUTCOME_SCORE = {"HIT": 100.0, "LAT": 50.0, "OMI": 0.0, "COM": 0.0, "정상 거부": 100.0}  # LAT = 1 - 오류 크기(0.5)
-OUTCOME_LABEL = {"HIT": "hit", "LAT": "lat", "OMI": "omi", "COM": "com", "정상 거부": "correct_rejection"}
+OUTCOME_SCORE = {"HIT": 100.0, "LAT": 50.0, "OMI": 0.0, "추가 입력": 0.0}  # LAT = late_weight(0.5)만큼 인정
+OUTCOME_LABEL = {"HIT": "hit", "LAT": "lat", "OMI": "omi", "추가 입력": "extra"}
 
 
 class SongWordRunner(ActivityRunner):
@@ -74,6 +74,7 @@ class SongWordRunner(ActivityRunner):
                                       blocks=plan.block_count, problems_per_block=self.problems_per_block, **kwargs)
         self.planned_items = self._window.planned_problems
         self.warnings: list[str] = [w for w in [self._window.shortfall_warning] if w]  # 곡이 모자라면 실행 전에 경고하고 가능한 만큼만 출제
+        self.warnings += [w for p in self._used_packs() for w in p.warnings if "범위가 겹침" in w]  # 두 정답 간격이 hit+late 범위보다 짧은 곡
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
         self.connect_flow(self._window)
@@ -92,7 +93,7 @@ class SongWordRunner(ActivityRunner):
         used = self._used_packs()
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
-            "pack": {**self.pack.identity(), "nontarget": self.pack.nontarget_info()}, "target_word": self.pack.target_word,
+            "pack": self.pack.identity(), "target_word": self.pack.target_word,
             "packs": [p.identity() for p in used], "planned_items": self.planned_items,
             "volume": self.plan_volume(self.volume), "problems_per_block": self.problems_per_block,
             "config": config_info(self.cfg),
@@ -135,7 +136,7 @@ class SongWordRunner(ActivityRunner):
             if flags.get("INP"):
                 warnings.append(f"입력·장치 오류(INP) {flags['INP']}건은 점수에서 제외")
             if flags.get("UNA"):
-                warnings.append(f"미배정 입력(UNA) {flags['UNA']}건은 점수에서 제외")
+                warnings.append(f"Space가 아닌 키 입력(UNA) {flags['UNA']}건은 점수에서 제외")
         return list(dict.fromkeys(warnings))
 
     def _evaluate(self, results: list) -> tuple[list, list]:
@@ -196,72 +197,28 @@ class SongWordRunner(ActivityRunner):
             save_session_scoring(self, ACTIVITY_ID, session_date, raw, audio_pack=entry["pack"].identity(), part=part)
 
     def _common_trials(self, results: list, evs: list) -> list[CommonTrial]:
-        out = []
-        for problem_index, (entry, ev) in enumerate(zip(results, evs)):
-            if not ev:
-                continue
-            pack = entry["pack"]
-            block = problem_index // self.problems_per_block + 1
-            for row in ev["rows"]:
-                if row.get("excluded"):
-                    continue
-                kind = "target" if row["item"].startswith("T") else "nontarget"
-                out.append(CommonTrial(
-                    user_id=self.plan.user_id, session_id=self.session_id, day_session_id=self.plan.day_session_id, activity_id=ACTIVITY_ID,
-                    trial_index=len(out) + 1, block_index=block, item_index=problem_index + 1, stimulus_id=f"{pack.pack_id}:{row['item']}",
-                    difficulty_level=None,
-                    condition={"opportunity": kind, "onset_ms": float(row["item"][1:]), "target_word": pack.target_word,
-                               "pack_id": pack.pack_id},
-                    stimulus_start_ms=float(row["item"][1:]), response_start_ms=None, score=OUTCOME_SCORE.get(row["auto"]),
-                    outcome_label=OUTCOME_LABEL.get(row["auto"], row["auto"]),
-                    response_delay_sec=None if row["rt"] is None else row["rt"] / 1000, scoring_version=SCORING_VERSION,
-                    low_confidence=None if pack.verified else True,
-                    detail={"auto": row["auto"], "input": row["input"], "note": row["note"], "pack": pack.identity(),
-                            "tags": list(entry.get("tags", []))}))
-        return out
+        parts = [{"problem_index": i, "pack": {**entry["pack"].identity(), "pack_id": entry["pack"].pack_id,
+                                               "target_word": entry["pack"].target_word}, "ev": ev, "tags": list(entry.get("tags", []))}
+                 for i, (entry, ev) in enumerate(zip(results, evs)) if ev]
+        return trials_from_evaluations(user_id=self.plan.user_id, session_id=self.session_id, day_session_id=self.plan.day_session_id,
+                                       problems_per_block=self.problems_per_block, parts=parts)
 
     def _summary(self, results: list, evs: list, quality: QualitySummary, snapshot: dict, score) -> CommonSessionSummary:
-        total = {"HIT": 0, "LAT": 0, "OMI": 0, "COM": 0}
-        blocks = []
-        for block in range(1, self._window.blocks + 1):
-            counts = {key: 0 for key in total}
-            block_scores, n_trials = [], 0
-            for i, ev in enumerate(evs):
-                if ev is None or i // self.problems_per_block + 1 != block:
-                    continue
-                for key in counts:
-                    counts[key] += ev["counts"].get(key, 0)
-                n_trials += len([r for r in ev["rows"] if not r.get("excluded")])
-                if ev["score"]:
-                    block_scores.append(ev["score"]["S"])
-            if n_trials:
-                blocks.append(CommonBlockSummary(block, sum(block_scores) / len(block_scores) if block_scores else None, n_trials,
-                                                 {"counts": counts}))
-            for key in total:
-                total[key] += counts[key]
-        targets = total["HIT"] + total["LAT"] + total["OMI"]
-        first = next(ev for ev in evs if ev)
-        n_nt = sum((ev["d"].get("n_nt") or 0) for ev in evs if ev)
-        metrics = {"counts": total, "targets": targets, "nontargets": n_nt or None,
-                   "hit_rate": total["HIT"] / targets if targets else None, "late_rate": total["LAT"] / targets if targets else None,
-                   "omission_rate": total["OMI"] / targets if targets else None,
-                   "false_alarm_rate": total["COM"] / n_nt if n_nt else None,
-                   "report": first["report_extra"], "reports": [ev["report_extra"] for ev in evs if ev], "rt": first["rt"],
-                   "insufficient": first["insufficient"], "songs": len(results)}
+        blocks, metrics = summary_from_evaluations(evs, self.problems_per_block, self._window.blocks, len(results))
         return CommonSessionSummary(ACTIVITY_ID, self.session_id, self.plan.user_id, blocks, metrics, quality, snapshot)
 
     def _build_result_panel(self, results: list, evs: list) -> QWidget:
-        """결과 표: 곡마다 기회마다 결과(결과 확인하기를 누른 뒤에만 보인다)."""
+        """결과 표: 곡마다 정답(목표 단어)과 추가 입력의 결과(결과 확인하기를 누른 뒤에만 보인다)."""
         rows = []
         for entry, ev in zip(results, evs):
             for r in (ev["rows"] if ev else []):
                 if not r.get("excluded"):
                     rows.append((entry["pack"].title or entry["pack"].pack_id, r))
         table = QTableWidget(len(rows), 4)
-        table.setHorizontalHeaderLabels(["곡", "기회", "시각", "결과"])
-        names = {"HIT": "제때 눌렀어요", "LAT": "조금 늦게 눌렀어요", "OMI": "누르지 않았어요", "COM": "목표가 아닌 곳에서 눌렀어요", "정상 거부": "누르지 않아도 되는 곳"}
+        table.setHorizontalHeaderLabels(["곡", "구분", "시각", "결과"])
+        names = {"HIT": "제때 눌렀어요", "LAT": "조금 늦게 눌렀어요", "OMI": "누르지 않았어요", "추가 입력": "추가로 눌렀어요"}
         for r, (title, row) in enumerate(rows):
-            kind = "목표 단어" if row["item"].startswith("T") else "다른 단어"
+            kind = "목표 단어" if row["item"].startswith("T") else "추가 입력"
             for c, text in enumerate((title, kind, f"{float(row['item'][1:]) / 1000:.1f}초", names.get(row["auto"], row["auto"]))):
                 table.setItem(r, c, QTableWidgetItem(text))
         table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -276,6 +233,105 @@ class SongWordRunner(ActivityRunner):
         if not self._ended and self._started:
             partial = self._window.partial_results()
             self._finish("partial" if any(not r["skipped"] for r in partial) else "aborted", partial, "stopped before completion")
+
+
+# ------------------------------------------------------------------ 채점 결과 -> 공통 기록 (실행 직후와 지난 기록 다시 계산이 같이 쓴다)
+def trials_from_evaluations(*, user_id: str, session_id: str, day_session_id, problems_per_block: int, parts: list[dict]) -> list[CommonTrial]:
+    """parts: [{"problem_index", "pack": {"pack_id", "target_word", "verified", ...}, "ev": 곡 하나의 evaluate() 결과, "tags"}]
+    정답(목표 단어) 하나와 추가 입력 하나가 각각 trial 1개다(비목표 기회는 없다)."""
+    out: list[CommonTrial] = []
+    for part in parts:
+        pack, ev = part["pack"], part["ev"]
+        problem_index = part["problem_index"]
+        block = problem_index // problems_per_block + 1
+        for row in ev["rows"]:
+            if row.get("excluded"):
+                continue
+            kind = "target" if row["item"].startswith("T") else "extra"
+            out.append(CommonTrial(
+                user_id=user_id, session_id=session_id, day_session_id=day_session_id, activity_id=ACTIVITY_ID,
+                trial_index=len(out) + 1, block_index=block, item_index=problem_index + 1, stimulus_id=f"{pack['pack_id']}:{row['item']}",
+                difficulty_level=None,
+                condition={"opportunity": kind, "onset_ms": float(row["item"][1:]), "target_word": pack.get("target_word"),
+                           "pack_id": pack["pack_id"]},
+                stimulus_start_ms=float(row["item"][1:]), response_start_ms=None, score=OUTCOME_SCORE.get(row["auto"]),
+                outcome_label=OUTCOME_LABEL.get(row["auto"], row["auto"]),
+                response_delay_sec=None if row["rt"] is None else row["rt"] / 1000, scoring_version=SCORING_VERSION,
+                low_confidence=None if pack.get("verified") else True,
+                detail={"auto": row["auto"], "input": row["input"], "note": row["note"],
+                        "pack": {k: pack.get(k) for k in ("id", "version", "verified", "placeholder") if k in pack},
+                        "tags": list(part.get("tags", []))}))
+    return out
+
+
+def _median(values: list) -> float | None:
+    import statistics
+
+    return statistics.median(values) if values else None
+
+
+def summary_from_evaluations(evs: list, problems_per_block: int, block_count: int, song_count: int) -> tuple[list[CommonBlockSummary], dict]:
+    """블록별 요약과 세션 지표. 정답률(활동 점수)은 곡별 정답률의 평균, 보고 정확도·hit/late 반응시간은 따로 둔다."""
+    total = {"HIT": 0, "LAT": 0, "OMI": 0, "COM": 0}
+    blocks = []
+    for block in range(1, block_count + 1):
+        counts = {key: 0 for key in total}
+        block_scores, n_trials = [], 0
+        for i, ev in enumerate(evs):
+            if ev is None or i // problems_per_block + 1 != block:
+                continue
+            for key in counts:
+                counts[key] += ev["counts"].get(key, 0)
+            n_trials += len([r for r in ev["rows"] if not r.get("excluded")])
+            if ev["score"]:
+                block_scores.append(ev["score"]["S"])
+        if n_trials:
+            blocks.append(CommonBlockSummary(block, sum(block_scores) / len(block_scores) if block_scores else None, n_trials, {"counts": counts}))
+        for key in total:
+            total[key] += counts[key]
+    targets = total["HIT"] + total["LAT"] + total["OMI"]
+    done = [ev for ev in evs if ev]
+    first = done[0]
+    song_metrics = [ev["song_metrics"] for ev in done]
+    metrics = {"counts": total, "targets": targets, "extra_inputs": total["COM"],
+               "hit_rate": total["HIT"] / targets if targets else None, "late_rate": total["LAT"] / targets if targets else None,
+               "omission_rate": total["OMI"] / targets if targets else None,
+               "accuracy": [m["accuracy"] for m in song_metrics],
+               "report_accuracy": [m["report_accuracy"] for m in song_metrics],
+               "rt_hit_median": _median([m["rt_hit_median"] for m in song_metrics if m["rt_hit_median"] is not None]),
+               "rt_late_median": _median([m["rt_late_median"] for m in song_metrics if m["rt_late_median"] is not None]),
+               "report": first["report_extra"], "reports": [ev["report_extra"] for ev in done], "rt": first["rt"],
+               "insufficient": first["insufficient"], "songs": song_count}
+    return blocks, metrics
+
+
+def rescore_loaded(loaded, folder, cfg: dict | None = None):
+    """지난 기록을 현재 채점 규칙으로 다시 계산해 loaded(결과·기록·요약)를 바꾼다. 원자료(scoring.json)가 없으면 그대로 둔다.
+    저장된 파일은 건드리지 않는다(볼 때마다 원자료에서 다시 계산한다)."""
+    from core.scoring import records
+
+    cfg = cfg or load_config()
+    parts_found = records.load_records(folder)
+    if not parts_found:
+        return loaded
+    result = loaded.result
+    snap = result.settings_snapshot or {}
+    per_block = int((snap.get("volume") or {}).get("items_per_block") or snap.get("problems_per_block") or 1)
+    parts, evs = [], []
+    for part, record in parts_found:
+        ev = evaluate(cfg, record, records.effective_corrections(records.load_correction_log(folder, part)))
+        evs.append(ev)
+        info = record["raw"].get("pack") or {}
+        parts.append({"problem_index": part - 1, "pack": {**info, "pack_id": info.get("id", "")}, "ev": ev, "tags": []})
+    loaded.trials = trials_from_evaluations(user_id=result.user_id, session_id=result.session_id, day_session_id=result.day_session_id,
+                                            problems_per_block=per_block, parts=parts)
+    scores = [ev["score"]["S"] for ev in evs if ev["score"]]
+    result.allocation_score = sum(scores) / len(scores) if scores else None
+    result.scoring_version = SCORING_VERSION
+    if loaded.summary is not None and evs:
+        blocks, metrics = summary_from_evaluations(evs, per_block, max(result.planned_blocks or 1, 1), len(evs))
+        loaded.summary.blocks, loaded.summary.metrics = blocks, metrics
+    return loaded
 
 
 def register_song_word(registry: ActivityRegistry, volume_table: dict | None = None, report_adapter=None, *, daily_plan: bool = False,

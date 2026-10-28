@@ -26,7 +26,7 @@ def test_voice_react_sample_classification():
 
 def test_song_word_sample_classification_and_report():
     ev = _counts("song_word")
-    assert ev["counts"] == {"HIT": 1, "LAT": 2, "OMI": 2, "COM": 2, "UNA": 1, "INP": 0, "CNT": 1}
+    assert ev["counts"] == {"HIT": 1, "LAT": 2, "OMI": 2, "COM": 3, "UNA": 0, "INP": 0, "CNT": 1}  # 추가 입력 3: 2000(정답보다 일찍), 6100, 15200(범위 밖)
     assert ev["report_extra"]["R"] == 4 and ev["report_extra"]["N"] == 5 and ev["report_extra"]["size"] == pytest.approx(0.2)
     assert ev["insufficient"] is None and ev["score"]["S"] is not None  # config에 임시값(800/400)이 들어 있어 점수가 계산된다
     import copy

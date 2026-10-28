@@ -26,9 +26,8 @@ _APP = QApplication.instance() or QApplication([])
 CFG = load_config()
 USER = "sw_user"
 TARGETS = [2000, 6000, 10000, 14000, 18000]
-NONTARGETS = [4000, 8000, 12000, 16000]
 META = {"pack_id": "t_pack", "version": "1.0", "title": "t", "audio_file": "a.mp3", "duration_ms": 22000, "target_word": "놀이",
-        "target_onsets_ms": TARGETS, "nontarget_opportunities_ms": NONTARGETS, "actual_count": 5, "verified": True}
+        "target_onsets_ms": TARGETS, "actual_count": 5, "verified": True}
 
 
 class FakeTTS:
@@ -157,7 +156,7 @@ def test_key_rules_space_only_scores_other_keys_are_unassigned_and_repeat_is_ign
 
 # ------------------------------------------------------------------ 저장
 def test_completed_session_saves_raw_auto_classification_pack_config_and_separate_report(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME + [NONTARGETS[1] + 300, 21000])
+    runner, store = make_runner(tmp_path, ON_TIME + [8300, 21000])  # 둘 다 어떤 정답의 범위에도 속하지 않음 = 추가 입력
     finished = []
     runner.finished.connect(finished.append)
     window = run_to_report(runner)
@@ -170,17 +169,18 @@ def test_completed_session_saves_raw_auto_classification_pack_config_and_separat
     raw = record["raw"]
     assert raw["input"]["windowMs"] == 800 and raw["input"]["lateTolMs"] == 400  # config에서 읽은 값
     assert raw["params"]["response_window_temporary"] is True and raw["params"]["late_tolerance_temporary"] is True and raw["params"]["grace_ms"] == 1200
-    assert raw["input"]["targets"] == TARGETS and raw["input"]["nontargets"] == NONTARGETS and raw["input"]["actualCount"] == 5
+    assert raw["input"]["targets"] == TARGETS and "nontargets" not in raw["input"] and raw["input"]["actualCount"] == 5
     assert raw["report"] == {"status": "VALID", "reported": 3, "raw_text": "3", "skipped": False}  # 실시간 입력과 분리해 저장
     assert "reported" in raw["input"] and raw["input"]["presses"] == [p["t_ms"] for p in raw["presses_all"] if p["key"] == "SPACE"]
     auto = record["auto"]["results"][0]
-    assert auto["counts"]["HIT"] == 5 and auto["counts"]["UNA"] == 1 and [e["code"] for e in auto["errors"]] == ["COM", "CNT"]
+    assert auto["counts"]["HIT"] == 5 and auto["counts"]["COM"] == 2 and [e["code"] for e in auto["errors"]] == ["COM", "COM", "CNT"]
     assert not (folder / records.CORRECTIONS_FILE).exists()  # 정정은 별도 파일, 처음에는 없음
     result = ReportRepository(store).load(USER, "song_word", runner.session_id)
     assert result.result.settings_snapshot["pack"]["id"] == "t_pack" and result.result.settings_snapshot["temporary"] is True
     assert result.result.settings_snapshot["window_ms"] == 800 and "임시값" in " ".join(result.result.quality.warnings)
-    assert len(result.trials) == 9 and result.result.allocation_score == pytest.approx(runner.evaluation["score"]["S"])
-    assert [t.outcome_label for t in result.trials][:3] == ["hit", "correct_rejection", "hit"]
+    assert len(result.trials) == 7 and result.result.allocation_score == pytest.approx(runner.evaluation["score"]["S"])  # 정답 5 + 추가 입력 2
+    assert [t.outcome_label for t in result.trials] == ["hit"] * 5 + ["extra"] * 2  # 비목표 기회·정상 거부 trial이 없다
+    assert runner.evaluation["score"]["S"] == pytest.approx(5 / 7 * 100, abs=0.06)
     assert runner.evaluation["report_extra"]["signed"] == -2
     runner.stop()
 
@@ -230,7 +230,7 @@ def test_null_config_values_mean_no_score_but_raw_counts_are_kept(tmp_path):
 
 
 def test_invalid_pack_plays_but_is_not_scored_and_shows_the_reason(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME, nontarget_opportunities_ms=[2500, 8000, 12000, 16000])
+    runner, store = make_runner(tmp_path, ON_TIME, target_onsets_ms=[6000, 2000, 10000, 14000, 18000])  # 정렬되지 않은 시각
     assert not runner.pack.ok
     finish(runner, run_to_report(runner), "5")
     assert runner.result.allocation_score is None and "음원 팩 검증 실패" in runner.evaluation["insufficient"]
@@ -262,22 +262,24 @@ def test_stop_before_completion_removes_the_global_key_filter_and_saves_an_abort
 
 # ------------------------------------------------------------------ 상담가 · 사용자 화면 · 등록
 def test_counselor_screen_shows_counts_first_temporary_values_and_report_numbers(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME[:4] + [NONTARGETS[0] + 100])  # 마지막 목표는 누락, 비목표 한 곳 오경보
+    runner, store = make_runner(tmp_path, ON_TIME[:4] + [4100])  # 마지막 정답은 miss, 4100은 어떤 정답의 범위에도 속하지 않아 추가 입력
     finish(runner, run_to_report(runner), "3")
     runner.stop()
     repository = ReportRepository(store)
     from scoring_helpers import ctx_for
 
     screen = ScoringScreen(ctx_for(USER, "song_word", runner.session_id), repository)
-    titles = [w.text() for w in screen.findChildren(QLabel) if w.text().startswith(("원자료 건수", "오류 분포", "요소별 값", "반응 시간 (", "활동 요약 점수 ("))]
-    assert titles[0] == "원자료 건수" and titles[-1] == "활동 요약 점수 (참고 요약)"
+    titles = [w.text() for w in screen.findChildren(QLabel) if w.text().startswith(("원자료 건수", "오류 분포", "요소별 값", "반응 시간 (", "활동 요약 점수 (", "활동 점수 ="))]
+    assert titles[0] == "원자료 건수" and titles[-1].startswith("활동 점수 = 정답률")
     counts = {code: card.value_label.text() for code, card in screen.raw_cards.items()}
     assert counts["HIT"] == "4" and counts["OMI"] == "1" and counts["COM"] == "1" and counts["CNT"] == "1"
-    assert "임시값(미확정)" in screen.temporary_label.text() and "반응 창 800 ms" in screen.song_params_label.text()
+    assert "임시값(미확정)" in screen.temporary_label.text() and "hit 범위 800 ms" in screen.song_params_label.text()
+    assert "정답률 " in screen.song_accuracy_label.text() and "보고 정확도 60%" in screen.song_extra_label.text()  # 보고 정확도는 정답률과 따로
     assert "R=3" in screen.report_label.text() and "N=5" in screen.report_label.text() and "R−N=-2" in screen.report_label.text()
     assert "B−R" in screen.report_label.text() and "기록만" in screen.report_label.text()
     rows = {r["item"]: r["auto"] for r in screen.evaluation["rows"]}
-    assert rows["T18000"] == "OMI" and rows["N4000"] == "COM" and rows["T2000"] == "HIT"
+    assert rows["T18000"] == "OMI" and rows["T2000"] == "HIT" and list(rows.values()).count("추가 입력") == 1
+    assert not [r for r in rows if r.startswith("N")]  # 비목표 기회 행이 없다
     assert [screen.element_table.item(r, 0).text().split()[0] for r in range(4)] == ["SEL", "SUS", "PRO", "MEM"]
     assert "변동성(CV) -" in screen.rt_label.text()
     screen.apply_correction("T18000", "set_outcome", codes=[], note="내가 들어 보니 눌렀음")  # 상담가 정정은 별도 필드
@@ -335,7 +337,7 @@ def test_registry_puts_song_word_in_the_daily_plan_and_it_can_be_switched_off():
 def test_dev_check_screen_can_load_a_collected_record_in_the_same_format(tmp_path):
     from ui.dev.scoring_check_window import ScoringCheckWindow
 
-    runner, store = make_runner(tmp_path, ON_TIME + [NONTARGETS[1] + 300])
+    runner, store = make_runner(tmp_path, ON_TIME + [8300])
     finish(runner, run_to_report(runner), "4")
     runner.stop()
     window = ScoringCheckWindow()
@@ -354,7 +356,7 @@ def test_dev_check_screen_can_load_a_collected_record_in_the_same_format(tmp_pat
 def test_verified_session_enters_the_weekly_summary_with_exposure_corrected_ratios(tmp_path):
     from core.scoring.weekly import load_session_evaluations, summarize, week_range
 
-    runner, store = make_runner(tmp_path, ON_TIME[:3] + [NONTARGETS[0] + 100])
+    runner, store = make_runner(tmp_path, ON_TIME[:3] + [4100])
     finish(runner, run_to_report(runner), "5")
     runner.stop()
     start, end = week_range(date.fromisoformat(runner.result.ended_at[:10]))
@@ -367,53 +369,31 @@ def test_verified_session_enters_the_weekly_summary_with_exposure_corrected_rati
     assert weekly["L"]["MEM"] == 0 and weekly["excluded"]["INP"] == 0
 
 
-def test_auto_generated_nontargets_are_recorded_and_shown_to_the_counselor(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME, verified=False, nontarget_opportunities_ms=[], nontarget_auto={"step_ms": 1200})
-    count = len(runner.pack.nontarget_opportunities_ms)
-    assert runner.pack.nontarget_generated and count > 0
-    window = run_to_report(runner)
-    finish(runner, window, "5")
+def test_old_records_with_non_target_data_are_recalculated_with_the_new_rules_for_the_counselor(tmp_path):
+    """옛 기록(비목표 기회가 들어 있는 원자료)도 볼 때마다 원자료에서 새 규칙으로 다시 계산한다."""
+    runner, store = make_runner(tmp_path, ON_TIME + [8300])
+    finish(runner, run_to_report(runner), "5")
     runner.stop()
-    record = records.load_record(_folder(store, runner))
-    assert record["raw"]["pack"]["nontarget"] == {"generated": True, "step_ms": 1200.0, "count": count}
-    assert record["raw"]["input"]["nontargets"] == runner.pack.nontarget_opportunities_ms
-    assert runner.result.settings_snapshot["pack"]["nontarget"]["count"] == count
-    expected = f"비목표 기회 자동 생성, 칸 1200ms, 총 {count}개"
-    from scoring_helpers import ctx_for
+    folder = _folder(store, runner)
+    path = folder / records.RECORD_FILE
+    legacy = json.loads(path.read_text(encoding="utf-8"))
+    legacy["raw"]["input"]["nontargets"] = [4000, 8000, 12000, 16000]  # 옛 형식
+    path.write_text(json.dumps(legacy, ensure_ascii=False), encoding="utf-8")
+    service = build_report_service(build_registry(store=store), store)
+    context = service.load(USER, "song_word", runner.session_id)
+    assert [t.outcome_label for t in context.trials] == ["hit"] * 5 + ["extra"]
+    assert context.result.allocation_score == pytest.approx(5 / 6 * 100, abs=0.06) and context.result.scoring_version == "sw-0.2"
+    assert context.summary.metrics["extra_inputs"] == 1 and context.summary.metrics["rt_hit_median"] == pytest.approx(400, abs=5)
+    assert context.summary.metrics["report_accuracy"] == [1.0]
+    from ui.counselor.song_timeline import SongTimeline
 
-    screen = ScoringScreen(ctx_for(USER, "song_word", runner.session_id), ReportRepository(store, include_test=True))
-    assert screen.nontarget_label.text() == expected
-    service = build_report_service(build_registry(store=store), store, include_test=True)
-    win = CounselorMainWindow(USER, None, service=service, test_mode=True, daily_dir=tmp_path / "d")
+    panels = context.adapter.detail_panels(context)  # 곡마다 타이밍 그림 하나
+    pictures = [w for panel in panels for w in panel.findChildren(SongTimeline)]
+    assert len(pictures) == 1 and len(pictures[0].data.targets) == 5 and len(pictures[0].data.extras) == 1
+    win = CounselorMainWindow(USER, None, service=service, daily_dir=tmp_path / "d")
     try:
         win.select_activity("song_word")
-        assert expected in widget_texts(win.stack.widget(0))["labels"] or any(expected in t for t in widget_texts(win.stack.widget(0))["labels"])
+        texts = " ".join(widget_texts(win.stack.widget(0))["labels"])
+        assert "비목표" not in texts and "정상 거부" not in texts
     finally:
         win.close()
-
-
-# ------------------------------------------------------------------ 음성 안내 · 블록 보상
-def test_activity_itself_speaks_only_the_target_word_cue_guide_and_reward_belong_to_the_flow_host(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME)
-    tts = runner.services.tts
-    window = run_to_report(runner)
-    cue = f"제시어는 {runner.pack.target_word}입니다."
-    assert tts.spoken == [cue]  # 안내문은 FlowHost가 먼저 읽고, 활동은 곡이 시작되기 전에 제시어만 읽는다
-    assert len(window._presses) == len(ON_TIME)
-    finish(runner, window)
-    assert tts.spoken == [cue]  # 블록 보상도 FlowHost가 음성으로만 낸다(활동은 더 읽지 않는다)
-    assert not [w for w in window.wait_screen.findChildren(QLabel) if w.text()]  # 이 창에는 보상 글자가 없다
-
-
-def test_a_failing_voice_does_not_stop_the_activity(tmp_path):
-    runner, store = make_runner(tmp_path, ON_TIME)
-
-    def broken(text):
-        raise RuntimeError("tts down")
-
-    runner.services.tts.speak = broken
-    window = runner.widget()
-    window.speak = broken
-    window = run_to_report(runner)
-    finish(runner, window)
-    assert runner.result.status == "completed"

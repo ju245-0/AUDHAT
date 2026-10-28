@@ -127,7 +127,7 @@ class SessionDetailView(QScrollArea):
 
 
 class AccountBrowser(QWidget):
-    """ID 목록 | 세션 목록 | (세션 기록 탭, 활동별 결과 탭).
+    """ID 목록 | 세션 목록 | (세션 기록 탭, 활동별 결과 탭, 추이 탭).
 
     "활동별 결과" 탭은 예전 상담가 화면(전체 탭 + 활동 탭 + 개요·원자료·시행 목록·채점 결과 등 화면)을 그대로 보여 준다.
     세션을 고르면 그 세션에서 한 활동별 세션이 각 활동 탭에서 먼저 열린다. 옛 기록도 같은 저장소(ReportRepository)를 읽어 계속 보인다.
@@ -167,6 +167,12 @@ class AccountBrowser(QWidget):
         self.analysis_stack.addWidget(self.analysis_placeholder)
         if service_factory is not None:
             self.detail_tabs.addTab(self.analysis_stack, "활동별 결과")
+        self.trend_view = None
+        if not test_mode:  # 추이 그래프는 일반 기록만 쓴다(테스트 모드 기록은 넣지 않는다)
+            from ui.counselor.trend_graph import TrendGraphView
+
+            self.trend_view = TrendGraphView(catalog.data_dir)
+            self.detail_tabs.addTab(self.trend_view, "추이")
         layout.addWidget(self.detail_tabs, stretch=1)
 
         self.id_list.currentRowChanged.connect(self._on_user_selected)
@@ -192,6 +198,8 @@ class AccountBrowser(QWidget):
         self.detail.show_record(None)
         self.analysis_stack.setCurrentWidget(self.analysis_placeholder)
         user_id = self.current_user()
+        if self.trend_view is not None:
+            self.trend_view.set_user(user_id)
         self._records = self.catalog.sessions(user_id) if user_id else []
         for record in self._records:
             item = QListWidgetItem(session_label(record))
