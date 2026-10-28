@@ -19,6 +19,7 @@ from ui.design_tokens import (
 from ui.dictation_screens import _CenteredScreen
 from ui.icon_badge import IconBadge
 from ui.instruction_text import instruction_label
+from ui.screen_scale import rescale_screen
 from ui.typography import css
 from ui.typography import css
 from ui.typography import css
@@ -74,6 +75,7 @@ class ActivityStartScreen(_CenteredScreen):
         self.counselor_link.clicked.connect(self.counselor_clicked.emit)
         self.counselor_link.setVisible(False)
         self.content_layout.addWidget(self.counselor_link, alignment=Qt.AlignHCenter)
+        rescale_screen(self, "activity_start")  # config.SCREEN_SCALE["activity_start"]
 
     def configure(self, activity_id: str, display_name: str, blocks: int, seconds: float | None,
                   show_counselor_link: bool = False) -> None:
@@ -114,6 +116,7 @@ class BlockEndScreen(_CenteredScreen):
         self.continue_button = self._pill_button("계속하기", COLOR_ACCENT_LISTEN)
         self.continue_button.clicked.connect(self.continue_clicked.emit)
         self.content_layout.addWidget(self.continue_button, alignment=Qt.AlignHCenter)
+        rescale_screen(self, "block_end")  # config.SCREEN_SCALE["block_end"]
 
     def configure(self, completed: int, total: int) -> None:
         self.count_label.setText(f"{completed} / {total}")

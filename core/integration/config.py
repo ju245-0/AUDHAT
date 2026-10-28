@@ -102,6 +102,14 @@ UI_FONT_SCALE = 1.0
 # 윈도우 화면 배율(예: 150%, 200%)을 앱에 반영한다. 꺼져 있으면 글씨·창이 배율만큼 작게 보인다. 켜면 모든 크기(px)가 배율만큼 커진다
 # (200% 화면이면 정확히 2배). 배율이 100%인 화면에서는 아무것도 달라지지 않는다. 반드시 QApplication을 만들기 전에 적용된다(ui/typography.enable_high_dpi).
 HIGH_DPI_SCALING = True
+# 화면별 크기 비율: 그 화면의 글씨·아이콘·버튼·카드·여백·간격을 모두 같은 비율로 줄이거나 늘린다(ui/screen_scale.py). 목록에 없는 화면은 1.0(그대로).
+# 화면 이름: login(로그인), today_plan(오늘의 활동·선호 선택), activity_start(활동 시작), block_end(블록 종료)
+SCREEN_SCALE = {
+    "login": 0.5,
+    "today_plan": 0.5,
+    "activity_start": 0.5,
+    "block_end": 0.5,
+}
 SPEAKER_ICON_SCALE = 2.0  # 스피커 모양 아이콘(제시문 재생 표시)의 크기 배율. 다른 아이콘은 그대로
 UI_FONT = {
     "key_card": 37,      # 목소리 반응하기 F/J 키 카드(다른 글씨와 따로: 크기를 키우지 않음)

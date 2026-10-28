@@ -2,6 +2,8 @@
 import pathlib
 import re
 
+import pytest
+
 from PyQt5.QtWidgets import QApplication, QPushButton
 
 from core.integration import config
@@ -12,6 +14,14 @@ from ui.daily_flow.screen_login import LoginScreen
 from ui.daily_flow.screen_today_plan import TodayPlanScreen
 
 _APP = QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def _full_size_screens(monkeypatch):
+    """이 파일은 역할별 글씨 크기 자체를 검사하므로 화면별 비율(SCREEN_SCALE, tests/test_screen_scale.py가 검사)은 끄고 본다."""
+    monkeypatch.setattr(config, "SCREEN_SCALE", {})
+
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 

@@ -6,6 +6,7 @@ from core.daily.personalization import ActivityPlanItem
 from ui.typography import css, set_font
 from ui.typography import css, set_font
 from ui.typography import css, set_font
+from ui.screen_scale import rescale_screen
 from ui.wrap_label import WrapLabel
 from ui.daily_flow.bottom_nav import BottomNav
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
@@ -65,6 +66,7 @@ class TodayPlanScreen(QWidget):
         self.bottom_nav = BottomNav()
         self.bottom_nav.set_active("today")
         self.layout_.addWidget(self.bottom_nav)
+        rescale_screen(self, "today_plan")  # config.SCREEN_SCALE["today_plan"] (오늘의 활동 · 선호 선택 화면)
 
     def set_test_picker(self, options: list[tuple[str, str]]) -> None:
         """options: (activity_id, 표시 이름). 테스트 모드에서 원하는 활동을 골라 바로 실행하는 영역."""
@@ -85,6 +87,7 @@ class TodayPlanScreen(QWidget):
         self.test_run_button.clicked.connect(lambda: self.test_activities_chosen.emit(list(self._test_order)))
         box.addWidget(self.test_run_button)
         self.layout_.insertWidget(self.layout_.count() - 1, self.test_picker)  # 하단 내비게이션 바로 위
+        rescale_screen(self, "today_plan")
 
     def _on_test_toggled(self, activity_id: str, checked: bool) -> None:
         if checked and activity_id not in self._test_order:
@@ -129,6 +132,7 @@ class TodayPlanScreen(QWidget):
             self._adjustment_group.addButton(radio)
             radio.toggled.connect(self._make_adjustment_handler(delta))
             self.adjustment_row.addWidget(radio)
+        rescale_screen(self, "today_plan")
 
     def _make_adjustment_handler(self, delta: int):
         def handler(checked: bool) -> None:
@@ -158,6 +162,7 @@ class TodayPlanScreen(QWidget):
             radio.toggled.connect(self._make_choice_handler(activity_id))
             self.adjustment_row.addWidget(radio)
             self.preference_radios[activity_id] = radio
+        rescale_screen(self, "today_plan")
         self.start_button.setEnabled(False)
 
     def _make_choice_handler(self, activity_id: str):

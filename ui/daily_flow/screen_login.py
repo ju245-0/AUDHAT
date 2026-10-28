@@ -2,6 +2,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from core.integration import config as integration_config
+from ui.screen_scale import rescale_screen
 from core.store.accounts import AccountError, AccountRepository
 from ui.typography import css, set_font
 from ui.typography import css, set_font
@@ -92,6 +93,7 @@ class LoginScreen(QWidget):
         outer.addWidget(self.password_error_label)
 
         self.refresh()
+        rescale_screen(self, "login")  # config.SCREEN_SCALE["login"]
 
     @staticmethod
     def _caption(text: str) -> QLabel:
