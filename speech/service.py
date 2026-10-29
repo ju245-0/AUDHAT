@@ -125,6 +125,7 @@ class SpeechService:
         self.primary_failed = False
         self.last_error: Optional[str] = None
         self.spoken: list[tuple[str, str]] = []  # (음성, 문장) 기록 - 점검과 테스트용
+        self.prebuilt: dict[tuple[str, str], str] = {}  # (음성, 문장) -> 미리 만든 음원 파일. 시연 모드가 켠다(없으면 항상 합성)
         self._cancelled = threading.Event()
         self._interrupt_epoch = 0
 
@@ -151,6 +152,14 @@ class SpeechService:
         self.spoken.append((voice, text))
         if self._cancelled.is_set():
             return
+        prebuilt = self.prebuilt.get((voice, text))
+        if prebuilt and not self.primary_failed:  # 시연용으로 미리 만들어 둔 음원이 있으면 합성하지 않고 그것을 재생한다
+            try:
+                self.primary.play_file(prebuilt, self._cancelled)
+                return
+            except Exception:  # noqa: BLE001 - 파일 재생이 안 되면 평소처럼 합성한다
+                if self._cancelled.is_set():
+                    return
         if not self.primary_failed:
             try:
                 self.primary.speak(text, voice, self._cancelled)
@@ -163,6 +172,20 @@ class SpeechService:
         if self._fallback_backend is None:
             raise RuntimeError(f"TTS failed and no fallback is enabled: {self.last_error}")
         self._fallback_backend.speak(text, voice, self._cancelled)
+
+    def load_prebuilt(self, index_path) -> int:
+        """미리 만든 음원 색인(JSON: [{"voice", "text", "file"}...], file은 색인 파일 기준 상대 경로)을 읽는다. 읽은 개수를 돌려 준다."""
+        import json
+        from pathlib import Path
+
+        index_path = Path(index_path)
+        entries = json.loads(index_path.read_text(encoding="utf-8"))
+        for entry in entries:
+            self.prebuilt[(entry["voice"], entry["text"])] = str((index_path.parent / entry["file"]).resolve())
+        return len(entries)
+
+    def clear_prebuilt(self) -> None:
+        self.prebuilt.clear()
 
     def play_file(self, path: str) -> None:
         """미리 만든 음원 파일(mp3/wav)을 재생한다. interrupt()로 멈출 수 있다. 실패하면 예외를 올린다."""

@@ -4,7 +4,7 @@ from typing import Optional
 
 from core.data_root import DATA_ROOT
 
-from activities.dictation.question_bank import load_question_bank
+from activities.dictation.question_bank import load_lookup_sentences
 from activities.dictation.schema import SessionSummaryRecord, TrialRecord
 from activities.dictation.scoring import compute_sentence_meaning_score
 
@@ -91,7 +91,7 @@ def apply_counselor_semantic_review(
         overrides.append(word_id)
     trial.counselor_review.reviewed = True
 
-    sentence = next(s for s in load_question_bank() if s.sentence_id == trial.sentence_id)
+    sentence = next(s for s in load_lookup_sentences() if s.sentence_id == trial.sentence_id)
     trial.sentence_meaning_score = compute_sentence_meaning_score(len(sentence.words), trial.word_level_errors)
 
     with open(_trials_path(session_id, base_dir), "w", encoding="utf-8") as f:

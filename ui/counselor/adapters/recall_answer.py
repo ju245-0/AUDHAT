@@ -44,10 +44,9 @@ def _category(trial) -> str:
 
 def _canonical(question_id: str) -> str:
     try:
-        from activities.recall_answer.question_bank import load_question_bank
+        from activities.recall_answer.question_bank import lookup_questions
 
-        bank = load_question_bank()
-        question = next(q for q in bank.questions if q.question_id == question_id)
+        question = next(q for q in lookup_questions() if q.question_id == question_id)
         return ", ".join(unit.canonical for unit in question.units)
     except Exception:
         return NO_RECORD_TEXT

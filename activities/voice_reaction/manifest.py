@@ -38,7 +38,12 @@ def save_manifest(manifest: Manifest, path: str = MANIFEST_PATH) -> None:
         json.dump(manifest.to_dict(), f, ensure_ascii=False, indent=2)
 
 
-def load_manifest(path: str = MANIFEST_PATH) -> Manifest:
+def load_manifest(path: str | None = None) -> Manifest:
+    """음원 목록을 읽는다. path가 없으면 지금 문제 세트의 목록(일반 = data/voice_reaction/manifest.json, 시연 = demo_content/)."""
+    if path is None:
+        from core.integration import question_sets
+
+        path = question_sets.DEMO_VOICE_MANIFEST if question_sets.is_demo() else MANIFEST_PATH
     with open(_REPO_ROOT / path, encoding="utf-8") as f:
         raw = json.load(f)
     return Manifest(

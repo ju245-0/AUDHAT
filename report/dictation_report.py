@@ -2,7 +2,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from activities.dictation.notes import generate_info_processing_note
-from activities.dictation.question_bank import load_question_bank
+from activities.dictation.question_bank import load_lookup_sentences
 from activities.dictation.repository import load_session_trials
 from activities.dictation.schema import BlockSummary, ResponseDelayStats, SessionSummaryRecord, TrialRecord
 from activities.dictation.scoring import (
@@ -121,7 +121,7 @@ class DictationSessionReport:
 
 def summarize_session(session_id: str) -> DictationSessionReport:
     trials = load_session_trials(session_id)
-    sentences_by_id = {s.sentence_id: s for s in load_question_bank()}
+    sentences_by_id = {s.sentence_id: s for s in load_lookup_sentences()}
 
     total_words = 0
     correct = omission = insertion = substitution = 0

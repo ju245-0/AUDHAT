@@ -28,3 +28,28 @@ def demo_store(root: Path | None = None) -> IntegrationStore:
 
 def daily_dir(root: Path | None = None) -> Path:
     return (root or default_demo_root()) / "daily"
+
+
+def build_demo_registry(store: IntegrationStore, root: Path | None = None):
+    """활동 원본 세션 파일도 data/demo_mode/ 아래로 보내는 레지스트리(테스트 모드와 같은 구조, 위치만 다르다)."""
+    from core.integration import test_mode
+
+    return test_mode.build_test_registry(store, root or default_demo_root())
+
+
+def enter(speech=None) -> None:
+    """시연 문제 세트로 바꾼다(시연 모드에 들어갈 때). speech가 있으면 미리 만든 음성(색인)을 켠다."""
+    from core.integration import question_sets
+
+    question_sets.set_current(question_sets.DEMO)
+    if speech is not None and hasattr(speech, "load_prebuilt") and question_sets.DEMO_SPEECH_INDEX.is_file():
+        speech.load_prebuilt(question_sets.DEMO_SPEECH_INDEX)
+
+
+def leave(speech=None) -> None:
+    """일반 문제 세트로 되돌린다(시연 모드를 나올 때)."""
+    from core.integration import question_sets
+
+    question_sets.set_current(question_sets.NORMAL)
+    if speech is not None and hasattr(speech, "clear_prebuilt"):
+        speech.clear_prebuilt()

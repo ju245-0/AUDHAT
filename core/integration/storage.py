@@ -110,6 +110,8 @@ class IntegrationStore:
         _write_json(folder / "summary.json", summary.to_dict() if summary else None)
         # result.json은 마지막에 쓴다(있으면 사본이 모두 저장된 것으로 본다).
         payload = result.to_dict()
+        if result.settings_snapshot.get("demo_mode"):
+            payload["demo_mode"] = True  # 시연 모드 기록 표시(일반·테스트 기록과 구분한다. core/integration/demo_mode.py)
         payload["session_date"] = session_date
         _write_json(folder / "result.json", payload)
         return folder

@@ -17,10 +17,12 @@ class LoginScreen(QWidget):
     """로그인. 비밀번호 없이 ID만 쓴다.
     - 새 ID 만들기: ID를 입력해 만든다(이미 있으면 "이미 있는 ID입니다").
     - 기존 ID로 시작하기: 목록에서 골라서 시작한다(직접 입력하지 않아 오타로 계정이 생기지 않는다).
-    - 테스트 모드: 비밀번호(core/integration/config.py의 TEST_MODE_PASSWORD)가 맞으면 테스트 모드로 들어간다."""
+    - 테스트 모드: 비밀번호(core/integration/config.py의 TEST_MODE_PASSWORD)가 맞으면 테스트 모드로 들어간다.
+    - 시연 모드: 같은 비밀번호 칸에 DEMO_MODE_PASSWORD(기본 "0001")를 넣으면 시연 모드(테스트 모드의 모든 기능 + 시연용 문제은행)로 들어간다."""
 
     login_succeeded = pyqtSignal(str)  # user_id
     test_mode_requested = pyqtSignal()
+    demo_mode_requested = pyqtSignal()
 
     def __init__(self, accounts: AccountRepository | None = None, parent=None):
         super().__init__(parent)
@@ -143,6 +145,11 @@ class LoginScreen(QWidget):
             self.password_input.clear()
             self.password_row.setVisible(False)
             self.test_mode_requested.emit()
+        elif self.password_input.text() == str(integration_config.DEMO_MODE_PASSWORD):
+            self.password_error_label.setText("")
+            self.password_input.clear()
+            self.password_row.setVisible(False)
+            self.demo_mode_requested.emit()
         else:
             self.password_error_label.setText(WRONG_PASSWORD_TEXT)
             self.password_input.clear()

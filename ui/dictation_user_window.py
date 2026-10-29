@@ -79,6 +79,12 @@ class DictationUserWindow(QWidget):
             # 오늘의 활동에서 정한 블록 수만큼만 수행하도록, 난이도 균형 순서를 미리 뽑아서 앞부분만 자른다
             # (문제은행에 문장이 모자라면 있는 만큼만 출제하고 planned_trials로 알린다).
             self._sentences = build_balanced_session_order(self._sentences)[: self.block_count * self.batch_size]
+            from core.integration import question_sets
+
+            if question_sets.is_demo():  # 시연 문장: 난이도가 고르게 뽑힌 뒤 출제 순서도 섞는다
+                import random
+
+                random.shuffle(self._sentences)
         self.planned_trials = len(self._sentences)
         self.total_blocks = compute_total_blocks(self.planned_trials, self.batch_size)
 

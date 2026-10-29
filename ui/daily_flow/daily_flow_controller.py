@@ -10,6 +10,7 @@ from core.daily.daily_repository import save_daily_summary
 from core.daily.daily_schema import DailySummary
 from core.flow.rewards import RewardPicker
 from core.integration import config as integration_config
+from core.integration import demo_mode as demo_mode_module
 from core.integration import test_mode as test_mode_module
 from core.integration.bootstrap import build_registry, default_services
 from core.integration.plans import make_plan
@@ -25,6 +26,7 @@ from core.scoring.user_view import activity_card
 from core.store import FlowSessionRepository
 from core.store.accounts import AccountRepository
 from speech.service import SpeechService, default_service
+from ui.typography import css
 from ui.daily_flow.gated_stack import GatedStack
 from ui.daily_flow.screen_home import HomeScreen
 from ui.daily_flow.screen_login import LoginScreen
@@ -125,6 +127,7 @@ class DailyFlowController(QWidget):
         integration_store: Optional[IntegrationStore] = None,
         today: Callable[[], date] = date.today,
         test_root: Optional[Path] = None,
+        demo_root: Optional[Path] = None,
         registry_builder: Optional[Callable] = None,
         speech: Optional[SpeechService] = None,
         accounts: Optional[AccountRepository] = None,
@@ -138,6 +141,7 @@ class DailyFlowController(QWidget):
         self.stt = stt
         self._today = today
         self.test_root = Path(test_root) if test_root else test_mode_module.default_test_root()
+        self.demo_root = Path(demo_root) if demo_root else demo_mode_module.default_demo_root()
         self._registry_override = registry
         self._registry_builder = registry_builder
         self._store_override = integration_store
@@ -147,7 +151,8 @@ class DailyFlowController(QWidget):
         self.confirm_stop = confirm_stop or default_confirm_stop
         self.show_records = show_records or self._default_show_records
         self._rng = rng
-        self.test_mode = False
+        self.test_mode = False  # 시연 모드도 True(시연 = 테스트 모드의 모든 기능)
+        self.demo_mode = False
         self.counselor_windows: list = []
         self._force_close = False
 
@@ -191,6 +196,10 @@ class DailyFlowController(QWidget):
         layout.addWidget(self.test_banner)
         self.stack = GatedStack()
         layout.addWidget(self.stack, stretch=1)
+        self.demo_badge = QLabel(demo_mode_module.BANNER_TEXT, self)  # 화면 오른쪽 위 구석에 작게 뜨는 "시연 모드" 표시
+        self.demo_badge.setStyleSheet(f"background: #3D8B85; color: white; font-weight: bold; padding: 1px 6px; border-radius: 4px; {css('small')}")
+        self.demo_badge.adjustSize()
+        self.demo_badge.setVisible(False)
         self.test_panel = self._build_test_panel()
         layout.addWidget(self.test_panel)
 
@@ -218,6 +227,7 @@ class DailyFlowController(QWidget):
 
         self.login_screen.login_succeeded.connect(self._on_login_succeeded)
         self.login_screen.test_mode_requested.connect(self._on_test_mode_entered)
+        self.login_screen.demo_mode_requested.connect(self._on_demo_mode_entered)
         self.today_plan_screen.preference_start_clicked.connect(self._on_preference_confirmed)
         self.today_plan_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
         self.home_screen.bottom_nav.tab_selected.connect(self._on_bottom_nav)
@@ -235,9 +245,20 @@ class DailyFlowController(QWidget):
         self.stack.currentChanged.connect(lambda _i: self._update_test_panel())
 
     # ------------------------------------------------------------ 모드 전환(저장소/레지스트리)
-    def _use_mode(self, test: bool) -> None:
+    def _use_mode(self, test: bool, demo: bool = False) -> None:
+        """test: 테스트 모드(0000), demo: 시연 모드(0001, test도 함께 True로 취급: 테스트 모드의 모든 기능 + 시연 문제은행·시연 기록 위치)."""
+        test = test or demo
         self.test_mode = test
-        if test:
+        self.demo_mode = demo
+        if demo:
+            demo_mode_module.enter(self.speech)
+        else:
+            demo_mode_module.leave(self.speech)  # 일반·테스트 모드에서는 항상 기존 문제만 나온다
+        if demo:
+            self.integration_store = demo_mode_module.demo_store(self.demo_root)
+            builder = self._registry_builder or (lambda store: demo_mode_module.build_demo_registry(store, self.demo_root))
+            self.registry = self._registry_override or builder(self.integration_store)
+        elif test:
             self.integration_store = test_mode_module.test_store(self.test_root)
             builder = self._registry_builder or (lambda store: test_mode_module.build_test_registry(store, self.test_root))
             self.registry = self._registry_override or builder(self.integration_store)
@@ -249,7 +270,18 @@ class DailyFlowController(QWidget):
         self.preferences = PreferenceStore(self.integration_store)
         self.result_gate = ResultGate(self.integration_store)
         self.accounts = AccountRepository(self.integration_store.data_dir) if test else self.accounts
-        self.test_banner.setVisible(test)
+        self.test_banner.setVisible(test and not demo)  # 시연 모드는 큰 띠 대신 구석의 작은 표시만
+        self.demo_badge.setVisible(demo)
+        self._place_demo_badge()
+
+    def _place_demo_badge(self) -> None:
+        self.demo_badge.adjustSize()
+        self.demo_badge.move(max(0, self.width() - self.demo_badge.width() - 6), 4)
+        self.demo_badge.raise_()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._place_demo_badge()
 
     def _display_names(self) -> dict[str, str]:
         return {m.activity_id: m.display_name for m in self.registry.list(include_disabled=True)}
@@ -309,8 +341,14 @@ class DailyFlowController(QWidget):
             return False
         return self.result_gate.phase(self.user_id) == "awaiting_rating" or pending != self.daily_session_id
 
+    def _on_demo_mode_entered(self) -> None:
+        self._enter_test_like_mode(demo=True)
+
     def _on_test_mode_entered(self) -> None:
-        self._use_mode(True)
+        self._enter_test_like_mode(demo=False)
+
+    def _enter_test_like_mode(self, demo: bool) -> None:
+        self._use_mode(True, demo=demo)
         self.user_id = TEST_USER_ID
         items = []
         for manifest in self.registry.list(include_disabled=True):
@@ -352,6 +390,8 @@ class DailyFlowController(QWidget):
             plan.trials_per_block = per_block
         if self.test_mode:
             plan.settings_snapshot["test_mode"] = True  # 어댑터가 저장하는 result.json의 settings_snapshot에 들어간다
+            if self.demo_mode:
+                plan.settings_snapshot["demo_mode"] = True  # 시연 기록 표시(result.json의 demo_mode)
         return plan
 
     def _begin_session(self) -> None:
@@ -370,7 +410,8 @@ class DailyFlowController(QWidget):
                 "planned_blocks": plan.block_count,
                 "planned_items": planned_items_for(activity_id, plan.block_count, plan.trials_per_block or 1),
             })
-        self.flow_repo.create_session(self.user_id, self.daily_session_id, plan_rows, mode="test" if self.test_mode else "daily",
+        self.flow_repo.create_session(self.user_id, self.daily_session_id, plan_rows,
+                                      mode="demo" if self.demo_mode else ("test" if self.test_mode else "daily"),
                                       day=self._today().isoformat())
         self._session_active = True
         if not self.test_mode:  # 결과를 확인하기 전까지 오늘 세션의 점수·결과는 홈/내 기록에도 나오지 않는다
@@ -608,7 +649,7 @@ class DailyFlowController(QWidget):
 
         from ui.scaled_window import scaled
 
-        window = CounselorHome(initial_tab="test", test_root=self.test_root, parent=None)
+        window = CounselorHome(initial_tab="demo" if self.demo_mode else "test", test_root=self.test_root, demo_root=self.demo_root, parent=None)
         scaled(window, "counselor").show()  # config.SCREEN_SCALE["counselor"] 비율(1.0이면 래퍼 없이 그대로)
         self.counselor_windows.append(window)
         return window

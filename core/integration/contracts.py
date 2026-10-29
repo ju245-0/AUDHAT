@@ -105,6 +105,7 @@ class ActivitySessionResult:
     @staticmethod
     def from_dict(data: dict) -> ActivitySessionResult:
         values = dict(data)
+        values.pop("demo_mode", None)  # 시연 모드 기록에만 붙는 표시(저장 시 result.json에 추가되고, 결과 객체에는 넣지 않는다)
         values["quality"] = QualitySummary(**values["quality"])
         return ActivitySessionResult(**values)
 

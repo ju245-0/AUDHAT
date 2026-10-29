@@ -12,7 +12,7 @@ from activities.recall_answer.config import (
     STORIES_PER_BLOCK,
     config_snapshot_id,
 )
-from activities.recall_answer.question_bank import load_question_bank
+from activities.recall_answer.question_bank import draw_questions, load_question_bank
 from activities.recall_answer.repository import save_trial
 from activities.recall_answer.schema import Question, QuestionBank, TrialRecord
 from activities.recall_answer.scoring import ScoreResult, score_response
@@ -60,7 +60,7 @@ class RecallAnswerWindow(QWidget):
         self.user_id = user_id
         self.session_id = session_id
         self.dayindex = dayindex
-        self.question_bank = question_bank or load_question_bank()
+        self.question_bank = draw_questions(question_bank or load_question_bank())  # 시연 은행: 지문마다 질문 풀에서 2개를 무작위로(일반 은행은 그대로)
         self.sessions_dir = sessions_dir
         self._integrated = integrated
         self._completed = False

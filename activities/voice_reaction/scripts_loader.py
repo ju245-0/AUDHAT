@@ -7,7 +7,12 @@ from activities.voice_reaction.schema import ScriptUtterance
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def load_scripts(path: str = SCRIPTS_PATH) -> dict[str, list[ScriptUtterance]]:
+def load_scripts(path: str | None = None) -> dict[str, list[ScriptUtterance]]:
+    """대본을 읽는다. path가 없으면 지금 문제 세트의 대본 파일(일반 = data/voice_scripts.json, 시연 = demo_content/)."""
+    if path is None:
+        from core.integration import question_sets
+
+        path = question_sets.DEMO_VOICE_SCRIPTS if question_sets.is_demo() else SCRIPTS_PATH
     with open(_REPO_ROOT / path, encoding="utf-8") as f:
         raw = json.load(f)
 
