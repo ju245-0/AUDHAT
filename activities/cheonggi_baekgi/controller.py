@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Protocol
+from typing import Protocol
 
 from activities.cheonggi_baekgi import config
 from activities.cheonggi_baekgi.items import PlannedTrial
@@ -24,6 +24,7 @@ class ControllerView(Protocol):
     def show_trial(self) -> None: ...  # 정적 마이크 아이콘만
     def focus_input(self) -> None: ...
     def show_practice_feedback(self, response_events: str, target_events: str, ms: float) -> None: ...
+    def show_example_answer(self, response_events: str, target_events: str, ended_with_enter: bool) -> None: ...  # 예제 정답 화면(계속하기를 기다린다)
     def show_waiting_focus(self) -> None: ...
     def show_block_end(self, block_index: int, trial_count: int) -> None: ...  # 칭찬 음성/보상 문구, 끝나면 on_block_end_done
     def session_complete(self) -> None: ...
@@ -92,6 +93,7 @@ class SessionController:
         self._paused = False
         self._restart_pending = False
         self._skip_cursor: int | None = None
+        self._example_waiting = False  # 예제 정답 화면에서 "계속하기"를 기다리는 중
 
     # ------------------------------------------------------------ 진행
     def begin(self) -> None:
@@ -108,6 +110,7 @@ class SessionController:
             self._pending_next = True
             self.state = State.FEEDBACK
             return
+        self._example_waiting = False
         restarted = self._restart_pending
         if restarted:
             self._restart_pending = False  # 같은 문항을 처음부터 다시 한다(커서를 올리지 않는다)
@@ -257,7 +260,8 @@ class SessionController:
             trial_end_ms=t_end, end_reason=end_reason,
             audio_ok=trial.audio_ok, input_ok=trial.input_ok, invalid=trial.invalid_reason is not None,
             invalid_reason=trial.invalid_reason, scoring_version=config.SCORING_VERSION,
-            config_snapshot_id=self.snapshot_id, tags=(["재시작"] if trial.restarted else []),
+            config_snapshot_id=self.snapshot_id,
+            tags=(["재시작"] if trial.restarted else []) + (["예제"] if trial.planned.is_example else []),
         )
         if score is not None and trial.invalid_reason is None:
             values.update(score.to_dict())
@@ -269,6 +273,12 @@ class SessionController:
 
     def _after_trial(self, record: TrialRecord, trial: _Active) -> None:
         self._active = None
+        planned = trial.planned
+        if planned.is_example:
+            self.state = State.FEEDBACK
+            self._example_waiting = True
+            self.view.show_example_answer(record.response_events, record.target_events, record.end_reason == "enter")
+            return
         if record.invalid:
             if record.invalid_reason and record.invalid_reason.startswith("focus_lost"):
                 self.state = State.WAIT_FOCUS
@@ -278,7 +288,6 @@ class SessionController:
                 self.state = State.FEEDBACK
                 self._resume_after_invalid()
             return
-        planned = trial.planned
         if planned.is_practice and config.PRACTICE_FEEDBACK:
             self.state = State.FEEDBACK
             self.view.show_practice_feedback(record.response_events, record.target_events, config.PRACTICE_FEEDBACK_MS)
@@ -300,6 +309,15 @@ class SessionController:
             self.view.show_block_end(planned.blockindex, count)
             return
         self._next_trial()
+
+    def on_example_continue(self) -> None:
+        """예제 정답 화면의 "계속하기": 본 문제를 시작한다."""
+        if self._example_waiting and not self._paused:
+            self._example_waiting = False
+            self._next_trial()
+
+    def current_is_example(self) -> bool:
+        return self._active is not None and self._active.planned.is_example
 
     def on_block_end_done(self) -> None:
         if self.state is State.BLOCK_END:
@@ -351,7 +369,7 @@ class SessionController:
         stop = getattr(self.view, "stop_playback", None)
         if stop is not None:
             stop()  # 재생 중이던 소리를 끊는다. 끝났다는 신호가 올 때까지 다음 문항은 기다린다(_playing).
-        self._after_feedback(trial.planned)
+        self._after_trial(record, trial)
 
     # ------------------------------------------------------------ 중단/종료
     def interrupt(self) -> None:

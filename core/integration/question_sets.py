@@ -17,6 +17,9 @@ DEMO_DICTATION_BANK = DEMO_ROOT / "dictation" / "question_bank.json"
 DEMO_RECALL_BANK = DEMO_ROOT / "recall_answer" / "question_bank.json"
 DEMO_VOICE_SCRIPTS = "demo_content/voice_reaction/voice_scripts.json"   # 저장소 루트 기준 상대 경로(목소리 반응하기 로더 규칙)
 DEMO_VOICE_MANIFEST = "demo_content/voice_reaction/manifest.json"
+DEMO_CHEONGGI_MANIFEST = DEMO_ROOT / "cheonggi_baekgi" / "manifest.json"    # 청기백기 예제 문제(기존 manifest와 같은 형식, 기존 풀에 없는 문제만)
+DEMO_CHEONGGI_AUDIO_DIR = DEMO_ROOT / "cheonggi_baekgi" / "audio"
+DEMO_SONG_WORD_PACK_ROOT = DEMO_ROOT / "song_word"
 DEMO_SPEECH_INDEX = DEMO_ROOT / "speech_index.json"                     # (음성, 문장) -> 미리 만든 음원 파일(받아 말하기 문장, 기억하고 답변하기 지문·질문)
 
 _current = NORMAL

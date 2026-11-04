@@ -67,19 +67,12 @@ def alignment_failure_rate(records) -> float | None:
 
 
 def allocation_score(records, threshold: float | None = None) -> float | None:
-    """100 x 정답 지시 수 / (정렬된 trial의 전체 지시 수 + 오경보 수). 정렬 실패율이 threshold를 넘으면 null."""
-    threshold = integration_config.CHEONGGI_ALIGNMENT_FAILURE_NULL_THRESHOLD if threshold is None else threshold
+    """문항 정답률 = 100 x 정답 문항 수 / 전체 문항 수(연습·예제·무효 문항 제외). 문항은 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답이다.
+    threshold는 이전 호출 호환용으로만 받는다(정렬 실패로 점수를 비우지 않는다)."""
     valid = valid_main_records(records)
-    rate = alignment_failure_rate(records)
-    if not valid or rate is None or rate > threshold:
+    if not valid:
         return None
-    aligned = [r for r in valid if r.aligned]
-    total = sum(r.num_actions for r in aligned)
-    if total == 0:
-        return None
-    correct = sum(sum(1 for ok in r.instruction_correct if ok) for r in aligned)
-    false_alarms = sum(false_alarm_count(r) for r in aligned)
-    return 100.0 * correct / (total + false_alarms)
+    return 100.0 * sum(1 for r in valid if r.trial_accuracy) / len(valid)
 
 
 def trial_score(record) -> float | None:
@@ -226,8 +219,12 @@ class CheonggiBaekgiRunner(ActivityRunner):
         kwargs = dict(window_kwargs or {})
         if sessions_dir is not None:
             kwargs.setdefault("sessions_dir", sessions_dir)
+        snapshot = plan.settings_snapshot or {}
+        mode = "demo" if snapshot.get("demo_mode") else ("test" if snapshot.get("test_mode") else "daily")
+        kwargs.setdefault("example", bool(integration_config.CHEONGGI_EXAMPLE.get(mode, False)))  # 모드별 예제(기본: 시연 모드만)
+        tts = services.stimulus_tts("cheonggi_example") if kwargs["example"] else services.tts
         self._window = CheonggiBaekgiWindow(
-            tts=services.tts, user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index,
+            tts=tts, user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index,
             on_session_completed=self._on_completed, blocks=plan.block_count,
             items_per_block=plan.trials_per_block or self.volume.items_per_block, **kwargs)
         self._window.session_aborted.connect(self._on_window_aborted)
@@ -248,7 +245,8 @@ class CheonggiBaekgiRunner(ActivityRunner):
         snapshot = dict(self.plan.settings_snapshot)
         snapshot.update({
             "volume": self.plan_volume(self.volume), "planned_items": self.planned_items, "block_count": self.plan.block_count,
-            "items_per_block": self._window.items_per_block, "practice_items": self.volume.practice_items,
+            "items_per_block": self._window.items_per_block,
+            "practice_items": sum(1 for item in self._window.plan if item.is_practice and not item.is_example),
             "clock_source": CLOCK_SOURCE, "seed": self._window.seed,
             "timing_quality": self._window.manifest.get("timing_quality"),
             "manifest_hash": self._window.manifest.get("manifest_hash"),
@@ -282,7 +280,7 @@ class CheonggiBaekgiRunner(ActivityRunner):
             completed_blocks=len(full_blocks), started_at=self._started_wall.isoformat(), ended_at=ended.isoformat(),
             duration_sec=max(0.0, (ended - self._started_wall).total_seconds()),
             allocation_score=allocation_score(records),
-            allocation_score_basis="instruction_accuracy_with_false_alarms", quality=quality, trials_path=None,
+            allocation_score_basis="item_accuracy", quality=quality, trials_path=None,
             summary_path=None, settings_snapshot=snapshot, scoring_version=activity_config.SCORING_VERSION,
         )
         session_date = ended.date().isoformat()

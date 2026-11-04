@@ -33,8 +33,10 @@ def _detail_lines(app_activity: str, ev: dict) -> list[str]:
         transitions = hits + c.get("LAT", 0) + c.get("WRG", 0) + c.get("OMI", 0)
         return [f"목소리가 바뀐 곳에서 알맞게 누른 횟수: {hits} / {transitions}", f"누르지 않아도 되는 곳에서 누른 횟수: {c.get('COM', 0)}"]
     if app_activity == "cheonggi_baekgi":
-        wrong = sum(c.get(k, 0) for k in ("OMI", "SHT", "INS", "WRG", "NEG", "NRS"))
-        return [f"지시를 따라 한 횟수(기록된 지시 {n}개 기준): {max(0, n - wrong)} / {n}"]
+        m = ev.get("flag_metrics") or {}
+        if m.get("items"):
+            return [f"처음부터 끝까지 정확히 맞게 누른 문제: {m['correct']} / {m['items']}"]
+        return []
     if app_activity == "dictation":
         exact = (ev.get("metrics") or {}).get("문장완전일치율")
         return [f"문장을 그대로 말한 비율: {'-' if exact is None else f'{round(exact * 100)}%'} (문장 {n}개)"]

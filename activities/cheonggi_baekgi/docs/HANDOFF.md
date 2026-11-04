@@ -9,6 +9,7 @@
 - [검수 도구] python scripts/cheonggi_baekgi_review_tool.py 를 실행하면 표본 15개의 파형 PNG(지시별 onset 초록/predicate 파랑/offset 빨강 세로선)와 시점마다 클릭음을 얹은 wav(onset 1200Hz, predicate 800Hz, offset 400Hz)가 data/cheonggi_baekgi/probe/review/ 에 만들어져 있다(30개 파일). 클릭이 소리 경계와 ±50ms 안에서 맞는지 듣고 알려줄 것.
 - [수동 검수 목록] 문항의 10%(150개 중 15개) 구간 시각 표본: data/cheonggi_baekgi/probe/review_sample.json (item, audio_file, 지시별 onset/offset/predicate_onset ms). 오디오 편집기에서 ±50ms 이내인지 확인.
 - [생성물] 층화 부분집합 150개 음원은 data/cheonggi_baekgi/audio/, manifest는 data/cheonggi_baekgi/manifest.json (timing_ok 150/150, sha256 검증 통과, manifest 해시는 manifest.json 의 manifest_hash 참고(연습 문항 2개 추가 후 152개)). data/ 는 커밋하지 않았다(재생성: python -m activities.cheonggi_baekgi.build_pool --n 150 --seed 20261008).
+- [시연 예제 생성물] `demo_content/cheonggi_baekgi/`에 예제 전용 음원·manifest를 둔다. 기존 문제 풀에 같은 DSL이 없을 때 `activities.cheonggi_baekgi.tts_build.build_pool` 방식으로 만들며, 예제 음성도 InJoon이다. 기존 `data/cheonggi_baekgi/` 음원과 manifest는 수정하지 않는다.
 
 ## 실기기 체크리스트 (사람이 실행)
 준비: 인터넷 연결, 스피커/헤드폰, 물리 키보드. `python cheonggi_baekgi_main.py` (남성 목소리 InJoon, 안내 음성은 Edge TTS라 인터넷 필요. 문항 음원은 사전 생성 wav라 세션 중 TTS 요청 없음).
@@ -30,6 +31,13 @@
    - 7.5초에 마지막 입력 -> 7.5 + 0.5 = 8.0, 상한 8초와 같아 음성 종료 + 8초에 끝난다(end_reason=max).
    - 7.8초에 마지막 입력 -> 8.3이지만 상한에 걸려 + 8초에 끝난다.
    - 참고: 4.5초 이전에 입력하면 4.5 + 0.5 = 5.0 이하라 최소 시간 때문에 항상 + 5초에 끝난다. 입력이 이어지면 그때마다 종료가 0.5초씩 미뤄지되 8초를 넘지 않는다.
+
+## 시연 모드 청기백기 예제 체크리스트
+- [ ] 시연 모드(0001)는 기존 연습 문항 뒤, 첫 본 문항 전에 예제 1개를 보여 주고, 예제를 마치면 정답 화면에서 "계속하기"를 눌러 첫 본 문항으로 간다.
+- [ ] 정답·사용자 입력 순서가 F, F, Space, 빈칸, Space, J, Enter 키 모양으로 표시되고, 빈칸은 점선 상자다. 예제 문항과 정답 화면에만 작은 "예제" 표시가 보인다.
+- [ ] Enter/자동 종료와 회색 입력 점은 본 문항과 같은 방식으로 동작한다. 예제는 맞고 틀림과 무관하게 한 번만 나온다.
+- [ ] 예제 기록은 원자료와 상담가 문항 목록에 "예제"로 남지만, 점수·블록 수·청각 요소 점수·추이에는 포함되지 않는다.
+- [ ] 일반 모드와 테스트 모드(0000)에서는 예제가 나오지 않는다.
 
 ## 그 밖에 사람이 확인할 일
 - [텍스트 검토] activities/cheonggi_baekgi/texts.json 의 연습 안내("먼저 연습을 두 번 해볼게요."), 대기 문구, 완료 음성은 SPEC에 없어 임의로 둔 가정값이다. main_notice는 만들어 두었지만 재생하지 않는다.

@@ -150,6 +150,7 @@ class ScoringScreen(QWidget):
         self._song_info(ev)
         self._raw_counts(ev)
         self._song_summary(ev)
+        self._flag_summary(ev)
         self._error_distribution(ev)
         self._elements(ev)
         self._reaction_time(ev)
@@ -164,9 +165,14 @@ class ScoringScreen(QWidget):
 
     SONG_LABELS = {"HIT": "hit 정반응", "LAT": "late 늦은 정반응", "OMI": "miss 누락", "COM": "추가 입력", "CNT": "등장 횟수 보고 오차"}
 
+    FLAG_LABELS = {"SHT": "횟수 부족", "INS": "횟수 초과", "NEG": "부정 위반(누르지 마 자리에 누름)", "WRG": "다른 키", "EXT": "추가 입력(어느 지시에도 속하지 않음)",
+                   "NRS": "무응답", "TDL": "지시 구분(Space) 오류 (설명용)", "자기수정": "자기 수정 (참고용, 오답 유지)"}
+
     def _label(self, code: str) -> str:
         if self.record.get("config_activity") == "song_word" and code in self.SONG_LABELS:
             return self.SONG_LABELS[code]
+        if self.record.get("config_activity") == "flag_game" and code in self.FLAG_LABELS:
+            return self.FLAG_LABELS[code]
         return self.cfg["error_types"].get(code, {}).get("label", code) if code != "HIT" else "정반응"
 
     def _raw_counts(self, ev: dict) -> None:
@@ -174,8 +180,8 @@ class ScoringScreen(QWidget):
         grid = QGridLayout()
         self.raw_cards: dict[str, MetricCard] = {}
         for i, (code, n) in enumerate(ev["counts"].items()):
-            suffix = " (점수 제외)" if code in ("INP", "UNA", "ALN", "STT") else ""
-            card = MetricCard(str(n), f"{code} {self._label(code)}{suffix}", is_reference=code in ("INP", "UNA", "ALN", "STT"))
+            suffix = " (점수 제외)" if code in ("INP", "UNA", "ALN", "STT", "TDL", "자기수정") else ""
+            card = MetricCard(str(n), f"{code} {self._label(code)}{suffix}", is_reference=code in ("INP", "UNA", "ALN", "STT", "TDL", "자기수정"))
             self.raw_cards[code] = card
             grid.addWidget(card, i // 4, i % 4)
         self.body_layout.addLayout(grid)
@@ -183,6 +189,22 @@ class ScoringScreen(QWidget):
         if extra:
             self.report_label = CaptionLabel(self._report_text(extra, ev))
             self.body_layout.addWidget(self.report_label)
+
+    def _flag_summary(self, ev: dict) -> None:
+        """청기백기: 문항 정답률(= 활동 점수)과 따로 보는 하위 지표(오류 유형별 건수, 자기 수정, 첫 반응 정확 비율)."""
+        m = ev.get("flag_metrics")
+        if not m:
+            return
+        self.body_layout.addWidget(SectionTitle("문항 정답률과 하위 지표"))
+        accuracy = "-" if m["accuracy"] is None else f"{m['accuracy']:.0f}%"
+        self.flag_accuracy_label = CaptionLabel(f"문항 정답률 {accuracy} = 정답 문항 {m['correct']} ÷ 전체 문항 {m['items']} (누른 키 순서가 정답과 정확히 같을 때만 정답, 고쳐 눌러도 오답)")
+        self.body_layout.addWidget(self.flag_accuracy_label)
+        e = m["error_counts"]
+        first = "-" if m["first_correct_rate"] is None else f"{m['first_correct_rate'] * 100:.0f}%"
+        self.flag_extra_label = CaptionLabel(
+            f"오류 유형별 건수 SHT {e['SHT']} · INS {e['INS']} · NEG {e['NEG']} · WRG {e['WRG']} · 추가 입력 {e['EXT']} · 무응답 {e['NRS']} · "
+            f"자기 수정 {m['self_corrections']}건(참고) · 첫 반응 정확 비율 {first} · 지시 구분 오류 {m['delimiter_errors']}건(점수 제외)")
+        self.body_layout.addWidget(self.flag_extra_label)
 
     def _song_summary(self, ev: dict) -> None:
         """노래 속 단어 찾기: 정답률(= 활동 점수), 보고 정확도(정답률과 따로), hit·late 반응시간 중앙값(정답률과 따로)."""

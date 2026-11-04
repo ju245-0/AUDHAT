@@ -16,6 +16,7 @@ class ScoringConfig:
     min_response_s: float
     end_idle_ms: float
     max_response_s: float
+    chatter_ms: float = 0.0
 
     @staticmethod
     def from_config(**overrides) -> ScoringConfig:
@@ -26,6 +27,7 @@ class ScoringConfig:
             min_response_s=config.MIN_RESPONSE_S,
             end_idle_ms=config.END_IDLE_MS,
             max_response_s=config.MAX_RESPONSE_S,
+            chatter_ms=config.CHATTER_MS,
         )
         unknown = set(overrides) - set(values)
         if unknown:
@@ -59,6 +61,7 @@ class ScoreResult:
     rt_clause_offset_ms: list[float | None] | None = None
     space_latency_ms: list[float] | None = None
     violation_timing: list[dict] | None = None
+    chatter_ignored: int = 0
 
     def to_dict(self) -> dict:
         return dict(vars(self))
@@ -86,7 +89,9 @@ def trial_end(audio_offset_ms: float, last_press_ms: float | None, cfg: ScoringC
     return t_end, ("max" if t_end == max_end else "idle")
 
 
-def _presses(key_events) -> list[tuple[str, float]]:
+def _presses(key_events, chatter_ms: float = 0.0) -> tuple[list[tuple[str, float]], int]:
+    """누른(press) F/J/Space 입력을 시각순으로 돌려준다. 채터링(같은 키가 바로 앞 같은 키 입력 뒤 chatter_ms 이내에 다시 들어옴)은 판정 전에 뺀다.
+    반환: (입력 목록, 뺀 개수)."""
     presses = []
     for key, t_ms, event in key_events:
         if event != "press":
@@ -95,7 +100,17 @@ def _presses(key_events) -> list[tuple[str, float]]:
         if canonical is not None:
             presses.append((canonical, t_ms))
     presses.sort(key=lambda p: p[1])
-    return presses
+    if chatter_ms and chatter_ms > 0:
+        kept: list[tuple[str, float]] = []
+        last: dict[str, float] = {}
+        for key, t_ms in presses:
+            if key in last and t_ms - last[key] <= chatter_ms:
+                last[key] = t_ms
+                continue
+            last[key] = t_ms
+            kept.append((key, t_ms))
+        return kept, len(presses) - len(kept)
+    return presses, 0
 
 
 def score_trial(
@@ -105,7 +120,7 @@ def score_trial(
     audio_offset_ms: float,
     cfg: ScoringConfig,
 ) -> ScoreResult:
-    presses = _presses(key_events)
+    presses, chatter_ignored = _presses(key_events, cfg.chatter_ms)
     response_events = "".join(_EVENT_CHAR[key] for key, _ in presses)
     response_keys = response_events.replace(SPACE, "")
     segments = response_events.split(SPACE)
@@ -170,6 +185,7 @@ def score_trial(
         instruction_correct=instruction_correct,
         negation_correct=negation_correct,
         labels=labels,
+        chatter_ignored=chatter_ignored,
     )
     _fill_timing(result, item, presses, audio_onset_ms, audio_offset_ms, cfg)
     return result

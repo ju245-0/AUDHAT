@@ -7,6 +7,7 @@ from __future__ import annotations
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QAbstractItemView,
+    QGridLayout,
     QHeaderView,
     QLabel,
     QPushButton,
@@ -109,6 +110,94 @@ class PracticeFeedbackScreen(QWidget):
     def set_values(self, response_events: str, target_events: str) -> None:
         self.input_row.setText(f"{self._input_label}: {response_events or '-'}")
         self.target_row.setText(f"{self._target_label}: {target_events}")
+
+
+_KEY_LABELS = {"F": "F", "J": "J", "SPACE": "Space", "ENTER": "Enter"}
+_KEY_BOX_STYLE = "background: #FFFFFF; color: #2B2B2B; border: 2px solid #3D8B85; border-radius: 8px;"
+_BLANK_BOX_STYLE = "background: transparent; color: #9C9184; border: 2px dashed #9C9184; border-radius: 8px;"
+KEYS_PER_ROW = 7
+
+
+def example_tokens(events: str, *, with_blanks: bool, ended_with_enter: bool) -> list[str]:
+    """입력 문자열(F/J와 Space 표시 문자 "␣")을 키 모양 토큰 목록으로 바꾼다. with_blanks이면 비어 있는 지시 칸(누르지 않는 자리)을
+    "BLANK" 토큰으로 넣는다(정답 줄). 끝에는 Enter를 붙인다(응답을 마치는 키)."""
+    from activities.cheonggi_baekgi.items import SPACE
+
+    tokens: list[str] = []
+    for index, segment in enumerate(events.split(SPACE)):
+        if index > 0:
+            tokens.append("SPACE")
+        if segment == "":
+            if with_blanks:
+                tokens.append("BLANK")
+        else:
+            tokens.extend(segment)
+    if ended_with_enter:
+        tokens.append("ENTER")
+    return tokens
+
+
+class KeyRow(QWidget):
+    """키 모양(F, J, Space, Enter) 상자를 한 줄로 늘어놓는다. BLANK는 점선 상자(누르지 않는 자리). 길면 줄바꿈한다."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setSpacing(6)
+        self.boxes: list[QLabel] = []
+        self.tokens: list[str] = []
+
+    def set_tokens(self, tokens: list[str]) -> None:
+        for box in self.boxes:
+            self._grid.removeWidget(box)
+            box.deleteLater()
+        self.boxes, self.tokens = [], list(tokens)
+        for number, token in enumerate(tokens):
+            box = QLabel("" if token == "BLANK" else _KEY_LABELS.get(token, token))
+            box.setAlignment(Qt.AlignCenter)
+            font = box.font()
+            font.setPixelSize(size_px("detail"))
+            font.setBold(True)
+            box.setFont(font)
+            box.setStyleSheet(_BLANK_BOX_STYLE if token == "BLANK" else _KEY_BOX_STYLE)
+            width = box.fontMetrics().horizontalAdvance("Enter") + 20 if token in ("SPACE", "ENTER") else max(44, box.fontMetrics().horizontalAdvance("W") + 24)
+            box.setFixedSize(width if token != "BLANK" else 44, box.fontMetrics().height() + 14)
+            self._grid.addWidget(box, number // KEYS_PER_ROW, number % KEYS_PER_ROW, alignment=Qt.AlignLeft)
+            self.boxes.append(box)
+
+
+class ExampleAnswerScreen(QWidget):
+    """예제를 마친 뒤의 정답 화면(결과 비공개 규칙의 예외: 점수가 아니라 규칙을 익히는 단계). 정답 입력 순서와 내가 누른 순서를
+    키 모양으로 나란히 보여 주고, 점선 상자는 "누르지 않는 자리"다. "계속하기"를 누르면 본 문제를 시작한다."""
+
+    continue_clicked = pyqtSignal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = _centered(self)
+        layout.addWidget(_label("정답 확인", COLOR_TITLE_TEXT, "heading", bold=True))
+        layout.addWidget(_label("정답 입력", COLOR_BODY_TEXT, "body"))
+        self.target_row = KeyRow()
+        layout.addWidget(self.target_row, alignment=Qt.AlignHCenter)
+        layout.addWidget(_label("내가 누른 입력", COLOR_BODY_TEXT, "body"))
+        self.response_row = KeyRow()
+        layout.addWidget(self.response_row, alignment=Qt.AlignHCenter)
+        self.empty_label = _label("누른 키가 없어요", COLOR_BODY_TEXT, "caption")
+        self.empty_label.hide()
+        layout.addWidget(self.empty_label)
+        layout.addWidget(_label("점선 상자는 키를 누르지 않는 자리예요.", COLOR_BODY_TEXT, "caption"))
+        self.continue_button = QPushButton("계속하기")
+        self.continue_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
+        self.continue_button.setCursor(Qt.PointingHandCursor)
+        self.continue_button.clicked.connect(self.continue_clicked.emit)
+        layout.addWidget(self.continue_button, alignment=Qt.AlignHCenter)
+
+    def set_values(self, response_events: str, target_events: str, ended_with_enter: bool) -> None:
+        self.target_row.set_tokens(example_tokens(target_events, with_blanks=True, ended_with_enter=True))
+        response = example_tokens(response_events, with_blanks=True, ended_with_enter=ended_with_enter)
+        self.response_row.set_tokens(response)
+        self.empty_label.setVisible(not response)
 
 
 class WaitingScreen(QWidget):

@@ -1,5 +1,6 @@
 """청기백기 테스트 공용 도우미(테스트 파일 아님): 가짜 시간/재생/manifest와 세션 진행 도구."""
 import heapq
+import time
 
 from PyQt5.QtCore import QCoreApplication, QObject, pyqtSignal
 
@@ -112,6 +113,13 @@ def pump(window):
 
 def start_session(window):
     window.flow_begin()  # 안내문과 시작 화면은 FlowHost가 맡는다: 활동 본체를 바로 시작한다
+    if window._example_speech is not None:
+        window._example_speech.wait(5.0)
+        deadline = time.monotonic() + 5.0
+        while window.controller.state.value == "idle" and time.monotonic() < deadline:
+            pump(window)
+            time.sleep(0.001)
+        assert window.controller.state.value != "idle", "example speech completion did not start the session"
 
 
 def next_trial(window, ft, pb, presses=(), finish=True):
@@ -169,6 +177,8 @@ def run_full_session(window, ft, pb, presses_for=None):
     for index, planned in enumerate(plan):
         presses = presses_for(planned) if presses_for else correct_presses(planned.item)
         next_trial(window, ft, pb, presses)
+        if planned.is_example:
+            window.example_screen.continue_button.click()
         last_in_block = index + 1 == len(plan) or plan[index + 1].blockindex != planned.blockindex
         if last_in_block and not planned.is_practice:
             finish_block(window)

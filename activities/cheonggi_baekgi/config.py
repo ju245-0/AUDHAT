@@ -19,6 +19,7 @@ END_IDLE_MS = 500  # 마지막 입력 후 종료까지 무입력 시간(사용�
 MAX_RESPONSE_S = 8  # [가정]
 ENTER_TO_FINISH = True  # 응답을 마친 뒤 Enter를 누르면 바로 다음 문제로 넘어간다. Enter를 누르지 않으면 위 MIN/IDLE/MAX 자동 종료 시간이 지났을 때 넘어간다
 MARKER_WINDOW_MS = 200  # [가정]
+CHATTER_MS = 30  # [가정] 같은 키가 바로 앞 같은 키 입력 뒤 이 시간(ms) 이내에 다시 들어오면 버튼 신호 문제(채터링)로 보고 판정 전에 뺀다. 0이면 끈다
 RTV_MIN_N = 10  # [가정]
 RT_CORRECT_ONLY = True
 
@@ -68,7 +69,7 @@ CONFIG_KEYS = (
     "ACTIVITY_ID", "BLOCKS", "TRIALS_PER_BLOCK", "PRACTICE_TRIALS", "PRACTICE_ITEMS",
     "KEYS", "REPEAT_COUNTS", "ACTION_COUNTS", "MAX_NEGATIONS", "NEG_POSITION_MAX_DIFF",
     "BALANCE_MAX_DIFF", "ASSEMBLY_MAX_ATTEMPTS", "PRACTICE_FEEDBACK", "PRACTICE_FEEDBACK_MS", "ITI_MS", "MIN_RESPONSE_S", "END_IDLE_MS",
-    "MAX_RESPONSE_S", "ENTER_TO_FINISH", "MARKER_WINDOW_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
+    "MAX_RESPONSE_S", "ENTER_TO_FINISH", "MARKER_WINDOW_MS", "CHATTER_MS", "RTV_MIN_N", "RT_CORRECT_ONLY", "KEY_MAP_VERIFIED", "KEY_MAP",
     "TTS_VOICE", "TTS_RATE", "TTS_PITCH", "SCORING_VERSION",
 )
 
@@ -124,6 +125,7 @@ def _max_negations(value) -> bool:
 
 
 _RULES = {
+    "CHATTER_MS": (_non_negative_number, "number >= 0"),
     "KEYS": (_key_tuple, "tuple containing exactly F and J"),
     "REPEAT_COUNTS": (_int_tuple, "tuple of positive ints"),
     "ACTION_COUNTS": (_int_tuple, "tuple of positive ints"),

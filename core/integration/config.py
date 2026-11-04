@@ -72,8 +72,10 @@ STOP_WAIT_SECONDS = 3
 # 시스템 음성(활동 안내문, 블록 보상, 활동 종료 안내, 그 밖의 시스템 안내)은 TTS_VOICES["system"]이다.
 # 활동 자극 음성은 활동별 키로 따로 둔다: 받아 말하기 문장(dictation_sentence), 기억하고 답변하기 지문·질문(recall_story).
 # 청기백기 wav와 목소리 반응하기 화자(VOICE_POOL)는 미리 만든 자극이라 여기서 바꾸지 않는다.
+# 청기백기 예제 지시 음성도 기존 문항과 같은 InJoon 음성을 사용한다.
 TTS_VOICES = {
     "system": "ko-KR-SunHiNeural",
+    "cheonggi_example": "ko-KR-InJoonNeural",
     "dictation_sentence": "ko-KR-InJoonNeural",
     "recall_story": "ko-KR-InJoonNeural",
 }
@@ -133,10 +135,16 @@ GRAPH_SESSION_LABEL = "date-order"
 # 추이 그래프 안쪽(축 이름, 눈금, 범례, 말풍선, 안내 글씨)의 글씨 배율. 상담가 모드를 SCREEN_SCALE["counselor"]로 줄였을 때 그래프 글씨만 따로 키운다.
 TREND_GRAPH_FONT_SCALE = 2.0
 
+# ---------------------------------------------------------------- 청기백기 예제 문제
+# 활동 안내문이 끝난 뒤, 본 문제 시작 전에 예제 1개를 먼저 보여 주고 정답 화면으로 규칙을 익히게 한다. 모드별로 켜고 끈다:
+# "daily" = 일반 모드, "test" = 테스트 모드(0000), "demo" = 시연 모드(0001). 예제는 점수·블록 수·요소 점수·추이에 넣지 않고 기록에 "예제" 표시만 남긴다.
+CHEONGGI_EXAMPLE = {"demo": True, "test": False, "daily": False}
+CHEONGGI_EXAMPLE_DSL = "F2,~J1,J1"  # F를 2번 누르고, J를 누르지 말고, J를 1번 눌러 -> F F Space (빈칸) Space J Enter
+
 # ---------------------------------------------------------------- 테스트 모드
 # 로그인 화면의 "테스트 모드" 버튼을 누르면 이 비밀번호를 묻는다. 코드를 고치지 않고 이 값만 바꾸면 된다.
 TEST_MODE_PASSWORD = "0000"
-# 시연 모드(아직 로그인 화면에 연결하지 않았다). 연결할 때 이 비밀번호로 들어가고, 기록은 core/integration/demo_mode.py의 위치·표시를 쓴다.
+# 시연 모드. 로그인 화면의 같은 비밀번호 칸에 이 값을 넣으면 들어가고(ui/daily_flow/screen_login.py), 시연 전용 문제 세트를 쓰며, 기록은 core/integration/demo_mode.py의 위치·표시를 쓴다.
 DEMO_MODE_PASSWORD = "0001"
 
 # ---- [가정] 값 모음: 파일럿에서 실측/확정하면 위 상수만 바꾼다 ----

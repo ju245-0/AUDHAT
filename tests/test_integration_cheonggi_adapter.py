@@ -27,6 +27,7 @@ from core.integration.adapters.cheonggi_baekgi import (
     trial_score,
 )
 from core.integration.bootstrap import build_registry
+from core.integration import config as integration_config
 from core.integration.plans import make_plan
 from core.integration.services import build_services
 from core.integration.storage import IntegrationStore, ReportRepository
@@ -54,28 +55,95 @@ def _rec(**kw):
     return SimpleNamespace(**values)
 
 
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [("demo", True), ("test", False), ("daily", False)],
+)
+def test_example_is_configured_per_mode_and_demo_example_continues_to_main(tmp_path, mode, expected):
+    plan = make_plan("cheonggi_baekgi", "DAY1", "u1", 2)
+    plan.settings_snapshot.update({"demo_mode": mode == "demo", "test_mode": mode in ("demo", "test")})
+    runner, window, ft, pb, _store = _build(tmp_path, plan=plan)
+    flow_items = []
+    runner.item_recorded.connect(flow_items.append)
+
+    try:
+        assert integration_config.CHEONGGI_EXAMPLE == {"demo": True, "test": False, "daily": False}
+        assert integration_config.TTS_VOICES["cheonggi_example"] == activity_config.TTS_VOICE
+        assert window.example_enabled is expected
+        assert runner.planned_items == activity_config.TRIALS_PER_BLOCK * activity_config.BLOCKS
+        assert runner.shows_input_dot is True
+        if not expected:
+            assert not any(planned.is_example for planned in window.plan)
+            return
+
+        assert window.plan[0].is_example and window.plan[0].is_practice
+        assert all(not planned.is_practice for planned in window.plan[1:])
+        assert len(window.plan) == activity_config.TRIALS_PER_BLOCK * activity_config.BLOCKS + 1
+        runner.start()
+        start_session(window)
+        assert runner.services.tts.spoken == ["예제 문제입니다."]
+        example = window.plan[0]
+        assert window.controller.current_is_example()
+        assert not window.example_label.isHidden()
+
+        before = len(pb.played)
+        for _ in range(600):
+            if len(pb.played) > before:
+                break
+            ft.advance_to(ft.now + 100)
+        assert len(pb.played) == before + 1 and pb.played[-1] == example.item.dsl
+        onset = ft.now + 10
+        ft.advance_to(onset)
+        pb.started.emit(onset)
+        for key, relative_ms in (("F", 600), ("F", 800), ("SPACE", 1000), ("SPACE", 1200), ("J", 1400)):
+            event_ms = onset + relative_ms
+            ft.advance_to(event_ms)
+            window.trial_screen.key_event.emit(key, "press", event_ms, 0)
+        offset = onset + 4000
+        ft.advance_to(offset)
+        pb.finished.emit()
+        enter_ms = offset + 100
+        ft.advance_to(enter_ms)
+        window.trial_screen.enter_pressed.emit(enter_ms)
+
+        record = window.controller.records[-1]
+        assert record.tags == ["예제"] and record.is_practice and record.end_reason == "enter"
+        assert record.response_events == record.target_events == "FF␣␣J"
+        assert window.stack.currentWidget() is window.example_screen
+        assert window.example_screen.target_row.tokens == ["F", "F", "SPACE", "BLANK", "SPACE", "J", "ENTER"]
+        assert window.example_screen.response_row.tokens == window.example_screen.target_row.tokens
+        assert flow_items == []  # 예제는 하루 활동의 문항/점수 목록에는 넣지 않는다
+
+        window.example_screen.continue_button.click()
+        assert not window.controller.current_is_example()
+        assert not window.controller._active.planned.is_practice
+        assert window.example_label.isHidden()
+        ft.advance_to(ft.now + activity_config.ITI_MS)
+        assert pb.played[-1] == window.controller._active.planned.item.dsl
+    finally:
+        runner.stop()
+        window.close()
+
+
 # ------------------------------------------------------------------ 순수 점수
 
-def test_allocation_score_is_correct_instructions_over_aligned_instructions_plus_false_alarms():
+def test_allocation_score_is_the_share_of_correct_items():
     assert allocation_score([_rec(), _rec()]) == pytest.approx(100.0)
     one_wrong = _rec(instruction_correct=[True, False], labels=["2:Omission"], trial_accuracy=False)
-    assert allocation_score([_rec(), one_wrong]) == pytest.approx(100 * 3 / 4)
+    assert allocation_score([_rec(), one_wrong]) == pytest.approx(50.0)  # 문항 단위: 지시 하나만 틀려도 그 문항은 오답
     violation = _rec(dsl="~F1,J2", instruction_correct=[False, True], labels=["1:Negation violation"], trial_accuracy=False)
-    assert false_alarm_count(violation) == 1
-    assert allocation_score([violation]) == pytest.approx(100 * 1 / (2 + 1))  # 오경보가 분모에 더해진다
-    insertion_in_negation = _rec(dsl="~F1,J2", instruction_correct=[False, True], labels=["1:Insertion"])
-    assert false_alarm_count(insertion_in_negation) == 1
+    assert false_alarm_count(violation) == 1  # 옛 지표(설명용)는 그대로 계산된다
+    assert allocation_score([violation]) == pytest.approx(0.0)
     insertion_in_positive = _rec(instruction_correct=[True, False], labels=["2:Insertion"])
     assert false_alarm_count(insertion_in_positive) == 0
 
 
-def test_allocation_score_is_null_when_alignment_failure_rate_exceeds_the_threshold():
+def test_allocation_score_no_longer_goes_null_for_misaligned_items_and_excludes_invalid_and_practice():
     failed = _rec(aligned=False, alignment_failed=True, instruction_correct=None, labels=["T:Delimiter error"], trial_accuracy=False)
     seven_ok = [_rec() for _ in range(7)]
-
-    assert allocation_score(seven_ok + [failed] * 3) == pytest.approx(100.0)  # 정확히 0.3은 넘지 않는다
-    assert allocation_score(seven_ok + [failed] * 4) is None  # 0.36 > 0.3
-    assert allocation_score([failed]) is None and allocation_score([]) is None
+    assert allocation_score(seven_ok + [failed] * 3) == pytest.approx(70.0)  # 오답 문항일 뿐 점수를 비우지 않는다
+    assert allocation_score(seven_ok + [failed] * 4) == pytest.approx(100 * 7 / 11)
+    assert allocation_score([failed]) == pytest.approx(0.0) and allocation_score([]) is None
     assert allocation_score([_rec(invalid=True)]) is None  # invalid는 제외 -> 유효 trial 없음
     assert allocation_score([_rec(is_practice=True)]) is None  # 연습은 제외
 
@@ -113,7 +181,7 @@ def test_integrated_run_uses_the_config_volume_and_excludes_practice(tmp_path):
     assert (result.status, result.planned_blocks, result.completed_blocks) == ("completed", 2, 2)
     assert result.started_at == datetime(2026, 10, 8, 9, 0, 2).isoformat() and result.duration_sec == pytest.approx(360.0)
     assert result.allocation_score == pytest.approx(100.0)
-    assert result.allocation_score_basis == "instruction_accuracy_with_false_alarms"
+    assert result.allocation_score_basis == "item_accuracy"
     assert result.quality.total_trials == 8  # 본 trial만(연습 2개는 문항 수에 넣지 않는다)
     snapshot = result.settings_snapshot
     assert snapshot["volume"]["items_per_block"] == 4 and snapshot["volume"]["blocks"] == 2

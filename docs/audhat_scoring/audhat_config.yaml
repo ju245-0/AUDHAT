@@ -34,7 +34,8 @@ error_types:
   LAT: { label: 지연 정반응,     in_score: true,  definition: 정답 키이지만 늦은 구간(800~1000ms)의 반응. HIT이 아니며 반응 속도 페널티 유형 }
   INS: { label: 넘침(청기백기),   in_score: true,  definition: 횟수 태그, 눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함, 오경보 계열) }
   NEG: { label: 부정 위반(청기백기), in_score: true, definition: 부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열) }
-  TDL: { label: 구분 오류(청기백기), in_score: false, definition: 구분 키 개수·위치가 정답과 다름. 설명용 }
+  EXT: { label: 추가 입력(청기백기), in_score: true,  definition: 어느 지시에도 속하지 않는 입력 (맨 앞에 잘못 누른 키 등) }
+  TDL: { label: 지시 구분 오류(청기백기), in_score: false, definition: 지시 사이 Space가 모자라거나 남음. 설명용(점수·요소에 넣지 않지만 그 문항은 오답) }
   ALN: { label: 정렬 실패,        in_score: false, definition: 구분 키로 나눈 조각 수가 지시 수와 다름. 분석 불가 }
   NRS: { label: 무응답,    in_score: true,  definition: 제한 시간 안에 응답이 없음 }
   CNT: { label: 등장 횟수 보고 오차, in_score: true,  definition: 노래 종료 후 보고한 목표 단어 등장 횟수 R이 실제 횟수 N과 다름. 오류 크기는 R과 N의 절대 차이를 N으로 나눈 값(최대 1) }
@@ -134,27 +135,25 @@ activities:
       COM: { SEL: 0.5, SUS: 0.2, PRO: 0.3, MEM: 0.0 }
       CNT: { SEL: 0.0, SUS: 0.1, PRO: 0.2, MEM: 0.7 }
 
-  flag_game:                    # 청기백기: 문장 1개 = 지시 1~3개, 채점은 지시 단위
+  flag_game:                    # 청기백기: 문장 1개 = 지시 2~3개, 채점은 문제(문항) 단위 정답률
     label: 청기백기
     engine: detect_respond
-    response_mode: button_choice_sequence   # 청/백 버튼 + 구분 키. 지시마다 응답 조각
-    unit: instruction                       # 유효 기회 = 지시 수 (정렬 성공 + 무응답 시행)
-    instructions_per_item: [1, 3]
-    rt: { enabled: true, start: instruction_end, end: first_press, positive_correct_only: true, min_rt_ms: 10 }   # min_rt_ms = 이 값(ms)보다 짧은 반응시간은 유효하지 않은 값으로 보고 제외. 최소 시행 수는 scoring.rt_metric.min_trials
+    response_mode: button_choice_sequence   # F/J 버튼 + 지시 사이 Space. 부정 지시("누르지 마") 자리는 아무 키도 누르지 않는다
+    unit: instruction                       # 요소 점수의 기회 수 = 지시 수. 활동 점수는 문항 단위
+    instructions_per_item: [2, 3]
+    rt: { enabled: true, start: instruction_end, end: first_press, positive_correct_only: true, min_rt_ms: 10 }   # min_rt_ms = 이 값(ms)보다 짧은 반응시간은 유효하지 않은 값으로 보고 제외. RT는 점수에 넣지 않고 따로 보여 준다
     segments_enabled: true                  # 지속 주의: 전체 시행 초반/후반
-    split_error_size: true                  # 한 지시의 키 태그(WRG)와 횟수 태그(OMI 무입력 | SHT 모자람 | INS 넘침)를 따로 판정, 합이 1이 되도록 나눔
-    order_error: false                      # 지시를 듣는 대로 하나씩 응답하므로 순서 오류 없음
-    memory_load: false                      # 앞 지시를 기억할 필요 없음 (MEM 가중치 0)
-    nrs_size: per_instruction               # 무응답 크기 = 시행의 지시 수
-    alignment_fail_max: 0.3                 # 초과하면 활동 점수 산출 안 함 (자료 부족)
-    negation_only_no_input: correct         # 부정 지시만 있는 시행의 무입력 = 정답
-    error_types: [OMI, SHT, INS, NEG, WRG, NRS]
-    weights:
-      OMI: { SEL: 0.1, SUS: 0.5, PRO: 0.4, MEM: 0.0 }
+    score_method: item_accuracy             # 활동 점수 S = 100 x 정답 문항 수 / 전체 문항 수. 문항은 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답(틀렸다가 고쳐도 오답)
+    extra_input_policy: leading             # 정렬 방법이 여럿일 때: leading = 앞쪽 입력을 추가 입력(EXT)으로 본다, trailing = 뒤쪽 입력을 추가 입력으로 본다
+    self_correction: restart_suffix         # 오답인데 틀린 입력 뒤에 정답 순서가 처음부터 끝까지 이어지면 "자기 수정" 표시(판정은 오답, 참고용)
+    nrs_size: per_instruction               # 무응답 크기 = 문항의 지시 수(요소 부담 계산용)
+    error_types: [SHT, INS, NEG, WRG, EXT, NRS]   # 오답의 이유. 한 문항에 여러 개면 모두 기록(지시마다 1건). TDL(지시 구분 오류)은 설명용으로만 센다
+    weights:                                # 요소 점수: 오류 유형별 건수(지시마다 1건, NRS는 지시 수)에 이 가중치를 곱해 요소별 부담으로 나눈다
       SHT: { SEL: 0.1, SUS: 0.4, PRO: 0.5, MEM: 0.0 }
       INS: { SEL: 0.2, SUS: 0.3, PRO: 0.5, MEM: 0.0 }
       NEG: { SEL: 0.2, SUS: 0.2, PRO: 0.6, MEM: 0.0 }
       WRG: { SEL: 0.1, SUS: 0.1, PRO: 0.8, MEM: 0.0 }
+      EXT: { SEL: 0.4, SUS: 0.3, PRO: 0.3, MEM: 0.0 }
       NRS: { SEL: 0.1, SUS: 0.6, PRO: 0.3, MEM: 0.0 }
 
   repeat_say:                   # 받아 말하기: 주어진 문장을 그대로 말함

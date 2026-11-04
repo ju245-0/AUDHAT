@@ -64,6 +64,7 @@ class TrialRecord:
     rt_clause_offset_ms: list[float | None] | None = None
     space_latency_ms: list[float] | None = None
     violation_timing: list[dict] | None = None
+    chatter_ignored: int = 0  # 채터링(같은 키가 CHATTER_MS 이내에 다시 들어옴)으로 판정 전에 뺀 입력 수
 
     audio_ok: bool = True
     input_ok: bool = True

@@ -21,7 +21,7 @@ SCHEMA = "audhat-scoring-record/1"
 # 상담가가 정정으로 고를 수 있는 판정(오류 코드 목록, 빈 목록 = 오류 없음)
 CORRECTION_CHOICES = {
     "voice_react": {"HIT(정반응)": [], "LAT(지연 정반응)": ["LAT"], "OMI(누락)": ["OMI"], "WRG(오답키)": ["WRG"], "COM(추가 입력)": ["COM"]},
-    "flag_game": {"정답": [], "OMI": ["OMI"], "SHT": ["SHT"], "INS": ["INS"], "WRG": ["WRG"], "NEG": ["NEG"], "NRS": ["NRS"],
+    "flag_game": {"정답": [], "SHT": ["SHT"], "INS": ["INS"], "WRG": ["WRG"], "NEG": ["NEG"], "EXT": ["EXT"], "NRS": ["NRS"],
                   "WRG+SHT": ["WRG", "SHT"], "WRG+INS": ["WRG", "INS"]},
     "repeat_say": {"정확": [], "DEL": ["DEL"], "ADD": ["ADD"], "ORD": ["ORD"], "NRS": ["NRS"], "DEL+ADD": ["DEL", "ADD"]},
     "memory_answer": {"정답": [], "WRG": ["WRG"], "NRS": ["NRS"]},
@@ -158,8 +158,10 @@ def _rt_items(cfg: dict, config_aid: str, results: list[dict], raw: dict) -> lis
 
 def _size_for(config_aid: str, item: str, code: str, n_codes: int, raw: dict, cfg: dict) -> float | None:
     """정정으로 새로 만든 오류 이벤트의 크기. None이면 config의 기본 크기(severity)를 쓴다."""
-    if config_aid == "flag_game":
-        return 1 / n_codes
+    if config_aid == "flag_game":  # 오류 1건 = 지시 1개(무응답은 문항의 지시 수). 오류가 하나라도 있으면 그 문항은 오답이다
+        if code == "NRS":
+            return float(len(raw["trials"][int(item[1:]) - 1]["instr"]))
+        return 1.0
     if config_aid == "song_word" and code == "LAT":
         return 1 - ((cfg["activities"]["song_word"].get("late_hit") or {}).get("weight", 0.5))  # late는 late_weight만큼만 정답으로 인정
     if config_aid == "repeat_say":
@@ -198,6 +200,7 @@ def aggregate(cfg: dict, config_aid: str, raw: dict, results: list[dict], correc
         d["n_rep"] = sum(r["n_rep"] for r in results)
     if config_aid == "flag_game":
         d["aln_rate"] = results[0]["aln_rate"]
+        d["items"] = sum(r["items"] for r in results)  # 문항 수(활동 점수 = 정답 문항 수 / 문항 수)
     return {"d": d, "applied": applied, "rt_items": rts}
 
 
@@ -224,8 +227,9 @@ def _raw_counts(config_aid: str, results: list[dict], errors: list[dict], d: dic
         hit = c["HIT"]
         return {"HIT": hit, "LAT": by.get("LAT", 0), "WRG": by.get("WRG", 0), "OMI": by.get("OMI", 0), "COM": by.get("COM", 0), "INP": c["INP"]}
     if config_aid == "flag_game":
-        out = {k: by.get(k, 0) for k in ("OMI", "SHT", "INS", "WRG", "NEG", "NRS")}
-        out["ALN"] = c["ALN"]
+        out = {k: by.get(k, 0) for k in ("SHT", "INS", "NEG", "WRG", "EXT", "NRS")}
+        out["TDL"] = by.get("TDL", 0)
+        out["자기수정"] = c["자기수정"]
         return out
     if config_aid == "repeat_say":
         return {"DEL": by.get("DEL", 0), "ADD": by.get("ADD", 0), "ORD": by.get("ORD", 0), "NRS": by.get("NRS", 0), "STT": c["보류_제외"]}
@@ -253,9 +257,8 @@ def _quality(config_aid: str, results: list[dict], raw: dict, cfg: dict) -> dict
         for error in raw.get("pack_errors", []):
             notes.append(f"음원 팩 검증 실패: {error}")
     if config_aid == "flag_game":
-        flags["ALN"] = c.get("ALN", 0)
-        flags["aln_rate"] = results[0]["aln_rate"]
         flags["practice_excluded"] = raw.get("practice_count", 0)
+        flags["chatter_ignored"] = raw.get("chatter_ignored", 0)  # 채터링으로 판정 전에 뺀 입력 수
     if config_aid == "repeat_say":
         flags["STT_hold_or_excluded"] = c.get("보류_제외", 0)
     if config_aid == "memory_answer":
@@ -341,6 +344,7 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
     for row in rows:
         row["correction"] = corrected_items.get(row["item"])
     song_metrics = _song_metrics(score_out, d, rows, agg["rt_items"], results[0].get("report")) if config_aid == "song_word" else None
+    flag_metrics = _flag_metrics(score_out, d, results) if config_aid == "flag_game" else None
     return {
         "activity": record.get("activity_id"), "config_activity": config_aid, "draft_label": DRAFT_LABEL,
         "counts": _raw_counts(config_aid, results, d["errors"], d, raw.get("other_keys", ())),
@@ -356,7 +360,20 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
         "report_extra": results[0].get("report") if config_aid == "song_word" else None,
         "song": _song_info(cfg, act, raw) if config_aid == "song_word" else None,
         "song_metrics": song_metrics,
+        "flag_metrics": flag_metrics,
     }
+
+
+def _flag_metrics(score_out: dict | None, d: dict, results: list[dict]) -> dict:
+    """청기백기 요약: 문항 정답률(= 활동 점수), 오류 유형별 건수(설명용 TDL 별도), 자기 수정 건수, 첫 반응 정확 비율. 정정을 반영한 오류 목록에서 센다."""
+    items = d.get("items", 0)
+    wrong = len({e["item"] for e in d["errors"] if e.get("item")})
+    by = _count_codes(d["errors"])
+    counts = _sum_counts(results)
+    return {"accuracy": None if score_out is None else score_out["S"], "items": items, "correct": items - wrong,
+            "error_counts": {k: by.get(k, 0) for k in ("SHT", "INS", "NEG", "WRG", "EXT", "NRS")}, "delimiter_errors": by.get("TDL", 0),
+            "self_corrections": counts.get("자기수정", 0),
+            "first_correct_rate": (counts.get("첫반응정확", 0) / items) if items else None}
 
 
 def _song_metrics(score_out: dict | None, d: dict, rows: list[dict], rt_items: list, report: dict | None) -> dict:
@@ -394,7 +411,7 @@ def _insufficient(cfg: dict, config_aid: str, act: dict, d: dict, raw: dict | No
             return "음원 팩 검증 실패라 점수를 계산하지 않음: " + "; ".join(raw["pack_errors"])
         if act.get("response_window_ms") is None or (act.get("late_hit") or {}).get("tolerance_ms") is None:
             return f"{INSUFFICIENT}: 반응 창 길이 또는 늦은 구간 폭이 아직 확정되지 않음(config가 null)"
-    if config_aid == "flag_game" and d.get("aln_rate", 0) > act["alignment_fail_max"]:
+    if config_aid == "flag_game" and act.get("alignment_fail_max") is not None and d.get("aln_rate", 0) > act["alignment_fail_max"]:
         return f"{INSUFFICIENT}: 정렬 실패 비율 {d['aln_rate'] * 100:.0f}% > {act['alignment_fail_max'] * 100:.0f}%"
     if not d["n"]:
         return "유효 기회 없음"

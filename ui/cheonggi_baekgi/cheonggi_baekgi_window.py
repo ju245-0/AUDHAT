@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QW
 
 from activities.cheonggi_baekgi import config, repository
 from activities.cheonggi_baekgi.controller import SessionController
-from activities.cheonggi_baekgi.items import assemble_session
+from activities.cheonggi_baekgi.items import PlannedTrial, assemble_session, parse_dsl
 from activities.cheonggi_baekgi.manifest import load_manifest, pool_from_manifest
 from activities.cheonggi_baekgi.playback import ItemPlayback
 from activities.cheonggi_baekgi.texts import load_texts
@@ -24,6 +24,7 @@ from ui.cheonggi_baekgi.screens import (
     ResultScreen,
     TrialScreen,
     WaitingScreen,
+    ExampleAnswerScreen,
 )
 from ui.typography import css, font_for, set_font
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
@@ -132,6 +133,8 @@ class CheonggiBaekgiWindow(QWidget):
         output_device_info: dict | None = None,
         blocks: int | None = None,
         items_per_block: int | None = None,
+        example: bool = False,
+        example_manifest: dict | None = None,
     ):
         super().__init__(parent)
         self.tts = tts
@@ -154,16 +157,23 @@ class CheonggiBaekgiWindow(QWidget):
         wordmark.setStyleSheet(f"color: {COLOR_WORDMARK_TEXT}; background: transparent; {css('caption')}")
         top_bar.addWidget(wordmark, alignment=Qt.AlignLeft)
         top_bar.addStretch(1)
+        self.example_label = QLabel("예제")  # 예제 문제와 그 정답 화면에서만 위쪽에 작게 보인다
+        self.example_label.setStyleSheet(f"color: white; background: #3D8B85; border-radius: 4px; padding: 1px 8px; {css('caption')}")
+        self.example_label.hide()
+        top_bar.addWidget(self.example_label, alignment=Qt.AlignCenter)
+        top_bar.addStretch(1)
         root.addLayout(top_bar)
         self.stack = QStackedWidget()
         root.addWidget(self.stack, stretch=1)
 
         self.trial_screen = TrialScreen()
         self.feedback_screen = PracticeFeedbackScreen(self.texts["practice_input_label"], self.texts["practice_target_label"])
+        self.example_screen = ExampleAnswerScreen()
         self.waiting_screen = WaitingScreen("")  # "창을 한 번 클릭해 주세요" 문구와 클릭 단계는 없다: 포커스는 자동으로 되찾는다
         self.block_wait_screen = QWidget()  # 블록 종료 화면은 FlowHost가 덮어 보여 준다
         self.result_screen = ResultScreen(self.texts["result_title"])
-        for screen in (self.trial_screen, self.feedback_screen, self.waiting_screen, self.block_wait_screen, self.result_screen):
+        for screen in (self.trial_screen, self.feedback_screen, self.example_screen, self.waiting_screen, self.block_wait_screen,
+                       self.result_screen):
             self.stack.addWidget(screen)
         self.stack.setCurrentWidget(self.trial_screen)
 
@@ -176,6 +186,13 @@ class CheonggiBaekgiWindow(QWidget):
         self.blocks = config.BLOCKS if blocks is None else blocks  # 통합 흐름에서는 분량 config가 넘긴다
         self.items_per_block = config.TRIALS_PER_BLOCK if items_per_block is None else items_per_block
         self.plan = assemble_session(self.seed, self.pool, self.items_per_block, self.blocks)
+        self.example_enabled = False
+        if example:
+            self.example_enabled = self._add_example(example_manifest)
+        self._example_speech = SpeechRunner(tts, self) if self.example_enabled else None
+        self._example_speech_token: int | None = None
+        if self._example_speech is not None:
+            self._example_speech.done.connect(self._on_example_speech_done)
         self.playback = playback or ItemPlayback(self.manifest, audio_dir)
         device = output_device_info if output_device_info is not None else default_output_device()
         self.controller = SessionController(
@@ -188,8 +205,39 @@ class CheonggiBaekgiWindow(QWidget):
         )
         self._connect()
 
+    def _add_example(self, example_manifest: dict | None) -> bool:
+        """본 문제 앞에 예제 1개를 넣는다. 예제 음원·구간 정보는 기존 풀에 같은 문제가 있으면 그것을, 없으면 시연 전용 manifest(demo_content/)를 쓴다.
+        예제는 풀(pool)에는 넣지 않으므로 본 문제로 뽑히지 않는다. 필요한 파일이 없으면 예제 없이 진행한다."""
+        from core.integration import config as core_config
+        from core.integration import question_sets
+
+        dsl = parse_dsl(core_config.CHEONGGI_EXAMPLE_DSL).dsl
+        if dsl not in self.manifest["items"]:
+            source = example_manifest
+            if source is None:
+                source = load_manifest(question_sets.DEMO_CHEONGGI_MANIFEST)
+            entry = source["items"].get(dsl)
+            if entry is None:
+                raise ValueError(f"example item {dsl!r} is missing from its manifest")
+            entry = dict(entry)
+            if example_manifest is None:  # 시연 전용 위치의 음원은 절대 경로로 연결한다(기존 audio_dir은 건드리지 않는다)
+                audio_path = (question_sets.DEMO_CHEONGGI_AUDIO_DIR / entry["audio_file"]).resolve()
+                if not audio_path.is_file():
+                    raise FileNotFoundError(f"example audio file is missing: {audio_path}")
+                entry["audio_file"] = str(audio_path)
+            self.manifest = {**self.manifest, "items": {**self.manifest["items"], dsl: entry}}  # 사본에만 넣는다(기존 manifest 수정 없음)
+        item = parse_dsl(dsl)
+        known = self.manifest["items"][dsl]
+        if not known.get("timing_ok") or len(known.get("clauses", [])) != item.num_actions:
+            raise ValueError(f"example item {dsl!r} has no usable clause timing")
+        item = item.with_clauses(known["clauses"])
+        example = PlannedTrial(0, 0, True, item, is_example=True)
+        self.plan = [example] + [planned for planned in self.plan if not planned.is_practice]
+        return True
+
     def _connect(self) -> None:
         c, t = self.controller, self.trial_screen
+        self.example_screen.continue_clicked.connect(c.on_example_continue)
         self.playback.started.connect(c.on_playback_started)
         self.playback.finished.connect(c.on_playback_finished)
         self.playback.error.connect(c.on_playback_error)
@@ -223,6 +271,16 @@ class CheonggiBaekgiWindow(QWidget):
         self._started = True
         self._grab_keyboard_focus()
         self.playback.preload([p.item.dsl for p in self.plan])
+        if self._example_speech is not None:
+            self._example_speech_token = self._example_speech.speak(["예제 문제입니다."])
+            return
+        self._begin_trials()
+
+    def _on_example_speech_done(self, token: int) -> None:
+        if token == self._example_speech_token and not self._finalized:
+            self._begin_trials()
+
+    def _begin_trials(self) -> None:
         self.controller.begin()
 
     def flow_continue_block(self) -> None:
@@ -261,7 +319,14 @@ class CheonggiBaekgiWindow(QWidget):
         self.flow_item_recorded.emit(item)
 
     # ------------------------------------------------------------ ControllerView
+    def show_example_answer(self, response_events: str, target_events: str, ended_with_enter: bool) -> None:
+        self.trial_screen.stop_monitoring()
+        self.example_label.show()
+        self.example_screen.set_values(response_events, target_events, ended_with_enter)
+        self.stack.setCurrentWidget(self.example_screen)
+
     def show_blank(self) -> None:
+        self.example_label.setVisible(self.controller.current_is_example())
         self._refocus_timer.stop()
         self.trial_screen.set_icon_visible(False)
         self.stack.setCurrentWidget(self.trial_screen)

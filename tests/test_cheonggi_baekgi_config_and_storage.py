@@ -30,7 +30,7 @@ pre_onset_key_presses response_events response_keys trial_end_ms end_reason
 aligned alignment_failed trial_accuracy trial_accuracy_keys trial_responded sequence_accuracy space_count_ok
 delimiter_accuracy instruction_correct negation_correct labels first_rt_onset_ms first_rt_offset_ms
 completion_time_ms iki early_response key_phase rt_clause_onset_ms rt_clause_offset_ms space_latency_ms
-violation_timing audio_ok input_ok invalid invalid_reason scoring_version config_snapshot_id tags
+violation_timing chatter_ignored audio_ok input_ok invalid invalid_reason scoring_version config_snapshot_id tags
 """.split()
 
 SPEC_SESSION_FIELDS = """

@@ -53,6 +53,10 @@ class SongWordRunner(ActivityRunner):
         self._now = now
         self.cfg = cfg or load_config()
         self.params = song_word_params(self.cfg)
+        if pack_root is None and (plan.settings_snapshot or {}).get("demo_mode"):
+            from core.integration import question_sets
+
+            pack_root = question_sets.DEMO_SONG_WORD_PACK_ROOT
         self.packs: list[SongPack] = load_playlist(self.cfg, pack_root, pack_id)
         self.pack: SongPack = self.packs[0]
         self.volume = volume_for(ACTIVITY_ID, volume_table)

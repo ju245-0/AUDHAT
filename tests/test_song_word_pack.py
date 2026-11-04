@@ -38,6 +38,44 @@ def test_valid_pack_passes_with_identity(tmp_path):
     assert pack.identity() == {"id": "t", "version": "1", "verified": True, "placeholder": False}
 
 
+@pytest.mark.parametrize(
+    "timing_data",
+    [
+        [2000, 8000, 14000],
+        {"target_onsets_ms": [2000, 8000, 14000]},
+    ],
+)
+def test_pack_reads_target_times_from_a_separate_json_file(tmp_path, timing_data):
+    root = _write(tmp_path, {key: value for key, value in GOOD.items() if key != "target_onsets_ms"} | {"timing_file": "timing.json"})
+    (root / "t" / "timing.json").write_text(json.dumps(timing_data), encoding="utf-8")
+
+    pack = load_pack("t", CFG, root)
+
+    assert pack.ok and pack.target_onsets_ms == [2000, 8000, 14000]
+    assert pack.meta["timing_file"] == "timing.json"
+
+
+def test_pack_rejects_timing_files_outside_the_pack_folder(tmp_path):
+    root = _write(tmp_path, {key: value for key, value in GOOD.items() if key != "target_onsets_ms"} | {"timing_file": "../timing.json"})
+
+    pack = load_pack("t", CFG, root)
+
+    assert not pack.ok and "timing_file이 팩 폴더 밖을 가리킴" in pack.errors
+
+
+def test_song_word_capacity_uses_only_demo_packs_when_requested(tmp_path, monkeypatch):
+    from activities.song_word.pack import load_playlist
+    from core.integration import question_sets
+    from core.integration.capacity import activity_capacity
+
+    demo_root = _write(tmp_path / "demo", GOOD, name="demo_song")
+    (demo_root / "demo_song" / "a.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(question_sets, "DEMO_SONG_WORD_PACK_ROOT", demo_root)
+
+    assert activity_capacity("song_word", demo_mode=True) == len(load_playlist(CFG, demo_root)) == 1
+    assert activity_capacity("song_word") == len(load_playlist(CFG)) == 1
+
+
 @pytest.mark.parametrize("change,fragment", [
     ({"target_onsets_ms": [2000, -5, 14000]}, "0 이상"),
     ({"target_onsets_ms": [2000, 8000, 99999]}, "duration_ms"),

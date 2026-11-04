@@ -11,6 +11,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QLabel
 
 from activities.song_word.pack import load_pack
+from core.integration import question_sets
 from core.integration.bootstrap import build_registry, build_report_service
 from core.integration.plans import make_plan
 from core.integration.services import build_services
@@ -83,6 +84,54 @@ def make_runner(tmp_path, presses, cfg=None, other=(), **meta_changes):
                             pack_root=root, cfg=cfg, window_kwargs={"grace_ms": 20, "audio_player": player})
     player.window = runner.widget()
     return runner, store
+
+
+def test_demo_mode_runner_only_loads_packs_from_the_demo_song_root(tmp_path, monkeypatch):
+    from core.integration.adapters.song_word import SongWordRunner
+
+    demo_root = make_pack_root(tmp_path)
+    monkeypatch.setattr(question_sets, "DEMO_SONG_WORD_PACK_ROOT", demo_root)
+    plan = make_plan("song_word", "DAY1", USER, 1)
+    plan.settings_snapshot["demo_mode"] = True
+    player = FakePlayer(ON_TIME)
+
+    runner = SongWordRunner(plan, build_services(tts=FakeTTS()), window_kwargs={"grace_ms": 20, "audio_player": player})
+    player.window = runner.widget()
+
+    assert [pack.pack_id for pack in runner.packs] == ["t_pack"]
+    assert runner.pack.audio_path == demo_root / "t_pack" / "a.mp3"
+    normal_plan = make_plan("song_word", "DAY2", USER, 1)
+    normal_runner = SongWordRunner(
+        normal_plan, build_services(tts=FakeTTS()),
+        window_kwargs={"grace_ms": 20, "audio_player": FakePlayer(ON_TIME)},
+    )
+    assert normal_runner.pack.pack_id == "dev_rabbit_play"
+    runner.widget().close()
+    normal_runner.widget().close()
+
+
+def test_packaged_apple_song_loads_with_six_verified_timing_intervals():
+    from core.integration.adapters.song_word import SongWordRunner
+
+    pack = load_pack("apple_like", CFG, question_sets.DEMO_SONG_WORD_PACK_ROOT)
+
+    assert pack.ok, pack.errors
+    assert pack.target_word == "사과"
+    assert pack.target_onsets_ms == [3580, 10360, 28940, 35560, 38940, 44920]
+    assert pack.actual_count == 6 and pack.verified is True
+    assert pack.audio_path is not None and pack.audio_path.is_file()
+    assert pack.duration_ms == 53960
+    assert pack.meta["timing_file"] == "timing.json"
+    timing = json.loads((question_sets.DEMO_SONG_WORD_PACK_ROOT / "apple_like" / "timing.json").read_text(encoding="utf-8"))
+    assert timing["target_intervals_ms"][-1] == [44920, 46700]
+
+    plan = make_plan("song_word", "DEMO", USER, 1)
+    plan.settings_snapshot["demo_mode"] = True
+    player = FakePlayer([])
+    runner = SongWordRunner(plan, build_services(tts=FakeTTS()), window_kwargs={"audio_player": player})
+    player.window = runner.widget()
+    assert [song.pack_id for song in runner.packs] == ["apple_like", "blue_whale", "duck_family"]
+    runner.widget().close()
 
 
 def run_to_report(runner, timeout=5.0):

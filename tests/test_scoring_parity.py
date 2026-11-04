@@ -23,30 +23,28 @@ def test_config_loads_and_validates_without_errors_and_reports_null_items():
 
 def test_flag_game_classification_examples():
     lines = [
-        "청2 !백 > 청청/ @640",         # 전부 정답
-        "청2 > 청 @700",                # SHT(모자람)
-        "청2 > 백백",                   # WRG(키), 횟수는 맞음
-        "청2 > 백백백",                 # WRG + INS: 각 0.5
-        "청2 > ",                       # 무응답 NRS x 지시 수
-        "!백 > ",                       # 부정 지시만 있고 무입력 = 정답
-        "!백 > 백",                     # NEG
-        "!백 > 청",                     # INS(다른 키), NEG 아님
-        "청1 백1 > 청",                 # 조각 수 불일치 = ALN
-        "청1 백1 > 청/",                # 둘째 지시 OMI
+        "청2 !백 청1 > 청청//청 @640",   # 정답(부정 지시 자리는 비워 두고 Space로 구분)
+        "청2 !백 청1 > 청//청 @700",     # SHT(횟수 부족, 지시 1)
+        "청2 !백 청1 > 청청//청청",      # INS(횟수 초과, 지시 3)
+        "청2 !백 청1 > 청청/백/청",      # NEG(부정 위반, 지시 2)
+        "청2 !백 청1 > 청백//청",        # WRG(다른 키, 지시 1)
+        "청2 !백 청1 > 백청청//청",      # EXT(맨 앞에 잘못 누른 키) + 자기 수정(정답이 끝까지 이어짐)
+        "청2 !백 청1 > ",                # NRS(무응답)
+        "청2 !백 청1 > 청청/청",         # TDL(Space 하나 부족)만: 그래도 오답
+        "백1 청2 > 백/청청 @590",        # 정답
     ]
     result = cl.flag_game(CFG, [cl.parse_flag_line(line) for line in lines])
-    codes = [(e["detail"].split(" 지시")[0], e["code"], round(e["c"], 3)) for e in result["errors"]]
-    assert ("시행 2", "SHT", 1.0) in codes
-    assert ("시행 3", "WRG", 1.0) in codes
-    assert [c for c in codes if c[0] == "시행 4"] == [("시행 4", "WRG", 0.5), ("시행 4", "INS", 0.5)]
-    assert ("시행 5: 무응답(지시 1개)", "NRS", 1) in codes
-    assert not [c for c in codes if c[0] == "시행 6"]  # 정기각
-    assert ("시행 7", "NEG", 1.0) in codes
-    assert ("시행 8", "INS", 1.0) in codes
-    assert result["counts"]["ALN"] == 1 and not [c for c in codes if c[0] == "시행 9"]
-    assert ("시행 10", "OMI", 1.0) in codes
-    assert result["n"] == 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2  # 정렬 실패(시행 9)는 유효 지시에서 빠진다
-    assert result["rt"] == [640.0] and result["aln_rate"] == pytest.approx(0.1)
+    by = {}
+    for e in result["errors"]:
+        by.setdefault(int(e["detail"].split()[1].rstrip(":")), []).append((e["code"], e.get("c", 1.0)))
+    assert 1 not in by and 9 not in by  # 정답 문항에는 오류가 없다
+    assert by[2] == [("SHT", 1.0)] and by[3] == [("INS", 1.0)] and by[4] == [("NEG", 1.0)] and by[5] == [("WRG", 1.0)]
+    assert by[6] == [("EXT", 1.0)] and by[7] == [("NRS", 3)] and by[8] == [("TDL", 1.0)]  # NRS 크기 = 지시 수
+    counts = result["counts"]
+    assert counts["시행"] == 9 and counts["정답"] == 2 and counts["자기수정"] == 1 and counts["무응답"] == 1
+    assert {k: counts[k] for k in ("SHT", "INS", "NEG", "WRG", "EXT", "TDL")} == {"SHT": 1, "INS": 1, "NEG": 1, "WRG": 1, "EXT": 1, "TDL": 1}
+    assert result["items"] == 9 and result["n"] == 3 * 8 + 2  # 기회 수 = 모든 문항의 지시 수(정렬 실패로 빠지는 문항이 없다)
+    assert result["rt"] == [640.0, 590.0] and result["aln_rate"] == 0
 
 
 def test_voice_react_classification_examples():
@@ -191,7 +189,8 @@ def test_song_word_matches_js():
     ("memory_answer", {"n": 8, "errors": [{"code": "WRG", "attr": "inference"}, {"code": "WRG", "attr": "fact"}, {"code": "NRS"}], "rt": []}),
     ("song_word", {"n": 20, "n_nt": 20, "n_rep": 1, "errors": [{"code": "OMI"}, {"code": "LAT"}, {"code": "COM"}, {"code": "CNT", "c": 0.25}, {"code": "UNA"}, {"code": "INP"}], "rt": [520, 610, 700, 580]}),
     ("song_word", {"n": 20, "n_nt": 10, "n_rep": 0, "errors": [{"code": "OMI"}, {"code": "COM"}], "rt": [520, 610]}),
-    ("flag_game", {"n": 30, "errors": [{"code": "OMI"}, {"code": "OMI"}, {"code": "WRG", "c": 0.5}, {"code": "INS", "c": 0.5}, {"code": "NEG"}, {"code": "INP"}], "rt": [650, 700, 820, 610, 740]}),
+    ("flag_game", {"n": 30, "items": 12, "errors": [{"code": "SHT", "item": "t1"}, {"code": "EXT", "item": "t1"}, {"code": "WRG", "item": "t2"}, {"code": "INS", "item": "t3"},
+                                                    {"code": "NEG", "item": "t4"}, {"code": "TDL", "item": "t5"}, {"code": "NRS", "c": 2, "item": "t6"}, {"code": "INP"}], "rt": [650, 700, 820, 610, 740]}),
     ("voice_react", {"n": 12, "errors": [{"code": "OMI"}, {"code": "LAT"}, {"code": "COM"}, {"code": "WRG"}], "rt": [500, 620, 700]}),
 ])
 def test_activity_score_matches_python_reference_and_js(aid, data):
@@ -206,7 +205,7 @@ def test_activity_score_matches_python_reference_and_js(aid, data):
 
 def test_weekly_profile_matches_python_reference_and_js_and_excludes_test_sessions():
     song = {"n": 20, "n_nt": 20, "n_rep": 1, "errors": [{"code": "OMI"}, {"code": "COM"}, {"code": "CNT", "c": 0.25}], "rt": [500, 600]}
-    flag = {"n": 30, "errors": [{"code": "OMI"}, {"code": "NEG"}, {"code": "WRG", "c": 0.5}], "rt": [650] * 3}
+    flag = {"n": 30, "items": 12, "errors": [{"code": "SHT", "item": "t1"}, {"code": "NEG", "item": "t2"}, {"code": "EXT", "item": "t3"}], "rt": [650] * 3}
     rep = {"n": 10, "errors": [{"code": "DEL", "c": 0.2}], "rt": []}
     session = {"song_word": song, "flag_game": flag, "repeat_say": rep}
     weekly = SM.weekly(CFG, [session, session])

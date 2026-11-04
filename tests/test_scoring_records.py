@@ -71,7 +71,7 @@ def test_cheonggi_session_saves_instruction_trials_and_rt_from_instruction_end(t
     trial = raw["trials"][0]
     assert trial["instr"][0]["type"] in ("pos", "neg") and "/" in trial["resp"] or trial["resp"] == "" or len(trial["instr"]) == 1
     result = evaluate(CFG, record)
-    assert sum(result["counts"][k] for k in ("OMI", "SHT", "INS", "WRG", "NEG", "NRS", "ALN")) == 0  # 전부 정답
+    assert sum(result["counts"][k] for k in ("SHT", "INS", "WRG", "NEG", "EXT", "NRS", "TDL")) == 0  # 전부 정답
     assert result["n"] == sum(len(t["instr"]) for t in raw["trials"]) and result["score"]["S"] == pytest.approx(100.0)
     assert result["rt"]["n"] <= len([t for t in raw["trials"] if t["rt"] is not None])  # RT는 정답 긍정 지시 시행만(가짜 시계라 값은 무의미)
     assert record["audio_pack"]["id"] == "cheonggi_baekgi"

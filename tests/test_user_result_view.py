@@ -45,9 +45,9 @@ def test_card_shows_counts_first_then_summary_and_previous_week_values_side_by_s
 def test_card_is_none_without_a_scoring_record_and_has_no_percent_when_data_is_insufficient(tmp_path):
     store = _store(tmp_path)
     assert activity_card(ReportRepository(store), USER, "voice_response", "NOPE", date(2026, 10, 9)) is None
-    trials = [{"instr": [{"type": "pos", "key": "F", "count": 1}, {"type": "pos", "key": "J", "count": 1}], "resp": "F", "rt": 500}] * 4
-    save_synthetic_session(store, USER, "cheonggi_baekgi", "ALN", "2026-10-09", {"trials": trials, "practice_count": 2})
-    card = activity_card(ReportRepository(store), USER, "cheonggi_baekgi", "ALN", date(2026, 10, 9))
+    raw = {"rows": [{"ref": "나는 학교에 간다", "resp": "나는 학교에 간다", "conf": 0.5, "rt": 500}]}  # STT 신뢰도가 낮아 모두 제외
+    save_synthetic_session(store, USER, "dictation", "ALN", "2026-10-09", raw)
+    card = activity_card(ReportRepository(store), USER, "dictation", "ALN", date(2026, 10, 9))
     assert card["percent"] is None  # 자료 부족: 카드에는 "완료"만 보인다
     _assert_user_safe(card["lines"])
 

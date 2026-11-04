@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 
-def activity_capacity(activity_id: str) -> int | None:
+def activity_capacity(activity_id: str, *, demo_mode: bool = False) -> int | None:
     try:
         if activity_id == "dictation":
             from activities.dictation.question_bank import load_question_bank
@@ -18,9 +18,13 @@ def activity_capacity(activity_id: str) -> int | None:
             return len(load_question_bank().stories)
         if activity_id == "song_word":
             from activities.song_word.pack import load_playlist
+            from core.integration import question_sets
             from core.scoring.engine import load_config
 
-            return len(load_playlist(load_config()))
+            root = question_sets.DEMO_SONG_WORD_PACK_ROOT if demo_mode else None
+            if demo_mode and not root.is_dir():
+                return 0
+            return len(load_playlist(load_config(), root))
         if activity_id == "voice_response":
             from activities.voice_reaction.manifest import load_manifest
             from activities.voice_reaction.scripts_loader import load_scripts

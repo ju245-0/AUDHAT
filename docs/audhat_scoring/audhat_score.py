@@ -136,6 +136,10 @@ def score(cfg, events):
         B = Ls / N
         sc = cfg["scoring"]["activity_score"]
         S = sc["scale"] * (1 - min(1, B)) if sc["clamp"] else sc["scale"] * (1 - B)
+        if act.get("score_method") == "item_accuracy" and data.get("items"):
+            # 문항 단위 정답률: 오류(설명용 TDL 포함)가 하나라도 붙은 문항은 오답이다
+            wrong = len({e["item"] for e in data["errors"] if e.get("item") is not None})
+            S = sc["scale"] * (data["items"] - wrong) / data["items"]
         Xk = max_burden(cfg, act, data, elems)
         for k in elems:
             total_L[k] += L[k]

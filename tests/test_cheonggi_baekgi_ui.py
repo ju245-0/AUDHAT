@@ -15,7 +15,7 @@ from cheonggi_baekgi_helpers import (
     run_full_session,
     start_session,
 )
-from ui.cheonggi_baekgi.screens import ResultScreen
+from ui.cheonggi_baekgi.screens import ExampleAnswerScreen, ResultScreen, example_tokens
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -119,6 +119,17 @@ def test_result_screen_shows_only_valid_main_trials_and_marks_match_trial_accura
     assert rows == [["1", "F␣JJ", "F␣JJ", "○"], ["2", "F␣J", "F␣JJ", "×"], ["3", "␣JJ", "␣JJ", "○"]]
     assert screen.count_label.text() == "정답 2 / 3"
     assert [screen.table.horizontalHeaderItem(i).text() for i in range(4)] == ["번호", "입력", "정답", "정오"]
+
+
+def test_example_answer_screen_shows_the_blank_instruction_slot_in_both_rows():
+    screen = ExampleAnswerScreen()
+    screen.set_values("FF␣␣J", "FF␣␣J", ended_with_enter=True)
+
+    expected = ["F", "F", "SPACE", "BLANK", "SPACE", "J", "ENTER"]
+    assert screen.target_row.tokens == expected
+    assert screen.response_row.tokens == expected
+    assert "dashed" in screen.response_row.boxes[3].styleSheet()
+    assert example_tokens("FF␣␣J", with_blanks=True, ended_with_enter=False) == expected[:-1]
 
 
 def test_full_session_persists_and_reports_completion_without_own_mood_or_result_screens(tmp_path):

@@ -70,9 +70,9 @@ def test_missing_scoring_record_shows_no_record_without_error(tmp_path):
 
 
 def test_insufficient_data_is_shown_instead_of_a_score(tmp_path):
-    trials = [{"instr": [{"type": "pos", "key": "F", "count": 1}, {"type": "pos", "key": "J", "count": 1}], "resp": "F", "rt": 500}] * 4
-    screen, _ = _screen(tmp_path, "cheonggi_baekgi", {"trials": trials, "practice_count": 2})  # 정렬 실패 100% > 30%
-    assert screen.evaluation["insufficient"] and "자료 부족" in screen.score_label.text()
+    raw = {"rows": [{"ref": "나는 학교에 간다", "resp": "나는 학교에 간다", "conf": 0.5, "rt": 500}]}  # STT 신뢰도가 낮아 모두 제외 -> 유효 기회 없음
+    screen, _ = _screen(tmp_path, "dictation", raw)
+    assert screen.evaluation["insufficient"] and "유효 기회 없음" in screen.score_label.text()
     assert screen.element_table.item(0, 1).text() == "자료 부족"
 
 

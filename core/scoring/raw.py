@@ -57,7 +57,7 @@ def flag_raw(records: Iterable[Any], cfg: dict) -> dict:
             "audio_onset_ms": r.audio_onset_ms, "audio_offset_ms": r.audio_offset_ms, "clauses": r.clauses,
             "key_events": r.key_events, "early_response": r.early_response,
         })
-    return {"trials": trials, "practice_count": practice}
+    return {"trials": trials, "practice_count": practice, "chatter_ignored": sum(getattr(r, "chatter_ignored", 0) or 0 for r in records if not r.is_practice)}
 
 
 def repeat_raw(trials: Iterable[Any]) -> dict:

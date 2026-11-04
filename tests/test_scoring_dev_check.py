@@ -39,9 +39,11 @@ def test_song_word_sample_classification_and_report():
 
 def test_flag_game_sample_classification():
     ev = _counts("flag_game")
-    assert ev["counts"] == {"OMI": 0, "SHT": 0, "INS": 1, "WRG": 1, "NEG": 0, "NRS": 1, "ALN": 1}
-    assert ev["n"] == 2 + 1 + 1 + 1 + 2 + 3  # 정렬 실패 시행(청1 청1 > 청)의 지시는 유효 기회에서 빠진다
-    assert ev["score"]["S"] is not None and ev["quality"]["flags"]["ALN"] == 1
+    assert {k: ev["counts"][k] for k in ("SHT", "INS", "NEG", "WRG", "EXT", "NRS", "TDL", "자기수정")} == {
+        "SHT": 1, "INS": 0, "NEG": 0, "WRG": 1, "EXT": 1, "NRS": 1, "TDL": 1, "자기수정": 0}
+    assert ev["n"] == 2 + 1 + 2 + 1 + 1 + 2 + 3  # 모든 문항의 지시가 기회로 센다(정렬 실패로 빠지는 문항이 없다)
+    assert ev["flag_metrics"]["items"] == 7 and ev["flag_metrics"]["correct"] == 4
+    assert ev["score"]["S"] == pytest.approx(100 * 4 / 7, abs=0.06)  # 활동 점수 = 정답 문항 수 / 전체 문항 수
 
 
 def test_repeat_say_sample_has_one_hold_and_records_latency_only():

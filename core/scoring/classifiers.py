@@ -280,72 +280,55 @@ def parse_flag_line(line: str) -> dict:
 
 
 def flag_game(cfg: dict, trials: list[dict]) -> dict:
+    """청기백기: 한 문제(시행)는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답이다(core/scoring/flag_alignment.py).
+    오답이면 편집 거리 정렬로 이유(SHT, INS, NEG, WRG, EXT, NRS, 설명용 TDL)를 모두 기록한다. 오류는 지시마다 1건(NRS는 지시 수만큼)."""
+    from core.scoring import flag_alignment as fa
+
     act = cfg["activities"]["flag_game"]
     min_rt = (act.get("rt") or {}).get("min_rt_ms")  # 이 값(ms)보다 짧은 반응시간은 제외
+    policy = act.get("extra_input_policy") or "leading"
     errors: list[dict] = []
     rt: list[float] = []
     rows: list[dict] = []
-    n = aln = nrs = 0
+    n = nrs = correct_items = first_ok = self_fixed = 0
+    names = {"SHT": "횟수 부족", "INS": "횟수 초과", "NEG": "부정 위반", "WRG": "다른 키", "EXT": "추가 입력", "NRS": "무응답", "TDL": "지시 구분 오류"}
     for ti, tr in enumerate(trials):
-        k = len(tr["instr"])
-        has_pos = any(x["type"] == "pos" for x in tr["instr"])
-        instr_txt = " ".join(("!" + x["key"]) if x["type"] == "neg" else f"{x['key']}{x['count']}" for x in tr["instr"])
-        if not tr["resp"]:
-            if not has_pos:
-                n += k
-                rows.append({"시행": ti + 1, "지시": instr_txt, "응답": "(없음)", "지시별": "부정 지시만 있음: 무입력이 정답", "태그": "—"})
-                continue
-            n += k
-            nrs += 1
-            errors.append(evt("NRS", c=k, detail=f"시행 {ti + 1}: 무응답(지시 {k}개)"))
-            rows.append({"시행": ti + 1, "지시": instr_txt, "응답": "(없음)", "지시별": "긍정 지시가 있는데 입력 없음", "태그": f"NRS ×{k}"})
-            continue
-        pieces = tr["resp"].split("/")
-        if len(pieces) != k:
-            aln += 1
-            rows.append({"시행": ti + 1, "지시": instr_txt, "응답": tr["resp"], "지시별": f"응답 조각 {len(pieces)}개 ≠ 지시 {k}개", "태그": "ALN(분석 제외)"})
-            continue
+        instr = tr["instr"]
+        k = len(instr)
         n += k
-        cells: list[str] = []
-        tag_txt: list[str] = []
-        all_ok = True
-        for i, x in enumerate(tr["instr"]):
-            chars = list(pieces[i])
-            cnt = len(chars)
-            tags: list[str] = []
-            if x["type"] == "pos":
-                if cnt == 0:
-                    tags.append("OMI")
-                else:
-                    if any(ch != x["key"] for ch in chars):
-                        tags.append("WRG")
-                    if cnt < x["count"]:
-                        tags.append("SHT")
-                    elif cnt > x["count"]:
-                        tags.append("INS")
+        resp = tr["resp"] or ""
+        instr_txt = " ".join(("!" + x["key"]) if x["type"] == "neg" else f"{x['key']}{x['count']}" for x in instr)
+        res = fa.classify(instr, resp, policy)
+        first_ok += 1 if res["first_ok"] else 0
+        if res["correct"]:
+            correct_items += 1
+            if tr.get("rt") is not None and any(x["type"] == "pos" for x in instr) and resp and (min_rt is None or tr["rt"] >= min_rt):
+                rt.append(tr["rt"])
+            rows.append({"시행": ti + 1, "지시": instr_txt, "응답": resp or "(없음)", "지시별": "정답", "태그": "정답"})
+            continue
+        tags: list[str] = []
+        for code, index in res["reasons"]:
+            tags.append(code)
+            if code == "NRS":
+                nrs += 1
+                errors.append(evt("NRS", c=k, detail=f"시행 {ti + 1}: 무응답(지시 {k}개)"))
+            elif code == "EXT":
+                errors.append(evt("EXT", detail=f"시행 {ti + 1}: 추가 입력(어느 지시에도 속하지 않음)"))
+            elif code == "TDL":
+                errors.append(evt("TDL", detail=f"시행 {ti + 1}: 지시 구분(Space) 오류"))
             else:
-                if any(ch == x["key"] for ch in chars):
-                    tags.append("NEG")
-                if any(ch != x["key"] for ch in chars):
-                    tags.append("INS")
-            size = 1 / len(tags) if tags else 0
-            label = ("!" + x["key"]) if x["type"] == "neg" else f"{x['key']}{x['count']}"
-            for t in tags:
-                errors.append(evt(t, c=size, detail=f"시행 {ti + 1} 지시 {i + 1} ({label}, 응답 '{pieces[i]}')"))
-            if tags:
-                all_ok = False
-            cells.append(f"{label} ← '{pieces[i]}' " + (("+".join(tags) + (f" (각 {_fmt(size)})" if len(tags) > 1 else "")) if tags else "정답"))
-            tag_txt.append("+".join(tags) or "정답")
-        if all_ok and tr.get("rt") is not None and has_pos and (min_rt is None or tr["rt"] >= min_rt):
-            rt.append(tr["rt"])
-        rows.append({"시행": ti + 1, "지시": instr_txt, "응답": tr["resp"], "지시별": "  |  ".join(cells), "태그": ", ".join(tag_txt)})
-    aln_rate = aln / len(trials) if trials else 0
-    notes: list[str] = []
-    if aln_rate > act["alignment_fail_max"]:
-        notes.append(f"정렬 실패(ALN) 비율이 {_fmt(act['alignment_fail_max'] * 100)}%를 넘어 활동 점수를 산출하지 않음(자료 부족)")
-    return {"n": n, "errors": errors, "rt": rt, "rows": rows, "notes": notes, "aln_rate": aln_rate,
-            "counts": {"시행": len(trials), "ALN": aln, "무응답": nrs, "OMI": _count(errors, "OMI"), "SHT": _count(errors, "SHT"),
-                       "INS": _count(errors, "INS"), "NEG": _count(errors, "NEG"), "WRG": _count(errors, "WRG")}}
+                x = instr[index]
+                label = ("!" + x["key"]) if x["type"] == "neg" else f"{x['key']}{x['count']}"
+                errors.append(evt(code, detail=f"시행 {ti + 1} 지시 {index + 1} ({label}, {names[code]})"))
+        if res["self_corrected"]:
+            self_fixed += 1
+        reasons = ", ".join(f"{names[c]}{'' if i is None else f'(지시 {i + 1})'}" for c, i in res["reasons"])
+        rows.append({"시행": ti + 1, "지시": instr_txt, "응답": resp or "(없음)", "지시별": reasons + (" · 자기 수정(참고)" if res["self_corrected"] else ""),
+                     "태그": ", ".join(tags) + (" +자기수정" if res["self_corrected"] else "")})
+    return {"n": n, "items": len(trials), "errors": errors, "rt": rt, "rows": rows, "notes": [], "aln_rate": 0,
+            "counts": {"시행": len(trials), "정답": correct_items, "무응답": nrs, "SHT": _count(errors, "SHT"), "INS": _count(errors, "INS"),
+                       "NEG": _count(errors, "NEG"), "WRG": _count(errors, "WRG"), "EXT": _count(errors, "EXT"), "TDL": _count(errors, "TDL"),
+                       "자기수정": self_fixed, "첫반응정확": first_ok}}
 
 
 # ---------------------------------------------------------------- 받아 말하기

@@ -5,7 +5,7 @@ import pytest
 from activities.cheonggi_baekgi import config
 from activities.cheonggi_baekgi.controller import SessionController, State
 from activities.cheonggi_baekgi.items import PlannedTrial, parse_dsl
-from activities.cheonggi_baekgi.scoring import ScoringConfig
+from activities.cheonggi_baekgi.scoring import ScoringConfig, aggregate_session
 
 DURATION_MS = 4000  # onset 1000 -> offset 5000 (D-4와 같은 숫자)
 CLAUSES = ({"onset_ms": 0, "offset_ms": 1500, "predicate_onset_ms": 900},
@@ -48,6 +48,8 @@ class FakeView:
     def show_trial(self): self.calls.append("trial")
     def focus_input(self): self.calls.append("focus")
     def show_practice_feedback(self, response, target, ms): self.calls.append(("feedback", response, target, ms))
+    def show_example_answer(self, response, target, ended_with_enter):
+        self.calls.append(("example_answer", response, target, ended_with_enter))
     def show_waiting_focus(self): self.calls.append("waiting_focus")
     def show_block_end(self, block, count): self.calls.append(("block_end", block, count))
     def session_complete(self): self.calls.append("complete")
@@ -224,6 +226,62 @@ def test_practice_trials_are_saved_flagged_and_show_feedback_but_no_block_end(mo
     assert store.trials[0].is_practice and store.trials[0].blockindex == 0
     assert ("feedback", "F␣JJ", "F␣JJ", config.PRACTICE_FEEDBACK_MS) in view.calls
     assert not any(isinstance(c, tuple) and c[0] == "block_end" for c in view.calls)
+
+
+def test_example_is_recorded_but_unscored_and_continue_starts_the_first_main_trial():
+    example_dsl = "F2,~J1,J1"
+    plan = [
+        PlannedTrial(0, 0, True, _item(example_dsl), is_example=True),
+        PlannedTrial(1, 1, False, _item("F1,J2")),
+    ]
+    clock = FakeTime()
+    view, playback, store = FakeView(), FakePlayback(), FakeStore()
+    controller = SessionController(
+        plan=plan, manifest=_manifest({example_dsl, "F1,J2"}), playback=playback, view=view, store=store,
+        scheduler=clock, clock=clock, userid="u", sessionid="example", dayindex=1, seed=7,
+    )
+
+    controller.begin()
+    _start_audio(controller, clock, 1000.0)
+    for key, t in (("F", 1500), ("F", 1600), ("SPACE", 1700), ("SPACE", 1800), ("J", 1900)):
+        _press(controller, clock, key, t)
+    clock.advance_to(5000.0)
+    controller.on_playback_finished()
+    controller.on_enter(5001.0)
+
+    record = store.trials[0]
+    assert record.is_practice and record.tags == ["예제"]
+    assert record.response_events == record.target_events == "FF␣␣J" and record.trial_accuracy
+    assert view.calls[-1] == ("example_answer", "FF␣␣J", "FF␣␣J", True)
+    assert aggregate_session(store.trials, controller.cfg)["n_trials"] == 0
+
+    controller.on_example_continue()
+    assert controller.current_is_example() is False and controller.state is State.ITI
+    clock.advance_to(clock.now + config.ITI_MS)
+    assert playback.played == [example_dsl, "F1,J2"]
+
+
+def test_invalid_example_still_shows_its_answer_once_before_continuing():
+    example_dsl = "F2,~J1,J1"
+    plan = [
+        PlannedTrial(0, 0, True, _item(example_dsl), is_example=True),
+        PlannedTrial(1, 1, False, _item("F1,J2")),
+    ]
+    clock = FakeTime()
+    view, playback, store = FakeView(), FakePlayback(), FakeStore()
+    controller = SessionController(
+        plan=plan, manifest=_manifest({example_dsl, "F1,J2"}), playback=playback, view=view, store=store,
+        scheduler=clock, clock=clock, userid="u", sessionid="example-error", dayindex=1, seed=7,
+    )
+
+    controller.begin()
+    clock.advance_to(config.ITI_MS)
+    controller.on_playback_error("audio unavailable")
+
+    assert store.trials[0].invalid and store.trials[0].tags == ["예제"]
+    assert view.calls[-1] == ("example_answer", "", "FF␣␣J", False)
+    controller.on_example_continue()
+    assert controller.current_is_example() is False and controller.state is State.ITI
 
 
 def test_full_session_flow_block_end_waits_for_done_and_then_completes():

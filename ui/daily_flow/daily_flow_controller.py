@@ -357,7 +357,8 @@ class DailyFlowController(QWidget):
                 blocks, per_block = volume.blocks, volume.items_per_block  # 입력칸 기본값은 config(ACTIVITY_VOLUME)
             except Exception:  # noqa: BLE001
                 blocks, per_block = 1, 1
-            items.append((manifest.activity_id, manifest.display_name, blocks, per_block, activity_capacity(manifest.activity_id)))
+            items.append((manifest.activity_id, manifest.display_name, blocks, per_block,
+                          activity_capacity(manifest.activity_id, demo_mode=self.demo_mode)))
         self.test_settings_screen.set_activities(items)  # planner를 쓰지 않고 5개 활동을 모두 보여 준다
         self.stack.setCurrentWidget(self.test_settings_screen)
 

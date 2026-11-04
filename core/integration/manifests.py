@@ -22,10 +22,8 @@ _STATIC = {
     "cheonggi_baekgi": dict(
         display_name="청기백기", main_domain=None, secondary_domains=(),
         input_modes=("key",), uses_stt=False, uses_mic=False, messages_key="cheonggi_baekgi",
-        allocation_score_spec={"basis": "instruction_accuracy_with_false_alarms", "scale": "0-100",
-                               "formula": "100 x 정답 지시 수 / (정렬된 trial의 전체 지시 수 + 오경보 수)",
-                               "null_if_alignment_failure_rate_above":
-                                   integration_config.CHEONGGI_ALIGNMENT_FAILURE_NULL_THRESHOLD},
+        allocation_score_spec={"basis": "item_accuracy", "scale": "0-100",
+                               "formula": "100 x 정답 문항 수 / 전체 문항 수 (문항은 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답)"},
     ),
     "voice_response": dict(
         display_name="목소리 반응하기", main_domain=None, secondary_domains=(),

@@ -80,3 +80,10 @@
 - 수정 `core/integration/result_gate.py`(날짜·단계), `core/integration/contracts.py`(test_mode/partial/completed_trials), `core/integration/storage.py`(표지 저장, include_test 필터), `core/integration/report.py`, `core/integration/overall.py`, `core/integration/bootstrap.py`
 - 수정 `ui/daily_flow/daily_flow_controller.py`(테스트 모드, 컨트롤 패널, 띠, 게이트 범위), `screen_home.py`(미평가 안내), `screen_my_records.py`(대기 날짜만 가림), `ui/counselor/main_window.py`(띠, 라벨), `ui/counselor/screen_overall.py`, `daily_main.py`, `counselor_main.py`
 - 수정 테스트: `tests/test_result_gate_and_reveal.py`(잠금 범위 변경에 맞게 게이트 테스트 재작성; 10단계에서 추가한 파일)
+
+## 청기백기 채점 재작성 (커밋 전)
+- 신규 `core/scoring/flag_alignment.py`(정답 판정·편집 거리 정렬·오류 분류), `tests/test_flag_alignment.py`
+- 수정 `core/scoring/classifiers.py`, `session.py`, `raw.py`, `user_view.py` / `docs/audhat_scoring/audhat_config.yaml`(flag_game: item_accuracy, extra_input_policy), `audhat_engine.js`, `audhat_score.py` (파이썬·JS 쌍둥이 동일 규칙)
+- 활동 코드 수정: `activities/cheonggi_baekgi/config.py`(CHATTER_MS), `schema.py`(chatter_ignored), `scoring.py`(채터링 제외); 어댑터 `allocation_score` = 문항 정답률
+- 화면: `ui/counselor/screen_scoring.py`(오류 유형 라벨, 문항 정답률·하위 지표 요약)
+- 테스트 갱신: parity, dev_check, records, config_and_storage, integration_cheonggi_adapter, counselor_scoring_screen, user_result_view, integration_song_word(데모 곡 3개)

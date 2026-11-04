@@ -196,6 +196,7 @@ class PlannedTrial:
     trialindex: int  # 블록 안 순번(1부터)
     is_practice: bool
     item: Item
+    is_example: bool = False  # 시연 모드 등에서 본 문제 앞에 한 번 보여 주는 예제(연습 trial처럼 점수·집계에서 빠지고 "예제" 표시가 붙는다)
 
 
 def _structure_patterns(num_actions: int, num_neg: int) -> list[str]:

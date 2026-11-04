@@ -1,7 +1,8 @@
 """노래 속 단어 찾기 음원 팩 로더·검증.
 
 팩 폴더: audio_packs/song_word/<pack_id>/ 아래 meta.json (+ 음원). meta.json 필드:
-pack_id, version, duration_ms, target_word, target_onsets_ms(목표 단어가 들리기 시작하는 시각, t0 기준, 사람이 확인),
+pack_id, version, duration_ms, target_word, target_onsets_ms(목표 단어가 들리기 시작하는 시각, t0 기준, 사람이 확인) 또는
+timing_file(같은 폴더 안의 JSON 파일; target_onsets_ms 숫자 목록 또는 그 키를 가진 객체),
 actual_count, verified, (audio_file: 팩 폴더 기준 상대 경로 또는 null).
 비목표 기회(nontarget_opportunities_ms, nontarget_auto)는 더 이상 채점에 쓰지 않는다(옛 팩에 남아 있어도 무시한다).
 
@@ -18,7 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACK_ROOT = REPO_ROOT / "audio_packs" / "song_word"
-REQUIRED = ("pack_id", "version", "duration_ms", "target_word", "target_onsets_ms", "actual_count", "verified")
+REQUIRED = ("pack_id", "version", "duration_ms", "target_word", "actual_count", "verified")
 PLACEHOLDER_NOTICE = "임시 값, 점수 의미 없음"
 DEFAULT_PACK_PREFERENCE = ("dev_rabbit_play", "dev_placeholder")
 
@@ -78,7 +79,7 @@ def validate(meta: dict, window_ms, tolerance_ms, audio_path: Path | None, audio
         errors.append("verified는 true/false여야 함")
     if not isinstance(meta["actual_count"], int) or isinstance(meta["actual_count"], bool) or meta["actual_count"] < 0:
         errors.append("actual_count는 0 이상의 정수여야 함")
-    targets = _numbers(meta["target_onsets_ms"])
+    targets = _numbers(meta.get("target_onsets_ms"))
     if targets is None:
         errors.append("target_onsets_ms는 숫자 목록이어야 함")
     if errors:
@@ -104,6 +105,28 @@ def validate(meta: dict, window_ms, tolerance_ms, audio_path: Path | None, audio
     return errors, warnings
 
 
+def _read_timing_file(meta: dict, folder: Path) -> list[str]:
+    timing_file = meta.get("timing_file")
+    if timing_file is None:
+        return []
+    if not isinstance(timing_file, str) or not timing_file.strip():
+        return ["timing_file은 팩 폴더 안 JSON 파일 경로여야 함"]
+    path = (folder / timing_file).resolve()
+    if folder.resolve() not in path.parents:
+        return ["timing_file이 팩 폴더 밖을 가리킴"]
+    if not path.is_file():
+        return [f"정답 시간 파일을 찾을 수 없음: {timing_file}"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        return [f"정답 시간 파일을 읽을 수 없음: {timing_file} ({error})"]
+    targets = data if isinstance(data, list) else data.get("target_onsets_ms") if isinstance(data, dict) else None
+    if _numbers(targets) is None:
+        return ["정답 시간 JSON은 숫자 목록 또는 target_onsets_ms 숫자 목록을 포함한 객체여야 함"]
+    meta["target_onsets_ms"] = targets
+    return []
+
+
 def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
     """팩을 읽고 검증한다. meta.json이 없으면 PackNotFound, 검증 실패는 pack.errors에 담아 돌려준다(점수 계산 금지)."""
     root = Path(root) if root else PACK_ROOT
@@ -112,6 +135,9 @@ def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
     if not meta_path.is_file():
         raise PackNotFound(f"음원 팩 없음: {meta_path}")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if not isinstance(meta, dict):
+        raise ValueError(f"invalid song pack metadata: {meta_path}")
+    timing_errors = _read_timing_file(meta, folder)
     act = cfg["activities"]["song_word"]
     window, tolerance = act.get("response_window_ms"), (act.get("late_hit") or {}).get("tolerance_ms")
     declared = meta.get("audio_file") is not None
@@ -121,6 +147,7 @@ def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
         if root.resolve() in candidate.parents:  # 팩 폴더 밖(앱 코드 등)을 가리키는 경로는 허용하지 않는다
             audio_path = candidate
     errors, warnings = validate(meta, window, tolerance, audio_path, declared)
+    errors = timing_errors + errors
     if declared and audio_path is None and not any("음원 파일" in e for e in errors):
         errors.append("audio_file이 audio_packs/song_word 밖을 가리킴")
     return SongPack(

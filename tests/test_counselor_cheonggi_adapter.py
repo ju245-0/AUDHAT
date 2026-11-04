@@ -1,5 +1,6 @@
 """청기백기 상담가 어댑터: 11개 화면 바인딩, 탐색 지표 비표시, 데이터 부족, 한계 문구 가드."""
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from PyQt5.QtWidgets import QApplication
@@ -97,6 +98,24 @@ def test_limitation_texts_and_templates_pass_the_guard_and_use_reference_wording
         assert find_blacklisted_term(text) is None, text
         assert "선별용" not in text
     assert {e.semantic_category for e in ERROR_CATEGORIES} <= {"omission", "commission", "substitution", "ordering", "other"}
+
+
+def test_example_trial_is_distinguished_from_practice_in_the_counselor_raw_table():
+    from activities.cheonggi_baekgi.schema import TrialRecord
+
+    example = TrialRecord(
+        userid=USER, sessionid="example", dayindex=1, activityid="cheonggi_baekgi", blockindex=0, trialindex=0,
+        is_practice=True, item_id="cb_F2_nJ1_J1", dsl="F2,~J1,J1", condition="negation", num_actions=3,
+        num_negations=1, num_positive_actions=2, num_keypresses=3, sequence_length=6, num_unique_keys=2,
+        target_events="FF␣␣J", target_keys="FFJ", clauses=[], tags=["예제"],
+    )
+    adapter = CheonggiBaekgiReportAdapter()
+    adapter.native_trials = lambda _ctx: [example]
+
+    headers, rows = adapter.raw_table(SimpleNamespace(session_id="example", trials=[]))
+
+    assert headers[:2] == ["문항", "구분"]
+    assert rows[0][:2] == ["예제", "예제"]
 
 
 def test_displayed_screens_contain_no_blacklisted_terms(saved):

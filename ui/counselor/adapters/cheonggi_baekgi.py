@@ -248,7 +248,10 @@ class CheonggiBaekgiReportAdapter(CounselorReportAdapter):
         if native:
             main_index = 0
             for r in native:
-                if r.is_practice:
+                if "예제" in (r.tags or []):
+                    label = "예제"  # 본 문제와 구분(점수·집계에 들어가지 않는다)
+                    number = "예제"
+                elif r.is_practice:
                     label = "연습"
                     number = f"연습 {r.trialindex}"
                 else:

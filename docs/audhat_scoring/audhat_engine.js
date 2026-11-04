@@ -80,6 +80,10 @@
     const sc = cfg.scoring.activity_score;
     let B = N ? Ls / N : null;
     let S = B === null ? null : sc.scale * (1 - (sc.clamp ? Math.min(1, B) : B));
+    if (act.score_method === "item_accuracy" && d.items) {   // 문항 단위 정답률: 오류(설명용 TDL 포함)가 하나라도 붙은 문항은 오답
+      const wrong = new Set(d.errors.filter((e) => e.item !== undefined && e.item !== null).map((e) => e.item)).size;
+      S = sc.scale * (d.items - wrong) / d.items;
+    }
     const X = maxBurden(act, d, E);
     // 반응 시간
     const rtCfg = act.rt || {};
@@ -260,46 +264,95 @@
     return { instr, resp, rt: rtv, text: line.trim() };
   }
 
-  function flagGame(cfg, trials) {
-    const act = cfg.activities.flag_game, minRt = (act.rt || {}).min_rt_ms;
-    const errors = [], rt = [], rows = []; let n = 0, aln = 0, nrs = 0, valid = 0;
-    trials.forEach((tr, ti) => {
-      const k = tr.instr.length, hasPos = tr.instr.some((x) => x.type === "pos");
-      const instrTxt = tr.instr.map((x) => (x.type === "neg" ? "!" + x.key : x.key + x.count)).join(" ");
-      if (!tr.resp) {
-        if (!hasPos) { n += k; valid++; rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: "(없음)", 지시별: "부정 지시만 있음: 무입력이 정답", 태그: "—" }); return; }
-        n += k; valid++; nrs++; errors.push(evt("NRS", { c: k, detail: "시행 " + (ti + 1) + ": 무응답(지시 " + k + "개)" }));
-        rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: "(없음)", 지시별: "긍정 지시가 있는데 입력 없음", 태그: "NRS ×" + k }); return;
+  /* 청기백기: 한 문제는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답(틀렸다가 고쳐도 오답). 오답이면 편집 거리 정렬로 이유를 모두 기록한다.
+     SHT 횟수 부족 / INS 횟수 초과 / NEG 부정 위반 / WRG 다른 키 / EXT 추가 입력(어느 지시에도 속하지 않음) / NRS 무응답 / TDL 지시 구분(Space) 오류(설명용).
+     맞추는 방법이 여럿이면 extra_input_policy: leading = 앞쪽 입력을 추가 입력으로 본다, trailing = 뒤쪽 입력을 추가 입력으로 본다.
+     (core/scoring/flag_alignment.py와 같은 규칙) */
+  function flagTarget(instr) { return instr.map((x) => (x.type === "neg" ? "" : x.key.repeat(x.count))).join("/"); }
+  function flagAlign(target, response, policy) {
+    const m = target.length, n = response.length, dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = m; i >= 0; i--) for (let j = n; j >= 0; j--) {
+      if (i === m) dp[i][j] = n - j; else if (j === n) dp[i][j] = m - i;
+      else dp[i][j] = Math.min(dp[i + 1][j + 1] + (target[i] === response[j] ? 0 : 1), dp[i + 1][j] + 1, dp[i][j + 1] + 1);
+    }
+    const order = policy === "leading" ? ["ins", "diag", "del"] : ["diag", "del", "ins"], ops = []; let i = 0, j = 0;
+    while (i < m || j < n) {
+      const here = dp[i][j]; let choice = null;
+      for (const mv of order) {
+        if (mv === "ins" && j < n && dp[i][j + 1] + 1 === here) choice = mv;
+        else if (mv === "del" && i < m && dp[i + 1][j] + 1 === here) choice = mv;
+        else if (mv === "diag" && i < m && j < n && dp[i + 1][j + 1] + (target[i] === response[j] ? 0 : 1) === here) choice = mv;
+        if (choice) break;
       }
-      const pieces = tr.resp.split("/");
-      if (pieces.length !== k) { aln++; rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: tr.resp, 지시별: "응답 조각 " + pieces.length + "개 ≠ 지시 " + k + "개", 태그: "ALN(분석 제외)" }); return; }
-      n += k; valid++;
-      const cells = [], tagTxt = []; let allOk = true;
-      tr.instr.forEach((x, i) => {
-        const chars = [...pieces[i]]; const cnt = chars.length; const tags = [];
-        if (x.type === "pos") {
-          if (cnt === 0) tags.push("OMI");
-          else {
-            if (chars.some((ch) => ch !== x.key)) tags.push("WRG");
-            if (cnt < x.count) tags.push("SHT"); else if (cnt > x.count) tags.push("INS");
-          }
-        } else {
-          if (chars.some((ch) => ch === x.key)) tags.push("NEG");
-          if (chars.some((ch) => ch !== x.key)) tags.push("INS");
-        }
-        const size = tags.length ? 1 / tags.length : 0;
-        tags.forEach((t) => errors.push(evt(t, { c: size, detail: "시행 " + (ti + 1) + " 지시 " + (i + 1) + " (" + (x.type === "neg" ? "!" + x.key : x.key + x.count) + ", 응답 '" + pieces[i] + "')" })));
-        if (tags.length) allOk = false;
-        cells.push((x.type === "neg" ? "!" + x.key : x.key + x.count) + " ← '" + pieces[i] + "' " + (tags.length ? tags.join("+") + (tags.length > 1 ? " (각 " + size + ")" : "") : "정답"));
-        tagTxt.push(tags.join("+") || "정답");
-      });
-      if (allOk && tr.rt !== null && hasPos && (minRt === null || minRt === undefined || tr.rt >= minRt)) rt.push(tr.rt);
-      rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: tr.resp, 지시별: cells.join("  |  "), 태그: tagTxt.join(", ") });
+      if (choice === "ins") { ops.push(["ins", j]); j++; }
+      else if (choice === "del") { ops.push(["del", i]); i++; }
+      else { ops.push([target[i] === response[j] ? "match" : "sub", i, j]); i++; j++; }
+    }
+    return ops;
+  }
+  function flagClassify(instr, response, policy) {
+    const target = flagTarget(instr), firstOk = response.length > 0 && target.length > 0 && response[0] === target[0];
+    if (response === target) return { correct: true, reasons: [], selfCorrected: false, firstOk, target };
+    if (response === "") return { correct: false, reasons: [["NRS", null]], selfCorrected: false, firstOk: false, target };
+    const segmentOf = []; let seg = 0;
+    for (const ch of target) { segmentOf.push(seg); if (ch === "/") seg++; }
+    const reasons = [], add = (code, index) => { if (!reasons.some((r) => r[0] === code && r[1] === index)) reasons.push([code, index]); };
+    const owner = (k) => (instr[k].type === "neg" ? "NEG" : "INS");
+    let consumed = 0;
+    flagAlign(target, response, policy).forEach((op) => {
+      const kind = op[0];
+      if (kind === "ins") {
+        if (response[op[1]] === "/") add("TDL", null);
+        else if (consumed === 0) {
+          if (instr[0].type === "neg") add("NEG", 0);
+          else if (response[op[1]] === target[0]) add("INS", 0);
+          else add("EXT", null);
+        } else { const k = Math.min([...target.slice(0, consumed)].filter((c) => c === "/").length, instr.length - 1); add(owner(k), k); }
+        return;
+      }
+      consumed++;
+      if (kind === "match") return;
+      if (kind === "del") { if (target[op[1]] === "/") add("TDL", null); else add("SHT", segmentOf[op[1]]); return; }
+      const t = target[op[1]], r = response[op[2]], k = segmentOf[op[1]];
+      if (t !== "/" && r !== "/") add("WRG", k);
+      else if (t !== "/") { add("SHT", k); add("TDL", null); }
+      else { add(owner(k), k); add("TDL", null); }
     });
-    const alnRate = trials.length ? aln / trials.length : 0;
-    const notes = []; if (alnRate > act.alignment_fail_max) notes.push("정렬 실패(ALN) 비율이 " + (act.alignment_fail_max * 100) + "%를 넘어 활동 점수를 산출하지 않음(자료 부족)");
+    const selfCorrected = response.length > target.length && response.endsWith(target);
+    return { correct: false, reasons, selfCorrected, firstOk, target };
+  }
+
+  function flagGame(cfg, trials) {
+    const act = cfg.activities.flag_game, minRt = (act.rt || {}).min_rt_ms, policy = act.extra_input_policy || "leading";
+    const errors = [], rt = [], rows = [], names = { SHT: "횟수 부족", INS: "횟수 초과", NEG: "부정 위반", WRG: "다른 키", EXT: "추가 입력", NRS: "무응답", TDL: "지시 구분 오류" };
+    let n = 0, nrs = 0, correctItems = 0, firstOk = 0, selfFixed = 0;
+    trials.forEach((tr, ti) => {
+      const instr = tr.instr, k = instr.length, resp = tr.resp || "";
+      n += k;
+      const instrTxt = instr.map((x) => (x.type === "neg" ? "!" + x.key : x.key + x.count)).join(" ");
+      const res = flagClassify(instr, resp, policy);
+      if (res.firstOk) firstOk++;
+      if (res.correct) {
+        correctItems++;
+        if (tr.rt !== null && tr.rt !== undefined && instr.some((x) => x.type === "pos") && resp && (minRt === null || minRt === undefined || tr.rt >= minRt)) rt.push(tr.rt);
+        rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: resp || "(없음)", 지시별: "정답", 태그: "정답" });
+        return;
+      }
+      const tags = [];
+      res.reasons.forEach(([code, index]) => {
+        tags.push(code);
+        if (code === "NRS") { nrs++; errors.push(evt("NRS", { c: k, detail: "시행 " + (ti + 1) + ": 무응답(지시 " + k + "개)" })); }
+        else if (code === "EXT") errors.push(evt("EXT", { detail: "시행 " + (ti + 1) + ": 추가 입력(어느 지시에도 속하지 않음)" }));
+        else if (code === "TDL") errors.push(evt("TDL", { detail: "시행 " + (ti + 1) + ": 지시 구분(Space) 오류" }));
+        else { const x = instr[index], label = x.type === "neg" ? "!" + x.key : x.key + x.count; errors.push(evt(code, { detail: "시행 " + (ti + 1) + " 지시 " + (index + 1) + " (" + label + ", " + names[code] + ")" })); }
+      });
+      if (res.selfCorrected) selfFixed++;
+      const why = res.reasons.map(([c, i]) => names[c] + (i === null ? "" : "(지시 " + (i + 1) + ")")).join(", ");
+      rows.push({ 시행: ti + 1, 지시: instrTxt, 응답: resp || "(없음)", 지시별: why + (res.selfCorrected ? " · 자기 수정(참고)" : ""), 태그: tags.join(", ") + (res.selfCorrected ? " +자기수정" : "") });
+    });
     const cnt = (c) => errors.filter((e) => e.code === c).length;
-    return { n, errors, rt, rows, notes, aln_rate: alnRate, counts: { 시행: trials.length, ALN: aln, 무응답: nrs, OMI: cnt("OMI"), SHT: cnt("SHT"), INS: cnt("INS"), NEG: cnt("NEG"), WRG: cnt("WRG") } };
+    return { n, items: trials.length, errors, rt, rows, notes: [], aln_rate: 0,
+      counts: { 시행: trials.length, 정답: correctItems, 무응답: nrs, SHT: cnt("SHT"), INS: cnt("INS"), NEG: cnt("NEG"), WRG: cnt("WRG"), EXT: cnt("EXT"), TDL: cnt("TDL"), 자기수정: selfFixed, 첫반응정확: firstOk } };
   }
 
   /* ---------------- 분류기: 받아 말하기 ---------------- */
