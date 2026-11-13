@@ -1,0 +1,58 @@
+# ===== 의존성 / 가상환경 =====
+node_modules/
+.venv/
+.venv-v2/
+venv/
+
+# ===== 비밀 값 (API 키 등) =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== 빌드 결과 / 캐시 =====
+dist/
+build/
+coverage/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ===== 로그 =====
+*.log
+npm-debug.log*
+
+# ===== 시스템 / 편집기 파일 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# ===== 참가자 데이터 / 결과 (민감 정보: 절대 올리지 않는다) =====
+# 계정·세션·결과 기록
+data/accounts.json
+data/sessions/
+data/daily/
+data/local_user/
+data/smoke/
+data/test_mode/
+data/demo_mode/
+data/u/
+# 활동별 세션 기록·진단 산출물 (문제은행·음원은 올린다)
+data/*/sessions/
+data/*/flow/
+data/*/probe/
+data/*/diag/
+data/*/plans/
+# 어디에 있든 세션/flow 기록 파일
+SESSION_*.json
+SESSION_*.jsonl
+SESSION_*.csv
+# 세션 결과 그림
+reports/*.png
+# 상담가 메모
+notes/
+# 나중에 웹 버전에서 내보낸 참가자 파일
+exports/
