@@ -1,6 +1,7 @@
 /* AUDHAT 오류 자동 분류 + 점수 계산 엔진 (config 기반)
  * legacy_python/docs/audhat_scoring/audhat_engine.js 를 ES 모듈로 옮긴 것이다. 규칙 코드는 바꾸지 않았고,
  * 전역 스크립트 감싸기((function (root) {...}))만 export 로 바꿨다. 규칙을 바꿀 때는 파이썬 쪽과 비교 테스트를 함께 고친다.
+ * 원본과 다른 곳(웹 변경): scoreActivity 안에서 반응시간을 min_rt_ms 로 거르는 부분(주석 포함 4줄, 표시: "[웹 변경]"). 그 밖의 규칙 줄은 원본과 같다.
  * 분류기: songWord / voiceReact / flagGame / repeatSay / memoryAnswer
  * 점수: scoreActivity / profile (audhat_score.py 와 같은 규칙. 주간 결산 weekly 는 weekly.js)
  */
@@ -89,7 +90,10 @@
     // 반응 시간
     const rtCfg = act.rt || {};
     const scored = rtCfg.enabled && !rtCfg.record_only;
-    const rts = d.rt || [];
+    // [웹 변경] 파이썬 참조 구현(audhat_score.py)처럼 점수 계산 안에서도 min_rt_ms 미만의 반응시간을 거른다(지시키 누르기 10ms).
+    // 분류기가 이미 거른 목록이 들어오면 결과는 같다(두 번 걸러도 같음). 목록을 직접 넣을 때 파이썬과 같아지게 하려는 안전장치.
+    const minRtMs = rtCfg.min_rt_ms;
+    const rts = (d.rt || []).filter((x) => minRtMs === null || minRtMs === undefined || x >= minRtMs);
     let rt = null;
     if (rts.length) {
       const m = cfg.scoring.rt_metric, minN = rtCfg.min_trials !== undefined && rtCfg.min_trials !== null ? rtCfg.min_trials : m.min_trials;
