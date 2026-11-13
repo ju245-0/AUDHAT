@@ -1,0 +1,38 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text: #1f2933;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --accent: #2f6fed;
+  font-family: 'Gowun Dodum', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --card: #1d222a;
+    --text: #e8eaed;
+    --muted: #9aa3b2;
+    --line: #2b323d;
+    --accent: #7aa2ff;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); }
+
+.wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+h1 { margin: 0 0 8px; font-size: 1.6rem; }
+.note { margin: 0 0 24px; color: var(--muted); font-size: 0.95rem; }
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.card {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 16px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.meta { margin-left: 8px; color: var(--muted); font-size: 0.85rem; }
+.badge { padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); color: var(--muted); }
+.badge.ready { color: var(--accent); border-color: var(--accent); }
