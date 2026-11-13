@@ -11,9 +11,40 @@ import statistics
 import yaml
 
 
+def _config_dir(path):
+    import os
+    from pathlib import Path
+    return Path(os.environ.get("AUDHAT_CONFIG_DIR") or Path(__file__).resolve().parents[2] / "config")
+
+
+def inject_constructs(cfg, config_dir=None):
+    """v2: 요소 정의(config/constructs.json)와 활동별 오류 가중치 행(config/construct_weights.json)을 cfg에 채운다.
+    core/constructs/matrix.py inject()와 같은 결과를 내는 독립 구현이다(이 파일은 core를 import하지 않는다)."""
+    import os
+    from pathlib import Path
+    d = Path(config_dir) if config_dir else _config_dir(None)
+    constructs = json.loads(Path(os.environ.get("AUDHAT_CONSTRUCTS") or d / "constructs.json").read_text(encoding="utf-8"))
+    wpath = Path(os.environ.get("AUDHAT_CONSTRUCT_WEIGHTS") or d / "construct_weights.json")
+    stored = json.loads(wpath.read_text(encoding="utf-8")).get("weights", {}) if wpath.exists() else {}
+    ids = [e["id"] for e in constructs["elements"]]
+    cfg["elements"] = {e["id"]: {"name": e["name"], "weighted": True, "tier": e["tier"], "category": e.get("category")}
+                       for e in constructs["elements"]}
+    for aid, act in cfg["activities"].items():
+        rows = {key[len("error:"):]: row for key, row in stored.get(aid, {}).items() if key.startswith("error:")}
+        out = {}
+        for code in act.get("error_types", []):
+            if cfg["error_types"].get(code, {}).get("in_score"):
+                out[code] = {e: (rows.get(code) or {}).get(e, 0) for e in ids}
+        for key, row in rows.items():
+            if ":" in key and key.split(":")[0] in act.get("error_types", []) and cfg["error_types"].get(key.split(":")[0], {}).get("in_score"):
+                out[key] = {e: row.get(e, 0) for e in ids}
+        act["weights"] = out
+    return cfg
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return inject_constructs(yaml.safe_load(f))
 
 
 def validate(cfg):
@@ -32,8 +63,8 @@ def validate(cfg):
                 errors.append(f"{aid}: weights의 {key}가 error_types에 없음")
             if set(row) != set(weighted):
                 errors.append(f"{aid}.{key}: 요소 키가 {sorted(weighted)}와 다름")
-            elif abs(sum(row.values()) - 1.0) > tol:
-                errors.append(f"{aid}.{key}: 합 {sum(row.values()):.3f} != 1.0")
+            elif any(v < 0 for v in row.values()):
+                errors.append(f"{aid}.{key}: 음수 가중치")   # v2: 행의 합은 1.0이 아니어도 된다(전부 0 허용). 활동 점수는 가중치와 무관하다
         for code in act["error_types"]:
             if cfg["error_types"][code]["in_score"] and not any(
                 k.split(":")[0] == code for k in act["weights"]
@@ -130,8 +161,8 @@ def score(cfg, events):
             row = weight_row(act, e["code"], e.get("attr"))
             for k in elems:
                 L[k] += c * row[k]
-                if e["code"] not in outside:
-                    Ls += c * row[k]
+            if e["code"] not in outside:
+                Ls += c   # v2: 활동 점수(B, S)는 요소 가중치와 무관하다. v1은 행의 합(=1.0)을 곱했으므로 결과가 같다
         N = n_eff(act, data)
         B = Ls / N
         sc = cfg["scoring"]["activity_score"]
@@ -189,7 +220,9 @@ def weekly(cfg, sessions):
                 X[k] += m * res[aid]["X"][k]
     out = {}
     for k in elems:
-        if not X[k] or (w["min_valid_opportunities"] is not None and X[k] < w["min_valid_opportunities"]):
+        if not X[k] and not any(abs(r[k]) for a in cfg["activities"].values() for r in a["weights"].values()):
+            out[k] = cfg["report"]["unset_weight_label"]   # v2: 요소의 가중치가 전부 0이면 점수 대신 "가중치 미설정"
+        elif not X[k] or (w["min_valid_opportunities"] is not None and X[k] < w["min_valid_opportunities"]):
             out[k] = cfg["report"]["insufficient_data_label"]
         else:
             r = L[k] / X[k]

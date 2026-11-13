@@ -1,4 +1,4 @@
-"""청기백기 입력 캡처 위젯 (S2). 컨트롤러에는 시그널로만 전달한다.
+"""지시키 누르기 입력 캡처 위젯 (S2). 컨트롤러에는 시그널로만 전달한다.
 
 - 물리 키(scan code 우선)로 F/J/Space 판정, IME 비활성화(WA_InputMethodEnabled=False)
 - auto-repeat 무시(press만 횟수), press/release 모두 전달, F/J/Space 외 키는 내용 없이 신호만
@@ -15,6 +15,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QApplication, QWidget
 
 from activities.cheonggi_baekgi.keys import classify_key
+from core import keypad
 from ui.flow.key_gate import KeyPressGate
 
 
@@ -25,6 +26,7 @@ def perf_counter_ms() -> float:
 class KeyCaptureWidget(QWidget):
     key_event = pyqtSignal(str, str, float, int)  # key(F|J|SPACE), event(press|release), t_ms, qt_event_ts
     other_key = pyqtSignal()
+    numlock_suspected = pyqtSignal()  # Num Lock이 꺼진 숫자 키패드(방향키 등으로 도착): 패드 입력이 아니다
     enter_pressed = pyqtSignal(float)  # Enter를 누른 순간(ms). 응답으로 기록하지 않고 "다른 키" 횟수에도 넣지 않는다
     autorepeat_ignored = pyqtSignal()
     focus_lost = pyqtSignal()
@@ -68,7 +70,21 @@ class KeyCaptureWidget(QWidget):
             if phase == "press":
                 self.enter_pressed.emit(t_ms)
             return
-        key = classify_key(event.nativeScanCode(), event.nativeVirtualKey())
+        # [v2] 입력은 6키 패드(또는 숫자 키패드): 5(△ 세모) → 내부 표기 F, 2(□ 네모) → J. 키보드의 F/J 글쇠는 더 이상 반응 키가 아니다. Space는 그대로.
+        logical, numlock_suspect = keypad.classify_event(event)
+        if numlock_suspect:
+            if phase == "press":
+                import logging
+
+                logging.getLogger("audhat.pad").warning("Num Lock appears off during 지시키 누르기")
+                self.numlock_suspected.emit()
+            return
+        if logical is not None:
+            key = {"t": "F", "s": "J"}.get(logical)
+        else:
+            key = classify_key(event.nativeScanCode(), event.nativeVirtualKey())
+            if key in ("F", "J"):
+                key = None
         if key is None:
             if phase == "press":
                 self.other_key.emit()

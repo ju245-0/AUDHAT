@@ -26,7 +26,7 @@ _STATUS_LABELS = {"correct": "정답", "partial": "부분", "incorrect": "오답
 # 오류 범주 매핑(통합 프롬프트 7-2): 활동 status/error_type -> 공통 의미 범주
 _CATEGORY_OF_STATUS = {"correct": "correct", "partial": "omission", "timeout": "omission", "dont_know": "other"}
 _CATEGORY_OF_ERROR = {
-    "mentioned_other": "substitution", "not_mentioned": "substitution", "listening_confusion_candidate": "substitution",
+    "mentioned_other": "substitution", "cross_info": "substitution", "pre_change": "substitution", "not_mentioned": "substitution", "listening_confusion_candidate": "substitution",
     "input_error_candidate": "substitution", "spelling_similar_unclassified": "substitution", "pending_synonym": "other",
 }
 _CATEGORY_LABELS = {"correct": "정반응", "omission": "누락", "substitution": "대체·오답", "other": "기타"}

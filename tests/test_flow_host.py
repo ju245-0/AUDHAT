@@ -114,7 +114,7 @@ def test_the_five_reward_messages_are_exactly_the_specified_texts():
 
 # ------------------------------------------------------------------ 2-5 활동 종료 안내
 def test_last_block_plays_only_the_activity_end_message_not_a_block_reward():
-    host, runner, speech = make_host("dictation", blocks=2, next_name="청기백기")
+    host, runner, speech = make_host("dictation", blocks=2, next_name="지시키 누르기")
     try:
         _begin(host)
         before = len(speech.system_texts)
@@ -131,7 +131,7 @@ def test_last_block_plays_only_the_activity_end_message_not_a_block_reward():
 
 def test_last_activity_end_message_stops_after_the_thanks():
     assert activity_end_message("노래 속 단어 찾기", None) == "노래 속 단어 찾기 활동을 마쳤습니다. 수고하셨습니다."
-    assert activity_end_message("받아 말하기", "청기백기") == activity_end_message("받아 말하기", None) == "받아 말하기 활동을 마쳤습니다. 수고하셨습니다."  # 다음 활동 안내 없음
+    assert activity_end_message("받아 말하기", "지시키 누르기") == activity_end_message("받아 말하기", None) == "받아 말하기 활동을 마쳤습니다. 수고하셨습니다."  # 다음 활동 안내 없음
     host, runner, speech = make_host("song_word", blocks=1, next_name=None)
     try:
         _begin(host)

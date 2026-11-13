@@ -10,7 +10,7 @@ from activities.cheonggi_baekgi import config
 SPACE = "␣"
 _TOKEN = re.compile(r"^(~?)([FJ])([1-9])$")
 _COUNT_WORDS = {1: "한", 2: "두", 3: "세"}
-_KEY_NAMES = {"F": "에프", "J": "제이"}
+_KEY_NAMES = {"F": "세모", "J": "네모"}  # [v2] F → 세모(패드 5, t), J → 네모(패드 2, s). 내부 표기 F/J는 그대로
 
 
 @dataclass(frozen=True)

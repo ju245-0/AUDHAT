@@ -13,6 +13,10 @@ from report.interpretation_guard import render_observation
 from scoring_helpers import CFG, ctx_for, save_synthetic_session, voice_raw_sample
 from ui.counselor.screen_scoring import DRAFT_BANNER, NO_RECORD, TEST_SESSION_BANNER, ScoringScreen
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 _APP = QApplication.instance() or QApplication([])
 USER = "sc_user"
 
@@ -40,8 +44,9 @@ def test_raw_counts_come_before_the_summary_score_and_elements_use_the_four_weig
     assert titles == ["원자료 건수", "오류 분포", "요소별 값 (관찰 대상 기능·수행 요소, 참고용 초안)", "반응 시간 (요소 가중치와 별도 지표)", "활동 요약 점수 (참고 요약)"]
     assert screen.raw_cards["HIT"].value_label.text() == "4" and screen.raw_cards["COM"].value_label.text() == "1"
     assert "참고용 초안" in DRAFT_BANNER
-    names = [screen.element_table.item(r, 0).text() for r in range(4)]
-    assert names == ["SEL 청각적 선택적 주의", "SUS 청각적 지속적 주의", "PRO 청각적 정보 처리", "MEM 청각적 기억"]
+    names = [screen.element_table.item(r, 0).text() for r in range(6)]
+    assert names == ["청각적 선택적 주의력", "청각적 지속적 주의력", "청각적 전환 주의력", "청각 기반 억제력", "청각적 작업기억력", "정보처리속도"]  # v2: 요소 6개(MAIN 5 + 보조 구인 1), 이름만 표시
+    assert [screen.element_table.item(r, 1).text() for r in (2, 3)] == ["가중치 미설정", "가중치 미설정"]  # fixture에서 가중치가 전부 0인 요소
     assert screen.element_table.item(0, 3).text() not in ("", "-")  # 오류 비율 R
     assert "변동성(CV) -" in screen.rt_label.text() and "자료 부족" in screen.rt_label.text() and "중앙값 400 ms" in screen.rt_label.text()
     dist = {screen.error_table.item(r, 0).text().split()[0]: int(screen.error_table.item(r, 1).text()) for r in range(screen.error_table.rowCount())}
@@ -153,7 +158,8 @@ def test_weekly_shows_values_side_by_side_with_previous_week_and_no_interpretati
     this_week, previous = weekly["this_week"], weekly["previous_week"]
     assert this_week["period"] == ["2026-10-05", "2026-10-11"] and previous["period"] == ["2026-09-28", "2026-10-04"]
     assert this_week["days_done"] == ["2026-10-08", "2026-10-09"] and len(this_week["days_missing"]) == 5
-    assert set(this_week["elements"]) == {"SEL", "SUS", "PRO", "MEM"} and previous["elements"]["MEM"] == "자료 부족"
+    assert set(this_week["elements"]) == {"selective", "sustained", "switching", "inhibition", "working_memory", "processing_speed"}
+    assert previous["elements"]["working_memory"] == "자료 부족" and this_week["elements"]["switching"] == "가중치 미설정"
     assert this_week["rt"]["voice_response"]["median"] == 400 and "dictation" not in this_week["rt"]  # 음성 활동 지연은 쓰지 않음
     assert this_week["valid_trials"] == {"voice_response": 5, "dictation": 1} and weekly["compare"] == "values_only"
     for word in ("향상", "악화", "치료 효과"):
@@ -180,8 +186,8 @@ def test_overall_tab_adds_the_weekly_element_summary_and_shows_song_word_as_no_r
         titles = [g.title() for g in win.stack.currentWidget().findChildren(QGroupBox)]
         assert "새 채점 체계 · 주간 요소별 요약 (참고용 초안)" in titles and "테스트 세션 1" in labels and "유효 시행 5개" in labels
         tables = {tuple(t["header"]): t["rows"] for t in data["tables"]}
-        elements = tables[("요소", "이번 주 오류 비율 R", "지난주 오류 비율 R")]
-        assert [r[0].split()[0] for r in elements] == ["SEL", "SUS", "PRO", "MEM"] and elements[3][2] == "자료 부족"
+        elements = tables[("요소", "이번 주", "지난주")]
+        assert [r[0] for r in elements] == ["청각적 선택적 주의력", "청각적 지속적 주의력", "청각적 전환 주의력", "청각 기반 억제력", "청각적 작업기억력", "정보처리속도"] and elements[4][2] == "자료 부족" and elements[2][1] == "가중치 미설정"
         raw = {r[0]: r for r in tables[("활동", "원자료 건수(이번 주)", "반응 시간(버튼 활동만, 별도 지표)")]}
         assert raw["노래 속 단어 찾기"][1] == "기록 없음" and raw["받아 말하기"][1] == "기록 없음"  # 기록이 없어도 오류 없이 표시
         assert "HIT 4" in raw["목소리 반응하기"][1] and "COM 1" not in raw["목소리 반응하기"][1]  # 테스트 세션의 COM은 제외

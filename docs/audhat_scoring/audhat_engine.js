@@ -74,7 +74,8 @@
       const base = e.c !== undefined ? e.c : (sev[e.code] !== undefined ? sev[e.code] : sev.default);
       const c = base * sideFactor(act, d, e.code);
       const row = weightRow(act, e.code, e.attr);
-      E.forEach((k) => { L[k] += c * row[k]; if (!outside.includes(e.code)) Ls += c * row[k]; });
+      E.forEach((k) => { L[k] += c * row[k]; });
+      if (!outside.includes(e.code)) Ls += c;   // v2: 활동 점수(B, S)는 요소 가중치와 무관하다. v1은 행의 합(=1.0)을 곱했으므로 결과가 같다
     });
     const N = nEff(act, d);
     const sc = cfg.scoring.activity_score;
@@ -148,7 +149,14 @@
     const lateWeight = (act.late_hit || {}).weight !== undefined ? act.late_hit.weight : 0.5;
     const targets = [...inp.targets].sort((a, b) => a - b);
     const notes = [];
-    for (let i = 0; i < targets.length - 1; i++) if (targets[i + 1] - targets[i] < W + tol) notes.push("정답 범위 중첩: " + targets[i] + " ms와 " + targets[i + 1] + " ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)");
+    // [v2 안전 규칙] marginMs가 없으면(null/undefined) 끝을 줄이지 않는다(v1 동작). 있으면 어떤 범위의 끝도 (다음 정답 시각 - marginMs)을 넘지 않는다
+    const margin = inp.marginMs === undefined || inp.marginMs === null ? null : inp.marginMs;
+    const caps = targets.map((t, i) => (margin === null || i + 1 >= targets.length ? Infinity : targets[i + 1] - margin));
+    const hitEnd = targets.map((t, i) => Math.min(t + W, caps[i])), lateEnd = targets.map((t, i) => Math.min(t + W + tol, caps[i]));
+    for (let i = 0; i < targets.length - 1; i++) if (targets[i + 1] - targets[i] < W + tol) {
+      if (margin === null) notes.push("정답 범위 중첩: " + targets[i] + " ms와 " + targets[i + 1] + " ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)");
+      else if (targets[i + 1] - margin < targets[i] + W + tol) notes.push("정답 범위 단축: " + targets[i] + " ms와 " + targets[i + 1] + " ms (범위의 끝은 다음 정답 시각 - " + margin + " ms까지)");
+    }
     const judged = targets.map(() => null), extras = [], inpErr = [];
     const presses = [...inp.presses].sort((a, b) => a - b);
     let prev = null;
@@ -159,11 +167,11 @@
       for (let i = 0; i < targets.length; i++) {
         if (judged[i] !== null) continue;
         const t = targets[i];
-        if (p >= t && p <= t + W) { slot = [i, "hit"]; break; }
-        if (p > t + W && p <= t + W + tol) { slot = [i, "late"]; break; }
+        if (p >= t && p <= hitEnd[i]) { slot = [i, "hit"]; break; }
+        if (p > hitEnd[i] && p <= lateEnd[i]) { slot = [i, "late"]; break; }
       }
       if (slot) { judged[slot[0]] = { press: p, zone: slot[1] }; return; }
-      const again = targets.some((t, i) => judged[i] !== null && p >= t && p <= t + W + tol);
+      const again = targets.some((t, i) => judged[i] !== null && p >= t && p <= lateEnd[i]);
       extras.push({ press: p, reason: again ? "이미 처리된 정답에 또 누름" : "어떤 정답의 범위에도 속하지 않음(정답 시각보다 일찍 또는 범위 뒤)" });
     });
     const errors = [], rt = [], rtHit = [], rtLate = [], rows = [], opps = []; let hits = 0, lats = 0;
@@ -211,7 +219,8 @@
   }
 
   function voiceReact(cfg, inp) {
-    const W = inp.windowMs, LE = inp.lateEndMs, ut = inp.utterances, implaus = (cfg.activities.voice_react.rt || {}).implausible_ms || 150;
+    const W0 = inp.windowMs, LE0 = inp.lateEndMs, ut = inp.utterances, implaus = (cfg.activities.voice_react.rt || {}).implausible_ms || 150;
+    const margin = inp.marginMs === undefined || inp.marginMs === null ? null : inp.marginMs;   // [v2 안전 규칙] 없으면 끝을 줄이지 않는다(v1 동작)
     const per = ut.map((u, i) => ({ i, spk: u.spk, t: u.t, trans: i > 0 && ut[i - 1].spk !== u.spk, presses: [] }));
     const notes = [], inpErr = [];
     const sorted = [...inp.presses].sort((a, b) => a.t - b.t);
@@ -225,6 +234,8 @@
     const errors = [], rt = [], rows = []; let hits = 0, lats = 0, oms = 0, coms = 0, wrgs = 0, trans = 0, nont = 0;
     per.forEach((u) => {
       const exp = u.spk === inp.refSpeaker ? "F" : "J";
+      const cap = margin === null || u.i + 1 >= ut.length ? Infinity : ut[u.i + 1].t - margin - u.t;
+      const W = Math.min(W0, cap), LE = Math.min(LE0, cap);
       const first = u.presses[0], extra = Math.max(0, u.presses.length - 1);
       let res, note = "", rtv = null;
       if (u.trans) {
@@ -232,7 +243,7 @@
         if (!first) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + " (" + u.spk + ")" })); }
         else {
           const dt = first.t - u.t; rtv = dt;
-          if (dt > LE) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + ": 구간 밖 입력 " + dt + " ms(기록)" })); note = "1000 ms 초과 입력은 OMI + 기록"; rtv = null; }
+          if (dt > LE) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + ": 구간 밖 입력 " + dt + " ms(기록)" })); note = LE + " ms 초과 입력은 OMI + 기록"; rtv = null; }
           else if (first.key !== exp) { res = "WRG"; wrgs++; errors.push(evt("WRG", { detail: "발화 " + (u.i + 1) + ": 정답 " + exp + ", 입력 " + first.key })); }
           else if (dt <= W) { res = "HIT"; hits++; rt.push(dt); }
           else { res = "LAT"; lats++; rt.push(dt); errors.push(evt("LAT", { detail: "발화 " + (u.i + 1) + ": " + dt + " ms" })); }
@@ -250,7 +261,7 @@
       rates: { hit: trans ? hits / trans : null, lat: trans ? lats / trans : null, omi: trans ? oms / trans : null, wrg: trans ? wrgs / trans : null, com: nont ? coms / nont : null } };
   }
 
-  /* ---------------- 분류기: 청기백기 ---------------- */
+  /* ---------------- 분류기: 지시키 누르기 ---------------- */
   function parseFlagLine(line) {
     // 형식: "청2 !백 > 청청/ @640"   (지시 > 응답 @RT)
     let rtv = null, s = line.trim();
@@ -264,7 +275,7 @@
     return { instr, resp, rt: rtv, text: line.trim() };
   }
 
-  /* 청기백기: 한 문제는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답(틀렸다가 고쳐도 오답). 오답이면 편집 거리 정렬로 이유를 모두 기록한다.
+  /* 지시키 누르기: 한 문제는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답(틀렸다가 고쳐도 오답). 오답이면 편집 거리 정렬로 이유를 모두 기록한다.
      SHT 횟수 부족 / INS 횟수 초과 / NEG 부정 위반 / WRG 다른 키 / EXT 추가 입력(어느 지시에도 속하지 않음) / NRS 무응답 / TDL 지시 구분(Space) 오류(설명용).
      맞추는 방법이 여럿이면 extra_input_policy: leading = 앞쪽 입력을 추가 입력으로 본다, trailing = 뒤쪽 입력을 추가 입력으로 본다.
      (core/scoring/flag_alignment.py와 같은 규칙) */

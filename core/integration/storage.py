@@ -29,6 +29,7 @@ REVIEWS_DIR = REPO_ROOT / "reviews"
 # data/ 바로 아래에 이미 있는 이름과 user_id가 충돌하지 않게 막는다.
 RESERVED_USER_IDS = frozenset(
     {"daily", "sessions", "recall_answer", "cheonggi_baekgi", "voice_reaction", "voice_response", "dictation",
+     "cheongbaek_flags", "shape_direction_switch", "listening_in_noise",
      "accounts.json", "question_bank.json", "voice_scripts.json", "repository.py"}
 )
 _SAFE = re.compile(r"^[A-Za-z0-9가-힣_.-]+$")

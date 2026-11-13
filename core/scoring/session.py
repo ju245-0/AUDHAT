@@ -13,6 +13,7 @@ from copy import deepcopy
 from typing import Any
 
 from core.scoring import classifiers as cl
+from core import difficulty
 from core.scoring.engine import APP_TO_CONFIG, DRAFT_LABEL, ELEMENT_KEYS, config_info, load_config, score_module, window_params
 
 INSUFFICIENT = "자료 부족"
@@ -37,7 +38,7 @@ def classify(cfg: dict, config_aid: str, raw: dict, confirmed: set[int] | None =
     if config_aid == "voice_react":
         out = []
         for problem in raw["problems"]:
-            inp = {"windowMs": problem["windowMs"], "lateEndMs": problem["lateEndMs"], "utterances": problem["utterances_in"],
+            inp = {"windowMs": problem["windowMs"], "lateEndMs": problem["lateEndMs"], "marginMs": problem.get("marginMs"), "utterances": problem["utterances_in"],
                    "presses": problem["presses"], "refSpeaker": problem["reference_speaker"]}
             res = cl.voice_react(cfg, inp)
             res["problem_index"] = problem["problem_index"]
@@ -365,7 +366,7 @@ def evaluate(cfg: dict, record: dict, corrections: list[dict] | None = None) -> 
 
 
 def _flag_metrics(score_out: dict | None, d: dict, results: list[dict]) -> dict:
-    """청기백기 요약: 문항 정답률(= 활동 점수), 오류 유형별 건수(설명용 TDL 별도), 자기 수정 건수, 첫 반응 정확 비율. 정정을 반영한 오류 목록에서 센다."""
+    """지시키 누르기 요약: 문항 정답률(= 활동 점수), 오류 유형별 건수(설명용 TDL 별도), 자기 수정 건수, 첫 반응 정확 비율. 정정을 반영한 오류 목록에서 센다."""
     items = d.get("items", 0)
     wrong = len({e["item"] for e in d["errors"] if e.get("item")})
     by = _count_codes(d["errors"])
@@ -430,7 +431,8 @@ def _auto_score(cfg: dict, config_aid: str, act: dict, d: dict, raw: dict | None
 
 # ---------------------------------------------------------------- record 만들기
 def build_record(app_activity_id: str, raw: dict, *, session_id: str, user_id: str, day_session_id: str | None,
-                 test_mode: bool = False, audio_pack: dict | None = None, cfg: dict | None = None, created_at: str | None = None) -> dict:
+                 test_mode: bool = False, audio_pack: dict | None = None, cfg: dict | None = None, created_at: str | None = None,
+                 difficulty_info: dict | None = None) -> dict:
     """저장할 기록: 원자료 + 엔진이 자동 분류한 결과(원본 그대로) + config 버전 + 음원 팩 ID·버전. 정정은 여기에 쓰지 않는다."""
     cfg = cfg or load_config()
     config_aid = APP_TO_CONFIG[app_activity_id]
@@ -439,4 +441,5 @@ def build_record(app_activity_id: str, raw: dict, *, session_id: str, user_id: s
         "schema": SCHEMA, "activity_id": app_activity_id, "config_activity": config_aid, "session_id": session_id, "user_id": user_id,
         "day_session_id": day_session_id, "created_at": created_at, "test_mode": bool(test_mode), "config": config_info(cfg),
         "audio_pack": audio_pack, "raw": raw, "auto": {"results": results},
+        "difficulty": difficulty_info if difficulty_info is not None else difficulty.snapshot(app_activity_id),  # v2: 플레이한 난이도(프리셋/레벨)
     }

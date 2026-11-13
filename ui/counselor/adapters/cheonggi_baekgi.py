@@ -1,4 +1,4 @@
-"""cheonggi_baekgi(청기백기) 상담가 ReportAdapter (통합 프롬프트 7-3절).
+"""cheonggi_baekgi(지시키 누르기) 상담가 ReportAdapter (통합 프롬프트 7-3절).
 
 탐색 지표(IKI, Space latency, Negation violation timing)는 기록에 저장만 하고 이 어댑터의 어떤 화면에도 표시하지 않는다.
 결정 시트(v1.5)가 아직 없어 문구·임계값은 [가정]이다(integration_conflicts.md 참고).
@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QColor, QPainter, QPen
+from core.keypad import flag_keys_display
 from PyQt5.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from activities.cheonggi_baekgi.items import parse_dsl, tts_sentence
@@ -242,7 +243,7 @@ class CheonggiBaekgiReportAdapter(CounselorReportAdapter):
 
     # ------------------------------------------------------------ 원자료 / 목록
     def raw_table(self, ctx: ReportContext):
-        headers = ["문항", "구분", "자극 문장", "정답 입력(target_events)", "실제 입력(response_events)"]
+        headers = ["문항", "구분", "자극 문장", "정답 입력(△ 세모 / □ 네모)", "실제 입력"]
         native = self.native_trials(ctx)
         rows = []
         if native:
@@ -257,12 +258,12 @@ class CheonggiBaekgiReportAdapter(CounselorReportAdapter):
                 else:
                     main_index += 1
                     label, number = "본", str(main_index)
-                rows.append([number, label, tts_sentence(parse_dsl(r.dsl)), r.target_events,
-                             (r.response_events or "(무입력)") if not r.invalid else "(무효)"])
+                rows.append([number, label, tts_sentence(parse_dsl(r.dsl)), flag_keys_display(r.target_events),
+                             flag_keys_display(r.response_events or "(무입력)") if not r.invalid else "(무효)"])
             return headers, rows
         for t in ctx.trials:
-            rows.append([str(t.trial_index), "본", tts_sentence(parse_dsl(_d(t, "dsl"))), _d(t, "target_events") or NO_RECORD_TEXT,
-                         (_d(t, "response_events") or "(무입력)") if not t.invalid else "(무효)"])
+            rows.append([str(t.trial_index), "본", tts_sentence(parse_dsl(_d(t, "dsl"))), flag_keys_display(_d(t, "target_events")) or NO_RECORD_TEXT,
+                         flag_keys_display(_d(t, "response_events") or "(무입력)") if not t.invalid else "(무효)"])
         return headers, rows
 
     def trial_table(self, ctx: ReportContext):
@@ -287,8 +288,8 @@ class CheonggiBaekgiReportAdapter(CounselorReportAdapter):
             layout.addWidget(QLabel("문항을 선택하세요." if trial is None else f"무효 문항: {reason or NO_RECORD_TEXT}"))
             return box
         item = parse_dsl(_d(trial, "dsl"))
-        layout.addWidget(CaptionLabel(f"{tts_sentence(item)}  ·  target {_d(trial, 'target_events')}  /  response "
-                                      f"{_d(trial, 'response_events') or '(무입력)'}"))
+        layout.addWidget(CaptionLabel(f"{tts_sentence(item)}  ·  target {flag_keys_display(_d(trial, 'target_events'))}  /  response "
+                                      f"{flag_keys_display(_d(trial, 'response_events')) or '(무입력)'}"))
         layout.addWidget(self._chips(trial, item))
         layout.addWidget(InputTimeline(trial))
         layout.addWidget(CaptionLabel("원시 입력 시각 표시입니다. 지표 이름을 붙인 해석은 하지 않음"))
@@ -522,7 +523,7 @@ class InputTimeline(QWidget):
         rows = {"F": 70, "J": 92, "SPACE": 114}
         for key, y in rows.items():
             painter.setPen(QColor("#6B6459"))
-            painter.drawText(10, y + 4, {"F": "F", "J": "J", "SPACE": "Space"}[key])
+            painter.drawText(10, y + 4, {"F": "△ 세모(5)", "J": "□ 네모(2)", "SPACE": "Space"}[key])
             painter.setPen(QPen(QColor("#E7E1D6"), 1))
             painter.drawLine(left, y, left + width, y)
         painter.setPen(Qt.NoPen)

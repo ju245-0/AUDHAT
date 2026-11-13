@@ -51,8 +51,13 @@ class RecallAnswerWindow(QWidget):
         blocks: int | None = None,
         stories_per_block: int | None = None,
         integrated: bool = True,
+        activity_id: str = ACTIVITY_ID,
+        activity_name: str = ACTIVITY_NAME,
+        scorer=None,
     ):
         super().__init__(parent)
+        self.activity_id = activity_id  # [v2] 소음 속 듣기가 같은 창을 다른 활동 ID로 재사용한다
+        self._score_response = scorer or score_response
         if tts is None:
             from speech.service import default_service
 
@@ -81,7 +86,7 @@ class RecallAnswerWindow(QWidget):
             if usable_stories < requested_blocks * per_block else None)
 
         self.setStyleSheet(app_stylesheet(load_app_font_family()))
-        self.setWindowTitle(f"AUDHAT - {ACTIVITY_NAME}")
+        self.setWindowTitle(f"AUDHAT - {activity_name}")
         self.resize(480, 640)
         self.setFocusPolicy(Qt.StrongFocus)
 
@@ -140,7 +145,7 @@ class RecallAnswerWindow(QWidget):
         """Score and persist each trial as soon as it is answered (interruption keeps completed trials)."""
         question = self._ordered_questions()[index]
         story = next(story for story in self.question_bank.stories if story.story_id == question.story_id)
-        score = score_response(question, story, response.response_text_raw, auto_submitted=response.auto_submitted)
+        score = self._score_response(question, story, response.response_text_raw, auto_submitted=response.auto_submitted)
         record = self._trial_record(index, question, response, score)
         record.tags = list(tags)
         save_trial(record, self.sessions_dir)
@@ -203,7 +208,7 @@ class RecallAnswerWindow(QWidget):
             userid=self.user_id,
             sessionid=self.session_id,
             dayindex=self.dayindex,
-            activityid=ACTIVITY_ID,
+            activityid=self.activity_id,
             blockindex=index // (QUESTIONS_PER_BLOCK * self.stories_per_block) + 1,
             trialindex=index + 1,
             order_in_block=question.order_in_block,
@@ -237,7 +242,7 @@ class RecallAnswerWindow(QWidget):
             userid=self.user_id,
             sessionid=self.session_id,
             dayindex=self.dayindex,
-            activityid=ACTIVITY_ID,
+            activityid=self.activity_id,
             blockindex=index // (QUESTIONS_PER_BLOCK * self.stories_per_block) + 1,
             trialindex=index + 1,
             order_in_block=question.order_in_block,

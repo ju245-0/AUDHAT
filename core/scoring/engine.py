@@ -14,6 +14,8 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
+from core.constructs import elements as construct_elements
+from core.constructs import matrix as construct_matrix
 from core.scoring import yaml_compat
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +31,7 @@ APP_TO_CONFIG = {
     "song_word": "song_word",
 }
 CONFIG_TO_APP = {v: k for k, v in APP_TO_CONFIG.items()}
-ELEMENT_KEYS = ("SEL", "SUS", "PRO", "MEM")  # 요소 가중 4개(RT는 별도 지표)
+ELEMENT_KEYS = tuple(construct_elements.element_ids())  # v2 요소 6개(MAIN 5 + 보조 구인 1). 정의: config/constructs.json. 반응시간(RT)은 요소가 아니라 원자료 지표
 DRAFT_LABEL = "참고용 초안"
 
 
@@ -38,7 +40,8 @@ def config_path() -> Path:
 
 
 def load_config(path: str | Path | None = None) -> dict:
-    return yaml_compat.load_file(path or config_path())
+    """채점 config. v2: yaml에는 요소·오류 가중치 행이 없고, config/constructs.json과 config/construct_weights.json에서 채운다(전부 0)."""
+    return construct_matrix.inject(yaml_compat.load_file(path or config_path()))
 
 
 @lru_cache(maxsize=1)
@@ -72,7 +75,8 @@ def song_word_params(cfg: dict) -> dict:
     둘 중 하나라도 null이면 graceMs도 None이며, 점수는 계산하지 않고 "자료 부족"이 된다."""
     act = cfg["activities"]["song_word"]
     window, tolerance = act.get("response_window_ms"), (act.get("late_hit") or {}).get("tolerance_ms")
-    return {"windowMs": window, "lateTolMs": tolerance, "graceMs": None if window is None or tolerance is None else window + tolerance,
+    return {"windowMs": window, "lateTolMs": tolerance, "marginMs": (act.get("late_hit") or {}).get("next_target_margin_ms"),
+            "graceMs": None if window is None or tolerance is None else window + tolerance,
             "response_window_temporary": bool(act.get("response_window_temporary")),
             "late_tolerance_temporary": bool((act.get("late_hit") or {}).get("temporary"))}
 
@@ -80,4 +84,4 @@ def song_word_params(cfg: dict) -> dict:
 def window_params(cfg: dict, config_activity_id: str = "voice_react") -> dict:
     """엔진이 화면 입력값으로 받던 반응 창 길이를 config에서 읽는다(voice_react: late_hit_start_ms, response_window_ms)."""
     act = cfg["activities"][config_activity_id]
-    return {"windowMs": act.get("late_hit_start_ms"), "lateEndMs": act.get("response_window_ms")}
+    return {"windowMs": act.get("late_hit_start_ms"), "lateEndMs": act.get("response_window_ms"), "marginMs": act.get("next_target_margin_ms")}

@@ -36,6 +36,7 @@ PARTICIPATION_FACES = (  # (점수, 표정, 이름) 왼쪽 = 전혀 참여하지
 ACTIVITY_ICONS = {  # 활동별 아이콘(기존 IconBadge 종류만 사용)
     "dictation": "headphone", "recall_answer": "speaker", "cheonggi_baekgi": "headphone",
     "voice_response": "speaker", "song_word": "speaker",
+    "cheongbaek_flags": "headphone", "shape_direction_switch": "headphone", "listening_in_noise": "speaker",
 }
 
 
@@ -67,6 +68,11 @@ class ActivityStartScreen(_CenteredScreen):
         self.content_layout.addWidget(self.start_button, alignment=Qt.AlignHCenter)
         self.overview_label = self._label("", COLOR_CAPTION_TEXT, "caption")
         self.content_layout.addWidget(self.overview_label)
+        self.device_label = self._label("", COLOR_CAPTION_TEXT, "caption")  # 입력 장치(패드 활동은 현재 활동의 기호로 키 안내)
+        self.content_layout.addWidget(self.device_label)
+        self.numlock_label = self._label("", COLOR_CAPTION_TEXT, "caption", bold=True)  # Num Lock이 꺼져 있을 때만 보인다
+        self.numlock_label.setVisible(False)
+        self.content_layout.addWidget(self.numlock_label)
         # 지난 세션 상담가 모드로 보기: 테스트 모드에서만 보인다
         self.counselor_link = QPushButton("지난 세션 상담가 모드로 보기")
         self.counselor_link.setFlat(True)
@@ -79,11 +85,15 @@ class ActivityStartScreen(_CenteredScreen):
         rescale_screen(self, "activity_start")  # config.SCREEN_SCALE["activity_start"]
 
     def configure(self, activity_id: str, display_name: str, blocks: int, seconds: float | None,
-                  show_counselor_link: bool = False) -> None:
+                  show_counselor_link: bool = False, device_text: str = "", numlock_warning: str = "") -> None:
         self.icon.set_icon_type(ACTIVITY_ICONS.get(activity_id, "headphone"))  # 스피커 모양이면 크기도 함께 바뀐다
         self.title_label.setText(display_name)
         self.overview_label.setText(overview_text(blocks, seconds))
         self.counselor_link.setVisible(show_counselor_link)
+        self.device_label.setText(device_text)
+        self.device_label.setVisible(bool(device_text))
+        self.numlock_label.setText(numlock_warning)
+        self.numlock_label.setVisible(bool(numlock_warning))
         self.start_button.setEnabled(True)
 
 

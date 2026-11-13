@@ -26,6 +26,7 @@ from ui.counselor.screen_data_quality import DataQualityScreen
 from ui.counselor.screen_generic import GenericAnalysisScreen, GenericDetailScreen, GenericTrialDetailScreen
 from ui.counselor.screen_notes import NotesScreen
 from ui.counselor.screen_overall import OverallScreen
+from ui.counselor.screen_weights import WeightsScreen
 from ui.counselor.screen_raw_transcript import RawDataScreen
 from ui.counselor.screen_scoring import ScoringScreen
 from ui.counselor.screen_session_overview import SessionOverviewScreen
@@ -42,6 +43,8 @@ _TAB_STYLE = f"""
 
 
 OVERALL_TAB_ID = "__overall__"
+WEIGHTS_TAB_ID = "__weights__"  # [v2] 가중치 현황(요소별로 연결된 모든 지표·오류 유형과 가중치)
+WEIGHTS_TAB_NAME = "가중치 현황"
 OVERALL_TAB_NAME = "전체"
 
 
@@ -147,6 +150,13 @@ class CounselorMainWindow(QWidget):
         self.tab_group.addButton(overall)
         self.tabs_row.addWidget(overall)
         self.tab_buttons[OVERALL_TAB_ID] = overall
+        weights = QPushButton(WEIGHTS_TAB_NAME)
+        weights.setCheckable(True)
+        weights.setStyleSheet(_TAB_STYLE)
+        weights.clicked.connect(lambda _checked: self.select_activity(WEIGHTS_TAB_ID))
+        self.tab_group.addButton(weights)
+        self.tabs_row.addWidget(weights)
+        self.tab_buttons[WEIGHTS_TAB_ID] = weights
         for tab in self._tabs:
             text = tab.display_name + (labels.COMING_SOON_SUFFIX if tab.coming_soon else "")
             button = QPushButton(text)
@@ -216,7 +226,27 @@ class CounselorMainWindow(QWidget):
         self.info_label.setText(f"사용자: {self.user_id}   ·   전체 요약")
         self.subtitle_label.setText("전체 · 활동 간 점수 합산·순위 없음")
 
+    def _show_weights(self) -> None:
+        """"가중치 현황" 탭: 한 화면(요소 6개와 연결된 모든 지표·오류 유형의 가중치). 세션 선택은 해당이 없다."""
+        self.activity_id = WEIGHTS_TAB_ID
+        self.ctx = None
+        self.tab_buttons[WEIGHTS_TAB_ID].setChecked(True)
+        self.session_selector.blockSignals(True)
+        self.session_selector.clear()
+        self.session_selector.blockSignals(False)
+        self.session_selector.setEnabled(False)
+        self.sidebar.setEnabled(False)
+        self._clear_stack()
+        self.weights_screen = WeightsScreen()
+        self.screens = [self.weights_screen]
+        self.stack.addWidget(self.weights_screen)
+        self.info_label.setText(f"사용자: {self.user_id}   ·   가중치 현황")
+        self.subtitle_label.setText("가중치 현황 · 요소별 연결 지표와 현재 가중치")
+
     def select_activity(self, activity_id: str, session_id: str | None = None) -> None:
+        if activity_id == WEIGHTS_TAB_ID:
+            self._show_weights()
+            return
         if activity_id == OVERALL_TAB_ID:
             self._show_overall()
             return
@@ -259,7 +289,7 @@ class CounselorMainWindow(QWidget):
         self.select_activity(first, mapping[first])
 
     def _on_session_changed(self, index: int) -> None:
-        if index >= 0 and self.activity_id and self.activity_id != OVERALL_TAB_ID:
+        if index >= 0 and self.activity_id and self.activity_id not in (OVERALL_TAB_ID, WEIGHTS_TAB_ID):
             self._bind(self.activity_id, self.session_selector.itemData(index))
 
     def _update_info(self, choices) -> None:

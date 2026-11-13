@@ -28,7 +28,7 @@ def test_gate_is_persisted_with_date_and_phase_and_only_the_matching_session_rel
 
 
 class PanelRunner(FakeRunner):
-    """result_panel()이 있는 활동(청기백기 trial 표 같은 것)."""
+    """result_panel()이 있는 활동(지시키 누르기 trial 표 같은 것)."""
 
     def result_panel(self):
         return QLabel(f"PANEL:{self.plan.activity_id}")
@@ -54,7 +54,7 @@ def test_cards_are_revealed_one_by_one_only_after_pressing_show_results(tmp_path
     ids = [e[0] for e in controller.entries]
     if "cheonggi_baekgi" not in ids:
         controller.close()
-        pytest.skip("오늘의 3개에 청기백기가 없는 날짜")
+        pytest.skip("오늘의 3개에 지시키 누르기가 없는 날짜")
     scores = {ids[0]: 81.6, ids[1]: None, ids[2]: 40.2}
     for activity_id in ids:
         start_host(controller)

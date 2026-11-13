@@ -1,4 +1,4 @@
-"""청기백기 M4a: 구간 시각 추출 방식 probe. edge-tts 어절 경계(WordBoundary), prefix 방식,
+"""지시키 누르기 M4a: 구간 시각 추출 방식 probe. edge-tts 어절 경계(WordBoundary), prefix 방식,
 오디오 에너지 기반 측정을 샘플 문장으로 비교한다. 결과는 콘솔과 data/cheonggi_baekgi/probe/timing_probe.json.
 
 실행: python scripts/cheonggi_baekgi_timing_probe.py [문장 수=10]

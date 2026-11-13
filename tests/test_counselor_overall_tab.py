@@ -57,7 +57,8 @@ def test_overall_tab_summarizes_two_days_without_scores_sums_or_rankings(tmp_pat
         assert [h["date"] for h in summary.preference_history] == ["2026-10-08", "2026-10-09"]  # 선호 선택 기록이 다시 쌓인다
         # 5. 활동별 품질
         by = {q.activity_id: q for q in summary.quality_rows}
-        assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"}
+        assert set(by) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word",
+                           "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"}  # v2: 새 활동 3개(기록 0)
         assert sum(q.sessions for q in by.values()) == 6
         assert all(q.total_trials > 0 for q in by.values() if q.sessions)
         # 4. 자기보고: 가드를 거쳤고 자유 의견 원문은 보이지 않는다

@@ -42,8 +42,8 @@ def test_start_screen_has_icon_name_start_button_and_the_overview_below():
 
 def test_instruction_screen_shows_title_and_the_text():
     screen = InstructionScreen()
-    screen.configure("청기백기", "안내 문장입니다.")
-    assert "청기백기" in _texts(screen) and "안내 문장입니다." in _texts(screen)
+    screen.configure("지시키 누르기", "안내 문장입니다.")
+    assert "지시키 누르기" in _texts(screen) and "안내 문장입니다." in _texts(screen)
 
 
 def test_block_end_screen_has_no_reward_label_only_check_count_message_and_button():

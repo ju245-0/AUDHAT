@@ -15,7 +15,7 @@ from activities.cheonggi_baekgi.tts_build import build_pool, review_sample
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="청기백기 문항 음원/manifest 사전 생성")
+    parser = argparse.ArgumentParser(description="지시키 누르기 문항 음원/manifest 사전 생성")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--all", action="store_true", help="전수 풀(1,618) 생성")
     group.add_argument("--n", type=int, default=config.BUILD_SUBSET_N, help="구성별 층화 부분집합 크기")

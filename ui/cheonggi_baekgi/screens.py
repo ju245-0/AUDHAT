@@ -1,4 +1,4 @@
-"""청기백기 화면: 시작/안내, 연습 확인, trial(마이크 아이콘만), 대기, 결과.
+"""지시키 누르기 화면: 시작/안내, 연습 확인, trial(마이크 아이콘만), 대기, 결과.
 
 디자인 토큰·아이콘·블록 종료 화면·기분 묻기는 기존 모듈을 import해서 쓴다(수정 없음).
 """
@@ -112,7 +112,7 @@ class PracticeFeedbackScreen(QWidget):
         self.target_row.setText(f"{self._target_label}: {target_events}")
 
 
-_KEY_LABELS = {"F": "F", "J": "J", "SPACE": "Space", "ENTER": "Enter"}
+_KEY_LABELS = {"F": "△ 세모", "J": "□ 네모", "SPACE": "Space", "ENTER": "Enter"}  # [v2] F → 세모(패드 5), J → 네모(패드 2)
 _KEY_BOX_STYLE = "background: #FFFFFF; color: #2B2B2B; border: 2px solid #3D8B85; border-radius: 8px;"
 _BLANK_BOX_STYLE = "background: transparent; color: #9C9184; border: 2px dashed #9C9184; border-radius: 8px;"
 KEYS_PER_ROW = 7

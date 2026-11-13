@@ -222,7 +222,7 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
   function scoreActivity(cfg, aid, d) {
     const act = cfg.activities[aid], E = elems(cfg), sev = cfg.scoring.severity;
     const L = {}; E.forEach((k) => (L[k] = 0));
-    const rows = [];
+    const rows = []; let Ls = 0;
     d.errors.forEach((e) => {
       const def = cfg.error_types[e.code];
       if (!def || !def.in_score) return;
@@ -231,10 +231,11 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
       const c = base * sideFactor(act, d, e.code);
       const row = weightRow(act, e.code, e.attr);
       E.forEach((k) => (L[k] += c * row[k]));
+      Ls += c;   // v2: 활동 점수(B, S)는 요소 가중치와 무관하다(v1은 행의 합 1.0을 곱했으므로 결과가 같다)
     });
     const N = nEff(act, d);
     const sc = cfg.scoring.activity_score;
-    let B = N ? E.reduce((s, k) => s + L[k], 0) / N : null;
+    let B = N ? Ls / N : null;
     let S = B === null ? null : sc.scale * (1 - (sc.clamp ? Math.min(1, B) : B));
     const X = maxBurden(act, d, E);
     // 반응 시간
@@ -281,55 +282,72 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
   }
 
   /* ---------------- 분류기: 버튼 활동 ---------------- */
-  function splitSegments(opps, duration) {
-    const half = duration / 2, seg = [{ name: "초반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }, { name: "후반", T: 0, N: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }];
+  function splitSegments(opps, duration) {   // 노래 속 단어 찾기 초반/후반: 목표 기회 {kind:"T", t, res, rt}, 추가 입력 {kind:"E", t, res:"COM"}
+    const half = duration / 2, seg = [{ name: "초반", T: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }, { name: "후반", T: 0, hit: 0, omi: 0, com: 0, lat: 0, rt: [] }];
     opps.forEach((o) => {
       const s = seg[o.t < half ? 0 : 1];
       if (o.kind === "T") { s.T++; if (o.res === "HIT") { s.hit++; s.rt.push(o.rt); } else if (o.res === "LAT") { s.lat++; s.rt.push(o.rt); } else s.omi++; }
-      else { s.N++; if (o.res === "COM") s.com++; }
+      else s.com++;
     });
-    return seg.map((s) => ({ name: s.name, 목표기회: s.T, 비목표기회: s.N, HIT율: s.T ? s.hit / s.T : null, 누락률: s.T ? s.omi / s.T : null, COM율: s.N ? s.com / s.N : null, RT중앙값: median(s.rt) }));
+    return seg.map((s) => ({ name: s.name, 목표기회: s.T, HIT율: s.T ? s.hit / s.T : null, 누락률: s.T ? s.omi / s.T : null, 추가입력: s.com, RT중앙값: median(s.rt) }));
   }
 
+  /* 노래 속 단어 찾기: 정답(목표 단어 시각) 하나마다 hit / late / miss + 추가 입력.
+     hit = 정답 시각 ~ +hit 범위(windowMs) 안에서 처음 누름, late = 그 뒤 ~ +late 범위(lateTolMs) 안에서 처음 누름(오류 크기 = 1 - late_weight),
+     miss(OMI) = 둘 다 안 누름. 추가 입력(COM) = 범위 밖 입력, 이미 처리된 정답에 또 누른 입력, 정답 시각보다 일찍 누른 입력.
+     두 정답의 범위가 겹치면 입력은 아직 처리되지 않은 가장 이른 정답에 배정한다. 범위 경계는 포함한다. 비목표 기회·정상 거부는 없다. */
   function songWord(cfg, inp) {
-    const W = inp.windowMs, tol = inp.lateTolMs, implaus = (cfg.activities.song_word.rt || {}).implausible_ms || 150;
-    const opps = [];
-    inp.targets.forEach((t) => opps.push({ kind: "T", t, press: null, extra: [] }));
-    inp.nontargets.forEach((t) => opps.push({ kind: "N", t, press: null, extra: [] }));
-    opps.sort((a, b) => a.t - b.t);
-    const notes = [], unassigned = [], inpErr = [];
-    // 반응 창 중첩 검사
-    for (let i = 0; i < opps.length - 1; i++) if (opps[i + 1].t < opps[i].t + W) notes.push("반응 창 중첩: " + opps[i].t + " ms와 " + opps[i + 1].t + " ms (음원 팩 검증에서 걸러야 함)");
+    const W = inp.windowMs || 0, tol = inp.lateTolMs || 0, act = cfg.activities.song_word, implaus = (act.rt || {}).implausible_ms || 150;
+    const lateWeight = (act.late_hit || {}).weight !== undefined ? act.late_hit.weight : 0.5;
+    const targets = [...inp.targets].sort((a, b) => a - b);
+    const notes = [];
+    // [v2 안전 규칙] marginMs가 없으면(null/undefined) 끝을 줄이지 않는다(v1 동작). 있으면 어떤 범위의 끝도 (다음 정답 시각 - marginMs)을 넘지 않는다
+    const margin = inp.marginMs === undefined || inp.marginMs === null ? null : inp.marginMs;
+    const caps = targets.map((t, i) => (margin === null || i + 1 >= targets.length ? Infinity : targets[i + 1] - margin));
+    const hitEnd = targets.map((t, i) => Math.min(t + W, caps[i])), lateEnd = targets.map((t, i) => Math.min(t + W + tol, caps[i]));
+    for (let i = 0; i < targets.length - 1; i++) if (targets[i + 1] - targets[i] < W + tol) {
+      if (margin === null) notes.push("정답 범위 중첩: " + targets[i] + " ms와 " + targets[i + 1] + " ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)");
+      else if (targets[i + 1] - margin < targets[i] + W + tol) notes.push("정답 범위 단축: " + targets[i] + " ms와 " + targets[i + 1] + " ms (범위의 끝은 다음 정답 시각 - " + margin + " ms까지)");
+    }
+    const judged = targets.map(() => null), extras = [], inpErr = [];
     const presses = [...inp.presses].sort((a, b) => a - b);
     let prev = null;
     presses.forEach((p) => {
       if (prev !== null && p - prev <= 1) { inpErr.push(p); prev = p; return; }
       prev = p;
-      let hit = opps.find((o) => o.kind === "T" && p >= o.t && p <= o.t + W);
-      let zone = "normal";
-      if (!hit) { hit = opps.find((o) => o.kind === "T" && p > o.t + W && p <= o.t + W + tol); zone = "late"; }
-      if (!hit) { hit = opps.find((o) => o.kind === "N" && p >= o.t && p <= o.t + W); zone = "non"; }
-      if (!hit) { unassigned.push(p); return; }
-      if (hit.press !== null) { hit.extra.push(p); return; }
-      hit.press = p; hit.zone = zone;
-    });
-    const errors = [], rt = [], rows = []; let hits = 0, lats = 0;
-    opps.forEach((o) => {
-      if (o.kind === "T") {
-        if (o.press === null) { o.res = "OMI"; errors.push(evt("OMI", { detail: "목표 " + o.t + " ms" })); }
-        else if (o.zone === "normal") { o.res = "HIT"; o.rt = o.press - o.t; hits++; rt.push(o.rt); }
-        else { o.res = "LAT"; o.rt = o.press - o.t; lats++; rt.push(o.rt); errors.push(evt("LAT", { detail: "목표 " + o.t + " ms, RT " + o.rt + " ms" })); }
-      } else {
-        if (o.press !== null) { o.res = "COM"; o.rt = o.press - o.t; errors.push(evt("COM", { detail: "비목표 " + o.t + " ms에서 입력 " + o.press + " ms" })); }
-        else o.res = "정상 거부";
+      let slot = null;
+      for (let i = 0; i < targets.length; i++) {
+        if (judged[i] !== null) continue;
+        const t = targets[i];
+        if (p >= t && p <= hitEnd[i]) { slot = [i, "hit"]; break; }
+        if (p > hitEnd[i] && p <= lateEnd[i]) { slot = [i, "late"]; break; }
       }
-      rows.push({ 기회: o.kind === "T" ? "목표" : "비목표", 시각: o.t, 입력: o.press, 판정: o.res, RT: o.rt !== undefined && o.kind === "T" ? o.rt : null, 비고: o.extra.length ? "추가 입력 " + o.extra.length + "회(기록만)" : (o.rt !== undefined && o.kind === "T" && o.rt < implaus ? "RT " + implaus + " ms 미만: 예기 반응 의심" : "") });
+      if (slot) { judged[slot[0]] = { press: p, zone: slot[1] }; return; }
+      const again = targets.some((t, i) => judged[i] !== null && p >= t && p <= lateEnd[i]);
+      extras.push({ press: p, reason: again ? "이미 처리된 정답에 또 누름" : "어떤 정답의 범위에도 속하지 않음(정답 시각보다 일찍 또는 범위 뒤)" });
     });
-    unassigned.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "UNA", RT: null, 비고: "어느 기회에도 속하지 않음(점수 제외)" }));
+    const errors = [], rt = [], rtHit = [], rtLate = [], rows = [], opps = []; let hits = 0, lats = 0;
+    targets.forEach((t, i) => {
+      const j = judged[i]; let res, note = "", rtv = null;
+      if (j === null) { res = "OMI"; errors.push(evt("OMI", { detail: "목표 " + t + " ms" })); }
+      else {
+        rtv = j.press - t; rt.push(rtv);
+        if (j.zone === "hit") { res = "HIT"; hits++; rtHit.push(rtv); }
+        else { res = "LAT"; lats++; rtLate.push(rtv); errors.push(evt("LAT", { c: 1 - lateWeight, detail: "목표 " + t + " ms, RT " + rtv + " ms" })); }
+        if (rtv < implaus) note = "RT " + implaus + " ms 미만: 예기 반응 의심";
+      }
+      opps.push({ kind: "T", t, res, rt: rtv });
+      rows.push({ 기회: "목표", 시각: t, 입력: j === null ? null : j.press, 판정: res, RT: rtv, 비고: note });
+    });
+    extras.forEach((e) => {
+      errors.push(evt("COM", { detail: "추가 입력 " + e.press + " ms: " + e.reason }));
+      opps.push({ kind: "E", t: e.press, res: "COM" });
+      rows.push({ 기회: "추가 입력", 시각: e.press, 입력: e.press, 판정: "추가 입력", RT: null, 비고: e.reason });
+    });
     inpErr.forEach((p) => rows.push({ 기회: "—", 시각: null, 입력: p, 판정: "INP", RT: null, 비고: "중복 입력(점수 제외)" }));
-    const T = inp.targets.length, Nn = inp.nontargets.length;
+    const T = targets.length;
     // 사후 보고: 노래 종료 후 보고한 목표 단어 횟수 R vs 실제 횟수 N (실시간 입력과 분리해 기록)
-    const pr = cfg.activities.song_word.post_report || { enabled: false };
+    const pr = act.post_report || { enabled: false };
     let report = null, nRep = 0;
     if (pr.enabled) {
       const Nact = inp.actualCount !== undefined && inp.actualCount !== null ? inp.actualCount : T;
@@ -344,14 +362,17 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
         else if (Nact <= 0) notes.push("실제 목표 단어 수가 0이라 사후 보고를 채점하지 않음");
       }
     }
-    const dur = inp.durationMs || Math.max(...opps.map((o) => o.t + W), 1);
-    return { n: T, n_nt: Nn, n_rep: nRep, report, errors, rt, rows, notes, counts: { HIT: hits, LAT: lats, OMI: errors.filter((e) => e.code === "OMI").length, COM: errors.filter((e) => e.code === "COM").length, UNA: unassigned.length, INP: inpErr.length },
-      rates: { hit: T ? hits / T : null, lat: T ? lats / T : null, omi: T ? errors.filter((e) => e.code === "OMI").length / T : null, com: Nn ? errors.filter((e) => e.code === "COM").length / Nn : null },
+    const dur = inp.durationMs || Math.max(...targets.map((t) => t + W + tol), 1);
+    const omi = errors.filter((e) => e.code === "OMI").length;
+    return { n: T, n_rep: nRep, report, errors, rt, rt_hit: rtHit, rt_late: rtLate, rows, notes,
+      counts: { HIT: hits, LAT: lats, OMI: omi, COM: extras.length, INP: inpErr.length },
+      rates: { hit: T ? hits / T : null, lat: T ? lats / T : null, omi: T ? omi / T : null },
       segments: splitSegments(opps, dur) };
   }
 
   function voiceReact(cfg, inp) {
-    const W = inp.windowMs, LE = inp.lateEndMs, ut = inp.utterances, implaus = (cfg.activities.voice_react.rt || {}).implausible_ms || 150;
+    const W0 = inp.windowMs, LE0 = inp.lateEndMs, ut = inp.utterances, implaus = (cfg.activities.voice_react.rt || {}).implausible_ms || 150;
+    const margin = inp.marginMs === undefined || inp.marginMs === null ? null : inp.marginMs;   // [v2 안전 규칙] 없으면 끝을 줄이지 않는다
     const per = ut.map((u, i) => ({ i, spk: u.spk, t: u.t, trans: i > 0 && ut[i - 1].spk !== u.spk, presses: [] }));
     const notes = [], inpErr = [];
     const sorted = [...inp.presses].sort((a, b) => a.t - b.t);
@@ -365,6 +386,8 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
     const errors = [], rt = [], rows = []; let hits = 0, lats = 0, oms = 0, coms = 0, wrgs = 0, trans = 0, nont = 0;
     per.forEach((u) => {
       const exp = u.spk === inp.refSpeaker ? "F" : "J";
+      const cap = margin === null || u.i + 1 >= ut.length ? Infinity : ut[u.i + 1].t - margin - u.t;
+      const W = Math.min(W0, cap), LE = Math.min(LE0, cap);
       const first = u.presses[0], extra = Math.max(0, u.presses.length - 1);
       let res, note = "", rtv = null;
       if (u.trans) {
@@ -372,7 +395,7 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
         if (!first) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + " (" + u.spk + ")" })); }
         else {
           const dt = first.t - u.t; rtv = dt;
-          if (dt > LE) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + ": 구간 밖 입력 " + dt + " ms(기록)" })); note = "1000 ms 초과 입력은 OMI + 기록"; rtv = null; }
+          if (dt > LE) { res = "OMI"; oms++; errors.push(evt("OMI", { detail: "발화 " + (u.i + 1) + ": 구간 밖 입력 " + dt + " ms(기록)" })); note = LE + " ms 초과 입력은 OMI + 기록"; rtv = null; }
           else if (first.key !== exp) { res = "WRG"; wrgs++; errors.push(evt("WRG", { detail: "발화 " + (u.i + 1) + ": 정답 " + exp + ", 입력 " + first.key })); }
           else if (dt <= W) { res = "HIT"; hits++; rt.push(dt); }
           else { res = "LAT"; lats++; rt.push(dt); errors.push(evt("LAT", { detail: "발화 " + (u.i + 1) + ": " + dt + " ms" })); }
@@ -390,7 +413,7 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
       rates: { hit: trans ? hits / trans : null, lat: trans ? lats / trans : null, omi: trans ? oms / trans : null, wrg: trans ? wrgs / trans : null, com: nont ? coms / nont : null } };
   }
 
-  /* ---------------- 분류기: 청기백기 ---------------- */
+  /* ---------------- 분류기: 지시키 누르기 ---------------- */
   function parseFlagLine(line) {
     // 형식: "청2 !백 > 청청/ @640"   (지시 > 응답 @RT)
     let rtv = null, s = line.trim();
@@ -516,16 +539,16 @@ pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: var(
 
 </script>
 <script>
-const CFG = {"version": "0.1.0", "status": "draft", "language": "ko", "elements": {"SEL": {"name": "청각적 선택적 주의", "weighted": true}, "SUS": {"name": "청각적 지속적 주의", "weighted": true}, "PRO": {"name": "청각적 정보 처리", "weighted": true}, "MEM": {"name": "청각적 기억", "weighted": true}, "RT": {"name": "청각적 반응 시간", "weighted": false}}, "error_types": {"OMI": {"label": "누락", "in_score": true, "definition": "목표 자극 제시 후 반응 창 안에 반응이 없음 (청기백기는 횟수 태그", "지시에 한 번도 누르지 않음)": null}, "COM": {"label": "오경보", "in_score": true, "definition": "비목표 자극 또는 지시 없는 구간에 반응함"}, "WRG": {"label": "오반응", "in_score": true, "definition": "반응했으나 규칙·정답과 다름 (청기백기는 키 태그", "요구한 키가 아닌 키를 누름)": null}, "DEL": {"label": "탈락", "in_score": true, "definition": "재현 결과에서 원문의 단어가 빠짐 (다른 단어로 바뀐 경우도 빠진 원문 단어는 DEL)"}, "ADD": {"label": "첨가", "in_score": true, "definition": "원문에 없는 단어가 추가됨 (다른 단어로 바뀐 경우 들어간 응답 단어는 ADD)"}, "ORD": {"label": "도치", "in_score": true, "definition": "단어는 맞지만 순서가 바뀜 (도치)"}, "SHT": {"label": "모자람(청기백기)", "in_score": true, "definition": "횟수 태그", "한 번 이상 눌렀지만 총 횟수가 요구보다 적음": null}, "LAT": {"label": "지연 정반응", "in_score": true, "definition": "정답 키이지만 늦은 구간(800~1000ms)의 반응. HIT이 아니며 반응 속도 페널티 유형"}, "INS": {"label": "넘침(청기백기)", "in_score": true, "definition": "횟수 태그", "눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함": null, "오경보 계열)": null}, "NEG": {"label": "부정 위반(청기백기)", "in_score": true, "definition": "부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열)"}, "TDL": {"label": "구분 오류(청기백기)", "in_score": false, "definition": "구분 키 개수·위치가 정답과 다름. 설명용"}, "ALN": {"label": "정렬 실패", "in_score": false, "definition": "구분 키로 나눈 조각 수가 지시 수와 다름. 분석 불가"}, "NRS": {"label": "무응답", "in_score": true, "definition": "제한 시간 안에 응답이 없음"}, "CNT": {"label": "등장 횟수 보고 오차", "in_score": true, "definition": "노래 종료 후 보고한 목표 단어 등장 횟수 R이 실제 횟수 N과 다름. 오류 크기는 R과 N의 절대 차이를 N으로 나눈 값(최대 1)"}, "UNA": {"label": "미배정 입력", "in_score": false, "definition": "어느 목표·비목표 기회의 반응 창에도 속하지 않는 입력 (기록만)"}, "INP": {"label": "입력·장치 오류", "in_score": false, "definition": "중복 입력", "장치 지연 등으로 판단된 기록": null}, "STT": {"label": "STT 불일치", "in_score": false, "definition": "실제 발화와 인식 결과가 다를 가능성 (사람 검토 플래그)"}}, "engines": {"detect_respond": {"response_window_ms": null, "practice_trials": null, "segments": 2, "segment_metrics": ["accuracy", "omission_rate"]}, "voice_answer": {"response_timeout_ms": null, "practice_trials": null, "stt": {"provider": null, "language": "ko", "store_raw_audio": false, "review_flag_threshold": null, "confidence_tiers": {"auto_score_min": 0.9, "review_min": 0.7}}, "matching": {"normalize": ["strip_punct", "lowercase", "collapse_space"], "word_level_alignment": true}}}, "activities": {"voice_react": {"label": "목소리 반응하기", "engine": "detect_respond", "response_mode": "key_choice_transition", "keys": {"to_reference": "F", "to_other": "J"}, "unit": "utterance", "rt": {"enabled": true, "start": "speaker_audio_onset", "end": "key_press", "implausible_ms": 150}, "response_window_ms": 1000, "rt_scoring": {"enabled": true, "statistic": "median", "floor_ms": 150, "ceiling_ms": 1000, "weight": 0.2}, "late_hit_start_ms": 800, "late_hit": {"code": "LAT", "in_hit": false, "size": 0.5}, "input_attribution": "sounding_utterance", "duplicate_press_ms": 1, "extra_press_after_first": "record_only", "out_of_window_press": "omi_and_record", "problem": {"speakers": [2, 3], "gap_ms": 500, "problem_gap_s": 5, "problems_per_block": 2, "blocks_per_session": 1, "reference_replay_allowed": true}, "condition_tags": ["speaker_gender_pair", "n_transitions", "utterance_length", "tts_voice_id", "reference_speaker"], "segments_enabled": true, "error_types": ["WRG", "OMI", "COM", "LAT"], "weights": {"LAT": {"SEL": 0.2, "SUS": 0.5, "PRO": 0.3, "MEM": 0.0}, "OMI": {"SEL": 0.4, "SUS": 0.5, "PRO": 0.1, "MEM": 0.0}, "COM": {"SEL": 0.5, "SUS": 0.3, "PRO": 0.2, "MEM": 0.0}, "WRG": {"SEL": 0.3, "SUS": 0.1, "PRO": 0.6, "MEM": 0.0}}}, "song_word": {"label": "노래 속 단어 찾기", "engine": "detect_respond", "response_mode": "button_single", "unit": "opportunity", "rt": {"enabled": true, "start": "target_word_onset", "end": "button_press", "min_trials": null}, "response_window_ms": null, "rt_scoring": {"enabled": true, "statistic": "median", "floor_ms": 150, "ceiling_ms": 1500, "weight": 0.2}, "late_hit": {"code": "LAT", "in_hit": false, "size": 0.5, "tolerance_ms": null}, "nontarget_opportunities": "predefined", "unassigned_input": "record_only", "invalid_opportunity": "exclude_with_reason", "score_method": "target_nontarget", "score_side_weights": {"target": 0.4, "nontarget": 0.4, "report": 0.2}, "error_sides": {"OMI": "target", "LAT": "target", "COM": "nontarget", "CNT": "report"}, "post_report": {"enabled": true, "question_before_feedback": true, "actual_count_source": "audio_pack", "size": "relative_abs_error", "size_cap": 1.0, "no_response": "exclude_side", "store_separately": true, "derived_record_only": ["signed_error", "abs_error", "press_minus_report", "abs_press_minus_report"]}, "segments_enabled": true, "segment_report": ["n_target", "n_nontarget", "hit_rate", "omi_rate", "com_rate", "rt_median", "rt_variability"], "audio_pack": null, "audio_pack_fields": ["audio_file", "actual_target_count", "lyric_timestamps", "target_words_onsets", "onset_verified", "nontarget_list", "duration", "bpm", "target_gap", "clarity_review", "similarity_note", "familiarity_survey", "version"], "audio_pack_checks": ["window_overlap"], "error_types": ["OMI", "LAT", "COM", "CNT"], "weights": {"OMI": {"SEL": 0.4, "SUS": 0.4, "PRO": 0.2, "MEM": 0.0}, "LAT": {"SEL": 0.2, "SUS": 0.5, "PRO": 0.3, "MEM": 0.0}, "COM": {"SEL": 0.5, "SUS": 0.2, "PRO": 0.3, "MEM": 0.0}, "CNT": {"SEL": 0.0, "SUS": 0.1, "PRO": 0.2, "MEM": 0.7}}}, "flag_game": {"label": "청기백기", "engine": "detect_respond", "response_mode": "button_choice_sequence", "unit": "instruction", "instructions_per_item": [1, 3], "rt": {"enabled": true, "start": "instruction_end", "end": "first_press", "positive_correct_only": true, "min_rt_ms": 10}, "segments_enabled": true, "split_error_size": true, "order_error": false, "memory_load": false, "nrs_size": "per_instruction", "alignment_fail_max": 0.3, "negation_only_no_input": "correct", "error_types": ["OMI", "SHT", "INS", "NEG", "WRG", "NRS"], "weights": {"OMI": {"SEL": 0.1, "SUS": 0.5, "PRO": 0.4, "MEM": 0.0}, "SHT": {"SEL": 0.1, "SUS": 0.4, "PRO": 0.5, "MEM": 0.0}, "INS": {"SEL": 0.2, "SUS": 0.3, "PRO": 0.5, "MEM": 0.0}, "NEG": {"SEL": 0.2, "SUS": 0.2, "PRO": 0.6, "MEM": 0.0}, "WRG": {"SEL": 0.1, "SUS": 0.1, "PRO": 0.8, "MEM": 0.0}, "NRS": {"SEL": 0.1, "SUS": 0.6, "PRO": 0.3, "MEM": 0.0}}}, "repeat_say": {"label": "받아 말하기", "engine": "voice_answer", "response_mode": "voice_sentence", "report_metrics": ["word_accuracy", "sentence_exact", "wer_pooled", "wer_sentence_mean"], "semantic_preservation": {"enabled": false, "key_units": null}, "ord_priority": true, "stt_hold_label": "판정 보류", "rt": {"enabled": true, "start": "stimulus_end", "end": "speech_onset", "record_only": true}, "segments_enabled": false, "error_types": ["DEL", "ADD", "ORD", "NRS"], "weights": {"DEL": {"SEL": 0.0, "SUS": 0.1, "PRO": 0.2, "MEM": 0.7}, "ADD": {"SEL": 0.0, "SUS": 0.0, "PRO": 0.5, "MEM": 0.5}, "ORD": {"SEL": 0.0, "SUS": 0.0, "PRO": 0.2, "MEM": 0.8}, "NRS": {"SEL": 0.0, "SUS": 0.3, "PRO": 0.2, "MEM": 0.5}}}, "memory_answer": {"label": "기억하고 답변하기", "engine": "voice_answer", "response_mode": "voice_word", "rt": {"enabled": true, "start": "beep_end", "end": "speech_onset", "record_only": true}, "beep_after_question": true, "mic_open": "after_beep", "contains_match_min_len": 2, "tags": ["pronunciation_similar"], "counselor_correction": true, "segments_enabled": false, "question_attribute": "question_type", "error_types": ["WRG", "NRS"], "weights": {"WRG:fact": {"SEL": 0.0, "SUS": 0.0, "PRO": 0.3, "MEM": 0.7}, "WRG:inference": {"SEL": 0.0, "SUS": 0.0, "PRO": 0.7, "MEM": 0.3}, "NRS": {"SEL": 0.0, "SUS": 0.2, "PRO": 0.3, "MEM": 0.5}}}}, "scoring": {"severity": {"default": 1.0, "LAT": 0.5}, "weight_sum_tolerance": 0.001, "activity_score": {"scale": 100, "clamp": true}, "element_profile": {"exposure_correction": true, "min_opportunities": null}, "mapping_types": {"primary_min": 0.5, "secondary_min": 0.2, "reference_include_in_score": true}, "repeat_say": {"word_level_size": true, "nrs_size": 1.0}, "rt_metric": {"statistic": "cv", "correct_trials_only": true, "min_trials": null, "outlier_rule": null}}, "test_mode": {"enabled": false, "allow_abort": true, "allow_skip_activity": true, "allow_view_records": true, "show_trial_judgement": true, "aborted_trial_handling": "exclude_from_scoring", "exclude_session_from_weekly": true, "keep_raw_data": true, "hotkeys": {"abort": null, "next_activity": null, "records": null}}, "weekly": {"method": "exposure_weighted", "show_performance_index": true, "min_valid_opportunities": null, "activity_multiplier": {"voice_react": 1.0, "song_word": 1.0, "flag_game": 1.0, "repeat_say": 1.0, "memory_answer": 1.0}, "difficulty_adjustment": null, "sus_drift": {"enabled": true, "statistic": "median"}, "rt_report": "per_activity", "compare_previous_week": "values_only", "show": ["valid_trials", "excluded_trials", "days_done", "days_missing"]}, "report": {"profile_label": "요소별 오류 분포 (참고용 초안)", "disclaimer": "이 자료는 활동 중 기록된 오류를 확정되지 않은 기준에 따라 관련 요소별로 나눈 참고용 정보이며, 진단이나 능력 평가가 아닙니다. 하나의 오류가 여러 원인과 관련될 수 있어 가중치로 나누어 반영했고, 입력·장치 오류와 STT 불일치는 점수에서 제외했습니다.\n", "insufficient_data_label": "자료 부족", "show_raw_counts_first": true}};
+const CFG = {"version": "0.1.0", "status": "draft", "language": "ko", "error_types": {"OMI": {"label": "누락", "in_score": true, "definition": "목표 자극 제시 후 반응 창 안에 반응이 없음 (지시키 누르기는 횟수 태그", "지시에 한 번도 누르지 않음)": null}, "COM": {"label": "오경보", "in_score": true, "definition": "비목표 자극 또는 지시 없는 구간에 반응함. 노래 속 단어 찾기에서는 추가 입력(범위 밖", "이미 처리된 정답에 또 누름": null, "정답 시각보다 일찍 누름)": null}, "WRG": {"label": "오반응", "in_score": true, "definition": "반응했으나 규칙·정답과 다름 (지시키 누르기는 키 태그", "요구한 키가 아닌 키를 누름)": null}, "DEL": {"label": "탈락", "in_score": true, "definition": "재현 결과에서 원문의 단어가 빠짐 (다른 단어로 바뀐 경우도 빠진 원문 단어는 DEL)"}, "ADD": {"label": "첨가", "in_score": true, "definition": "원문에 없는 단어가 추가됨 (다른 단어로 바뀐 경우 들어간 응답 단어는 ADD)"}, "ORD": {"label": "도치", "in_score": true, "definition": "단어는 맞지만 순서가 바뀜 (도치)"}, "SHT": {"label": "모자람(지시키 누르기)", "in_score": true, "definition": "횟수 태그", "한 번 이상 눌렀지만 총 횟수가 요구보다 적음": null}, "LAT": {"label": "지연 정반응", "in_score": true, "definition": "정답 키이지만 늦은 구간(목소리 반응하기 800~1300ms", "노래 속 단어 hit 뒤 +700ms)의 반응. HIT이 아니며 반응 속도 페널티 유형": null}, "INS": {"label": "넘침(지시키 누르기)", "in_score": true, "definition": "횟수 태그", "눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함": null, "오경보 계열)": null}, "NEG": {"label": "부정 위반(지시키 누르기)", "in_score": true, "definition": "부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열)"}, "EXT": {"label": "추가 입력(지시키 누르기)", "in_score": true, "definition": "어느 지시에도 속하지 않는 입력 (맨 앞에 잘못 누른 키 등)"}, "TDL": {"label": "지시 구분 오류(지시키 누르기)", "in_score": false, "definition": "지시 사이 Space가 모자라거나 남음. 설명용(점수·요소에 넣지 않지만 그 문항은 오답)"}, "ALN": {"label": "정렬 실패", "in_score": false, "definition": "구분 키로 나눈 조각 수가 지시 수와 다름. 분석 불가"}, "NRS": {"label": "무응답", "in_score": true, "definition": "제한 시간 안에 응답이 없음"}, "CNT": {"label": "등장 횟수 보고 오차", "in_score": true, "definition": "노래 종료 후 보고한 목표 단어 등장 횟수 R이 실제 횟수 N과 다름. 오류 크기는 R과 N의 절대 차이를 N으로 나눈 값(최대 1)"}, "UNA": {"label": "미배정 입력", "in_score": false, "definition": "노래 속 단어 찾기에서 Space가 아닌 키 입력 (기록만", "점수 제외)": null}, "INP": {"label": "입력·장치 오류", "in_score": false, "definition": "중복 입력", "장치 지연 등으로 판단된 기록": null}, "STT": {"label": "STT 불일치", "in_score": false, "definition": "실제 발화와 인식 결과가 다를 가능성 (사람 검토 플래그)"}}, "engines": {"detect_respond": {"response_window_ms": null, "practice_trials": null, "segments": 2, "segment_metrics": ["accuracy", "omission_rate"]}, "voice_answer": {"response_timeout_ms": null, "practice_trials": null, "stt": {"provider": null, "language": "ko", "store_raw_audio": false, "review_flag_threshold": null, "confidence_tiers": {"auto_score_min": 0.9, "review_min": 0.7}}, "matching": {"normalize": ["strip_punct", "lowercase", "collapse_space"], "word_level_alignment": true}}}, "activities": {"voice_react": {"label": "목소리 반응하기", "engine": "detect_respond", "response_mode": "key_choice_transition", "keys": {"to_reference": "F", "to_other": "J"}, "unit": "utterance", "rt": {"enabled": true, "start": "speaker_audio_onset", "end": "key_press", "implausible_ms": 150}, "response_window_ms": 1300, "next_target_margin_ms": 200, "rt_scoring": {"enabled": true, "statistic": "median", "floor_ms": 150, "ceiling_ms": 1300, "weight": 0.2}, "late_hit_start_ms": 800, "late_hit": {"code": "LAT", "in_hit": false, "size": 0.5}, "input_attribution": "sounding_utterance", "duplicate_press_ms": 1, "extra_press_after_first": "record_only", "out_of_window_press": "omi_and_record", "problem": {"speakers": [2, 3], "gap_ms": 500, "problem_gap_s": 5, "problems_per_block": 2, "blocks_per_session": 1, "reference_replay_allowed": true}, "condition_tags": ["speaker_gender_pair", "n_transitions", "utterance_length", "tts_voice_id", "reference_speaker"], "segments_enabled": true, "error_types": ["WRG", "OMI", "COM", "LAT"], "weights": {"WRG": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "OMI": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "COM": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "LAT": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}}}, "song_word": {"label": "노래 속 단어 찾기", "engine": "detect_respond", "response_mode": "button_single", "unit": "opportunity", "rt": {"enabled": true, "start": "target_word_onset", "end": "button_press", "min_trials": null}, "response_window_ms": 800, "response_window_temporary": true, "late_hit": {"code": "LAT", "in_hit": false, "weight": 0.5, "tolerance_ms": 700, "temporary": true, "next_target_margin_ms": 200}, "score_method": "hit_late_extra", "outside_score_codes": ["CNT"], "post_report": {"enabled": true, "question_before_feedback": true, "actual_count_source": "audio_pack", "size": "relative_abs_error", "size_cap": 1.0, "no_response": "exclude_side", "store_separately": true, "derived_record_only": ["signed_error", "abs_error", "press_minus_report", "abs_press_minus_report"]}, "segments_enabled": true, "segment_report": ["n_target", "hit_rate", "omi_rate", "extra_inputs", "rt_median"], "audio_pack": null, "audio_pack_fields": ["audio_file", "actual_target_count", "target_words_onsets", "onset_verified", "duration", "version"], "audio_pack_checks": ["target_gap"], "error_types": ["OMI", "LAT", "COM", "CNT"], "weights": {"OMI": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "LAT": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "COM": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "CNT": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}}}, "flag_game": {"label": "지시키 누르기", "engine": "detect_respond", "response_mode": "button_choice_sequence", "unit": "instruction", "instructions_per_item": [2, 3], "rt": {"enabled": true, "start": "instruction_end", "end": "first_press", "positive_correct_only": true, "min_rt_ms": 10}, "segments_enabled": true, "score_method": "item_accuracy", "extra_input_policy": "leading", "self_correction": "restart_suffix", "nrs_size": "per_instruction", "error_types": ["SHT", "INS", "NEG", "WRG", "EXT", "NRS"], "weights": {"SHT": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "INS": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "NEG": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "WRG": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "EXT": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "NRS": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}}}, "repeat_say": {"label": "받아 말하기", "engine": "voice_answer", "response_mode": "voice_sentence", "report_metrics": ["word_accuracy", "sentence_exact", "wer_pooled", "wer_sentence_mean"], "semantic_preservation": {"enabled": false, "key_units": null}, "ord_priority": true, "stt_hold_label": "판정 보류", "rt": {"enabled": true, "start": "stimulus_end", "end": "speech_onset", "record_only": true}, "segments_enabled": false, "error_types": ["DEL", "ADD", "ORD", "NRS"], "weights": {"DEL": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "ADD": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "ORD": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "NRS": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}}}, "memory_answer": {"label": "기억하고 답변하기", "engine": "voice_answer", "response_mode": "voice_word", "rt": {"enabled": true, "start": "beep_end", "end": "speech_onset", "record_only": true}, "beep_after_question": true, "mic_open": "after_beep", "contains_match_min_len": 2, "tags": ["pronunciation_similar"], "counselor_correction": true, "segments_enabled": false, "question_attribute": "question_type", "error_types": ["WRG", "NRS"], "weights": {"WRG": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "NRS": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "WRG:fact": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}, "WRG:inference": {"selective": 0, "sustained": 0, "switching": 0, "inhibition": 0, "working_memory": 0, "processing_speed": 0}}}}, "scoring": {"severity": {"default": 1.0, "LAT": 0.5}, "weight_sum_tolerance": 0.001, "activity_score": {"scale": 100, "clamp": true}, "element_profile": {"exposure_correction": true, "min_opportunities": null, "min_opportunities_by_element": {"selective": null, "sustained": null, "switching": null, "inhibition": null, "working_memory": null, "processing_speed": null}}, "mapping_types": {"primary_min": 0.5, "secondary_min": 0.2, "reference_include_in_score": true}, "repeat_say": {"word_level_size": true, "nrs_size": 1.0}, "rt_metric": {"statistic": "cv", "correct_trials_only": true, "min_trials": null, "outlier_rule": null}}, "test_mode": {"enabled": false, "allow_abort": true, "allow_skip_activity": true, "allow_view_records": true, "show_trial_judgement": true, "aborted_trial_handling": "exclude_from_scoring", "exclude_session_from_weekly": true, "keep_raw_data": true, "hotkeys": {"abort": null, "next_activity": null, "records": null}}, "weekly": {"method": "exposure_weighted", "show_performance_index": true, "min_valid_opportunities": null, "activity_multiplier": {"voice_react": 1.0, "song_word": 1.0, "flag_game": 1.0, "repeat_say": 1.0, "memory_answer": 1.0}, "difficulty_adjustment": null, "sus_drift": {"enabled": true, "statistic": "median"}, "rt_report": "per_activity", "compare_previous_week": "values_only", "show": ["valid_trials", "excluded_trials", "days_done", "days_missing"]}, "report": {"profile_label": "요소별 오류 분포 (참고용 초안)", "disclaimer": "이 자료는 활동 중 기록된 오류를 확정되지 않은 기준에 따라 관련 요소별로 나눈 참고용 정보이며, 진단이나 능력 평가가 아닙니다. 하나의 오류가 여러 원인과 관련될 수 있어 가중치로 나누어 반영했고, 입력·장치 오류와 STT 불일치는 점수에서 제외했습니다.\n", "insufficient_data_label": "자료 부족", "unset_weight_label": "가중치 미설정", "show_raw_counts_first": true}, "elements": {"selective": {"name": "청각적 선택적 주의력", "weighted": true, "tier": "main", "category": null}, "sustained": {"name": "청각적 지속적 주의력", "weighted": true, "tier": "main", "category": null}, "switching": {"name": "청각적 전환 주의력", "weighted": true, "tier": "main", "category": null}, "inhibition": {"name": "청각 기반 억제력", "weighted": true, "tier": "main", "category": "주의 통제"}, "working_memory": {"name": "청각적 작업기억력", "weighted": true, "tier": "main", "category": "주의 속 정보 유지"}, "processing_speed": {"name": "정보처리속도", "weighted": true, "tier": "supporting", "category": null}}};   // v2: core.scoring.engine.load_config() 결과(요소·가중치는 config/*.json에서 채움). tests/test_constructs.py가 최신인지 확인한다
 const A = window.AUDHAT;
 const ACT_ORDER = ["voice_react", "song_word", "flag_game", "repeat_say", "memory_answer"];
 const SUB = { voice_react: "화자 전환 판단 · 버튼", song_word: "목표 단어 탐지 · 버튼", flag_game: "지시 따르기 · 버튼", repeat_say: "문장 재현 · 음성", memory_answer: "이야기 기억 · 음성" };
 const E = A.elems(CFG);
-const EN = { SEL: "선택적 주의", SUS: "지속적 주의", PRO: "정보 처리", MEM: "기억" };
+const EN = Object.fromEntries(Object.entries(CFG.elements).map(([k, v]) => [k, v.name]));   // v2: 요소 6개(config/constructs.json)
 
 const SAMPLES = {
-  voice_react: { ref: "A", win: 800, late: 1000, utt: "A 0\nB 3000\nB 6000\nA 9000\nC 12000\nC 15000", press: "J 3500\nF 6300\nF 9900\nJ 13500" },
-  song_word: { win: 800, tol: 400, dur: 60000, targets: "3000, 10000, 20000, 40000, 50000", non: "6000, 15000, 30000, 45000", press: "3400, 10900, 15200, 41000, 2000, 6100", rep: "4" },
+  voice_react: { ref: "A", win: 800, late: 1300, utt: "A 0\nB 3000\nB 6000\nA 9000\nC 12000\nC 15000", press: "J 3500\nF 6300\nF 9900\nJ 13500" },
+  song_word: { win: 800, tol: 700, dur: 60000, targets: "3000, 10000, 20000, 40000, 50000", press: "3400, 10900, 15200, 41000, 2000, 6100", rep: "4" },
   flag_game: { lines: "청2 !백 > 청청/\n청2 > 백백백 @700\n청1 청1 > 청\n청2 > \n!청 > \n청2 백1 > 청청/백 @640\n백1 청2 !백 > 백/청청/ @590" },
   repeat_say: { lines: "나는 어제 친구와 영화를 봤다 | 나는 친구와 어제 영화를 봤다 | 0.95 | 900\n오늘 날씨가 매우 좋다 | 오늘 날씨가 좋다 | 0.97 | 1100\n그는 책을 읽었다 | 그는 신문을 읽었다 | 0.8 | 950\n비가 온다 |  | 0.99 |\n저녁에 가족과 밥을 먹었다 | 저녁에 가족과 밥을 먹었다 | 0.98 | 870" },
   memory_answer: { lines: "fact | 의자 | 의자를 | 900\ninference | 우산 | 우선 | 1100\nfact | 빨강 |  |\ninference | 학교 | 도서관 | 1300 | 검토\nfact | 사과 | 사과 | 800" },
@@ -559,7 +582,6 @@ function inputsHTML(aid) {
       <label>늦은 구간 허용 폭 (ms)<input type="number" id="f_tol" value="${s.tol}"></label>
       <label>곡 길이 (ms)<input type="number" id="f_dur" value="${s.dur}"></label></div>
     <label>목표 단어 시각<span></span>${ta("f_targets", s.targets, 2)}</label>
-    <label style="margin-top:10px">비목표 기회 시각 (사전 정의)${ta("f_non", s.non, 2)}</label>
     <label style="margin-top:10px">버튼(Space) 입력 시각${ta("f_press", s.press, 2)}</label>
     <div class="fields" style="margin-top:10px"><label>사후 보고: 목표 단어가 총 몇 번 나왔나요? (비우면 보고 없음)<input type="text" id="f_rep" inputmode="numeric" value="${esc(s.rep)}"></label></div>
     <p class="hint">정답 횟수는 목표 단어 시각의 개수입니다. 보고는 실시간 반응 결과나 정답 횟수를 보여 주기 전에 받아야 합니다.</p>`;
@@ -583,7 +605,7 @@ function inputsHTML(aid) {
 }
 function readInputs() {
   const aid = state.aid, s = state.inputs[aid], g = (id) => { const el = $(id); return el ? el.value : ""; };
-  if (aid === "song_word") Object.assign(s, { win: +g("f_win"), tol: +g("f_tol"), dur: +g("f_dur"), targets: g("f_targets"), non: g("f_non"), press: g("f_press"), rep: g("f_rep") });
+  if (aid === "song_word") Object.assign(s, { win: +g("f_win"), tol: +g("f_tol"), dur: +g("f_dur"), targets: g("f_targets"), press: g("f_press"), rep: g("f_rep") });
   else if (aid === "voice_react") Object.assign(s, { ref: g("f_ref"), win: +g("f_win"), late: +g("f_late"), utt: g("f_utt"), press: g("f_press") });
   else s.lines = g("f_lines");
 }
@@ -593,11 +615,11 @@ const lines = (t) => t.split("\n").map((l) => l.trim()).filter((l) => l.length);
 /* ---------- 분류 + 점수 ---------- */
 function classify(aid) {
   const s = state.inputs[aid];
-  if (aid === "song_word") return A.songWord(CFG, { windowMs: s.win, lateTolMs: s.tol, durationMs: s.dur, targets: nums(s.targets), nontargets: nums(s.non), presses: nums(s.press), reported: (s.rep || "").trim() === "" ? null : A.num(s.rep) });
+  if (aid === "song_word") return A.songWord(CFG, { windowMs: s.win, lateTolMs: s.tol, marginMs: (CFG.activities.song_word.late_hit || {}).next_target_margin_ms, durationMs: s.dur, targets: nums(s.targets), presses: nums(s.press), reported: (s.rep || "").trim() === "" ? null : A.num(s.rep) });
   if (aid === "voice_react") {
     const utterances = lines(s.utt).map((l) => { const [spk, t] = l.split(/\s+/); return { spk, t: A.num(t) }; }).filter((u) => u.t !== null);
     const presses = lines(s.press).map((l) => { const [key, t] = l.split(/\s+/); return { key: (key || "").toUpperCase(), t: A.num(t) }; }).filter((p) => p.t !== null);
-    return A.voiceReact(CFG, { refSpeaker: s.ref, windowMs: s.win, lateEndMs: s.late, utterances, presses });
+    return A.voiceReact(CFG, { refSpeaker: s.ref, windowMs: s.win, lateEndMs: s.late, marginMs: CFG.activities.voice_react.next_target_margin_ms, utterances, presses });
   }
   if (aid === "flag_game") return A.flagGame(CFG, lines(s.lines).map(A.parseFlagLine));
   if (aid === "repeat_say") return A.repeatSay(CFG, lines(s.lines).map((l) => { const p = l.split("|").map((x) => x.trim()); return { ref: p[0] || "", resp: p[1] || "", conf: p[2] ? A.num(p[2]) : null, rt: p[3] ? A.num(p[3]) : null }; }));
@@ -662,8 +684,8 @@ function run() {
     const r = res; ex.hidden = false;
     const rp = r.report;
     const repHTML = rp ? (rp.R === null ? `<div class="note">사후 보고가 없어 보고 쪽은 점수에서 뺐습니다. (실제 ${rp.N}회, 실시간 입력 ${rp.B}회)</div>` : `<div class="counts" style="margin-bottom:10px"><span>실제 횟수 N <b>${rp.N}</b></span><span>보고 R <b>${rp.R}</b></span><span>R−N <b>${rp.signed > 0 ? "+" : ""}${rp.signed}</b></span><span>|R−N| <b>${rp.abs}</b></span><span>보고 오차 크기 <b>${f1(rp.size, 2)}</b></span><span>실시간 입력 B <b>${rp.B}</b></span><span>B−R <b>${rp.press_minus_report > 0 ? "+" : ""}${rp.press_minus_report}</b> <span class="muted">(기록용)</span></span><span class="muted">${esc(rp.status)}</span></div>`) : "";
-    ex.innerHTML = `<h2>사후 등장 횟수 보고</h2>${repHTML}<h2 style="margin-top:14px">요약 지표와 지속 주의 보조 지표</h2><div class="counts" style="margin-bottom:10px"><span>Hit rate <b>${pct(r.rates.hit)}</b></span><span>지연 반응률 <b>${pct(r.rates.lat)}</b></span><span>누락률 <b>${pct(r.rates.omi)}</b></span><span>False alarm rate <b>${pct(r.rates.com)}</b></span></div>
-      <div class="scroll"><table><thead><tr><th>구간</th><th class="n">목표 기회</th><th class="n">비목표 기회</th><th class="n">Hit율</th><th class="n">누락률</th><th class="n">COM율</th><th class="n">RT 중앙값</th></tr></thead><tbody>${r.segments.map((s) => `<tr><td>${s.name}</td><td class="n">${s.목표기회}</td><td class="n">${s.비목표기회}</td><td class="n">${pct(s.HIT율)}</td><td class="n">${pct(s.누락률)}</td><td class="n">${pct(s.COM율)}</td><td class="n">${f1(s.RT중앙값, 0)}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin-top:6px">구간별 기회 수가 적으면 비율이 크게 흔들리고, 음원 난이도가 구간마다 다르면 변화를 지속적 주의 저하로 단정하지 않습니다.</p>`;
+    ex.innerHTML = `<h2>사후 등장 횟수 보고</h2>${repHTML}<h2 style="margin-top:14px">요약 지표와 지속 주의 보조 지표</h2><div class="counts" style="margin-bottom:10px"><span>Hit rate <b>${pct(r.rates.hit)}</b></span><span>지연 반응률 <b>${pct(r.rates.lat)}</b></span><span>누락률 <b>${pct(r.rates.omi)}</b></span><span>추가 입력(COM) <b>${r.counts.COM}회</b></span></div>
+      <div class="scroll"><table><thead><tr><th>구간</th><th class="n">목표 기회</th><th class="n">Hit율</th><th class="n">누락률</th><th class="n">RT 중앙값</th></tr></thead><tbody>${r.segments.map((s) => `<tr><td>${s.name}</td><td class="n">${s.목표기회}</td><td class="n">${pct(s.HIT율)}</td><td class="n">${pct(s.누락률)}</td><td class="n">${f1(s.RT중앙값, 0)}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin-top:6px">구간별 기회 수가 적으면 비율이 크게 흔들리고, 음원 난이도가 구간마다 다르면 변화를 지속적 주의 저하로 단정하지 않습니다.</p>`;
   } else if (aid === "voice_react") {
     const r = res.rates; ex.hidden = false;
     ex.innerHTML = `<h2>요약 지표</h2><div class="counts"><span>정반응률 <b>${pct(r.hit)}</b></span><span>지연 정반응률 <b>${pct(r.lat)}</b></span><span>누락률 <b>${pct(r.omi)}</b></span><span>오답키율 <b>${pct(r.wrg)}</b></span><span>비전환 추가 입력률 <b>${pct(r.com)}</b></span></div>`;

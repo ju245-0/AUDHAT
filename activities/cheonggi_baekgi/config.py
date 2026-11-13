@@ -42,7 +42,7 @@ KEY_MAP = {
     "SPACE": {"scan": 0x39, "vk": 0x20},
 }
 
-# 받아 말하기(main.py)와 동일한 TTS 설정. 공통 TTS 모듈(speech/service.py)에는 pitch가 없어 기본값을 기록한다. 이 음성은 미리 만든 wav(변경 금지)의 기록용이다.
+# 받아 말하기(dictation_main.py)와 동일한 TTS 설정. 공통 TTS 모듈(speech/service.py)에는 pitch가 없어 기본값을 기록한다. 이 음성은 미리 만든 wav(변경 금지)의 기록용이다.
 TTS_VOICE = "ko-KR-InJoonNeural"
 TTS_RATE = "+0%"
 TTS_PITCH = "+0Hz"

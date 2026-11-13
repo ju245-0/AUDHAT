@@ -14,5 +14,8 @@
   "recall_answer": {},
   "cheonggi_baekgi": {},
   "voice_response": {},
-  "song_word": {}
+  "song_word": {},
+  "cheongbaek_flags": {},
+  "shape_direction_switch": {},
+  "listening_in_noise": {}
 }

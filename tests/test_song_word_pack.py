@@ -118,9 +118,9 @@ def test_count_mismatch_is_a_warning_and_null_config_skips_the_gap_check(tmp_pat
 
 
 def test_two_targets_closer_than_hit_plus_late_warn_but_the_pack_stays_usable(tmp_path):
-    reach = CFG["activities"]["song_word"]["response_window_ms"] + CFG["activities"]["song_word"]["late_hit"]["tolerance_ms"]  # 1200
+    reach = CFG["activities"]["song_word"]["response_window_ms"] + CFG["activities"]["song_word"]["late_hit"]["tolerance_ms"]  # 1500 (v2: 800 + 700)
     tight = load_pack("t", CFG, _write(tmp_path, {**GOOD, "target_onsets_ms": [2000, 2000 + reach - 1, 14000]}))
-    assert tight.ok and any("범위가 겹침" in w and "1199" in w for w in tight.warnings), tight.warnings
+    assert tight.ok and any("범위가 겹침" in w and "1499" in w for w in tight.warnings), tight.warnings
     exact = load_pack("t", CFG, _write(tmp_path / "b", {**GOOD, "target_onsets_ms": [2000, 2000 + reach, 14000]}))
     assert exact.ok and not any("범위가 겹침" in w for w in exact.warnings)  # 간격이 hit+late와 같으면 겹치지 않는다
     wide = load_pack("t", CFG, _write(tmp_path / "c", GOOD))
@@ -130,6 +130,7 @@ def test_two_targets_closer_than_hit_plus_late_warn_but_the_pack_stays_usable(tm
     assert any("범위가 겹침" in w for w in load_pack("t", changed, _write(tmp_path / "d", GOOD)).warnings)
 
 
-def test_the_repository_dev_pack_has_no_overlapping_ranges():
+def test_the_repository_dev_pack_warns_only_for_the_closest_pair_which_the_safety_rule_shortens():
     rabbit = load_pack("dev_rabbit_play", CFG)
-    assert not any("범위가 겹침" in w for w in rabbit.warnings), rabbit.warnings  # 가장 가까운 두 정답(21741, 22964)도 1223ms > 1200ms
+    overlap = [w for w in rabbit.warnings if "범위가 겹침" in w]
+    assert rabbit.ok and len(overlap) == 1 and "21741" in overlap[0] and "22964" in overlap[0], rabbit.warnings  # v2: 간격 1223ms < 800+700. 분류는 안전 규칙이 처리한다

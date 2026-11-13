@@ -9,6 +9,8 @@ TrialStatus = Literal["correct", "partial", "incorrect", "timeout", "dont_know",
 ErrorType = Literal[
     "pending_synonym",
     "mentioned_other",
+    "pre_change",
+    "cross_info",
     "listening_confusion_candidate",
     "input_error_candidate",
     "spelling_similar_unclassified",

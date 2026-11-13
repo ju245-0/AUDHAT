@@ -72,9 +72,16 @@ def song_word(cfg: dict, inp: dict) -> dict:
     late_weight = (act.get("late_hit") or {}).get("weight", 0.5)
     targets = sorted(inp["targets"])
     notes: list[str] = []
+    margin = inp.get("marginMs")  # [v2 안전 규칙] None이면 끝을 줄이지 않는다(v1 동작). 값이 있으면 어떤 범위의 끝도 (다음 정답 시각 - margin)을 넘지 않는다
+    caps = [float("inf") if margin is None or i + 1 >= len(targets) else targets[i + 1] - margin for i in range(len(targets))]
+    hit_end = [min(t + W, caps[i]) for i, t in enumerate(targets)]
+    late_end = [min(t + W + tol, caps[i]) for i, t in enumerate(targets)]
     for a, b in zip(targets, targets[1:]):
         if b - a < W + tol:
-            notes.append(f"정답 범위 중첩: {_fmt(a)} ms와 {_fmt(b)} ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)")
+            if margin is None:
+                notes.append(f"정답 범위 중첩: {_fmt(a)} ms와 {_fmt(b)} ms (입력은 아직 처리되지 않은 가장 이른 정답에 배정)")
+            elif b - margin < a + W + tol:
+                notes.append(f"정답 범위 단축: {_fmt(a)} ms와 {_fmt(b)} ms (범위의 끝은 다음 정답 시각 - {_fmt(margin)} ms까지)")
     judged: list[dict | None] = [None] * len(targets)  # {"press", "zone"}
     extras: list[dict] = []
     inp_err: list[float] = []
@@ -90,16 +97,16 @@ def song_word(cfg: dict, inp: dict) -> dict:
         for i, t in enumerate(targets):
             if judged[i] is not None:
                 continue
-            if t <= p <= t + W:
+            if t <= p <= hit_end[i]:
                 slot = (i, "hit")
                 break
-            if t + W < p <= t + W + tol:
+            if hit_end[i] < p <= late_end[i]:
                 slot = (i, "late")
                 break
         if slot is not None:
             judged[slot[0]] = {"press": p, "zone": slot[1]}
             continue
-        if any(t <= p <= t + W + tol for i, t in enumerate(targets) if judged[i] is not None):
+        if any(t <= p <= late_end[i] for i, t in enumerate(targets) if judged[i] is not None):
             reason = "이미 처리된 정답에 또 누름"
         else:
             reason = "어떤 정답의 범위에도 속하지 않음(정답 시각보다 일찍 또는 범위 뒤)"
@@ -179,7 +186,8 @@ def _fmt(value) -> str:
 
 # ---------------------------------------------------------------- 목소리 반응하기
 def voice_react(cfg: dict, inp: dict) -> dict:
-    W, LE, ut = inp["windowMs"], inp["lateEndMs"], inp["utterances"]
+    W0, LE0, ut = inp["windowMs"], inp["lateEndMs"], inp["utterances"]
+    margin = inp.get("marginMs")  # [v2 안전 규칙] None이면 끝을 줄이지 않는다(v1 동작). 값이 있으면 창의 끝은 (다음 발화 시작 - margin)을 넘지 않는다
     implaus = (cfg["activities"]["voice_react"].get("rt") or {}).get("implausible_ms") or 150
     per = [{"i": i, "spk": u["spk"], "t": u["t"], "trans": i > 0 and ut[i - 1]["spk"] != u["spk"], "presses": []} for i, u in enumerate(ut)]
     notes: list[str] = []
@@ -203,6 +211,8 @@ def voice_react(cfg: dict, inp: dict) -> dict:
     hits = lats = oms = coms = wrgs = trans = nont = 0
     for u in per:
         exp = "F" if u["spk"] == inp["refSpeaker"] else "J"
+        cap = float("inf") if margin is None or u["i"] + 1 >= len(ut) else ut[u["i"] + 1]["t"] - margin - u["t"]
+        W, LE = min(W0, cap), min(LE0, cap)
         first = u["presses"][0] if u["presses"] else None
         extra = max(0, len(u["presses"]) - 1)
         note, rtv = "", None
@@ -219,7 +229,7 @@ def voice_react(cfg: dict, inp: dict) -> dict:
                     res = "OMI"
                     oms += 1
                     errors.append(evt("OMI", detail=f"발화 {u['i'] + 1}: 구간 밖 입력 {_fmt(dt)} ms(기록)"))
-                    note = "1000 ms 초과 입력은 OMI + 기록"
+                    note = f"{_fmt(LE)} ms 초과 입력은 OMI + 기록"
                     rtv = None
                 elif first["key"] != exp:
                     res = "WRG"
@@ -255,7 +265,7 @@ def voice_react(cfg: dict, inp: dict) -> dict:
                       "wrg": wrgs / trans if trans else None, "com": coms / nont if nont else None}}
 
 
-# ---------------------------------------------------------------- 청기백기
+# ---------------------------------------------------------------- 지시키 누르기
 def parse_flag_line(line: str) -> dict:
     """형식: "청2 !백 > 청청/ @640"   (지시 > 응답 @RT)"""
     rtv, s = None, line.strip()
@@ -280,7 +290,7 @@ def parse_flag_line(line: str) -> dict:
 
 
 def flag_game(cfg: dict, trials: list[dict]) -> dict:
-    """청기백기: 한 문제(시행)는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답이다(core/scoring/flag_alignment.py).
+    """지시키 누르기: 한 문제(시행)는 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답이다(core/scoring/flag_alignment.py).
     오답이면 편집 거리 정렬로 이유(SHT, INS, NEG, WRG, EXT, NRS, 설명용 TDL)를 모두 기록한다. 오류는 지시마다 1건(NRS는 지시 수만큼)."""
     from core.scoring import flag_alignment as fa
 

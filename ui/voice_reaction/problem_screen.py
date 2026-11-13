@@ -10,7 +10,7 @@ OTHER_VOICE_CAPTION = "비목표 목소리"
 
 
 class ProblemScreen(QWidget):
-    """F/J 정적 키 카드 + 중립 확인점 + (재생 중에만) 음성재생 아이콘.
+    """O/X 정적 키 카드 + 중립 확인점 + (재생 중에만) 음성재생 아이콘.
     cue 단계에서만 '한 번 더 듣기'/'바로 시작' 버튼이 보인다. 문항 텍스트/진행률/점수 없음."""
 
     listen_again_clicked = pyqtSignal()
@@ -31,8 +31,8 @@ class ProblemScreen(QWidget):
 
         cards_row = QHBoxLayout()
         cards_row.setSpacing(40)
-        self.f_card = self._key_card("F")
-        self.j_card = self._key_card("J")
+        self.f_card = self._key_card("O")  # [v2] 패드 5 = O(목표 목소리)
+        self.j_card = self._key_card("X")  # 패드 2 = X(다른 목소리)
         self.f_caption = self._caption(TARGET_VOICE_CAPTION)  # F 카드 아래: 목표 목소리로 바뀔 때 누르는 키
         self.j_caption = self._caption(OTHER_VOICE_CAPTION)  # J 카드 아래: 다른(비목표) 목소리로 바뀔 때 누르는 키
         for card, caption in ((self.f_card, self.f_caption), (self.j_card, self.j_caption)):

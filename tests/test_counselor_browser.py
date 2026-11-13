@@ -14,7 +14,7 @@ from ui.counselor.account_browser import AccountBrowser, interest_text
 _APP = QApplication.instance() or QApplication([])
 PLAN = [
     {"activity_id": "dictation", "display_name": "받아 말하기", "planned_blocks": 1, "planned_items": 2},
-    {"activity_id": "cheonggi_baekgi", "display_name": "청기백기", "planned_blocks": 1, "planned_items": 1},
+    {"activity_id": "cheonggi_baekgi", "display_name": "지시키 누르기", "planned_blocks": 1, "planned_items": 1},
 ]
 
 
@@ -80,7 +80,7 @@ def test_interrupted_session_shows_no_record_marks_everywhere(tmp_path):
     assert first.item(1, 6).text() == "no record_중단"  # 남은 문항
     assert detail.tables[1].item(0, 6).text() == "no record_중단"  # 남은 활동의 문항
     texts = [w.text() for w in detail.findChildren(QLabel)]
-    assert any("청기백기" in t and "no record_중단" in t for t in texts)  # 시작도 못 한 남은 활동
+    assert any("지시키 누르기" in t and "no record_중단" in t for t in texts)  # 시작도 못 한 남은 활동
     assert "[중단]" in browser.session_list.item(1).text()
     browser.close()
 
@@ -149,7 +149,8 @@ def test_selecting_a_session_shows_the_old_activity_result_tabs_bound_to_that_se
         assert [browser.detail_tabs.tabText(i) for i in range(browser.detail_tabs.count())] == ["세션 기록", "활동별 결과", "추이"]
         window = browser.analysis_stack.currentWidget()
         assert window.activity_id == "song_word" and window.session_id == runner.session_id  # 그 세션의 결과가 먼저 열린다
-        assert list(window.tab_buttons) == ["__overall__", "dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
+        assert list(window.tab_buttons) == ["__overall__", "__weights__", "dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word",
+                                      "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"]  # v2: 새 활동 탭 3개(자료가 없으면 꺼져 있다)
         assert window.stack.count() >= 11 and window.session_selector.count() >= 1  # 예전 화면 구성: 개요·원자료·시행·채점 결과 등
     finally:
         browser.close()

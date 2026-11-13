@@ -11,6 +11,10 @@ from core.scoring.js_engine import compare_classifier, js_engine
 from core.scoring.raw import song_raw
 from core.scoring.session import build_record, evaluate
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 CFG = load_config()
 PARAMS = song_word_params(CFG)
 TARGETS = [2000, 6000, 10000, 14000, 18000]
@@ -26,7 +30,8 @@ def _raw(presses, report="skip", pack=PACK, params=PARAMS, other=()):
     return song_raw(pack, params, entries, parsed.to_dict())
 
 
-def _eval(raw, cfg=CFG, corrections=None):
+def _eval(raw, cfg=None, corrections=None):
+    cfg = cfg or CFG  # CFG는 v1_like_weights fixture가 테스트마다 바꾼다(기본 인자로 묶어 두면 import 때 값이 굳는다)
     record = build_record("song_word", raw, session_id="S", user_id="u", day_session_id="D", cfg=cfg)
     return evaluate(cfg, record, corrections)
 
@@ -43,7 +48,7 @@ def _classify(targets, presses, window=800, tol=400):
 
 
 def test_config_values_are_read_from_config_and_marked_temporary():
-    assert PARAMS == {"windowMs": 800, "lateTolMs": 400, "graceMs": 1200, "response_window_temporary": True, "late_tolerance_temporary": True}
+    assert PARAMS == {"windowMs": 800, "lateTolMs": 700, "marginMs": 200, "graceMs": 1500, "response_window_temporary": True, "late_tolerance_temporary": True}
     assert CFG["activities"]["song_word"]["late_hit"]["weight"] == 0.5  # late를 정답으로 인정하는 비율(config에서 바꾼다)
 
 
@@ -139,7 +144,7 @@ def test_report_is_not_part_of_the_score_but_still_feeds_the_memory_element():
     assert len(cnt) == 1 and cnt[0]["c"] == pytest.approx(0.4) and report["status"] == "실제보다 적게 보고"
     assert three["score"]["S"] == exact["score"]["S"] == pytest.approx(100.0)  # 정답률에는 넣지 않는다
     assert three["song_metrics"]["report_accuracy"] == pytest.approx(0.6) and exact["song_metrics"]["report_accuracy"] == 1.0
-    assert three["elements"]["L"]["MEM"] > 0 and exact["elements"]["L"]["MEM"] == 0  # MEM에는 계속 반영한다
+    assert three["elements"]["L"]["working_memory"] > 0 and exact["elements"]["L"]["working_memory"] == 0  # MEM에는 계속 반영한다
 
 
 def test_missing_or_invalid_report_has_no_report_accuracy_and_no_memory_burden():
@@ -161,7 +166,7 @@ def test_report_parsing():
 def test_extra_inputs_also_raise_the_elements_maximum_burden():
     base = _eval(_raw(ON_TIME, "5"))["elements"]["X"]
     more = _eval(_raw(ON_TIME + [21000, 21500], "5"))["elements"]["X"]
-    assert all(more[k] > base[k] for k in ("SEL", "SUS", "PRO"))  # 분모(정답 + 추가 입력)가 늘면 X도 늘어난다
+    assert all(more[k] > base[k] for k in ("selective", "sustained", "processing_speed"))  # 분모(정답 + 추가 입력)가 늘면 X도 늘어난다
 
 
 def test_null_range_means_no_score_insufficient_data():
@@ -213,5 +218,5 @@ def test_python_classifier_and_score_match_the_js_engine(name):
     ev = _eval(raw)
     js = js_engine().with_cfg("scoreActivity", "song_word", ev["d"])
     assert ev["score"]["S"] == pytest.approx(js["S"], abs=0.051) and ev["score"]["B"] == pytest.approx(js["B"], abs=0.0006)
-    for key in ("SEL", "SUS", "PRO", "MEM"):
+    for key in ("selective", "sustained", "processing_speed", "working_memory"):
         assert ev["elements"]["L"][key] == pytest.approx(js["L"][key], abs=1e-6) and ev["elements"]["X"][key] == pytest.approx(js["X"][key], abs=1e-6)

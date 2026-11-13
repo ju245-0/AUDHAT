@@ -53,8 +53,8 @@
 - 신규 테스트 `tests/test_counselor_dictation_parity.py`(리팩터링 전 골든과 비교), `tests/test_counselor_report_structure.py`, `tests/counselor_fixtures.py`, `tests/capture_counselor_golden.py`(일회성), `tests/fixtures/counselor_dictation_golden.json`, `tests/test_integration_storage.py`(추가 1건)
 
 ## 8단계 — cheonggi_baekgi 어댑터
-- **활동 코드 수정(청기백기, 본인 구현)**: `activities/cheonggi_baekgi/items.py`(block_composition 신설, assemble_session(seed, pool, items_per_block, blocks)), `activities/cheonggi_baekgi/config.py`(TRIALS_PER_BLOCK=4, BLOCKS=2, BLOCK_COMPOSITION 제거), `ui/cheonggi_baekgi/cheonggi_baekgi_window.py`(blocks/items_per_block 인자, session_aborted 시그널, stop_session)
-- 수정 `core/integration/volume.py`(청기백기 실현 가능성 검사), `core/integration/bootstrap.py`(등록), `core/integration/config.py`(임계값)
+- **활동 코드 수정(지시키 누르기, 본인 구현)**: `activities/cheonggi_baekgi/items.py`(block_composition 신설, assemble_session(seed, pool, items_per_block, blocks)), `activities/cheonggi_baekgi/config.py`(TRIALS_PER_BLOCK=4, BLOCKS=2, BLOCK_COMPOSITION 제거), `ui/cheonggi_baekgi/cheonggi_baekgi_window.py`(blocks/items_per_block 인자, session_aborted 시그널, stop_session)
+- 수정 `core/integration/volume.py`(지시키 누르기 실현 가능성 검사), `core/integration/bootstrap.py`(등록), `core/integration/config.py`(임계값)
 - 신규 `core/integration/adapters/cheonggi_baekgi.py`, `ui/counselor/adapters/cheonggi_baekgi.py`
 - 신규 테스트 `tests/test_integration_cheonggi_adapter.py`, `tests/test_counselor_cheonggi_adapter.py`, `tests/fixtures/cheonggi_plan_golden_10.json`
 - 수정 테스트: test_cheonggi_baekgi_items/config_and_storage/scenarios, test_integration_contracts/daily_flow/planner, test_counselor_report_structure
@@ -81,7 +81,7 @@
 - 수정 `ui/daily_flow/daily_flow_controller.py`(테스트 모드, 컨트롤 패널, 띠, 게이트 범위), `screen_home.py`(미평가 안내), `screen_my_records.py`(대기 날짜만 가림), `ui/counselor/main_window.py`(띠, 라벨), `ui/counselor/screen_overall.py`, `daily_main.py`, `counselor_main.py`
 - 수정 테스트: `tests/test_result_gate_and_reveal.py`(잠금 범위 변경에 맞게 게이트 테스트 재작성; 10단계에서 추가한 파일)
 
-## 청기백기 채점 재작성 (커밋 전)
+## 지시키 누르기 채점 재작성 (커밋 전)
 - 신규 `core/scoring/flag_alignment.py`(정답 판정·편집 거리 정렬·오류 분류), `tests/test_flag_alignment.py`
 - 수정 `core/scoring/classifiers.py`, `session.py`, `raw.py`, `user_view.py` / `docs/audhat_scoring/audhat_config.yaml`(flag_game: item_accuracy, extra_input_policy), `audhat_engine.js`, `audhat_score.py` (파이썬·JS 쌍둥이 동일 규칙)
 - 활동 코드 수정: `activities/cheonggi_baekgi/config.py`(CHATTER_MS), `schema.py`(chatter_ignored), `scoring.py`(채터링 제외); 어댑터 `allocation_score` = 문항 정답률

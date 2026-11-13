@@ -74,7 +74,8 @@ def test_registration_alias_and_manifest():
     manifest = registry.get("voice_response").manifest
     assert registry.get("voice_reaction").manifest.activity_id == "voice_response"  # 폴더명 별칭
     assert (manifest.block_spec.trials_per_block, manifest.block_spec.blocks_range) == (2, (1, 1))
-    assert [m.activity_id for m in registry.list()] == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"]
+    assert [m.activity_id for m in registry.list()] == ["dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word",
+                                                          "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"]  # v2: 새 활동 3개 등록
 
 
 # ------------------------------------------------------------------ 통합 실행
@@ -208,7 +209,7 @@ def test_stopped_activity_does_not_receive_later_key_input(tmp_path, monkeypatch
 
     monkeypatch.setattr(GlobalKeyFilter, "eventFilter", spy)
     runner, window, *_ = make_runner(tmp_path, monkeypatch)
-    later = QWidget()  # 이어서 시작하는 다른 활동(청기백기 F/J)의 창을 대신한다
+    later = QWidget()  # 이어서 시작하는 다른 활동(지시키 누르기 F/J)의 창을 대신한다
     later.show()
     QTest.keyClick(later, Qt.Key_F)
     assert seen, "활동이 살아 있는 동안에는 전역 필터가 키를 본다(스파이 확인)"

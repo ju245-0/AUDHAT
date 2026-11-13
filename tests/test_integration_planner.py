@@ -247,7 +247,7 @@ def test_two_active_activities_both_appear_every_day_in_the_daily_flow(tmp_path)
     from core.integration.bootstrap import build_registry
 
     registry = build_registry(store=_store(tmp_path))
-    active = [m.activity_id for m in registry.list()]
+    active = [m.activity_id for m in registry.list() if m.activity_id in integration_config.ACTIVITY_LISTS["daily"]]  # v2: 새 활동 3개는 일반 모드 배분 밖
     plan = Planner(_store(tmp_path)).plan_today("u1", "2026-10-05", active)
 
     # 활동이 늘어도 코드 수정 없이 맞는다: 활성 활동이 5개가 되어도 하루에 3개를 고른다
@@ -260,7 +260,7 @@ def test_daily_count_and_lower_bounds_are_unchanged_when_the_active_set_grows_fr
     기대값은 config 값과 규칙 공식에서 직접 계산한다(실제 선정 결과를 베껴 오지 않는다)."""
     from core.integration.bootstrap import build_registry
 
-    registry_ids = [m.activity_id for m in build_registry(store=_store(tmp_path)).list()]
+    registry_ids = [m.activity_id for m in build_registry(store=_store(tmp_path)).list() if m.activity_id in integration_config.ACTIVITY_LISTS["daily"]]
     assert registry_ids == ACTIVITIES + ["song_word"]  # 5개 활동 모두 오늘의 활동 선정 대상
     daily, cycle = integration_config.DAILY_ACTIVITY_COUNT, integration_config.CYCLE_DAYS
     assert (daily, cycle) == (3, 7)

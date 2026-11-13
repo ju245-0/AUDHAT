@@ -12,6 +12,10 @@ from core.scoring import records
 from core.scoring.engine import load_config
 from core.scoring.session import evaluate
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 CFG = load_config()
 _APP = QApplication.instance() or QApplication([])
 
@@ -43,7 +47,7 @@ def test_voice_response_session_saves_raw_onsets_auto_classification_and_audio_p
     _assert_common(record, "voice_response", "voice_react")
     assert record["audio_pack"]["id"] == "voice_reaction" and record["audio_pack"]["version"]
     problems = record["raw"]["problems"]
-    assert len(problems) == 2 and all(p["windowMs"] == 800 and p["lateEndMs"] == 1000 for p in problems)  # 반응 창은 config에서
+    assert len(problems) == 2 and all(p["windowMs"] == 800 and p["lateEndMs"] == 1300 and p["marginMs"] == 200 for p in problems)  # 반응 창은 config에서
     first = problems[0]
     assert first["utterances"][0]["t_ms"] > 0 and len(first["utterances_in"]) == len(log[0].utterances)
     assert all(abs(u["t"] - o["t_ms"]) < 1e-9 for u, o in zip(first["utterances_in"], first["utterances"]))  # 오디오 실제 시작 시각
@@ -56,7 +60,7 @@ def test_voice_response_session_saves_raw_onsets_auto_classification_and_audio_p
     runner.stop()
 
 
-# ------------------------------------------------------------------ 청기백기
+# ------------------------------------------------------------------ 지시키 누르기
 def test_cheonggi_session_saves_instruction_trials_and_rt_from_instruction_end(tmp_path):
     from cheonggi_baekgi_helpers import run_full_session
     from test_integration_cheonggi_adapter import _build

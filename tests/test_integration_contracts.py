@@ -101,7 +101,7 @@ def test_manifests_have_required_fields_and_replay_is_always_false():
     assert manifests["recall_answer"].main_domain == "청각-언어 기억·재현" and not manifests["recall_answer"].uses_mic
     assert manifests["song_word"].enabled is False
     assert [m.display_name for m in manifests.values() if m.activity_id != "song_word"] == [
-        "받아 말하기", "기억하고 답변하기", "청기백기", "목소리 반응하기"]
+        "받아 말하기", "기억하고 답변하기", "지시키 누르기", "목소리 반응하기"]
 
 
 def test_replay_allowed_true_is_rejected():
@@ -236,10 +236,10 @@ def test_message_catalog_falls_back_to_default_and_formats(tmp_path):
 
     assert catalog.end("dictation", "받아 말하기") == "받아 말하기를 마쳤습니다. 수고하셨습니다."
     assert catalog.end("x", "책") == "책을 마쳤습니다. 수고하셨습니다."  # 받침 있는 이름은 '을'
-    assert catalog.start("cheonggi_baekgi", "청기백기") == "청기백기를 시작할게요."
+    assert catalog.start("cheonggi_baekgi", "지시키 누르기") == "지시키 누르기를 시작할게요."
     assert "6" in catalog.block_feedback("cheonggi_baekgi", 6)
     assert catalog.invalid_notice("voice_response")
-    assert "청기백기" in catalog.start("cheonggi_baekgi", "청기백기")
+    assert "지시키 누르기" in catalog.start("cheonggi_baekgi", "지시키 누르기")
     custom = tmp_path / "m.json"
     custom.write_text(json.dumps({"default": {"start": "s", "end": "e", "block_feedback": ["b"], "invalid_notice": "i"},
                                   "x": {"end": "custom end"}}), encoding="utf-8")
@@ -311,7 +311,7 @@ def test_planner_and_small_n_constants_live_in_the_integration_config():
 
 @pytest.mark.parametrize(
     "name, particle",
-    [("받아 말하기", "를"), ("기억하고 답변하기", "를"), ("청기백기", "를"), ("목소리 반응하기", "를"),
+    [("받아 말하기", "를"), ("기억하고 답변하기", "를"), ("지시키 누르기", "를"), ("목소리 반응하기", "를"),
      ("노래 속 단어 찾기", "를"), ("책", "을"), ("활동", "을"), ("ABC", "를"), ("", "를")],
 )
 def test_object_particle_is_chosen_by_final_consonant(name, particle):

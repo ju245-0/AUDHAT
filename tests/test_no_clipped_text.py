@@ -74,7 +74,7 @@ def test_flow_and_activity_screens_are_not_clipped_with_large_fonts(tmp_path):
         start = ActivityStartScreen()
         start.configure("dictation", "기억하고 답변하기", 3, 400, show_counselor_link=True)
         windows = {"start": start}
-        for activity_id, name in (("dictation", "받아 말하기"), ("recall_answer", "기억하고 답변하기"), ("cheonggi_baekgi", "청기백기"),
+        for activity_id, name in (("dictation", "받아 말하기"), ("recall_answer", "기억하고 답변하기"), ("cheonggi_baekgi", "지시키 누르기"),
                                   ("voice_response", "목소리 반응하기"), ("song_word", "노래 속 단어 찾기")):
             screen = InstructionScreen()
             screen.configure(name, instruction_for(activity_id))

@@ -1,4 +1,4 @@
-"""청기백기 구간 시각 수동 검수 도구.
+"""지시키 누르기 구간 시각 수동 검수 도구.
 
 review_sample.json의 표본마다
   - 파형 PNG: 지시별 onset(초록)/predicate_onset(파랑)/offset(빨강) 세로선

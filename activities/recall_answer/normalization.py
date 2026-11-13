@@ -1,10 +1,15 @@
+import re
 import unicodedata
 
 TRAILING_PUNCTUATION = ".,! ?~".replace(" ", "")
 
 
+_NUMBER_LINK = re.compile(r"(?<=\d)\s*(?:다시|의)\s*(?=\d)")  # [v2] 칸 번호: '3다시2', '3의 2' -> '3-2'
+
+
 def normalize_answer(text: str) -> str:
     normalized = unicodedata.normalize("NFC", text.strip())
+    normalized = _NUMBER_LINK.sub("-", normalized)
     normalized = "".join(normalized.split()).lower()
     return normalized.rstrip(TRAILING_PUNCTUATION)
 

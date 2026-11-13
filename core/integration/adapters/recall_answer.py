@@ -39,14 +39,14 @@ def allocation_score(records) -> float | None:
     return sum(r.score for r in valid) / len(valid) * 100
 
 
-def to_common_trials(records, plan: ActivityPlan) -> list[CommonTrial]:
+def to_common_trials(records, plan: ActivityPlan, activity_id: str = ACTIVITY_ID) -> list[CommonTrial]:
     valid = valid_records(records)
     base = min((r.t0_ms for r in valid), default=0.0)  # 활동 내부 시계(monotonic) 기준 세션 상대값
     common = []
     for r in records:
         invalid = r.invalid
         common.append(CommonTrial(
-            user_id=r.userid, session_id=r.sessionid, day_session_id=plan.day_session_id, activity_id=ACTIVITY_ID,
+            user_id=r.userid, session_id=r.sessionid, day_session_id=plan.day_session_id, activity_id=activity_id,
             trial_index=r.trialindex, block_index=r.blockindex, item_index=r.blockindex,
             stimulus_id=r.question_id, difficulty_level=None,
             condition={"question_type": r.question_type, "answer_category": r.answer_category,
@@ -84,7 +84,7 @@ def build_quality(records) -> QualitySummary:
                           low_confidence_trials=0, analysis_failures=0, warnings=warnings)
 
 
-def to_common_summary(records, plan: ActivityPlan, quality: QualitySummary, snapshot: dict) -> CommonSessionSummary:
+def to_common_summary(records, plan: ActivityPlan, quality: QualitySummary, snapshot: dict, activity_id: str = ACTIVITY_ID) -> CommonSessionSummary:
     valid = valid_records(records)
     blocks = []
     for block_index in sorted({r.blockindex for r in valid}):
@@ -96,18 +96,20 @@ def to_common_summary(records, plan: ActivityPlan, quality: QualitySummary, snap
         status_counts[r.status] = status_counts.get(r.status, 0) + 1
     metrics = {"total_score": sum(r.score for r in valid), "max_score": len(valid), "status_counts": status_counts,
                "needs_review_count": sum(1 for r in valid if r.needs_review)}
-    return CommonSessionSummary(ACTIVITY_ID, records[0].sessionid if records else "", plan.user_id, blocks, metrics,
+    return CommonSessionSummary(activity_id, records[0].sessionid if records else "", plan.user_id, blocks, metrics,
                                 quality, snapshot)
 
 
 # ---------------------------------------------------------------- Runner
 
 class RecallAnswerRunner(ActivityRunner):
+    ACTIVITY_ID = ACTIVITY_ID  # [v2] 하위 클래스(소음 속 듣기)가 바꾼다
+
     def __init__(self, plan: ActivityPlan, services, *, store: IntegrationStore | None = None, sessions_dir=None,
                  now: Callable[[], datetime] = datetime.now, volume_table: dict | None = None, question_bank=None):
         super().__init__(plan)
         services.require("tts")
-        self.volume = volume_for(ACTIVITY_ID, volume_table)
+        self.volume = volume_for(self.ACTIVITY_ID, volume_table)
         self.services = services
         self.store = store or IntegrationStore()
         self._now = now
@@ -116,20 +118,27 @@ class RecallAnswerRunner(ActivityRunner):
         self._started_wall = now()
         self._result_panel: QWidget | None = None
         stories_per_block = plan.trials_per_block or self.volume.items_per_block
-        from activities.recall_answer.config import SESSIONS_DIR
-        from ui.recall_answer.recall_answer_window import RecallAnswerWindow
-
-        self._window = RecallAnswerWindow(
-            user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index,
-            tts=services.stimulus_tts("recall_story"),
-            sessions_dir=sessions_dir if sessions_dir is not None else SESSIONS_DIR, integrated=True,
-            blocks=plan.block_count, stories_per_block=stories_per_block, question_bank=question_bank,
-        )
+        self._window = self._make_window(plan, services, sessions_dir, stories_per_block, question_bank)
         self.warnings: list[str] = [self._window.shortfall_warning] if self._window.shortfall_warning else []
         self.planned_items = self._window.planned_questions
         self._window.activity_completed.connect(self._on_completed)
         self._window.aborted.connect(self._on_window_aborted)
         self.connect_flow(self._window)
+
+    def _make_window(self, plan, services, sessions_dir, stories_per_block, question_bank):
+        from activities.recall_answer.config import SESSIONS_DIR
+        from ui.recall_answer.recall_answer_window import RecallAnswerWindow
+
+        return RecallAnswerWindow(
+            user_id=plan.user_id, session_id=self.session_id, dayindex=plan.day_index,
+            tts=services.stimulus_tts("recall_story"),
+            sessions_dir=sessions_dir if sessions_dir is not None else SESSIONS_DIR, integrated=True,
+            blocks=plan.block_count, stories_per_block=stories_per_block, question_bank=question_bank,
+        )
+
+    def _decorate_trials(self, trials: list, records: list) -> list:
+        """하위 클래스가 trial 기록에 활동 고유 정보를 덧붙이는 자리."""
+        return trials
 
     def widget(self) -> QWidget:
         return self._window
@@ -172,7 +181,7 @@ class RecallAnswerRunner(ActivityRunner):
         full_blocks = {b for b in {r.blockindex for r in valid}
                        if sum(1 for r in valid if r.blockindex == b) == QUESTIONS_PER_BLOCK}
         result = ActivitySessionResult(
-            activity_id=ACTIVITY_ID, session_id=self.session_id, day_session_id=self.plan.day_session_id,
+            activity_id=self.ACTIVITY_ID, session_id=self.session_id, day_session_id=self.plan.day_session_id,
             user_id=self.plan.user_id, status=status, planned_blocks=self.plan.block_count,
             completed_blocks=len(full_blocks), started_at=self._started_wall.isoformat(), ended_at=ended.isoformat(),
             duration_sec=max(0.0, (ended - self._started_wall).total_seconds()),
@@ -181,11 +190,11 @@ class RecallAnswerRunner(ActivityRunner):
             scoring_version=next((r.scoring_version for r in records if r.scoring_version), DEFAULT_SCORING_VERSION),
         )
         session_date = ended.date().isoformat()
-        folder = self.store.session_dir(self.plan.user_id, session_date, ACTIVITY_ID, self.session_id)
+        folder = self.store.session_dir(self.plan.user_id, session_date, self.ACTIVITY_ID, self.session_id)
         result.trials_path, result.summary_path = str(folder / "trials.json"), str(folder / "summary.json")
         self.store.save_activity_result(
-            session_date, result, to_common_trials(records, self.plan),
-            to_common_summary(records, self.plan, quality, snapshot) if records else None,
+            session_date, result, self._decorate_trials(to_common_trials(records, self.plan, self.ACTIVITY_ID), records),
+            to_common_summary(records, self.plan, quality, snapshot, self.ACTIVITY_ID) if records else None,
         )
         self._save_scoring(session_date, records)
         self.result = result
@@ -200,6 +209,8 @@ class RecallAnswerRunner(ActivityRunner):
         from core.scoring.hook import save_session_scoring
         from core.scoring.raw import recall_raw
 
+        if self.ACTIVITY_ID != ACTIVITY_ID:
+            return  # 새 활동(소음 속 듣기)의 채점 기록은 Phase 4에서 연결한다
         try:
             questions = {q.question_id: q for q in self._window._ordered_questions()}
             raw = recall_raw(records, questions)

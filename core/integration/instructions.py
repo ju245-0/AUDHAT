@@ -28,8 +28,18 @@ def _voice_response() -> str:
     return GUIDE_TEXT
 
 
+# [v2] 새 활동 안내문 ([가정] 문구, 검토 필요)
+CHEONGBAEK_FLAGS = ("청기와 백기 지시가 계속 나옵니다. 지시를 듣고 알맞은 키를 바로 누르세요. "
+                    "누르지 말라는 지시에서는 누르지 마세요. 다음 지시가 시작되면 앞의 지시는 끝납니다.")
+SHAPE_DIRECTION_SWITCH = ("먼저 모양 또는 방향이라고 알려 줍니다. 모양이라고 하면 네모와 세모를, 방향이라고 하면 위와 아래를 듣고 해당하는 키를 누르세요. "
+                          "새로운 안내가 없으면 같은 규칙으로 계속하세요.")
+LISTENING_IN_NOISE = ("웅성거리는 소리 속에서 한 사람이 말합니다. 그 사람의 말을 잘 듣고 이후 질문에 답하세요. 답은 단어로만 입력하세요. "
+                      "질문이 끝나면 10초 안에 답을 입력하세요.")
+
+
 def instruction_for(activity_id: str) -> str:
     return {
         "dictation": DICTATION, "recall_answer": RECALL_ANSWER, "song_word": SONG_WORD,
         "voice_response": _voice_response(), "cheonggi_baekgi": _cheonggi(),
+        "cheongbaek_flags": CHEONGBAEK_FLAGS, "shape_direction_switch": SHAPE_DIRECTION_SWITCH, "listening_in_noise": LISTENING_IN_NOISE,
     }.get(activity_id, "")

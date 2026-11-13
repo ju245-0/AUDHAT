@@ -16,7 +16,7 @@ from core.integration.storage import DATA_DIR, _DATE, _SAFE
 
 MOOD_LABELS = {"good": "좋음", "ok": "괜찮음", "neutral": "보통", "tired": "조금 힘듦", "very_tired": "많이 힘듦"}
 ACTIVITY_NAMES = {
-    "dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "청기백기",
+    "dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "지시키 누르기",
     "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기",
 }
 

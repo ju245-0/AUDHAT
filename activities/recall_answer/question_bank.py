@@ -42,7 +42,11 @@ def load_question_bank(path: Path | None = None, extra_dir=_UNSET) -> QuestionBa
 
     pool = False
     if path is None:
-        if question_sets.is_demo():
+        from activities.recall_answer import config as recall_config
+
+        if recall_config.BANK_SOURCE == "content_v2" and not question_sets.is_demo():
+            path, extra_dir, pool = recall_config.CONTENT_V2_BANK_PATH, None, True  # 새 지문 은행: 지문마다 질문 풀에서 2개를 뽑는다
+        elif question_sets.is_demo():
             path, extra_dir, pool = question_sets.DEMO_RECALL_BANK, None, True
         else:
             path = QUESTION_BANK_PATH
@@ -158,7 +162,13 @@ def draw_questions(bank: QuestionBank, rng=None) -> QuestionBank:
     chosen = []
     for story in bank.stories:
         pool = sorted((q for q in bank.questions if q.story_id == story.story_id), key=lambda q: q.order_in_block)
-        picked = sorted(rng.sample(pool, min(QUESTIONS_PER_BLOCK, len(pool))), key=lambda q: q.order_in_block)
+        changed = [q for q in pool if q.difficulty_metadata.get("has_change")]
+        if changed:  # [v2] 지문에 바뀐 정보가 있으면 그 정보에 대한 질문을 하나는 꼭 낸다(변경 전 정보 응답을 관찰하려면 물어야 한다)
+            first = rng.choice(changed)
+            rest = [q for q in pool if q is not first]
+            picked = sorted([first] + rng.sample(rest, min(QUESTIONS_PER_BLOCK - 1, len(rest))), key=lambda q: q.order_in_block)
+        else:
+            picked = sorted(rng.sample(pool, min(QUESTIONS_PER_BLOCK, len(pool))), key=lambda q: q.order_in_block)
         chosen += [dataclasses.replace(q, order_in_block=number) for number, q in enumerate(picked, start=1)]
     return QuestionBank(list(bank.stories), chosen)
 

@@ -1,4 +1,4 @@
-"""청기백기 상담가 어댑터: 11개 화면 바인딩, 탐색 지표 비표시, 데이터 부족, 한계 문구 가드."""
+"""지시키 누르기 상담가 어댑터: 11개 화면 바인딩, 탐색 지표 비표시, 데이터 부족, 한계 문구 가드."""
 from datetime import datetime
 from types import SimpleNamespace
 

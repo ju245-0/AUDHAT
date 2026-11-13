@@ -113,21 +113,22 @@ class OverallScreen(QScrollArea):
         this_week, prev = scoring["this_week"], scoring["previous_week"]
 
         def cell(week, key):
-            value = week["elements"][key]
+            value = week["elements"][key]  # 가중치가 전부 0인 요소는 weekly가 "가중치 미설정" 문구를 돌려준다
             if isinstance(value, dict):
-                return f"{value['R']:.3f}  (지수 {value['index']:.0f})"
+                return f"점수 {value['index']:.0f}"  # 정규화한 지표의 가중 평균(0~100, 높을수록 좋음)
             return value  # "자료 부족"
 
-        rows = [[f"{key} {cfg['elements'][key]['name']}", cell(this_week, key), cell(prev, key)] for key in ELEMENT_KEYS]
+        rows = [[cfg['elements'][key]['name'], cell(this_week, key), cell(prev, key)] for key in ELEMENT_KEYS]
         widgets = [
             _label(f"기간 {this_week['period'][0]} ~ {this_week['period'][1]} · 유효 시행 {this_week['valid_total']}개 · 수행한 날 "
                    f"{len(this_week['days_done'])}일 · 빠진 날 {len(this_week['days_missing'])}일 · 제외: 입력·장치 오류 "
                    f"{this_week['excluded']['INP']}, STT {this_week['excluded']['STT']}, 테스트 세션 {this_week['excluded']['test_sessions']}"),
-            _table(["요소", "이번 주 오류 비율 R", "지난주 오류 비율 R"], rows),
-            _label("오류 비율은 기록된 오류가 어느 요소와 관련될 수 있는지에 대한 참고 분포입니다. 지난주 값은 수치만 나란히 둡니다."),
+            _table(["요소", "이번 주", "지난주"], rows),
+            _label(_element_captions(cfg)),
+            _label("요소 점수는 활동 지표를 0~100으로 바꿔 가중치대로 평균한 참고 값입니다(가중치는 가중치 현황 화면). 지난주 값은 수치만 나란히 둡니다."),
         ]
         raw_rows = []
-        for app_aid, name in (("voice_response", "목소리 반응하기"), ("cheonggi_baekgi", "청기백기"), ("dictation", "받아 말하기"),
+        for app_aid, name in (("voice_response", "목소리 반응하기"), ("cheonggi_baekgi", "지시키 누르기"), ("dictation", "받아 말하기"),
                               ("recall_answer", "기억하고 답변하기"), ("song_word", "노래 속 단어 찾기")):
             counts = this_week["raw_counts"].get(app_aid)
             rt = this_week["rt"].get(app_aid)
@@ -135,3 +136,14 @@ class OverallScreen(QScrollArea):
                              "-" if not rt or rt["median"] is None else (f"중앙값 {rt['median']:.0f} ms · " + ("CV 자료 부족" if rt["cv"] is None else f"CV {rt['cv']:.2f}"))])
         widgets.append(_table(["활동", "원자료 건수(이번 주)", "반응 시간(버튼 활동만, 별도 지표)"], raw_rows))
         return _group("새 채점 체계 · 주간 요소별 요약 (참고용 초안)", *widgets)
+
+
+def _element_captions(cfg: dict) -> str:
+    """요소 범주 캡션과 보조 구인 표시(표시 이름은 요소 이름 그대로, 범주는 설명으로만)."""
+    parts = []
+    for info in cfg["elements"].values():
+        if info.get("category"):
+            parts.append(f"{info['name']}: 분류 {info['category']}")
+        if info.get("tier") == "supporting":
+            parts.append(f"{info['name']}: 보조 구인(주 요소와 구분, 모든 활동에 걸침)")
+    return " · ".join(parts)

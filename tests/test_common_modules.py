@@ -152,7 +152,7 @@ def test_no_activity_code_calls_edge_tts_playsound_or_pyttsx3_directly():
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1]
-    allowed = {"speech/service.py", "activities/cheonggi_baekgi/tts_build.py"}  # 청기백기 wav 빌드는 단어 경계 정보가 필요해 따로 둔다
+    allowed = {"speech/service.py", "activities/cheonggi_baekgi/tts_build.py"}  # 지시키 누르기 wav 빌드는 단어 경계 정보가 필요해 따로 둔다
     offenders = []
     for folder in ("activities", "ui", "core", "speech"):
         for path in (root / folder).rglob("*.py"):
@@ -195,6 +195,7 @@ def test_plan_today_stores_the_shuffled_order_and_returns_the_same_one_for_the_s
 
 # ------------------------------------------------------------------ 설정
 def test_volume_table_and_flow_settings_are_in_the_single_config_file():
-    assert set(config.ACTIVITY_VOLUME) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word"}
+    assert set(config.ACTIVITY_VOLUME) == {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word",
+                                           "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"}  # v2: 새 활동 3개 포함
     assert config.DAILY_ACTIVITY_COUNT == 3 and config.INPUT_DOT_MS == 200 and config.TEST_MODE_PASSWORD == "0000"
     assert len(config.BLOCK_REWARD_MESSAGES) == 5

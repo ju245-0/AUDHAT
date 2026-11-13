@@ -10,6 +10,14 @@ actual_count, verified, (audio_file: 팩 폴더 기준 상대 경로 또는 null
 입력은 아직 처리되지 않은 가장 이른 정답에 배정된다).
 검증에 실패한 팩(errors가 있음)은 점수 계산에 쓰지 않고, 이유를 화면/로그에 보여 준다.
 반응 창 길이와 늦은 구간 폭은 config에서 읽는다(여기서 값을 만들지 않는다).
+
+[v2] Suno로 만든 새 곡과 사용자의 단어 시작 시각 도구(음원 + 가사 입력) 출력을 그대로 받는다. timing_file은 다음 중 하나:
+  1) 숫자 목록 / {"target_onsets_ms": [...]}  (기존 형식)
+  2) 가사 단어별 시작 시각 목록: [{"word": "사과", "onset_ms": 3580}, ...] 또는 {"words": [...], "duration_ms": ...}
+     시각 키는 onset_ms / start_ms(밀리초) 또는 onset / start / time(초). meta의 timing_unit("ms" | "s")로 단위를 못 박을 수 있다.
+     단어가 target_words(없으면 target_word)로 시작하면 정답 시각, similar_words로 시작하면 헷갈리는 소리 시각(참고용)으로 모은다.
+meta.json 새 선택 필드: target_words(제시어 목록, 레벨 4~5는 2개), similar_words(비슷한 소리 단어), bpm, lyrics(가사 문자열), suno_prompt(참고).
+timing_file에 actual_count, duration_ms, target_word가 없으면 meta에 빠진 값만 채운다(있으면 meta 값이 우선).
 """
 from __future__ import annotations
 
@@ -20,6 +28,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACK_ROOT = REPO_ROOT / "audio_packs" / "song_word"
 REQUIRED = ("pack_id", "version", "duration_ms", "target_word", "actual_count", "verified")
+ONSET_MS_KEYS = ("onset_ms", "start_ms")
+ONSET_S_KEYS = ("onset", "start", "time")
+_PUNCT = " .,!?~'\"-"
 PLACEHOLDER_NOTICE = "임시 값, 점수 의미 없음"
 DEFAULT_PACK_PREFERENCE = ("dev_rabbit_play", "dev_placeholder")
 
@@ -41,6 +52,12 @@ class SongPack:
     placeholder: bool = False
     title: str = ""
     meta: dict = field(default_factory=dict)
+    target_words: list[str] = field(default_factory=list)
+    similar_words: list[str] = field(default_factory=list)
+    similar_onsets_ms: list[float] = field(default_factory=list)
+    target_onsets_by_word: dict = field(default_factory=dict)
+    bpm: float | None = None
+    lyrics: str = ""
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -101,8 +118,31 @@ def validate(meta: dict, window_ms, tolerance_ms, audio_path: Path | None, audio
         for a, b in zip(targets, targets[1:]):
             if b - a < reach:
                 warnings.append(f"정답 {a:g} ms와 {b:g} ms의 간격({b - a:g} ms)이 hit+late 범위({reach:g} ms)보다 짧아 범위가 겹침"
-                                " (입력은 아직 처리되지 않은 가장 이른 정답에 배정됨)")
+                                " (v2 안전 규칙: 각 범위의 끝이 다음 정답 시각 - 마진까지로 줄어들어 입력은 가까운 정답에만 배정됨)")
     return errors, warnings
+
+
+def _norm(text) -> str:
+    return "".join(ch for ch in str(text) if ch not in _PUNCT).lower()
+
+
+def _word_entries(data):
+    """가사 단어별 시작 시각 목록이면 그 항목들, 아니면 None."""
+    entries = data.get("words") if isinstance(data, dict) else data
+    if isinstance(entries, list) and entries and all(isinstance(e, dict) and "word" in e for e in entries):
+        return entries
+    return None
+
+
+def _entry_onset_ms(entry: dict, unit: str | None) -> float | None:
+    for key in ONSET_MS_KEYS:
+        if isinstance(entry.get(key), (int, float)) and not isinstance(entry.get(key), bool):
+            return float(entry[key])
+    for key in ONSET_S_KEYS:
+        value = entry.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value) if unit == "ms" else float(value) * 1000.0
+    return None
 
 
 def _read_timing_file(meta: dict, folder: Path) -> list[str]:
@@ -120,9 +160,37 @@ def _read_timing_file(meta: dict, folder: Path) -> list[str]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         return [f"정답 시간 파일을 읽을 수 없음: {timing_file} ({error})"]
+    entries = _word_entries(data)
+    if entries is not None:  # 가사 단어별 시작 시각(사용자의 도구 출력)
+        targets_words = meta.get("target_words") or ([meta["target_word"]] if meta.get("target_word") else [])
+        if not targets_words:
+            return ["단어별 시작 시각 파일을 쓰려면 meta에 target_word 또는 target_words가 있어야 함"]
+        similar = [_norm(w) for w in meta.get("similar_words") or []]
+        unit = meta.get("timing_unit")
+        by_word: dict[str, list[float]] = {w: [] for w in targets_words}
+        similar_ms: list[float] = []
+        for entry in entries:
+            onset = _entry_onset_ms(entry, unit)
+            if onset is None:
+                return [f"단어 '{entry.get('word')}'의 시작 시각을 읽을 수 없음(onset_ms, start_ms 또는 초 단위 onset, start, time 필요)"]
+            word = _norm(entry["word"])
+            hit = next((t for t in targets_words if word.startswith(_norm(t))), None)
+            if hit is not None:
+                by_word[hit].append(onset)
+            elif any(word.startswith(x) for x in similar if x):
+                similar_ms.append(onset)
+        merged = sorted(v for values in by_word.values() for v in values)
+        meta["target_onsets_ms"] = merged
+        meta["target_onsets_by_word"] = {w: sorted(v) for w, v in by_word.items()}
+        meta["similar_onsets_ms"] = sorted(similar_ms)
+        meta.setdefault("actual_count", len(merged))
+        meta.setdefault("target_word", targets_words[0])
+        if isinstance(data, dict) and "duration_ms" in data:
+            meta.setdefault("duration_ms", data["duration_ms"])
+        return []
     targets = data if isinstance(data, list) else data.get("target_onsets_ms") if isinstance(data, dict) else None
     if _numbers(targets) is None:
-        return ["정답 시간 JSON은 숫자 목록 또는 target_onsets_ms 숫자 목록을 포함한 객체여야 함"]
+        return ["정답 시간 JSON은 숫자 목록, target_onsets_ms 숫자 목록을 포함한 객체, 또는 가사 단어별 시작 시각 목록이어야 함"]
     meta["target_onsets_ms"] = targets
     return []
 
@@ -155,7 +223,10 @@ def load_pack(pack_id: str, cfg: dict, root: Path | None = None) -> SongPack:
         target_word=str(meta.get("target_word", "")), target_onsets_ms=[float(v) for v in (_numbers(meta.get("target_onsets_ms")) or [])],
         actual_count=meta.get("actual_count") if isinstance(meta.get("actual_count"), int) else 0, verified=meta.get("verified") is True,
         audio_path=audio_path, placeholder=bool(meta.get("placeholder")), title=str(meta.get("title", "")), meta=meta,
-        errors=errors, warnings=warnings)
+        target_words=list(meta.get("target_words") or [meta.get("target_word", "")]), similar_words=list(meta.get("similar_words") or []),
+        similar_onsets_ms=[float(v) for v in (_numbers(meta.get("similar_onsets_ms")) or [])], target_onsets_by_word=dict(meta.get("target_onsets_by_word") or {}),
+        bpm=meta.get("bpm") if isinstance(meta.get("bpm"), (int, float)) and not isinstance(meta.get("bpm"), bool) else None,
+        lyrics=str(meta.get("lyrics") or ""), errors=errors, warnings=warnings)
 
 
 def available_pack_ids(root: Path | None = None) -> list[str]:

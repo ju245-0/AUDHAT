@@ -1,4 +1,4 @@
-"""청기백기 M5b-0: 키 입력 진단 스크립트 (사람이 한글 모드/영문 모드에서 각각 실행).
+"""지시키 누르기 M5b-0: 키 입력 진단 스크립트 (사람이 한글 모드/영문 모드에서 각각 실행).
 
 실행: python scripts/cheonggi_baekgi_input_diag.py
 - F, J, Space를 모드별로 각 3번씩 누르고, 한 키는 길게 눌러 auto-repeat도 확인한 뒤 [저장] 버튼을 누른다.
@@ -61,7 +61,7 @@ def ime_open_status() -> int | None:
 class DiagWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("청기백기 입력 진단")
+        self.setWindowTitle("지시키 누르기 입력 진단")
         self.resize(640, 560)
         self.setAttribute(Qt.WA_InputMethodEnabled, False)  # SPEC S2: IME 비활성화
         self.setFocusPolicy(Qt.StrongFocus)

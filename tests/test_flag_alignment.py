@@ -1,4 +1,4 @@
-"""청기백기 새 채점: 정답 판정, 오류 분류, 채터링 제외, 정렬 규칙(config), 문항 정답률."""
+"""지시키 누르기 새 채점: 정답 판정, 오류 분류, 채터링 제외, 정렬 규칙(config), 문항 정답률."""
 import pytest
 
 from core.scoring.flag_alignment import classify, filter_chatter, target_string

@@ -273,6 +273,8 @@ def test_each_activity_row_has_blocks_and_problems_per_block_with_config_default
     texts = " ".join(w.text() for w in screen.findChildren(__import__("PyQt5.QtWidgets", fromlist=["QLabel"]).QLabel))
     assert "반복 횟수" not in texts and "회" not in "".join(r.blocks.suffix() + r.per_block.suffix() for r in screen.rows)
     for activity_id, volume in integration_config.ACTIVITY_VOLUME.items():
+        if activity_id not in _rows(controller):
+            continue  # 이 테스트의 가짜 레지스트리에 없는 활동(새 활동 3개는 아래 별도 테스트)
         row = _rows(controller)[activity_id]
         assert (row.blocks.value(), row.per_block.value()) == (volume["blocks"], volume["items_per_block"])  # 기본값 = config
         assert row.total_label.text().startswith(f"총 {volume['blocks'] * volume['items_per_block']}문제")
@@ -342,3 +344,21 @@ def test_real_capacities_come_from_the_banks():
     assert activity_capacity("recall_answer") >= 5 and activity_capacity("dictation") >= 20
     assert activity_capacity("cheonggi_baekgi") is None  # 풀이 커서 제한을 두지 않는다
     assert shortfall_message("A", 3, 5) is None and "2문제만" in shortfall_message("A", 4, 2)
+
+
+def test_the_three_new_activities_appear_in_test_and_demo_mode_but_not_in_the_daily_list(tmp_path, recorder):
+    from core.integration.manifests import build_manifest
+
+    new = ("cheongbaek_flags", "shape_direction_switch", "listening_in_noise")
+    registry = _full_registry()
+    for activity_id in new:
+        registry.register(build_manifest(activity_id), lambda plan, services: FakeRunner(plan, services))
+    controller, _ = _test_controller(tmp_path, registry)
+    _enter_test_mode(controller)
+    rows = _rows(controller)
+    assert set(new) <= set(rows)
+    for activity_id in new:
+        volume = integration_config.ACTIVITY_VOLUME[activity_id]
+        assert (rows[activity_id].blocks.value(), rows[activity_id].per_block.value()) == (volume["blocks"], volume["items_per_block"])
+        assert activity_id not in integration_config.ACTIVITY_LISTS["daily"] and activity_id in integration_config.ACTIVITY_LISTS["demo"]
+    controller.close()

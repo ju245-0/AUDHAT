@@ -9,6 +9,7 @@ from __future__ import annotations
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
+from core.integration import config as integration_config
 from core.integration.capacity import shortfall_message
 from ui.typography import css, set_font
 from ui.design_tokens import COLOR_ACCENT_LISTEN, COLOR_BODY_TEXT, COLOR_CAPTION_TEXT, COLOR_TITLE_TEXT, pill_button_style
@@ -29,7 +30,7 @@ class _Row(QWidget):
         self.blocks.setPrefix("블록 ")
         self.blocks.setSuffix("개")
         self.per_block = QSpinBox()
-        self.per_block.setRange(1, 20)
+        self.per_block.setRange(1, integration_config.TEST_MODE_MAX_ITEMS_PER_BLOCK)
         self.per_block.setValue(per_block)
         self.per_block.setPrefix("블록당 ")
         self.per_block.setSuffix("문제")
@@ -100,6 +101,12 @@ class TestSettingsScreen(QWidget):
         self.error_label.setAlignment(Qt.AlignHCenter)
         self.error_label.setStyleSheet(f"color: {COLOR_CAPTION_TEXT}; background: transparent; {css('caption')}")
         outer.addWidget(self.error_label)
+        self.preview_button = QPushButton("소음 미리듣기 (소음 속 듣기)")  # 소음 속 듣기가 목록에 있을 때만 보인다
+        self.preview_button.setFlat(True)
+        self.preview_button.clicked.connect(self.open_babble_preview)
+        self.preview_button.hide()
+        self.preview_factory = lambda parent: __import__("ui.flow.babble_preview", fromlist=["BabblePreviewDialog"]).BabblePreviewDialog(parent)
+        outer.addWidget(self.preview_button, alignment=Qt.AlignHCenter)
         self.start_button = QPushButton("시작")
         self.start_button.setStyleSheet(pill_button_style(COLOR_ACCENT_LISTEN))
         self.start_button.setCursor(Qt.PointingHandCursor)
@@ -124,7 +131,13 @@ class TestSettingsScreen(QWidget):
             row.check.toggled.connect(self._refresh_warnings)
             self.rows.append(row)
             self.rows_layout.addWidget(row)
+        self.preview_button.setVisible(any(r.activity_id == "listening_in_noise" for r in self.rows))
         self._refresh_warnings()
+
+    def open_babble_preview(self) -> None:
+        """소음 화자 수와 SNR을 바꿔 가며 샘플을 들어 보는 창(설정은 바꾸지 않는다)."""
+        self._preview = self.preview_factory(self)
+        self._preview.show()
 
     def move(self, row: _Row, delta: int) -> None:
         index = self.rows.index(row)

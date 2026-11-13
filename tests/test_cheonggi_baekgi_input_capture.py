@@ -70,12 +70,12 @@ def test_ime_is_disabled_and_input_method_events_are_ignored(capture):
 def test_same_result_in_english_and_korean_modes(capture):
     widget, log = capture
 
-    _press(widget, Qt.Key_F, F["scan"], F["vk"], text="f")  # 영문 모드
-    _release(widget, Qt.Key_F, F["scan"], F["vk"])  # 같은 키는 뗄 때까지 다시 입력되지 않는다(공통 키 규칙)
-    _press(widget, Qt.Key_F, F["scan"], 0xE5, text="")  # 한글 모드(가상 키 코드 0xE5)
-    _release(widget, Qt.Key_F, F["scan"], 0xE5)
-    _press(widget, Qt.Key_J, J["scan"], 0xE5)
-    _release(widget, Qt.Key_J, J["scan"], 0xE5)
+    _press(widget, Qt.Key_5, F["scan"], F["vk"], text="f")  # 영문 모드
+    _release(widget, Qt.Key_5, F["scan"], F["vk"])  # 같은 키는 뗄 때까지 다시 입력되지 않는다(공통 키 규칙)
+    _press(widget, Qt.Key_5, F["scan"], 0xE5, text="")  # 한글 모드(가상 키 코드 0xE5)
+    _release(widget, Qt.Key_5, F["scan"], 0xE5)
+    _press(widget, Qt.Key_2, J["scan"], 0xE5)
+    _release(widget, Qt.Key_2, J["scan"], 0xE5)
     _press(widget, Qt.Key_Space, SPACE["scan"], 0xE5, text=" ")
 
     assert [k[0] for k in log["keys"] if k[1] == "press"] == ["F", "F", "J", "SPACE"]
@@ -84,20 +84,20 @@ def test_same_result_in_english_and_korean_modes(capture):
 def test_held_key_without_autorepeat_flag_is_recognised_once_until_released(capture):
     widget, log = capture
 
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])  # 뗀 적 없는 같은 키(자동 반복 표시가 없는 환경)
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])  # 뗀 적 없는 같은 키(자동 반복 표시가 없는 환경)
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])
     assert [k[1] for k in log["keys"]] == ["press"] and log["repeat"] == 2
-    _release(widget, Qt.Key_F, F["scan"], F["vk"])
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    _release(widget, Qt.Key_5, F["scan"], F["vk"])
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])
     assert [k[1] for k in log["keys"]] == ["press", "release", "press"]
 
 
 def test_press_and_release_are_both_emitted_with_monotonic_timestamps(capture):
     widget, log = capture
 
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])
-    _release(widget, Qt.Key_F, F["scan"], F["vk"])
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])
+    _release(widget, Qt.Key_5, F["scan"], F["vk"])
 
     assert [(k[0], k[1]) for k in log["keys"]] == [("F", "press"), ("F", "release")]
     assert log["keys"][0][2] < log["keys"][1][2]
@@ -107,11 +107,11 @@ def test_press_and_release_are_both_emitted_with_monotonic_timestamps(capture):
 def test_autorepeat_is_ignored_and_counted_once_per_repeated_press(capture):
     widget, log = capture
 
-    _press(widget, Qt.Key_F, F["scan"], F["vk"])
+    _press(widget, Qt.Key_5, F["scan"], F["vk"])
     for _ in range(3):
-        _release(widget, Qt.Key_F, F["scan"], F["vk"], autorepeat=True)
-        _press(widget, Qt.Key_F, F["scan"], F["vk"], autorepeat=True)
-    _release(widget, Qt.Key_F, F["scan"], F["vk"])
+        _release(widget, Qt.Key_5, F["scan"], F["vk"], autorepeat=True)
+        _press(widget, Qt.Key_5, F["scan"], F["vk"], autorepeat=True)
+    _release(widget, Qt.Key_5, F["scan"], F["vk"])
 
     assert [(k[0], k[1]) for k in log["keys"]] == [("F", "press"), ("F", "release")]
     assert log["repeat"] == 3 and log["other"] == 0
@@ -179,7 +179,7 @@ def test_no_focus_signals_when_not_monitoring(capture):
 def test_key_log_contains_no_key_text(capture):
     widget, log = capture
 
-    _press(widget, Qt.Key_F, F["scan"], F["vk"], text="f")
+    _press(widget, Qt.Key_5, F["scan"], F["vk"], text="f")
 
     assert all(not isinstance(value, str) or value in ("F", "press") for value in log["keys"][0])
 

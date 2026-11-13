@@ -13,6 +13,20 @@ ACTIVITY_VOLUME = {
     "recall_answer": {"items_per_block": 1, "blocks": 2},  # 문제 1개 = 지문 1개 + 질문 2개
     "cheonggi_baekgi": {"items_per_block": 4, "blocks": 2, "practice_items": 2},
     "song_word": {"items_per_block": 1, "blocks": 1},  # 문제 1개 = 노래 1곡(반응 + 사후 보고). 곡은 audio_packs/song_word/ 의 검증된 팩에서 가져온다
+    # [v2] 새 활동(테스트·시연 모드에서만 나온다)
+    "cheongbaek_flags": {"items_per_block": 20, "blocks": 2},  # 문제 1개 = 지시 1개. 지시 간격은 난이도 레벨표(L1 4.0초)
+    "shape_direction_switch": {"items_per_block": 26, "blocks": 2},  # 문제 1개 = 시행 1개. 2블록 = 52시행 = 약 5분(L1 시간표)
+    "listening_in_noise": {"items_per_block": 1, "blocks": 2},  # 문제 1개 = 소음 속 지문 1개 + 질문 2개(기억하고 답변하기와 같다)
+}
+
+# [v2] 모드별 활동 목록(설정으로 바꾼다). 일반 모드는 v1 배분(원래 5개 활동)을 그대로 쓴다. 새 활동 3개(청기백기, 모양 방향 바꾸기, 소음 속 듣기)는
+# Phase 2에서 만든 뒤 test, demo 목록에만 넣는다(개인화·배분은 보류라 daily에는 넣지 않는다). 목록에 없는 활동은 그 모드에서 나오지 않는다.
+ACTIVITY_LISTS = {
+    "daily": ("dictation", "voice_response", "recall_answer", "cheonggi_baekgi", "song_word"),
+    "test": ("dictation", "voice_response", "recall_answer", "cheonggi_baekgi", "song_word",
+             "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"),
+    "demo": ("dictation", "voice_response", "recall_answer", "cheonggi_baekgi", "song_word",
+             "cheongbaek_flags", "shape_direction_switch", "listening_in_noise"),
 }
 
 # 오늘의 활동 선정에 노래 속 단어 찾기를 넣을지. 실제 음원 팩(verified: true)이 준비되기 전에는 False.
@@ -26,13 +40,34 @@ EST_ITEM_SECONDS = {
     "voice_response": 35,  # cue + 발화 재생 + 문제 사이 대기 5초
     "recall_answer": None,
     "cheonggi_baekgi": 13,  # ITI 1초 + 음성 약 6초 + 응답 5~6초
+    "cheongbaek_flags": 4,  # [가정] 지시 간격 4.0초(L1)
+    "shape_direction_switch": 6,  # [가정] 반응 창 2초 + 시행 간격 3초 + 단서·준비 시간 분담
+    "listening_in_noise": None,
     "song_word": 60,  # 노래 1곡(개발용 음원 약 41초) + 마지막 반응 대기 + 사후 보고 [가정]
 }
 EST_BLOCK_SECONDS_OVERRIDE = {
     "recall_answer": 60,  # 이야기(약 25초) + 질문 2개 + 입력(10초 x 2)
+    "listening_in_noise": 70,  # [가정] 소음 속 지문(약 30초) + 질문 2개 + 입력(10초 x 2)
 }
 
 DAILY_BLOCK_WEIGHT_TOTAL = 10  # [가정] 하루 분량. 1블록 가중치 = 이 값 / 활동 블록 수
+
+# [v2] 패드 활동(6키 패드 또는 숫자 키패드로 입력): 활동 id -> 화면 기호 종류(core/keypad.py SYMBOLS). 패드 키 처리는 이 활동이 실행되는 동안 그 활동 창에서만 한다.
+PAD_ACTIVITY_KIND = {"cheongbaek_flags": "flags", "shape_direction_switch": "shape", "cheonggi_baekgi": "tri_sq", "voice_response": "ox"}
+# 시작 화면에 보이는 입력 장치(패드 활동은 현재 활동의 기호로 키 안내가 덧붙는다)
+INPUT_DEVICE_TEXT = {
+    "dictation": "입력 장치: 마이크(말하기)와 키보드(Enter)",
+    "recall_answer": "입력 장치: 키보드(글자 입력)",
+    "listening_in_noise": "입력 장치: 키보드(글자 입력)",
+    "song_word": "입력 장치: 키보드(Space)",
+    "cheonggi_baekgi": "입력 장치: 6키 패드(또는 키보드 숫자 키패드) + 키보드(Space, Enter)",
+    "voice_response": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
+    "cheongbaek_flags": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
+    "shape_direction_switch": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
+}
+
+# 테스트 모드 설정 화면에서 블록당 문제 수 입력의 상한(새 활동 모양 방향 바꾸기가 블록당 26시행이라 20에서 늘렸다)
+TEST_MODE_MAX_ITEMS_PER_BLOCK = 60
 
 # 분량 가산(선호 선택) 기능은 만들되 프로토타입에서는 기록만 한다.
 PREFERENCE_ADJUSTS_VOLUME = False
@@ -53,7 +88,7 @@ SMALL_N_NOTICE_THRESHOLD = 10  # 이 값 미만의 trial이면 "문항 수가 �
 RECALL_AUTO_CUT_WARN_RATIO = 0.5  # 10초 자동 제출 비율이 이 값 이상이면 경고
 RECALL_TIMEOUT_WARN_RATIO = 0.5  # 키 입력 없는 timeout 비율이 이 값 이상이면 경고
 
-# 청기백기 상담가 경고 임계값 [가정]
+# 지시키 누르기 상담가 경고 임계값 [가정]
 CHEONGGI_LOW_RESPONSE_WARN_RATIO = 0.5  # 응답률이 이 값 미만이면 경고
 CHEONGGI_EARLY_RESPONSE_RATIO = 0.5  # 음성 종료 전 입력 비율이 이 값 이상이면 요약 문구
 CHEONGGI_KEY_NOISE_WARN_RATIO = 0.5  # 시작 전 입력/그 외 키/자동 반복이 있는 trial 비율이 이 값 이상이면 경고
@@ -71,8 +106,8 @@ STOP_WAIT_SECONDS = 3
 # ---------------------------------------------------------------- 음성(TTS): 모든 음성 설정은 이 한 곳에서 바꾼다
 # 시스템 음성(활동 안내문, 블록 보상, 활동 종료 안내, 그 밖의 시스템 안내)은 TTS_VOICES["system"]이다.
 # 활동 자극 음성은 활동별 키로 따로 둔다: 받아 말하기 문장(dictation_sentence), 기억하고 답변하기 지문·질문(recall_story).
-# 청기백기 wav와 목소리 반응하기 화자(VOICE_POOL)는 미리 만든 자극이라 여기서 바꾸지 않는다.
-# 청기백기 예제 지시 음성도 기존 문항과 같은 InJoon 음성을 사용한다.
+# 지시키 누르기 wav와 목소리 반응하기 화자(VOICE_POOL)는 미리 만든 자극이라 여기서 바꾸지 않는다.
+# 지시키 누르기 예제 지시 음성도 기존 문항과 같은 InJoon 음성을 사용한다.
 TTS_VOICES = {
     "system": "ko-KR-SunHiNeural",
     "cheonggi_example": "ko-KR-InJoonNeural",
@@ -135,11 +170,11 @@ GRAPH_SESSION_LABEL = "date-order"
 # 추이 그래프 안쪽(축 이름, 눈금, 범례, 말풍선, 안내 글씨)의 글씨 배율. 상담가 모드를 SCREEN_SCALE["counselor"]로 줄였을 때 그래프 글씨만 따로 키운다.
 TREND_GRAPH_FONT_SCALE = 2.0
 
-# ---------------------------------------------------------------- 청기백기 예제 문제
+# ---------------------------------------------------------------- 지시키 누르기 예제 문제
 # 활동 안내문이 끝난 뒤, 본 문제 시작 전에 예제 1개를 먼저 보여 주고 정답 화면으로 규칙을 익히게 한다. 모드별로 켜고 끈다:
 # "daily" = 일반 모드, "test" = 테스트 모드(0000), "demo" = 시연 모드(0001). 예제는 점수·블록 수·요소 점수·추이에 넣지 않고 기록에 "예제" 표시만 남긴다.
 CHEONGGI_EXAMPLE = {"demo": True, "test": False, "daily": False}
-CHEONGGI_EXAMPLE_DSL = "F2,~J1,J1"  # F를 2번 누르고, J를 누르지 말고, J를 1번 눌러 -> F F Space (빈칸) Space J Enter
+CHEONGGI_EXAMPLE_DSL = "F2,~J1,J1"  # 세모를 2번 누르고, 네모를 누르지 말고, 네모를 1번 눌러 -> 세모 세모 Space (빈칸) Space 네모 Enter (내부 표기 F=세모=패드 5, J=네모=패드 2)
 
 # ---------------------------------------------------------------- 테스트 모드
 # 로그인 화면의 "테스트 모드" 버튼을 누르면 이 비밀번호를 묻는다. 코드를 고치지 않고 이 값만 바꾸면 된다.

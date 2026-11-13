@@ -66,8 +66,8 @@ def test_miss():
 
 def test_out_of_window_then_extra_press():
     a = _attributor()
-    a.record_press("J", a._windows[2].onset_ts + 1.2)
-    a.record_press("F", a._windows[2].onset_ts + 1.3)
+    a.record_press("J", a._windows[2].onset_ts + 1.4)  # v2: late 끝이 1300ms라 1400ms가 구간 밖
+    a.record_press("F", a._windows[2].onset_ts + 1.5)
     ev = a.finalize()[2]
     assert ev.primary_outcome == "Out_of_window_Incorrect"
     assert len(ev.additional_errors) == 1
@@ -146,9 +146,9 @@ def test_auto_repeat_ignored():
     assert map_key_event(Qt.Key_F, True) is None
 
 
-def test_f_and_j_map_correctly():
-    assert map_key_event(Qt.Key_F, False) == "F"
-    assert map_key_event(Qt.Key_J, False) == "J"
+def test_pad_digits_map_to_o_and_x():
+    assert map_key_event(Qt.Key_5, False) == "F" and map_key_event(Qt.Key_2, False) == "J"  # 5 = O(목표), 2 = X(다른 목소리)
+    assert map_key_event(Qt.Key_F, False) is None and map_key_event(Qt.Key_J, False) is None  # F/J 글쇠는 더 이상 반응 키가 아니다
 
 
 def test_single_physical_press_recorded_once_through_widget_hierarchy():
@@ -171,8 +171,8 @@ def test_single_physical_press_recorded_once_through_widget_hierarchy():
     win = VoiceReactionWindow(tts=None)
     win.worker = FakeWorker()
     win.stack.setCurrentWidget(win.problem_screen)
-    QTest.keyClick(win.problem_screen.f_card, Qt.Key_J)
-    QTest.keyClick(win.problem_screen.start_now_button, Qt.Key_F)
+    QTest.keyClick(win.problem_screen.f_card, Qt.Key_2)
+    QTest.keyClick(win.problem_screen.start_now_button, Qt.Key_5)
     assert [k for k, _ in win.worker.recorded] == ["J", "F"]
     win.close()
 

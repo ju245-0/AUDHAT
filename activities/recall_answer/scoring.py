@@ -33,6 +33,8 @@ class ScoreResult:
 
 ERROR_PRIORITY = (
     "pending_synonym",
+    "pre_change",  # [v2] 바뀌기 전 값으로 답함
+    "cross_info",  # [v2] 같은 지문의 다른 정보로 답함(v1 은행의 mentioned_other와 같은 뜻, 새 지문 은행에서 쓰는 이름)
     "mentioned_other",
     "listening_confusion_candidate",
     "input_error_candidate",
@@ -156,13 +158,17 @@ def _classify_wrong_response(response: str, question: Question, story: Story) ->
     if response in pending:
         return "pending_synonym"
 
+    pre_change = {normalize_answer(candidate) for candidate in question.difficulty_metadata.get("pre_change_accepted", [])}
+    if response in pre_change:
+        return "pre_change"  # [v2] 바뀐 정보의 바뀌기 전 값(질문마다 저장되어 있다)
+
     other_story_information = {
         normalize_answer(form)
         for information_unit in story.info_units
         for form in information_unit.forms
     }
     if response in other_story_information:
-        return "mentioned_other"
+        return "cross_info" if story.difficulty_metadata.get("v2") else "mentioned_other"
 
     # Confusables remain error candidates; they are never added to accepted answers.
     # input_error_candidates are optional and only candidates in the bank are compared.

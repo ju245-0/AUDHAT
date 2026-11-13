@@ -1,7 +1,7 @@
 # 통합 선행 감사 (1단계, 코드 수정 없음)
 
 작성 기준: 2026-10-08, 브랜치 `cheonggi-baekgi`. 환경은 프롬프트 3절과 일치 확인(Windows 10 10.0.19045, Python 3.13.3, PyQt5 5.15.11, edge-tts 7.2.8).
-**docs/ 폴더는 없었다.** 프롬프트가 읽으라고 한 문서(통합 설계서 v1.1, 청기백기 결정 시트 v1.5, 상담가 레포트 명세, 기획서 등)를 하나도 볼 수 없어, 이 감사는 프롬프트 본문과 현재 코드만 근거로 했다.
+**docs/ 폴더는 없었다.** 프롬프트가 읽으라고 한 문서(통합 설계서 v1.1, 지시키 누르기 결정 시트 v1.5, 상담가 레포트 명세, 기획서 등)를 하나도 볼 수 없어, 이 감사는 프롬프트 본문과 현재 코드만 근거로 했다.
 
 ## 0. 요약 표
 
@@ -36,7 +36,7 @@
 - **하드코딩 문구**: `activities/recall_answer/tts_audio_sequence.py`(안내·다음 질문 음성), `ui/recall_answer/screens.py`(시작·결과 화면 라벨).
 - **코드 의존**: `ui.dictation_session_worker.BLOCK_ENCOURAGEMENT_TEMPLATES`, `activities.dictation.phonetic.levenshtein_distance`(어댑터 `spelling_adapter.py` 경유), `core.daily.*`(기분 저장).
 
-## 3. cheonggi_baekgi (청기백기)
+## 3. cheonggi_baekgi (지시키 누르기)
 
 - **창/종료 알림**: `CheonggiBaekgiWindow(tts, user_id, session_id, dayindex, on_session_completed, ...)`. 콜백 모드에서 기분 체크를 부르지 않고 `session_complete`에서 세션을 finalize한 뒤 콜백에 records를 넘긴다. 콜백이 없으면 완료 음성 → 기분 체크 → 결과(S9) 순이다. 결과 표는 `ResultScreen`으로 분리돼 있어 `result_panel()`로 노출 가능하다.
 - **서비스**: TTS 주입(안내 음성·칭찬). 문항 음원은 사전 생성 wav를 `ItemPlayback` → `activities.voice_reaction.audio_player.AudioPlayer`(sounddevice)로 재생한다(자체 생성). 키 입력은 `KeyCaptureWidget`(scan code, IME 비활성화, auto-repeat 무시). 마이크 없음.
@@ -113,7 +113,7 @@
 
 문서와 코드가 다른 점
 1. **사이드바 이름**: 문서와 코드는 일치("원문 보기", "청각 기억 세부"). 통합 프롬프트 D4는 "원자료 보기", "세부 분석"으로 바꾸라고 한다 → 프롬프트 우선(6단계, 이름은 한 곳의 상수로).
-2. **활동 탭**: 문서·코드 모두 5개 pill(받아 말하기/목소리 반응하기/기억하고 답변하기/노래 속 단어 찾기/청기 백기)이고 받아 말하기만 활성인데, 코드는 `is_active = label == "받아 말하기"`로 **하드코딩**돼 있고 표기가 "청기 백기"(띄어쓰기)다. 프롬프트 D1은 "청기백기"이고 탭은 4개 + song_word(준비 중) → 레지스트리 바인딩으로 교체(6단계).
+2. **활동 탭**: 문서·코드 모두 5개 pill(받아 말하기/목소리 반응하기/기억하고 답변하기/노래 속 단어 찾기/청기 백기)이고 받아 말하기만 활성인데, 코드는 `is_active = label == "받아 말하기"`로 **하드코딩**돼 있고 표기가 "청기 백기"(띄어쓰기)다. 프롬프트 D1은 "지시키 누르기"이고 탭은 4개 + song_word(준비 중) → 레지스트리 바인딩으로 교체(6단계).
 3. **리포트 저장/인쇄**: 문서는 "리포트 저장/인쇄" 버튼, 코드는 "리포트 저장 (PDF)"만 있고 인쇄가 없다.
 4. **개요의 블록 수**: 문서 3-1은 batch_size/전체 블록 수를 표시하는데, 코드는 `BATCH_SIZE` 상수와 `compute_total_blocks`로 **계산**한다(`screen_session_overview.py:51`). 분량 config가 바뀌면 지난 세션이 틀리게 보인다 → 기록된 planned/completed 블록 수를 쓰도록 변경(6단계).
 5. **자기보고 연동**: 문서 5절은 이번 범위에서 제외인데, 프롬프트는 "전체" 탭에 기분·참여 요약(가드 규칙 적용)을 넣으라고 한다 → 프롬프트 우선.
@@ -123,9 +123,9 @@
 2. 데이터 품질 화면의 confidence "미지원" 안내(위 8-1과 연결).
 3. "세션 간 비교 (준비 중)"는 문서대로 비활성으로 이미 구현돼 있다. 노트 저장 경로(`notes/{user_id}/{session_id}.json`)와 해석 문구 가드(`report/interpretation_guard.py`, 금지어 블랙리스트 + 고정 면책 문구)는 문서와 일치한다.
 
-### 8-3. 새 문서 3종 (통합 설계서 v1.1, 청기백기 결정 시트 v1.5, 목소리 반응하기 상담가 레포트 명세)
+### 8-3. 새 문서 3종 (통합 설계서 v1.1, 지시키 누르기 결정 시트 v1.5, 목소리 반응하기 상담가 레포트 명세)
 
 **상태: 이 세션에서 `docs/`를 다시 확인했으나 위 3개 문서가 없었다**(`docs/`에는 이 감사, conflicts, progress, manual_check, change_log, counselor_ui_spec, activities/dictation_spec.md만 있음. 홈·다운로드·OneDrive 전체에서 같은 이름의 파일도 찾지 못함). 8단계 시작 전 대조를 요청받았지만 읽을 문서가 없어 **문서 대조는 수행하지 못했다**. 대신:
-- 8단계(cheonggi_baekgi)는 통합 프롬프트 7-3절(결정 시트 5·16·17장을 요약한 부분)과 앞서 받은 청기백기 SPEC(v1.1 A~D)·기존 코드를 근거로, 9단계(voice_response)는 통합 프롬프트 7-4절과 현재 코드를 근거로 진행했다.
+- 8단계(cheonggi_baekgi)는 통합 프롬프트 7-3절(결정 시트 5·16·17장을 요약한 부분)과 앞서 받은 지시키 누르기 SPEC(v1.1 A~D)·기존 코드를 근거로, 9단계(voice_response)는 통합 프롬프트 7-4절과 현재 코드를 근거로 진행했다.
 - 문서 없이 내가 정한 값(한계 문구 6개, 템플릿 문구, 오경보 정의, 세부 분석 패널 구성 등)은 모두 integration_conflicts.md에 [가정]으로 기록했다. 문서를 넣어 주면 그 항목들을 대조하고 다르면 보수적인 쪽(경고가 많은 쪽, 값을 만들지 않는 쪽)으로 맞춘다.
 - 참고용 docx(목소리 반응하기 기획·평가설계서)는 대체 문서가 아니므로 대조 근거로 쓰지 않았다.

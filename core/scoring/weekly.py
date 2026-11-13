@@ -11,6 +11,8 @@ import statistics
 from datetime import date, timedelta
 from typing import Any
 
+from core.constructs import indicators as construct_indicators
+from core.constructs.element_scores import element_scores
 from core.scoring import records
 from core.scoring.engine import APP_TO_CONFIG, ELEMENT_KEYS, load_config, score_module
 from core.scoring.session import INSUFFICIENT, evaluate
@@ -41,7 +43,55 @@ def load_session_evaluations(repository, user_id: str, start: date, end: date, c
     return out
 
 
-def summarize(cfg: dict, sessions: list[dict], start: date, end: date) -> dict:
+def load_new_activity_items(repository, user_id: str, start: date, end: date) -> list[dict]:
+    """[v2] 새 활동 3개(테스트·시연 모드 전용)의 세션별 지표값. 시행 기록(trials.json)에서 계산한다."""
+    from core.integration.schema import CommonTrial
+    import json
+
+    out = []
+    for aid in construct_indicators.NEW_ACTIVITIES:
+        for session_date, folder, payload in repository.session_folders(user_id, aid):
+            if not (start <= date.fromisoformat(session_date) <= end):
+                continue
+            try:
+                trials = [CommonTrial.from_dict(t) for t in json.loads((folder / "trials.json").read_text(encoding="utf-8"))]
+            except (OSError, ValueError, TypeError):
+                continue
+            out.append({"activity_id": aid, "date": session_date, "test_mode": bool(payload.get("test_mode")), "indicators": construct_indicators.from_trials(aid, trials)})
+    return out
+
+
+def week_elements(cfg: dict, used: list[dict], new_items: list[dict]) -> dict:
+    """요소별 주간 값 = 정규화한 지표값의 가중 평균. 지표값은 그 주 세션들의 평균을 쓴다(core/constructs/element_scores.py).
+    가중치가 전부 0인 요소는 "가중치 미설정", 가중치는 있는데 이번 주 자료가 없으면 "자료 부족"."""
+    buckets: dict[str, dict[str, list[float]]] = {}
+    for s in used:
+        ev = s["evaluation"]
+        if ev["insufficient"]:
+            continue
+        cat = s["config_activity"]
+        for ind, value in construct_indicators.from_evaluations(cat, [ev]).items():
+            if value is not None:
+                buckets.setdefault(cat, {}).setdefault(ind, []).append(value)
+    for item in new_items:
+        for ind, value in item["indicators"].items():
+            if value is not None:
+                buckets.setdefault(item["activity_id"], {}).setdefault(ind, []).append(value)
+    indicators = {aid: {ind: statistics.fmean(vals) for ind, vals in inds.items()} for aid, inds in buckets.items()}
+    result = element_scores(indicators, cfg)
+    out = {}
+    for k in ELEMENT_KEYS:
+        r = result[k]
+        if r["status"] == "unset":
+            out[k] = cfg["report"]["unset_weight_label"]
+        elif r["status"] == "no_data":
+            out[k] = INSUFFICIENT
+        else:
+            out[k] = {"score": r["score"], "index": r["score"], "R": 1 - r["score"] / 100}
+    return out
+
+
+def summarize(cfg: dict, sessions: list[dict], start: date, end: date, new_items: list[dict] | None = None) -> dict:
     sm = score_module()
     excluded_test = [s for s in sessions if s["test_mode"] and cfg["test_mode"]["exclude_session_from_weekly"]]
     used = [s for s in sessions if s not in excluded_test]
@@ -60,11 +110,11 @@ def summarize(cfg: dict, sessions: list[dict], start: date, end: date) -> dict:
             continue
         events.append({s["config_activity"]: ev["d"]})
         valid_by_activity[s["activity_id"]] = valid_by_activity.get(s["activity_id"], 0) + ev["n"]
-    elements = {k: INSUFFICIENT for k in ELEMENT_KEYS}
     L_tot = {k: 0.0 for k in ELEMENT_KEYS}
     X_tot = {k: 0.0 for k in ELEMENT_KEYS}
+    new_used = [i for i in (new_items or []) if not (i["test_mode"] and cfg["test_mode"]["exclude_session_from_weekly"])]
+    elements = week_elements(cfg, used, new_used)  # [v2] 요소 점수 = 정규화한 지표의 가중 평균
     if events:
-        elements = sm.weekly(cfg, events)
         multipliers = cfg["weekly"]["activity_multiplier"]
         for ev_dict in events:
             for aid, data in ev_dict.items():
@@ -142,6 +192,8 @@ def weekly_for_user(repository, user_id: str, today: date, cfg: dict | None = No
     cfg = cfg or load_config()
     this_start, this_end = week_range(today)
     prev_start, prev_end = this_start - timedelta(days=7), this_start - timedelta(days=1)
-    this_week = summarize(cfg, load_session_evaluations(repository, user_id, this_start, this_end, cfg), this_start, this_end)
-    prev_week = summarize(cfg, load_session_evaluations(repository, user_id, prev_start, prev_end, cfg), prev_start, prev_end)
+    this_week = summarize(cfg, load_session_evaluations(repository, user_id, this_start, this_end, cfg), this_start, this_end,
+                          load_new_activity_items(repository, user_id, this_start, this_end))
+    prev_week = summarize(cfg, load_session_evaluations(repository, user_id, prev_start, prev_end, cfg), prev_start, prev_end,
+                          load_new_activity_items(repository, user_id, prev_start, prev_end))
     return {"this_week": this_week, "previous_week": prev_week, "compare": cfg["weekly"]["compare_previous_week"]}

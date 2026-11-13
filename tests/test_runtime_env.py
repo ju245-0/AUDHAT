@@ -34,8 +34,8 @@ def test_api_key_order_is_process_then_dotenv_then_windows_user_env(tmp_path, mo
 
 def test_every_entry_script_prepares_the_environment_before_importing_pyqt():
     root = Path(__file__).resolve().parents[1]
-    for name in ("daily_main.py", "counselor_main.py", "song_word_main.py", "main.py", "recall_answer_main.py", "voice_reaction_main.py",
-                 "cheonggi_baekgi_main.py", "scoring_check_main.py"):
+    for name in ("daily_main.py", "counselor_main.py", "song_word_main.py", "dictation_main.py", "recall_answer_main.py", "voice_reaction_main.py",
+                 "instruction_key_main.py", "scoring_check_main.py"):
         text = (root / name).read_text(encoding="utf-8")
         assert "prepare_environment()" in text or "ENVIRONMENT = prepare_environment()" in text, name
         first_gui_import = min(i for i in (text.find("from PyQt5"), text.find("from ui.")) if i >= 0)

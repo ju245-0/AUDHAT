@@ -1,6 +1,6 @@
 """8~9단계 마무리 확인: 4개 활동을 하루 3개씩 돌리는 DailyFlow와, 상담가 화면에서 새 탭 두 개가 열리는지.
 
-test_..._with_stub_runners: 청기백기·목소리 반응하기만 실제 어댑터(가짜 재생기·시계), 나머지는 가짜 러너.
+test_..._with_stub_runners: 지시키 누르기·목소리 반응하기만 실제 어댑터(가짜 재생기·시계), 나머지는 가짜 러너.
 test_..._with_all_real_adapters: 네 활동 모두 실제 어댑터(가짜 STT·TTS·재생기·시계).
 """
 from datetime import date, datetime
@@ -134,7 +134,7 @@ def _run_two_days(tmp_path, monkeypatch, store, registry, hardware, kind, stt):
         assert controller.stack.currentWidget() is controller.result_screen
         screen = controller.result_screen
         assert len(screen.cards) == 3 and [n for n, _t in screen.cards] == [controller._display_names()[a] for a in ids]
-        for step, activity_id in enumerate(ids):  # result_panel이 있는 활동(기억하고 답변하기, 청기백기, 목소리 반응하기)은 자기 결과 표가 카드와 함께 나온다
+        for step, activity_id in enumerate(ids):  # result_panel이 있는 활동(기억하고 답변하기, 지시키 누르기, 목소리 반응하기)은 자기 결과 표가 카드와 함께 나온다
             has_table = bool(screen.findChildren(QTableWidget))
             assert has_table == (activity_id in ("cheonggi_baekgi", "voice_response") or (kind == "real" and activity_id == "recall_answer")), (activity_id, has_table)
             if step < 2:
@@ -172,7 +172,7 @@ def test_four_activities_run_three_per_day_and_both_new_counselor_tabs_open(tmp_
     registry.register(build_manifest("song_word"))
 
     _run_two_days(tmp_path, monkeypatch, store, registry, hardware, "stub", None)
-    _open_tabs(store, (("cheonggi_baekgi", "청기백기"), ("voice_response", "목소리 반응하기")))
+    _open_tabs(store, (("cheonggi_baekgi", "지시키 누르기"), ("voice_response", "목소리 반응하기")))
 
 
 def real_environment(tmp_path, monkeypatch):
@@ -209,4 +209,4 @@ def test_four_activities_run_three_per_day_with_all_real_adapters(tmp_path, monk
     assert {"dictation", "recall_answer", "cheonggi_baekgi", "voice_response"} <= saved
     assert len(calls["run_trial"]) >= 6 and sum(len(day) for day in performed) == 6
     _open_tabs(store, (("dictation", "받아 말하기"), ("recall_answer", "기억하고 답변하기"),
-                       ("cheonggi_baekgi", "청기백기"), ("voice_response", "목소리 반응하기")))
+                       ("cheonggi_baekgi", "지시키 누르기"), ("voice_response", "목소리 반응하기")))

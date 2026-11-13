@@ -67,9 +67,9 @@ def test_full_pool_has_1618_unique_valid_items_without_practice():
 
 
 def test_tts_sentences_follow_spec_wording():
-    assert tts_sentence(parse_dsl("F1,J2")) == "에프를 한 번 누르고, 제이를 두 번 누르세요."
-    assert tts_sentence(parse_dsl("~F1,J2")) == "에프를 한 번 누르지 말고, 제이를 두 번 누르세요."
-    assert tts_sentence(parse_dsl("F2,J1,~F3")) == "에프를 두 번 누르고, 제이를 한 번 누르고, 에프를 세 번 누르지 마세요."
+    assert tts_sentence(parse_dsl("F1,J2")) == "세모를 한 번 누르고, 네모를 두 번 누르세요."
+    assert tts_sentence(parse_dsl("~F1,J2")) == "세모를 한 번 누르지 말고, 네모를 두 번 누르세요."
+    assert tts_sentence(parse_dsl("F2,J1,~F3")) == "세모를 두 번 누르고, 네모를 한 번 누르고, 세모를 세 번 누르지 마세요."
 
 
 def _check_plan(plan, pool_dsls, items_per_block=None, blocks_count=None):

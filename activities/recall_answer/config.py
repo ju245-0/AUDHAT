@@ -40,6 +40,9 @@ DONT_KNOW_ANSWERS = frozenset(
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# [v2] 지문 은행 선택: "v1"(지금 쓰는 문제은행) 또는 "content_v2"(content/recall_answer_v2/passages.json, 사용자 검토 뒤에 바꾼다)
+BANK_SOURCE = "v1"
+CONTENT_V2_BANK_PATH = REPO_ROOT / "content" / "recall_answer_v2" / "passages.json"
 QUESTION_BANK_PATH = REPO_ROOT / "data" / "recall_answer" / "question_bank.json"
 QUESTION_BANK_DIR = REPO_ROOT / "data" / "recall_answer" / "question_bank.d"  # 여기에 같은 형식의 *.json을 넣으면 자동으로 합쳐진다
 AUDIO_DIR = REPO_ROOT / "data" / "recall_answer" / "audio"

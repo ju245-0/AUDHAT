@@ -299,7 +299,8 @@ class DailyFlowController(QWidget):
     # ------------------------------------------------------------ 오늘의 활동(선호 선택) / 홈 / 내 기록
     def _go_to_today_plan(self) -> None:
         """planner가 오늘 할 활동을 고르고(같은 날은 같은 계획), 가장 마음에 드는 활동 1개를 고르게 한다."""
-        enabled_ids = [m.activity_id for m in self.registry.list()]
+        allowed = integration_config.ACTIVITY_LISTS["daily"]  # [v2] 모드별 활동 목록(config). 일반 모드는 v1 배분의 5개 활동
+        enabled_ids = [m.activity_id for m in self.registry.list() if m.activity_id in allowed]
         self._today_plan = self.planner.plan_today(self.user_id, self._today().isoformat(), enabled_ids)
         selectable = self.preferences.options(self.user_id, self._today_plan.activities)
         self.today_plan_screen.set_preference_plan(self._today_plan.activities, self._display_names(), selectable)
@@ -351,7 +352,10 @@ class DailyFlowController(QWidget):
         self._use_mode(True, demo=demo)
         self.user_id = TEST_USER_ID
         items = []
+        allowed = integration_config.ACTIVITY_LISTS["demo" if demo else "test"]  # [v2] 테스트·시연 모드의 활동 목록(config)
         for manifest in self.registry.list(include_disabled=True):
+            if manifest.activity_id not in allowed:
+                continue
             try:
                 volume = volume_for(manifest.activity_id)
                 blocks, per_block = volume.blocks, volume.items_per_block  # 입력칸 기본값은 config(ACTIVITY_VOLUME)

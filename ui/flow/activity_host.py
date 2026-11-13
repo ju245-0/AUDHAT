@@ -77,7 +77,8 @@ class FlowHost(QWidget):
         spec = manifest.block_spec
         blocks = runner.plan.block_count
         seconds = (spec.est_block_seconds * blocks) if spec.est_block_seconds else spec.est_session_seconds
-        self.start_screen.configure(manifest.activity_id, manifest.display_name, blocks, seconds, show_counselor_link)
+        device_text, numlock = self._device_notice(manifest.activity_id)
+        self.start_screen.configure(manifest.activity_id, manifest.display_name, blocks, seconds, show_counselor_link, device_text, numlock)
         self.instruction_screen.configure(manifest.display_name, self.instruction_text)
         self.stack.setCurrentWidget(self.start_screen)
 
@@ -91,6 +92,24 @@ class FlowHost(QWidget):
         self._speech_done.connect(self._on_speech_done)
         runner.block_completed.connect(self._on_block_completed)
         runner.item_recorded.connect(self.item_recorded.emit)
+
+    @staticmethod
+    def _device_notice(activity_id: str) -> tuple[str, str]:
+        """시작 화면의 입력 장치 안내와, 패드 활동에서 Num Lock이 꺼져 있을 때의 경고(기록에도 남긴다)."""
+        import logging
+
+        from core import keypad
+        from core.integration import config as integration_config
+
+        text = integration_config.INPUT_DEVICE_TEXT.get(activity_id, "")
+        kind = integration_config.PAD_ACTIVITY_KIND.get(activity_id)
+        warning = ""
+        if kind:
+            text += "\n" + keypad.hint_text(kind)
+            if keypad.numlock_warning_needed():
+                warning = keypad.NUMLOCK_MESSAGE
+                logging.getLogger("audhat.pad").warning("Num Lock off at start screen of %s", activity_id)
+        return text, warning
 
     # ------------------------------------------------------------ 음성(시스템 음성, 공통 TTS 모듈)
     def _speak(self, text: str, then=None) -> None:

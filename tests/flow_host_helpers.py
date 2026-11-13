@@ -46,7 +46,7 @@ class FakeRunner(ActivityRunner):
         self.skips += 1
 
 
-def make_host(activity_id="dictation", blocks=3, next_name="청기백기", shows_dot=False, speech=None):
+def make_host(activity_id="dictation", blocks=3, next_name="지시키 누르기", shows_dot=False, speech=None):
     runner = FakeRunner(activity_id, blocks, shows_dot)
     speech = speech or FakeSpeech()
     host = FlowHost(runner, build_manifest(activity_id) if activity_id != "song_word" else __import__(

@@ -2,7 +2,7 @@
 
 각 항목: 충돌 → 적용한 기본값(없으면 가장 보수적인 선택) → 상태.
 
-1. **docs/ 문서 부재** (1단계): 프롬프트가 읽으라고 지시한 문서가 저장소에 없다. → 프롬프트 본문을 단일 근거로 하고, 활동 세부는 현재 코드와 기존 SPEC(청기백기 v1.1 등, recall 마스터 프롬프트)을 따른다. 문서를 넣어 주면 재검토. **상태: 사용자가 docs/에 추가했다고 했으나 2026-10-08 확인 시 docs/에는 audit·conflicts 2개 파일뿐이다(다른 위치에서도 이름이 같은 파일을 찾지 못함). 문서 대조는 6단계 전에 끝내야 하며, 문서가 올라오기 전에는 6~9단계를 시작하지 않는다.**
+1. **docs/ 문서 부재** (1단계): 프롬프트가 읽으라고 지시한 문서가 저장소에 없다. → 프롬프트 본문을 단일 근거로 하고, 활동 세부는 현재 코드와 기존 SPEC(지시키 누르기 v1.1 등, recall 마스터 프롬프트)을 따른다. 문서를 넣어 주면 재검토. **상태: 사용자가 docs/에 추가했다고 했으나 2026-10-08 확인 시 docs/에는 audit·conflicts 2개 파일뿐이다(다른 위치에서도 이름이 같은 파일을 찾지 못함). 문서 대조는 6단계 전에 끝내야 하며, 문서가 올라오기 전에는 6~9단계를 시작하지 않는다.**
 2. **activity_id 불일치**: 프롬프트 D1은 `voice_response`, 코드와 폴더는 `voice_reaction`. → 레지스트리 키와 result.json은 `voice_response`, 별칭 `voice_reaction`(폴더 이름은 그대로). 사용자 확정. 2단계에서 `core/integration/contracts.py`의 ACTIVITY_ALIASES와 레지스트리 조회에 반영.
 3. **[해결] recall_answer 분량 해석 모순**: 6-1은 "1/2 = 블록당 이야기 1개 + 질문 2개", 7-2는 "질문 1 × 블록 2 = 2문항". 현재 코드는 이야기당 질문 2개 고정(총 질문 4개). → 사용자 확정: 이야기 1개(질문 2개 포함) × 블록 2개, 질문 총 4개. 현재 코드(이야기당 질문 2개 고정)와 검증기·워커·테스트는 수정하지 않는다. 분량 config에서 recall_answer의 item 단위는 "이야기"다. 질문을 총 2문항으로 줄이려면 `QUESTIONS_PER_BLOCK`을 1로 줄이는 코드 수정(검증기·워커·테스트)이 필요하다.
 4. **cheonggi_baekgi 4×2**: 현재 `TRIALS_PER_BLOCK=3`. → 6-1에 따라 4로 바꾸고 `BLOCK_COMPOSITION`을 items_per_block 인자 기반(긍정/부정 반반)으로 일반화한다. 상태: 8단계에서 적용.
@@ -41,12 +41,12 @@
 | cheonggi_baekgi | 진단이 아님 | 참고용 지표이며 임상적 결론을 대신하지 않음 |
 
 ## 8단계(cheonggi_baekgi) 기록
-29. **[가정] 문서 미수령**: 청기백기 결정 시트 v1.5가 디스크에 없어 프롬프트 7-3/7-4와 코드를 근거로 했다. 아래 값은 모두 [가정]이며 문서가 오면 대조한다.
+29. **[가정] 문서 미수령**: 지시키 누르기 결정 시트 v1.5가 디스크에 없어 프롬프트 7-3/7-4와 코드를 근거로 했다. 아래 값은 모두 [가정]이며 문서가 오면 대조한다.
 30. **[가정] 오경보(false alarm) 정의**: 부정 지시에서의 "Negation violation"과, 부정 지시 문항 안의 "Insertion"을 오경보로 센다. allocation_score = 100 x 정답 지시 / (정렬된 지시 수 + 오경보 수). 정렬 실패율 > 0.3(CHEONGGI_ALIGNMENT_FAILURE_NULL_THRESHOLD)이면 null(0.3 정확히는 값 있음).
 31. **[가정] 구성 규칙**: items_per_block=n일 때 긍정 n//2, 부정 나머지. 긍정은 2행동 (p+1)//2·3행동 p//2, 부정은 [2행동 부정1, 3행동 부정1, 3행동 부정2] 순환. n=10은 기존 고정 구성과 같고(골든 `tests/fixtures/cheonggi_plan_golden_10.json`으로 회귀 확인), n=4는 긍정2/부정2로 결정 시트 2-3 제약을 만족. 연습 2 trial은 문항 수·정확도에 넣지 않는다.
 32. **[가정] 경고 임계값**: CHEONGGI_LOW_RESPONSE_WARN_RATIO / CHEONGGI_EARLY_RESPONSE_RATIO / CHEONGGI_KEY_NOISE_WARN_RATIO = 0.5. RT 변동성은 유효 RT가 10개 미만이면 "데이터 부족".
 33. **구간 시각 미검증**: 모든 trial을 low_confidence로 표시하고 RT는 "지시 구간 시각이 검증되지 않아 오차" 주석을 붙인다. 탐색 지표(IKI, Space 지연, Negation violation 시점)는 detail에 저장만 하고 화면에 표시하지 않는다(테스트로 확인).
-34. **청기백기 활동 코드 수정(추가형)**: items.py(block_composition, assemble_session 인자), config.py(4x2), 창(blocks/items_per_block, session_aborted, stop_session = interrupt + 마무리, 반복 호출 안전). 단독 실행 기본값은 config 값(4x2)을 따른다. AudioPlayer import 경로는 그대로.
+34. **지시키 누르기 활동 코드 수정(추가형)**: items.py(block_composition, assemble_session 인자), config.py(4x2), 창(blocks/items_per_block, session_aborted, stop_session = interrupt + 마무리, 반복 호출 안전). 단독 실행 기본값은 config 값(4x2)을 따른다. AudioPlayer import 경로는 그대로.
 
 ## 9단계(voice_response) 기록
 35. **[가정] 문서 미수령**: 목소리 반응하기 상담가 명세가 없어 프롬프트와 코드를 근거로 했다. 지표·문구·임계값은 모두 [가정].

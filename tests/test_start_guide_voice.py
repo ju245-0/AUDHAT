@@ -69,7 +69,7 @@ def test_start_screen_is_silent():
 def test_voice_reaction_instruction_is_the_new_sentence_managed_in_one_place():
     from activities.voice_reaction.config import CUE_TEXT, GUIDE_TEXT
 
-    expected = ("먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 F, 다른 목소리로 바뀌면 J를 누르세요. "
+    expected = ("먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 O, 다른 목소리로 바뀌면 X를 누르세요. "
                 "목소리가 바뀌지 않으면 아무것도 누르지 마세요.")
     assert GUIDE_TEXT == expected and instruction_for("voice_response") == expected  # 한 곳(config.GUIDE_TEXT)에서 온다
     assert CUE_TEXT == "이번엔 내 목소리를 맞추면 돼"  # 문제마다 기준 화자 음성으로 나오는 문장은 그대로

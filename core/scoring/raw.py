@@ -2,7 +2,7 @@
 
 엔진 입력 형식과 앱이 얻는 값이 다른 곳(맞춘 방법, 맞추지 못한 곳)은 AUTONOMOUS_LOG.md에 적었다.
 - 목소리 반응하기: 오디오 실제 시작 시각(onset)과 키 입력 시각을 같은 시계(ms)로 넘긴다. 반응 창은 config(late_hit_start_ms, response_window_ms).
-- 청기백기: 지시 목록(DSL)과 응답 키열(구분 키 = "/"), 지시 종료 기준 RT.
+- 지시키 누르기: 지시 목록(DSL)과 응답 키열(구분 키 = "/"), 지시 종료 기준 RT.
 - 받아 말하기: 원문, STT 인식 문장, STT 신뢰도(없으면 None), 발화 시작 지연(기록만).
 - 기억하고 답변하기: 허용 답변 목록, 응답 문장, 질문 유형(fact/inference), 검토 필요 여부.
 """
@@ -25,6 +25,7 @@ def voice_raw(raw_problems: Iterable[dict], cfg: dict) -> dict:
         problems.append({
             "problem_index": p["problem_index"], "script_id": p["script_id"], "reference_speaker": p["reference_speaker"],
             "replays": p.get("replays", 0), "windowMs": params["windowMs"], "lateEndMs": params["lateEndMs"],
+            "marginMs": params.get("marginMs"),
             "utterances_in": [{"spk": u["spk"], "t": u["t_ms"]} for u in p["utterances"]],
             "presses": [{"key": k["key"], "t": k["t_ms"]} for k in p["presses"]],
             "utterances": p["utterances"], "press_events": p["presses"],
@@ -33,7 +34,7 @@ def voice_raw(raw_problems: Iterable[dict], cfg: dict) -> dict:
 
 
 def flag_raw(records: Iterable[Any], cfg: dict) -> dict:
-    """청기백기 TrialRecord 목록 -> 엔진 입력. 연습·무효 시행은 제외(연습 수만 기록)."""
+    """지시키 누르기 TrialRecord 목록 -> 엔진 입력. 연습·무효 시행은 제외(연습 수만 기록)."""
     from activities.cheonggi_baekgi.items import parse_dsl
 
     trials, practice = [], 0
@@ -108,14 +109,14 @@ def song_raw(pack, params: dict, presses: Iterable[dict], report: dict) -> dict:
     all_presses = [{"t_ms": float(p["t_ms"]), "key": p["key"]} for p in presses]
     space = [p["t_ms"] for p in all_presses if p["key"] == "SPACE"]
     return {
-        "input": {"windowMs": params["windowMs"], "lateTolMs": params["lateTolMs"], "durationMs": pack.duration_ms,
+        "input": {"windowMs": params["windowMs"], "lateTolMs": params["lateTolMs"], "marginMs": params.get("marginMs"), "durationMs": pack.duration_ms,
                   "targets": list(pack.target_onsets_ms), "presses": space,
                   "reported": report.get("reported"), "actualCount": pack.actual_count},
         "presses_all": all_presses, "other_keys": [p for p in all_presses if p["key"] != "SPACE"],
         "report": dict(report),
         "pack": {**pack.identity(), "target_word": pack.target_word, "placeholder": pack.placeholder},
         "pack_errors": list(pack.errors),
-        "params": {"window_ms": params["windowMs"], "late_tol_ms": params["lateTolMs"], "grace_ms": params.get("graceMs"),
+        "params": {"window_ms": params["windowMs"], "late_tol_ms": params["lateTolMs"], "margin_ms": params.get("marginMs"), "grace_ms": params.get("graceMs"),
                    "response_window_temporary": params.get("response_window_temporary", False),
                    "late_tolerance_temporary": params.get("late_tolerance_temporary", False)},
     }

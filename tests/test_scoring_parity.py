@@ -5,6 +5,10 @@ from core.scoring import classifiers as cl
 from core.scoring.engine import APP_TO_CONFIG, config_info, load_config, score_module, validate, window_params
 from scoring_js import assert_same, js_engine
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 CFG = load_config()
 JS = js_engine()
 SM = score_module()
@@ -49,7 +53,7 @@ def test_flag_game_classification_examples():
 
 def test_voice_react_classification_examples():
     params = window_params(CFG)
-    assert params == {"windowMs": 800, "lateEndMs": 1000}  # 반응 창은 config에서 읽는다
+    assert params == {"windowMs": 800, "lateEndMs": 1300, "marginMs": 200}  # 반응 창은 config에서 읽는다(v2: late 끝 1000 -> 1300, 안전 마진 200ms)
     # 화자 A(기준) B A A B: 전환은 2·3·5번째 발화(0부터 1·2·4)
     utterances = [{"spk": "A", "t": 0}, {"spk": "B", "t": 3000}, {"spk": "A", "t": 6000}, {"spk": "A", "t": 9000}, {"spk": "B", "t": 12000}]
     presses = [
@@ -68,7 +72,7 @@ def test_voice_react_late_hit_omission_and_duplicate_input():
     params = window_params(CFG)
     utterances = [{"spk": "A", "t": 0}, {"spk": "B", "t": 3000}, {"spk": "A", "t": 6000}]
     presses = [{"key": "J", "t": 3900}, {"key": "J", "t": 3900.5},      # 늦은 구간(900ms) + 1ms 이내 중복
-               {"key": "F", "t": 7200}]                                   # 1000ms 초과 -> OMI
+               {"key": "F", "t": 7400}]                                   # 1300ms 초과 -> OMI
     result = cl.voice_react(CFG, {**params, "utterances": utterances, "presses": presses, "refSpeaker": "A"})
     assert result["counts"]["LAT"] == 1 and result["counts"]["INP"] == 1 and result["counts"]["OMI"] == 1
     assert [e["code"] for e in result["errors"]] == ["LAT", "OMI"]
@@ -211,6 +215,9 @@ def test_weekly_profile_matches_python_reference_and_js_and_excludes_test_sessio
     weekly = SM.weekly(CFG, [session, session])
     js = JS.with_cfg("profile", [{"aid": a, "data": d} for a, d in list(session.items()) * 2])
     for k, value in weekly.items():
+        if isinstance(value, str):  # 가중치가 전부 0인 요소(switching, inhibition)는 점수 대신 문구를 낸다. JS는 값 없음(null)이다
+            assert value == "가중치 미설정" and js[k] is None
+            continue
         assert js[k]["R"] == pytest.approx(value["R"], abs=0.0006) and js[k]["index"] == pytest.approx(value["index"], abs=0.051)
     test_session = {**session, "_meta": {"test": True}}
     assert SM.weekly(CFG, [session, test_session]) == SM.weekly(CFG, [session])  # 테스트 세션은 주간에서 제외

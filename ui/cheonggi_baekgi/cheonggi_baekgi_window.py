@@ -1,4 +1,4 @@
-"""청기백기 사용자 창. 컨트롤러(순수 로직)에 화면·재생·입력·저장을 연결하는 접착 코드."""
+"""지시키 누르기 사용자 창. 컨트롤러(순수 로직)에 화면·재생·입력·저장을 연결하는 접착 코드."""
 from __future__ import annotations
 
 import random
@@ -29,7 +29,7 @@ from ui.cheonggi_baekgi.screens import (
 from ui.typography import css, font_for, set_font
 from ui.design_tokens import COLOR_WORDMARK_TEXT, app_stylesheet, load_app_font_family
 
-ACTIVITY_NAME = "청기백기"
+ACTIVITY_NAME = "지시키 누르기"
 
 
 class QtScheduler:
@@ -105,7 +105,7 @@ class _RepositoryStore:
 
 
 class CheonggiBaekgiWindow(QWidget):
-    """청기백기 창. 시작 화면·안내문·블록 종료 화면·보상 음성은 하루 흐름(FlowHost)이 맡고, 이 창은 flow_* 훅을 구현한다.
+    """지시키 누르기 창. 시작 화면·안내문·블록 종료 화면·보상 음성은 하루 흐름(FlowHost)이 맡고, 이 창은 flow_* 훅을 구현한다.
     연습 trial 직후에도 입력/정답을 보여 주지 않는다(PRACTICE_FEEDBACK=False)."""
 
     activity_completed = pyqtSignal(list)

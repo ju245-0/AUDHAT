@@ -23,6 +23,10 @@ from counselor_fixtures import widget_texts
 from ui.counselor.main_window import CounselorMainWindow
 from ui.counselor.screen_scoring import ScoringScreen
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 _APP = QApplication.instance() or QApplication([])
 CFG = load_config()
 USER = "sw_user"
@@ -216,8 +220,8 @@ def test_completed_session_saves_raw_auto_classification_pack_config_and_separat
     assert record["activity_id"] == "song_word" and record["config"]["version"] and record["test_mode"] is False
     assert record["audio_pack"] == {"id": "t_pack", "version": "1.0", "verified": True, "placeholder": False}
     raw = record["raw"]
-    assert raw["input"]["windowMs"] == 800 and raw["input"]["lateTolMs"] == 400  # config에서 읽은 값
-    assert raw["params"]["response_window_temporary"] is True and raw["params"]["late_tolerance_temporary"] is True and raw["params"]["grace_ms"] == 1200
+    assert raw["input"]["windowMs"] == 800 and raw["input"]["lateTolMs"] == 700 and raw["input"]["marginMs"] == 200  # config에서 읽은 값(v2: late 끝 +300ms, 안전 마진 200ms)
+    assert raw["params"]["response_window_temporary"] is True and raw["params"]["late_tolerance_temporary"] is True and raw["params"]["grace_ms"] == 1500
     assert raw["input"]["targets"] == TARGETS and "nontargets" not in raw["input"] and raw["input"]["actualCount"] == 5
     assert raw["report"] == {"status": "VALID", "reported": 3, "raw_text": "3", "skipped": False}  # 실시간 입력과 분리해 저장
     assert "reported" in raw["input"] and raw["input"]["presses"] == [p["t_ms"] for p in raw["presses_all"] if p["key"] == "SPACE"]
@@ -329,7 +333,7 @@ def test_counselor_screen_shows_counts_first_temporary_values_and_report_numbers
     rows = {r["item"]: r["auto"] for r in screen.evaluation["rows"]}
     assert rows["T18000"] == "OMI" and rows["T2000"] == "HIT" and list(rows.values()).count("추가 입력") == 1
     assert not [r for r in rows if r.startswith("N")]  # 비목표 기회 행이 없다
-    assert [screen.element_table.item(r, 0).text().split()[0] for r in range(4)] == ["SEL", "SUS", "PRO", "MEM"]
+    assert [screen.element_table.item(r, 0).text() for r in range(6)] == ["청각적 선택적 주의력", "청각적 지속적 주의력", "청각적 전환 주의력", "청각 기반 억제력", "청각적 작업기억력", "정보처리속도"]
     assert "변동성(CV) -" in screen.rt_label.text()
     screen.apply_correction("T18000", "set_outcome", codes=[], note="내가 들어 보니 눌렀음")  # 상담가 정정은 별도 필드
     assert screen.evaluation["counts"]["OMI"] == 0 and screen.evaluation["auto_counts"]["OMI"] == 1
@@ -414,8 +418,8 @@ def test_verified_session_enters_the_weekly_summary_with_exposure_corrected_rati
     assert weekly["sessions"] == 1 and weekly["valid_trials"] == {"song_word": runner.evaluation["n"]}
     assert weekly["raw_counts"]["song_word"]["HIT"] == 3 and weekly["raw_counts"]["song_word"]["OMI"] == 2
     assert weekly["rt"]["song_word"]["median"] == pytest.approx(400) and weekly["rt"]["song_word"]["cv"] is None  # 최소 시행 수 미확정 -> 자료 부족
-    assert all(isinstance(weekly["elements"][k], dict) for k in ("SEL", "SUS", "PRO", "MEM"))  # 노출(기회 수)로 보정한 비율
-    assert weekly["L"]["MEM"] == 0 and weekly["excluded"]["INP"] == 0
+    assert all(isinstance(weekly["elements"][k], dict) for k in ("selective", "sustained", "processing_speed", "working_memory"))  # 노출(기회 수)로 보정한 비율
+    assert weekly["L"]["working_memory"] == 0 and weekly["excluded"]["INP"] == 0
 
 
 def test_old_records_with_non_target_data_are_recalculated_with_the_new_rules_for_the_counselor(tmp_path):

@@ -14,7 +14,7 @@ from core.store.legacy import list_legacy_sessions
 _APP = QApplication.instance() or QApplication([])
 PLAN = [
     {"activity_id": "dictation", "display_name": "받아 말하기", "planned_blocks": 2, "planned_items": 4},
-    {"activity_id": "cheonggi_baekgi", "display_name": "청기백기", "planned_blocks": 1, "planned_items": 2},
+    {"activity_id": "cheonggi_baekgi", "display_name": "지시키 누르기", "planned_blocks": 1, "planned_items": 2},
     {"activity_id": "song_word", "display_name": "노래 속 단어 찾기", "planned_blocks": 1, "planned_items": 1},
 ]
 

@@ -22,14 +22,24 @@ from PyQt5.QtWidgets import (
 from core.integration import config
 from core.integration.storage import DATA_DIR
 from core.scoring import trend
+from core.constructs import matrix as construct_matrix
+from core.constructs.elements import unset_label as _unset_label
 from core.scoring.engine import ELEMENT_KEYS, load_config
 from ui.counselor_design_tokens import configure_matplotlib_for_korean
 
-ACTIVITY_NAMES = {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "청기백기",
-                  "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기"}
+ACTIVITY_NAMES = {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "지시키 누르기",
+                  "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기",
+                  "cheongbaek_flags": "청기백기", "shape_direction_switch": "모양 방향 바꾸기", "listening_in_noise": "소음 속 듣기"}  # v2: 새 활동 3개
 ACTIVITY_COLORS = {"dictation": "#3D8B85", "recall_answer": "#6E8CAE", "cheonggi_baekgi": "#C9803D", "voice_response": "#8E6BAE",
-                   "song_word": "#B05C6B"}
-ELEMENT_COLORS = {"SEL": "#3D8B85", "SUS": "#6E8CAE", "PRO": "#C9803D", "MEM": "#8E6BAE"}
+                   "song_word": "#B05C6B", "cheongbaek_flags": "#4F7CAC", "shape_direction_switch": "#A67C52", "listening_in_noise": "#5E8C6A"}
+def _level_text(activity) -> str:
+    """모든 데이터 점에 난이도를 함께 적는다(난이도가 다른 값은 바로 비교하지 않는다)."""
+    level = getattr(activity, "level", "") if activity is not None else ""
+    return f" · 난이도 {level}" if level else ""
+
+
+ELEMENT_COLORS = {"selective": "#3D8B85", "sustained": "#6E8CAE", "switching": "#C9803D", "inhibition": "#B5547A",
+                  "working_memory": "#8E6BAE", "processing_speed": "#7A8B5A"}  # v2 요소 6개(보조 구인은 마지막)
 TOTAL_COLOR = "#2F7D73"
 PARTIAL_EDGE, CORRECTED_COLOR = "#E08A00", "#222222"
 MODE_ACTIVE, MODE_ALL = "active", "all"
@@ -197,7 +207,7 @@ def plot_activities(canvas: _HoverCanvas, slots: list, visible: set) -> None:
             partial.append(bool(activity and activity.partial))
             corrected.append(bool(activity and activity.corrected))
             legacy.append(bool(point and point.kind == "legacy"))
-            texts.append("" if score is None else f"{trend.session_title(point)}\n{ACTIVITY_NAMES[aid]} {score:.1f}점{_flags_text(point, activity)}")
+            texts.append("" if score is None else f"{trend.session_title(point)}\n{ACTIVITY_NAMES[aid]} {score:.1f}점{_level_text(activity)}{_flags_text(point, activity)}")
         any_value = any_value or any(v is not None for v in values)
         _draw_series(canvas, ax, slots, values, ACTIVITY_COLORS[aid], ACTIVITY_NAMES[aid], texts, partial, corrected, legacy)
     _finish(ax, slots, [1] if any_value else [], legend_extra=True)
@@ -214,6 +224,7 @@ def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict, visible_elements
     top, bottom = fig.subplots(2, 1, gridspec_kw={"height_ratios": [3, 1.4]}, sharex=False)
     _style_axes(top, slots, "요소 지수(높을수록 좋음)")
     names = {k: cfg["elements"][k]["name"] for k in ELEMENT_KEYS}
+    unset = set(construct_matrix.unset_elements(cfg=cfg))  # 가중치가 전부 0인 요소: 목록·범례·토글에는 남기고 점은 찍지 않는다
     cache = {id(slot): (slot.point.elements(cfg) if slot.point else {}) for slot in slots}
     any_value = False
     for key in ELEMENT_KEYS:
@@ -228,9 +239,12 @@ def plot_elements(canvas: _HoverCanvas, slots: list, cfg: dict, visible_elements
             corrected.append(bool(point and point.corrected_any))
             legacy.append(bool(point and point.kind == "legacy"))
             texts.append("" if element is None else
-                         f"{trend.session_title(point)}\n{key} {names[key]}\n지수 {element['index']:.0f} (오류 비율 R={element['R']:.3f}){_flags_text(point)}")
+                         f"{trend.session_title(point)}\n{names[key]}\n지수 {element['index']:.0f} (오류 비율 R={element['R']:.3f}){_flags_text(point)}")
         any_value = any_value or any(v is not None for v in values)
-        _draw_series(canvas, top, slots, values, ELEMENT_COLORS[key], f"{key} {names[key]}", texts, partial, corrected, legacy)
+        _draw_series(canvas, top, slots, values, ELEMENT_COLORS[key], names[key] + (f" ({_unset_label()})" if key in unset else ""), texts, partial, corrected, legacy)
+    if unset & visible_elements:
+        top.text(0.5, 0.92, f"{_unset_label()}: " + ", ".join(names[k] for k in ELEMENT_KEYS if k in unset and k in visible_elements),
+                 transform=top.transAxes, ha="center", va="center", color="#9C9184", fontsize=fs(9))
     _finish(top, slots, [1] if any_value else [], legend_extra=True)
     # 반응시간(ms): 버튼 활동별로 따로(활동마다 기준이 달라 합치지 않는다)
     _style_axes(bottom, slots, "반응시간(ms)", ylim=None)
@@ -347,8 +361,18 @@ class TrendGraphView(QWidget):
         element_checks = QVBoxLayout()  # 체크박스는 그래프 오른쪽에 세로로 둔다(그래프가 세로 공간을 최대한 쓰도록)
         element_checks.addWidget(QLabel("청각 요소(위 그래프)"))
         self.element_checks: dict[str, QCheckBox] = {}
+        supporting_started = False
         for key in ELEMENT_KEYS:
-            check = QCheckBox(f"{key} {self.cfg['elements'][key]['name']}")
+            info = self.cfg['elements'][key]
+            if info.get("tier") == "supporting" and not supporting_started:  # 보조 구인은 주 요소와 눈으로 구분한다
+                supporting_started = True
+                element_checks.addSpacing(6)
+                separator = QLabel("보조 구인")
+                separator.setStyleSheet("color: #7A8B5A; font-style: italic;")
+                element_checks.addWidget(separator)
+            check = QCheckBox(info['name'] + (f" ({_unset_label()})" if key in construct_matrix.unset_elements(cfg=self.cfg) else ""))
+            if info.get("category"):
+                check.setToolTip(f"분류: {info['category']}")  # 범주는 캡션(툴팁)으로만. 표시 이름은 요소 이름 그대로
             check.setChecked(True)
             check.toggled.connect(self._on_element_toggled)
             self.element_checks[key] = check

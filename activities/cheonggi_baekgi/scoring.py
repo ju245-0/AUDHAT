@@ -1,4 +1,4 @@
-"""청기백기 채점 (S6). 순수 함수: 네트워크·파일·시각 조회·Qt 의존 없음."""
+"""지시키 누르기 채점 (S6). 순수 함수: 네트워크·파일·시각 조회·Qt 의존 없음."""
 from __future__ import annotations
 
 import statistics

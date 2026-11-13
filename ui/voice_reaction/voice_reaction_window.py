@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from PyQt5.QtCore import QThread, Qt, pyqtSignal
-from PyQt5.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QApplication, QStackedWidget, QVBoxLayout, QWidget
 
 from activities.voice_reaction.key_mapping import map_key_event
+from core import keypad
 from core.flow.pause import PauseControl
 from ui.design_tokens import app_stylesheet, load_app_font_family
 from ui.flow.key_gate import GlobalKeyFilter
@@ -198,6 +199,11 @@ class VoiceReactionWindow(QWidget):
             self._on_cue_choice(True)
             return True
         mapped = map_key_event(key, False)
+        if mapped is None and key in keypad.NAVIGATION_KEYS and QApplication.keyboardModifiers() & Qt.KeypadModifier:
+            import logging
+
+            logging.getLogger("audhat.pad").warning("Num Lock appears off during 목소리 반응하기")  # 숫자 키패드가 방향키로 온다: 패드 입력이 아니다
+            self.problem_screen.setToolTip(keypad.NUMLOCK_MESSAGE)
         if mapped and self.worker and self.worker.listening:
             self.worker.record_key(mapped, press_ts, "KeyPress", False)
         return False

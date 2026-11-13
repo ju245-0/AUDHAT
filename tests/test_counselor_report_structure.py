@@ -91,9 +91,10 @@ def test_tabs_come_from_the_registry_and_are_enabled_only_with_data(tmp_path, di
     win, store, service = _window(tmp_path)
     try:
         names = {a: b.text() for a, b in win.tab_buttons.items()}
-        assert list(names)[0] == "__overall__" and names.pop("__overall__") == "전체"  # "전체" 탭은 맨 앞, 항상 열린다
-        assert names == {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "청기백기",
-                         "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기"}  # 이름은 manifest에서 온다
+        assert list(names)[0] == "__overall__" and names.pop("__overall__") == "전체" and names.pop("__weights__") == "가중치 현황"  # "전체" 탭은 맨 앞, 항상 열린다
+        assert names == {"dictation": "받아 말하기", "recall_answer": "기억하고 답변하기", "cheonggi_baekgi": "지시키 누르기",
+                         "voice_response": "목소리 반응하기", "song_word": "노래 속 단어 찾기",
+                         "cheongbaek_flags": "청기백기", "shape_direction_switch": "모양 방향 바꾸기", "listening_in_noise": "소음 속 듣기"}  # 이름은 manifest에서 온다 (v2: 새 활동 3개)
         assert win.tab_buttons["dictation"].isEnabled()
         assert all(win.tab_buttons[a].isEnabled() for a in names)  # 기록이 없는 활동도 탭은 열린다("기록 없음")
         win.select_activity("recall_answer")  # 이 사용자는 recall 기록이 없다

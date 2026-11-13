@@ -18,6 +18,10 @@ from core.scoring.session import build_record  # noqa: E402
 from core.store.flow_sessions import FlowSessionRepository  # noqa: E402
 from ui.counselor.trend_graph import TrendGraphView  # noqa: E402
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 _APP = QApplication.instance() or QApplication([])
 CFG = load_config()
 USER = "tg"
@@ -123,25 +127,33 @@ def test_scores_are_recalculated_from_raw_data_when_the_scoring_config_changes(w
     changed["activities"]["song_word"]["late_hit"]["weight"] = 0.0
     late_folder = next((world / USER / "2026-10-27").glob("song_word-A1"))
     assert trend.build_sessions(USER, world, changed)[1].activities["song_word"].score == session.activities["song_word"].score  # 이 곡에는 late가 없다
-    # 가중치 행을 바꾸면 요소 값이 바뀐다(저장된 점수가 아니라 원자료에서 다시 계산)
-    weights = copy.deepcopy(CFG)
-    weights["activities"]["memory_answer"]["weights"]["NRS"] = {"SEL": 0.0, "SUS": 0.0, "PRO": 0.0, "MEM": 1.0}
-    old_mem = session.elements(CFG)["MEM"]["R"]
-    new_mem = trend.build_sessions(USER, world, weights)[1].elements(weights)["MEM"]["R"]
-    assert new_mem != old_mem
     assert late_folder.exists()
 
 
-def test_elements_use_exposure_corrected_ratio_and_a_minimum_can_hide_them_later(world):
+def test_element_scores_come_from_normalized_indicators_and_follow_the_normalization_config(world, tmp_path, monkeypatch):
+    import json
+
+    session = trend.build_sessions(USER, world, CFG)[1]
+    base = session.elements(CFG)["working_memory"]
+    assert base is not None and base["index"] == base["score"] and base["R"] == pytest.approx(1 - base["score"] / 100)
+    # 정규화 설정을 바꾸면(기억하고 답변하기 활동 점수의 범위) 같은 원자료에서 요소 값이 바뀐다
+    from core.constructs.normalize import load_normalization
+
+    custom = copy.deepcopy(load_normalization())
+    custom["by_activity_indicator"]["memory_answer/activity_score"] = {"method": "linear", "min": 40, "max": 100}
+    path = tmp_path / "normalization.json"
+    path.write_text(json.dumps(custom), encoding="utf-8")
+    monkeypatch.setenv("AUDHAT_NORMALIZATION", str(path))
+    assert session.elements(CFG)["working_memory"]["score"] != base["score"]
+
+
+def test_elements_without_weights_or_data_are_not_plotted(world):
     session = trend.build_sessions(USER, world, CFG)[1]
     elements = session.elements(CFG)
-    for key, value in elements.items():
-        assert value is not None and value["index"] == pytest.approx(100 * (1 - min(1, value["R"])))
-    hidden = copy.deepcopy(CFG)
-    hidden["scoring"]["element_profile"]["min_opportunities_by_element"] = {"SEL": 1000, "SUS": None, "PRO": None, "MEM": None}
-    shown = session.elements(hidden)
-    assert shown["SEL"] is None and shown["SUS"] is not None  # 자료 부족인 요소는 점을 찍지 않는다
-    assert CFG["scoring"]["element_profile"]["min_opportunities_by_element"] == {"SEL": None, "SUS": None, "PRO": None, "MEM": None}  # 지금은 기준 없음
+    for key in ("switching", "inhibition"):  # fixture에서도 가중치가 전부 0 -> 점을 찍지 않는다("가중치 미설정")
+        assert elements[key] is None
+    for key in ("selective", "sustained", "working_memory", "processing_speed"):
+        assert elements[key] is not None and 0 <= elements[key]["score"] <= 100
 
 
 def test_label_style_comes_from_the_config(world, monkeypatch):
@@ -385,16 +397,16 @@ def test_element_and_rt_checkboxes_start_checked_and_add_or_remove_lines(world):
     try:
         view.tabs.setCurrentIndex(2)
         assert all(c.isChecked() for c in view.element_checks.values()) and all(c.isChecked() for c in view.rt_checks.values())  # 처음에는 모두 체크
-        assert list(view.element_checks) == ["SEL", "SUS", "PRO", "MEM"] and list(view.rt_checks) == ["voice_response", "cheonggi_baekgi", "song_word"]
+        assert list(view.element_checks) == ["selective", "sustained", "switching", "inhibition", "working_memory", "processing_speed"] and list(view.rt_checks) == ["voice_response", "cheonggi_baekgi", "song_word"]
         top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
-        assert {"SEL 청각적 선택적 주의", "MEM 청각적 기억"} <= _line_labels(top)
-        view.element_checks["SEL"].setChecked(False)
+        assert {"청각적 선택적 주의력", "청각적 작업기억력"} <= _line_labels(top)
+        view.element_checks["selective"].setChecked(False)
         top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
         labels = _line_labels(top)
-        assert "SEL 청각적 선택적 주의" not in labels and "SUS 청각적 지속적 주의" in labels and "MEM 청각적 기억" in labels
-        view.element_checks["SEL"].setChecked(True)
+        assert "청각적 선택적 주의력" not in labels and "청각적 지속적 주의력" in labels and "청각적 작업기억력" in labels
+        view.element_checks["selective"].setChecked(True)
         top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
-        assert "SEL 청각적 선택적 주의" in _line_labels(top)
+        assert "청각적 선택적 주의력" in _line_labels(top)
         bottom = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("반응시간"))
         assert "노래 속 단어 찾기" in _line_labels(bottom)
         view.rt_checks["song_word"].setChecked(False)
@@ -413,8 +425,8 @@ def test_checkboxes_work_in_the_test_and_demo_trends_too(tmp_path):
             view.set_user(USER)
             view.tabs.setCurrentIndex(2)
             assert all(c.isChecked() for c in list(view.element_checks.values()) + list(view.rt_checks.values()))
-            view.element_checks["PRO"].setChecked(False)
+            view.element_checks["processing_speed"].setChecked(False)
             top = next(a for a in view.element_canvas.figure.axes if a.get_ylabel().startswith("요소"))
-            assert not any(label.startswith("PRO") for label in _line_labels(top)), kind
+            assert not any(label.startswith("processing_speed") for label in _line_labels(top)), kind
         finally:
             view.close()

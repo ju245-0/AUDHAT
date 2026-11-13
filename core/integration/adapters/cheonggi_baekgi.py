@@ -1,4 +1,4 @@
-"""cheonggi_baekgi(청기백기) 어댑터.
+"""cheonggi_baekgi(지시키 누르기) 어댑터.
 
 활동 코드는 그대로 두고 CheonggiBaekgiWindow를 통합 모드(콜백 + blocks/items_per_block 인자)로 만들어 ActivityRunner로 감싼다.
 연습 trial은 공통 기록과 통계에서 제외하고(활동 자체 저장소에는 그대로 있음) 문항 수에도 넣지 않는다.
@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import QWidget
 from activities.cheonggi_baekgi import config as activity_config
 from activities.cheonggi_baekgi.items import parse_dsl
 from activities.cheonggi_baekgi.scoring import ScoringConfig, aggregate_session
+from core import keypad
 from core.integration import config as integration_config
 from core.integration.contracts import ActivityPlan, ActivitySessionResult, QualitySummary
 from core.integration.manifests import build_manifest
@@ -104,7 +105,7 @@ def to_common_trials(records, plan: ActivityPlan, low_confidence: bool | None = 
     for index, r in enumerate(main, start=1):
         invalid = r.invalid
         item = parse_dsl(r.dsl)
-        presses = [e["t_ms"] for e in r.key_events if e["event"] == "press" and e["key"] in ("F", "J")]
+        presses = [e["t_ms"] for e in r.key_events if e["event"] == "press" and e["key"] in ("F", "J")]  # 활동 내부 표기(F=t, J=s)
 
         def rel(value):
             return None if value is None else value - base
@@ -116,7 +117,7 @@ def to_common_trials(records, plan: ActivityPlan, low_confidence: bool | None = 
                        "sequence_length": r.sequence_length, "structure": item.structure, "is_practice": False},
             stimulus_start_ms=rel(r.audio_onset_ms), stimulus_end_ms=rel(r.audio_offset_ms), signal_ms=None,
             response_start_ms=rel(presses[0]) if presses else None, response_end_ms=rel(presses[-1]) if presses else None,
-            key_events=[{"key": e["key"], "event": e["event"], "t_ms": e["t_ms"] - base} for e in r.key_events],
+            key_events=[{"key": keypad.INTERNAL_TO_LOGICAL.get(e["key"], e["key"]), "event": e["event"], "t_ms": e["t_ms"] - base} for e in r.key_events],  # [v2] 기록에는 논리 키(F → t, J → s)
             score=trial_score(r), outcome_label=outcome_label(r),
             response_delay_sec=None if r.first_rt_onset_ms is None else r.first_rt_onset_ms / 1000,
             trial_duration_sec=(None if r.trial_end_ms is None or r.audio_onset_ms is None

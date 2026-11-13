@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from activities.voice_reaction.config import IMPLAUSIBLE_MS, NORMAL_MS, WINDOW_MS
+from activities.voice_reaction.config import IMPLAUSIBLE_MS, NEXT_TARGET_MARGIN_MS, NORMAL_MS, WINDOW_MS
 from activities.voice_reaction.schema import AdditionalError, Press, Problem, UtteranceEvent
 
 
@@ -95,14 +95,14 @@ class ProblemAttributor:
             )
 
             if u.is_transition:
-                self._classify_transition(event, u, utt_presses)
+                self._classify_transition(event, u, utt_presses, w)
             else:
                 self._classify_non_transition(event, utt_presses)
 
             events.append(event)
         return events
 
-    def _classify_transition(self, event: UtteranceEvent, u, utt_presses: list[Press]) -> None:
+    def _classify_transition(self, event: UtteranceEvent, u, utt_presses: list[Press], w: _UtteranceWindow | None = None) -> None:
         if not utt_presses:
             event.primary_outcome = "Miss"
             return
@@ -111,9 +111,14 @@ class ProblemAttributor:
         rt = primary.rt_ms
         event.first_rt_ms = rt
 
-        if rt <= NORMAL_MS:
+        # [v2 안전 규칙] 창의 끝은 (다음 발화 시작 - 마진)을 넘지 않는다. 마지막 발화는 제한 없음.
+        cap = float("inf")
+        if w is not None and NEXT_TARGET_MARGIN_MS is not None and w.window_end_ts != float("inf"):
+            cap = (w.window_end_ts - w.onset_ts) * 1000 - NEXT_TARGET_MARGIN_MS
+        normal_end, window_end = min(NORMAL_MS, cap), min(WINDOW_MS, cap)
+        if rt <= normal_end:
             event.primary_outcome = "Correct" if primary.key == u.correct_key else "Incorrect"
-        elif rt <= WINDOW_MS:
+        elif rt <= window_end:
             event.primary_outcome = "Late_Correct" if primary.key == u.correct_key else "Late_Incorrect"
         else:
             event.primary_outcome = "Out_of_window_Incorrect"

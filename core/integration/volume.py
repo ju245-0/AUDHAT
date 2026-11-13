@@ -11,6 +11,9 @@ ITEM_UNITS = {
     "voice_response": "problem",
     "recall_answer": "story",
     "cheonggi_baekgi": "trial",
+    "cheongbaek_flags": "instruction",
+    "shape_direction_switch": "trial",
+    "listening_in_noise": "story",
 }
 
 
@@ -172,7 +175,23 @@ def _probe_song_word(volume: VolumeSpec) -> list[str]:
     return [f"song_word: pack {pack_id}: {error}" for error in load_pack(pack_id, load_config()).errors]
 
 
+def _probe_always_feasible(volume: VolumeSpec) -> list[str]:
+    return []  # 청기백기·모양 방향 바꾸기: 문항을 실행 때 생성하므로 부족할 일이 없다
+
+
+def _probe_listening_in_noise(volume: VolumeSpec) -> list[str]:
+    from activities.listening_in_noise import scoring
+
+    stories, _ = scoring.load_samples()
+    if len(stories) < volume.total_items:
+        return [f"listening_in_noise: {len(stories)} sample passages available but {volume.total_items} are required"]
+    return []
+
+
 PROBES: dict[str, Probe | None] = {
+    "cheongbaek_flags": _probe_always_feasible,
+    "shape_direction_switch": _probe_always_feasible,
+    "listening_in_noise": _probe_listening_in_noise,
     "dictation": _probe_dictation,
     "voice_response": _probe_voice_response,
     "recall_answer": _probe_recall_answer,

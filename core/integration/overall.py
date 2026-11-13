@@ -173,7 +173,8 @@ def build_overall(service, user_id: str, today: str | None = None, daily_dir: Pa
                 status_key(result) if result else "not_done", result.completed_blocks if result else None,
                 result.planned_blocks if result else None, is_today=(today is not None and day.date == today)))
 
-    active = [m.activity_id for m in manifests]
+    daily_ids = integration_config.ACTIVITY_LISTS["daily"]  # [v2] 배분(planner)은 일반 모드 활동 목록만 대상으로 한다. 새 활동 3개는 테스트·시연 전용
+    active = [m.activity_id for m in manifests if m.activity_id in daily_ids]
     if active:
         per_day = min(integration_config.DAILY_ACTIVITY_COUNT, len(active))
         ratios = planner.cycle_ratios(active, state)

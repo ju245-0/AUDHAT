@@ -20,7 +20,7 @@ _STATIC = {
                                "formula": "유효 trial 점수(1.0/0.5/0) 합 / 유효 문항 수 x 100"},
     ),
     "cheonggi_baekgi": dict(
-        display_name="청기백기", main_domain=None, secondary_domains=(),
+        display_name="지시키 누르기", main_domain=None, secondary_domains=(),
         input_modes=("key",), uses_stt=False, uses_mic=False, messages_key="cheonggi_baekgi",
         allocation_score_spec={"basis": "item_accuracy", "scale": "0-100",
                                "formula": "100 x 정답 문항 수 / 전체 문항 수 (문항은 누른 키 순서가 정답 키 순서와 정확히 같을 때만 정답)"},
@@ -35,10 +35,35 @@ _STATIC = {
 
 SONG_WORD_DISPLAY_NAME = "노래 속 단어 찾기"
 
+_NEW = {  # [v2] 새 활동 3개(테스트·시연 모드 전용, 일반 모드 배분에는 넣지 않는다)
+    "cheongbaek_flags": dict(
+        display_name="청기백기", main_domain=None, secondary_domains=(),
+        input_modes=("key",), uses_stt=False, uses_mic=False, messages_key="cheongbaek_flags",
+        allocation_score_spec={"basis": "item_accuracy", "scale": "0-100", "formula": "100 x 정답 지시 수 / 전체 지시 수 (연습 제외)"},
+    ),
+    "shape_direction_switch": dict(
+        display_name="모양 방향 바꾸기", main_domain=None, secondary_domains=(),
+        input_modes=("key",), uses_stt=False, uses_mic=False, messages_key="shape_direction_switch",
+        allocation_score_spec={"basis": "trial_accuracy", "scale": "0-100", "formula": "100 x 정반응 시행 수 / 전체 시행 수 (연습 제외)"},
+    ),
+    "listening_in_noise": dict(
+        display_name="소음 속 듣기", main_domain=None, secondary_domains=(),
+        input_modes=("key",), uses_stt=False, uses_mic=False, messages_key="listening_in_noise",
+        allocation_score_spec={"basis": "score_rate", "scale": "0-100", "formula": "유효 질문 점수(1.0/0.5/0) 합 / 유효 질문 수 x 100"},
+    ),
+}
+
 
 def build_manifest(activity_id: str, volume_table: dict | None = None, *, enabled: bool = False) -> ActivityManifest:
     if activity_id == "song_word":
         return song_word_manifest(enabled, volume_table)
+    if activity_id in _NEW:
+        volume = volume_for(activity_id, volume_table)
+        return ActivityManifest(
+            activity_id=activity_id,
+            block_spec=BlockSpec(blocks_range=(volume.blocks_min, volume.blocks_max), trials_per_block=volume.items_per_block,
+                                 block_weight=volume.block_weight, est_block_seconds=volume.est_block_seconds,
+                                 est_session_seconds=volume.est_session_seconds), **_NEW[activity_id])
     if activity_id not in _STATIC:
         raise KeyError(f"unknown activity_id: {activity_id}")
     volume = volume_for(activity_id, volume_table)

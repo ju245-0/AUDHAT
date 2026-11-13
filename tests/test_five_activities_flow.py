@@ -19,6 +19,10 @@ from test_integration_song_word import FakePlayer, ON_TIME, finish, make_pack_ro
 from ui.counselor.main_window import CounselorMainWindow
 from ui.daily_flow.daily_flow_controller import DailyFlowController
 
+import pytest as _pytest_v1w  # noqa: E402
+
+pytestmark = _pytest_v1w.mark.usefixtures("v1_like_weights")  # v2: 실제 가중치는 전부 0이라, 요소 계산을 검증하는 이 파일은 테스트 전용 0이 아닌 fixture를 쓴다
+
 _APP = QApplication.instance() or QApplication([])
 ACTIVITIES = ("dictation", "recall_answer", "cheonggi_baekgi", "voice_response", "song_word")
 CFG = load_config()
@@ -135,7 +139,7 @@ def test_five_activities_are_planned_run_scored_and_shown_end_to_end(tmp_path, m
         win.close()
     start, end = week_range(date(2026, 10, 10))
     weekly = summarize(CFG, load_session_evaluations(repository, "u1", start, end, CFG), start, end)
-    assert weekly["valid_total"] > 0 and all(isinstance(weekly["elements"][k], dict) for k in ("SEL", "SUS", "PRO", "MEM"))
+    assert weekly["valid_total"] > 0 and all(isinstance(weekly["elements"][k], dict) for k in ("selective", "sustained", "processing_speed", "working_memory"))
 
 
 def test_all_five_activity_tabs_open_without_errors_in_normal_and_test_mode_counselor(tmp_path):

@@ -25,8 +25,12 @@ from PyQt5.QtWidgets import (
 
 from core.integration.report import ReportContext
 from core.scoring import records
+from core.constructs import matrix as construct_matrix
+from core.constructs.elements import unset_label as _unset_label
 from core.scoring.engine import ELEMENT_KEYS, load_config
 from core.scoring.session import CORRECTION_CHOICES, INSUFFICIENT, SONG_EXTRA_CHOICES, evaluate
+
+UNSET_LABEL = _unset_label()  # "가중치 미설정"
 from report.interpretation_guard import render_observation
 from ui.counselor.widgets_common import CaptionLabel, MetricCard, SectionTitle
 from ui.counselor_design_tokens import COLOR_ACCENT
@@ -191,7 +195,7 @@ class ScoringScreen(QWidget):
             self.body_layout.addWidget(self.report_label)
 
     def _flag_summary(self, ev: dict) -> None:
-        """청기백기: 문항 정답률(= 활동 점수)과 따로 보는 하위 지표(오류 유형별 건수, 자기 수정, 첫 반응 정확 비율)."""
+        """지시키 누르기: 문항 정답률(= 활동 점수)과 따로 보는 하위 지표(오류 유형별 건수, 자기 수정, 첫 반응 정확 비율)."""
         m = ev.get("flag_metrics")
         if not m:
             return
@@ -270,16 +274,27 @@ class ScoringScreen(QWidget):
         table = QTableWidget(len(ELEMENT_KEYS), 5)
         table.setHorizontalHeaderLabels(["요소", "오류 부담 L", "최대 가능 부담 X", "오류 비율 R=L/X", "참고 지수"])
         table.setEditTriggers(QTableWidget.NoEditTriggers)
+        unset = set(construct_matrix.unset_elements(cfg=self.cfg))
         for r, key in enumerate(ELEMENT_KEYS):
-            name = f"{key} {self.cfg['elements'][key]['name']}"
-            if ev["insufficient"] or el["L"] is None or not el["X"][key]:
+            name = self.cfg["elements"][key]["name"]
+            if key in unset:
+                cells = [name] + [UNSET_LABEL] * 4  # v2: 가중치가 전부 0인 요소는 점수·0점 대신 "가중치 미설정"
+            elif ev["insufficient"] or el["L"] is None or not el["X"][key]:
                 cells = [name, INSUFFICIENT, INSUFFICIENT, INSUFFICIENT, INSUFFICIENT]
             else:
                 ratio = el["R"][key]
                 cells = [name, f"{el['L'][key]:.2f}", f"{el['X'][key]:.2f}", "-" if ratio is None else f"{ratio:.3f}",
                          "-" if ratio is None else f"{100 * (1 - min(1, ratio)):.0f}"]
             for c, text in enumerate(cells):
-                table.setItem(r, c, QTableWidgetItem(text))
+                item = QTableWidgetItem(text)
+                if c == 0 and self.cfg["elements"][key].get("category"):
+                    item.setToolTip(f"분류: {self.cfg['elements'][key]['category']}")  # 범주는 캡션(툴팁). 표시 이름은 요소 이름 그대로
+                if c == 0 and self.cfg["elements"][key].get("tier") == "supporting":
+                    item.setToolTip("보조 구인: 주 요소와 구분하며 모든 활동에 걸쳐 나타남")
+                    font = item.font()
+                    font.setItalic(True)  # 보조 구인은 주 요소와 눈으로 구분한다(이름은 그대로)
+                    item.setFont(font)
+                table.setItem(r, c, item)
         table.setMaximumHeight(40 + 28 * len(ELEMENT_KEYS))
         self.element_table = table
         self.body_layout.addWidget(table)

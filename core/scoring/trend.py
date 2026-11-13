@@ -6,7 +6,7 @@
 - 엔진 점수 S는 이미 0~100이라 따로 정규화하지 않는다. allocation_score는 쓰지 않는다.
 - 일반 기록만 쓴다(테스트 모드 기록은 넣지 않는다).
 - 세션 = 하루 흐름 세션(flow/)이다. 통합 이전의 옛 기록(하루 흐름 세션이 없는 활동 기록)은 같은 날짜끼리 묶어 "이전 기록" 세션 하나로 본다.
-- 점수가 없는 활동(청기백기 정렬 실패, 음성 인식 신뢰도 부족, 음원 팩 오류, 원자료가 없는 옛 기록, 중단으로 기록이 없는 활동)은
+- 점수가 없는 활동(지시키 누르기 정렬 실패, 음성 인식 신뢰도 부족, 음원 팩 오류, 원자료가 없는 옛 기록, 중단으로 기록이 없는 활동)은
   그 세션에서 점을 찍지 않고 세션 총점 평균에서도 뺀다. 일부만 끝낸 활동(partial)은 완료한 문항만으로 계산해 포함하고 "일부 완료"로 표시한다.
 """
 from __future__ import annotations
@@ -23,11 +23,16 @@ from typing import Optional
 from core.integration import config as integration_config
 from core.integration.storage import DATA_DIR, IntegrationStore, ReportRepository
 from core.scoring import records
+from core.constructs import indicators as construct_indicators
+from core.constructs import matrix as construct_matrix
+from core.constructs.element_scores import element_scores
 from core.scoring.engine import APP_TO_CONFIG, ELEMENT_KEYS, load_config
 from core.scoring.session import evaluate
 from core.store.flow_sessions import FlowSessionRepository
 
 APP_ACTIVITIES = ("voice_response", "cheonggi_baekgi", "dictation", "recall_answer", "song_word")
+NEW_ACTIVITIES = construct_indicators.NEW_ACTIVITIES  # [v2] 청기백기, 모양 방향 바꾸기, 소음 속 듣기(테스트·시연 기록에서 나온다)
+CATALOG_OF_APP = construct_indicators.CATALOG_OF_APP
 BUTTON_ACTIVITIES = ("voice_response", "cheonggi_baekgi", "song_word")  # 반응시간(누름 기준)을 점수와 별도로 보여 주는 활동
 INSUFFICIENT = "자료 부족"
 
@@ -68,6 +73,8 @@ class ActivityPoint:
     L: dict = field(default_factory=dict)  # 요소별 오류 부담(점수가 있을 때만)
     X: dict = field(default_factory=dict)  # 요소별 최대 가능 부담
     rts: list = field(default_factory=list)  # 반응시간(ms, 버튼 활동만)
+    indicators: dict = field(default_factory=dict)  # [v2] 지표값(config/activity_indicators.json의 지표 id). 요소 점수의 재료
+    level: str = ""  # [v2] 플레이한 난이도 표시("v1_default" 또는 "레벨 3"). 단계가 다른 값은 바로 비교하지 않는다
 
 
 @dataclass
@@ -100,24 +107,14 @@ class SessionPoint:
         return any(a.corrected for a in self.scored)
 
     def elements(self, cfg: dict) -> dict:
-        """요소별 {"R", "index"}. 자료가 없으면 None(점을 찍지 않는다). index = 100 x (1 - min(1, R))."""
-        multipliers = cfg["weekly"].get("activity_multiplier") or {}
-        minimums = (cfg["scoring"].get("element_profile") or {}).get("min_opportunities_by_element") or {}
+        """요소별 {"score", "index", "R"}. 요소 점수 = 정규화한 지표값의 가중 평균(core/constructs/element_scores.py). 가중치 미설정·자료 없음은 None(점을 찍지 않는다).
+        index는 점수와 같은 값(높을수록 좋음), R = 1 - 점수/100은 옛 화면 호환용이다."""
+        indicators = {CATALOG_OF_APP.get(aid, aid): point.indicators for aid, point in self.activities.items() if point.score is not None and point.indicators}
+        result = element_scores(indicators, cfg)
         out = {}
         for key in ELEMENT_KEYS:
-            total_l = total_x = 0.0
-            for aid, point in self.activities.items():
-                if point.score is None or not point.X:
-                    continue
-                m = multipliers.get(APP_TO_CONFIG.get(aid, aid), 1.0)
-                total_l += m * point.L.get(key, 0.0)
-                total_x += m * point.X.get(key, 0.0)
-            minimum = minimums.get(key)
-            if not total_x or (minimum is not None and total_x < minimum):
-                out[key] = None
-                continue
-            ratio = total_l / total_x
-            out[key] = {"R": ratio, "index": 100 * (1 - min(1.0, ratio))}
+            r = result.get(key)
+            out[key] = None if not r or r["status"] != "ok" else {"score": r["score"], "index": r["score"], "R": 1 - r["score"] / 100}
         return out
 
     def rt_median(self, activity_id: str) -> Optional[float]:
@@ -166,7 +163,7 @@ def activity_point(cfg: dict, cfg_hash: str, folder: Path, payload: dict, app_ac
         return _cache[key][1]
     parts = records.load_records(folder)
     if not parts:
-        return None
+        return _new_activity_point(folder, payload, app_activity) if app_activity in NEW_ACTIVITIES else None
     evaluations = []
     for part, record in parts:
         corrections = records.effective_corrections(records.load_correction_log(folder, part))
@@ -180,12 +177,41 @@ def activity_point(cfg: dict, cfg_hash: str, folder: Path, payload: dict, app_ac
             app_activity, score, None, partial=status == "partial", corrected=any(ev["corrections_applied"] for ev in scored), status=status, started=started,
             L={k: sum((ev["elements"]["L"] or {}).get(k, 0.0) for ev in scored) for k in ELEMENT_KEYS},
             X={k: sum((ev["elements"]["X"] or {}).get(k, 0.0) for ev in scored) for k in ELEMENT_KEYS},
-            rts=[v for ev in scored if not ev["rt"].get("record_only") for v in ev["d"]["rt"]] if app_activity in BUTTON_ACTIVITIES else [])
+            rts=[v for ev in scored if not ev["rt"].get("record_only") for v in ev["d"]["rt"]] if app_activity in BUTTON_ACTIVITIES else [],
+            indicators=construct_indicators.from_evaluations(CATALOG_OF_APP[app_activity], scored), level=level_label(payload))
     else:
         reasons = [ev["insufficient"] for ev in evaluations if ev["insufficient"]]
-        point = ActivityPoint(app_activity, None, reasons[0] if reasons else INSUFFICIENT, partial=status == "partial", status=status, started=started)
+        point = ActivityPoint(app_activity, None, reasons[0] if reasons else INSUFFICIENT, partial=status == "partial", status=status, started=started,
+                              level=level_label(payload))
     _cache[key] = (signature, point)
     return point
+
+
+def level_label(payload: dict) -> str:
+    """플레이한 난이도 표시: 기록의 settings_snapshot.difficulty(프리셋 이름 또는 레벨)."""
+    snap = ((payload or {}).get("settings_snapshot") or {}).get("difficulty") or {}
+    if snap.get("level") is not None:
+        return f"레벨 {snap['level']}"
+    return str(snap.get("preset") or "")
+
+
+def _new_activity_point(folder: Path, payload: dict, app_activity: str) -> Optional[ActivityPoint]:
+    """새 활동은 채점 기록(scoring.json) 대신 시행 기록(trials.json)에서 지표를 계산한다. 점수(활동 점수) = 정확도."""
+    from core.integration.schema import CommonTrial
+
+    path = folder / "trials.json"
+    if not path.is_file():
+        return None
+    try:
+        trials = [CommonTrial.from_dict(t) for t in json.loads(path.read_text(encoding="utf-8"))]
+    except (OSError, ValueError, TypeError):
+        return None
+    indicators = construct_indicators.from_trials(app_activity, trials)
+    accuracy = indicators.get("accuracy")
+    status = str(payload.get("status") or "")
+    rts = [t.response_delay_sec * 1000 for t in trials if t.response_delay_sec is not None and not t.invalid and not (t.detail or {}).get("practice")]
+    return ActivityPoint(app_activity, accuracy, None if accuracy is not None else INSUFFICIENT, partial=status == "partial", status=status,
+                         started=str(payload.get("started_at") or ""), rts=rts, indicators=indicators, level=level_label(payload))
 
 
 # ------------------------------------------------------------------ 세션 모으기
@@ -213,7 +239,7 @@ def build_sessions(user_id: str, data_dir: Path = DATA_DIR, cfg: dict | None = N
             started_at=str(record.get("started_at") or ""), status=str(record.get("status") or ""))
     legacy: dict[str, SessionPoint] = {}
     repository = ReportRepository(IntegrationStore(data_dir), include_test=kind != KIND_NORMAL)  # 일반 조회는 테스트·시연 기록을 빼고 준다
-    for app_activity in APP_ACTIVITIES:
+    for app_activity in APP_ACTIVITIES + NEW_ACTIVITIES:
         for day, folder, payload in repository.session_folders(user_id, app_activity):
             if record_kind(payload) != kind:
                 continue

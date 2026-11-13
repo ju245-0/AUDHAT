@@ -1,4 +1,4 @@
-"""song_word(노래 속 단어 찾기) 어댑터. 목소리 반응하기·청기백기와 같은 방식으로 ActivityRunner에 감싼다.
+"""song_word(노래 속 단어 찾기) 어댑터. 목소리 반응하기·지시키 누르기와 같은 방식으로 ActivityRunner에 감싼다.
 
 - 음원 팩(audio_packs/song_word/<pack_id>/)을 읽고 검증한다. 검증에 실패한 팩은 점수를 계산하지 않고 이유를 기록한다.
 - 반응 창·늦은 구간 폭·graceMs는 config에서 읽는다(임시값이면 기록과 화면에 "임시값(미확정)"으로 표시).
@@ -101,7 +101,7 @@ class SongWordRunner(ActivityRunner):
             "packs": [p.identity() for p in used], "planned_items": self.planned_items,
             "volume": self.plan_volume(self.volume), "problems_per_block": self.problems_per_block,
             "config": config_info(self.cfg),
-            "window_ms": self.params["windowMs"], "late_tol_ms": self.params["lateTolMs"], "grace_ms": self.params["graceMs"],
+            "window_ms": self.params["windowMs"], "late_tol_ms": self.params["lateTolMs"], "margin_ms": self.params.get("marginMs"), "grace_ms": self.params["graceMs"],
             "response_window_temporary": self.params["response_window_temporary"], "late_tolerance_temporary": self.params["late_tolerance_temporary"],
             "temporary": bool(self.params["response_window_temporary"] or self.params["late_tolerance_temporary"]),
             "clock_source": CLOCK_SOURCE, "pack_errors": [e for p in used for e in p.errors],

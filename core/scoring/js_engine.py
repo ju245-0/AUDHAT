@@ -44,9 +44,17 @@ class JsEngine:
         return self._run(function, args, True)
 
 
-@lru_cache(maxsize=1)
+_ENGINES: dict = {}
+
+
 def js_engine() -> JsEngine:
-    return JsEngine()
+    """config(요소 가중치 파일 포함)가 같으면 같은 엔진을 돌려준다. 테스트가 가중치 파일을 바꾸면(AUDHAT_CONSTRUCT_WEIGHTS) 새 엔진을 만든다."""
+    import os
+
+    key = os.environ.get("AUDHAT_CONSTRUCT_WEIGHTS")
+    if key not in _ENGINES:
+        _ENGINES[key] = JsEngine()
+    return _ENGINES[key]
 
 
 def normalize(value):
@@ -88,7 +96,7 @@ def compare_classifier(cfg: dict, config_aid: str, raw: dict) -> list[str]:
     engine = js_engine() if cfg == js_engine().cfg else JsEngine(cfg)
     if config_aid == "voice_react":
         p = raw["problems"][0]
-        inp = {"windowMs": p["windowMs"], "lateEndMs": p["lateEndMs"], "utterances": p["utterances_in"], "presses": p["presses"], "refSpeaker": p["reference_speaker"]}
+        inp = {"windowMs": p["windowMs"], "lateEndMs": p["lateEndMs"], "marginMs": p.get("marginMs"), "utterances": p["utterances_in"], "presses": p["presses"], "refSpeaker": p["reference_speaker"]}
         return diff(cl.voice_react(cfg, inp), engine.with_cfg("voiceReact", inp))
     if config_aid == "flag_game":
         trials = [{"instr": t["instr"], "resp": t["resp"], "rt": t["rt"]} for t in raw["trials"]]

@@ -8,34 +8,29 @@ status: draft          # draft | pilot | released
 language: ko
 
 # ---------------------------------------------------------------
-# 1. 관찰 대상 기능·수행 요소
-#    weighted: true  = 오류 가중치 합산에 포함
-#    weighted: false = 별도 지표로만 보고 (RT는 변동성 지표)
+# 1. 관찰 대상 기능·수행 요소 (v2)
+#    요소 6개(MAIN 5 + 보조 구인 1)는 이 파일이 아니라 config/constructs.json에서 정의하고,
+#    활동별 오류 가중치 행은 config/construct_weights.json에서 읽는다(core/constructs/matrix.py가 load_config 때 채운다).
+#    값은 전부 0(확정 전). 이 파일의 activities.*.weights 는 v2에서 없앴다. 반응시간(RT)은 요소가 아니라 원자료 지표다.
 # ---------------------------------------------------------------
-elements:
-  SEL: { name: 청각적 선택적 주의, weighted: true }
-  SUS: { name: 청각적 지속적 주의, weighted: true }
-  PRO: { name: 청각적 정보 처리,   weighted: true }
-  MEM: { name: 청각적 기억,        weighted: true }
-  RT:  { name: 청각적 반응 시간,   weighted: false }
 
 # ---------------------------------------------------------------
 # 2. 오류 유형 정의 (코드는 활동 설정에서 참조)
 #    in_score: false = 점수에서 제외하고 품질 플래그로만 표시
 # ---------------------------------------------------------------
 error_types:
-  OMI: { label: 누락,      in_score: true,  definition: 목표 자극 제시 후 반응 창 안에 반응이 없음 (청기백기는 횟수 태그, 지시에 한 번도 누르지 않음) }
+  OMI: { label: 누락,      in_score: true,  definition: 목표 자극 제시 후 반응 창 안에 반응이 없음 (지시키 누르기는 횟수 태그, 지시에 한 번도 누르지 않음) }
   COM: { label: 오경보,    in_score: true,  definition: 비목표 자극 또는 지시 없는 구간에 반응함. 노래 속 단어 찾기에서는 추가 입력(범위 밖, 이미 처리된 정답에 또 누름, 정답 시각보다 일찍 누름) }
-  WRG: { label: 오반응,    in_score: true,  definition: 반응했으나 규칙·정답과 다름 (청기백기는 키 태그, 요구한 키가 아닌 키를 누름) }
+  WRG: { label: 오반응,    in_score: true,  definition: 반응했으나 규칙·정답과 다름 (지시키 누르기는 키 태그, 요구한 키가 아닌 키를 누름) }
   DEL: { label: 탈락,      in_score: true,  definition: 재현 결과에서 원문의 단어가 빠짐 (다른 단어로 바뀐 경우도 빠진 원문 단어는 DEL) }
   ADD: { label: 첨가,      in_score: true,  definition: 원문에 없는 단어가 추가됨 (다른 단어로 바뀐 경우 들어간 응답 단어는 ADD) }
   ORD: { label: 도치,     in_score: true,  definition: 단어는 맞지만 순서가 바뀜 (도치) }
-  SHT: { label: 모자람(청기백기), in_score: true,  definition: 횟수 태그, 한 번 이상 눌렀지만 총 횟수가 요구보다 적음 }
-  LAT: { label: 지연 정반응,     in_score: true,  definition: 정답 키이지만 늦은 구간(800~1000ms)의 반응. HIT이 아니며 반응 속도 페널티 유형 }
-  INS: { label: 넘침(청기백기),   in_score: true,  definition: 횟수 태그, 눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함, 오경보 계열) }
-  NEG: { label: 부정 위반(청기백기), in_score: true, definition: 부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열) }
-  EXT: { label: 추가 입력(청기백기), in_score: true,  definition: 어느 지시에도 속하지 않는 입력 (맨 앞에 잘못 누른 키 등) }
-  TDL: { label: 지시 구분 오류(청기백기), in_score: false, definition: 지시 사이 Space가 모자라거나 남음. 설명용(점수·요소에 넣지 않지만 그 문항은 오답) }
+  SHT: { label: 모자람(지시키 누르기), in_score: true,  definition: 횟수 태그, 한 번 이상 눌렀지만 총 횟수가 요구보다 적음 }
+  LAT: { label: 지연 정반응,     in_score: true,  definition: 정답 키이지만 늦은 구간(목소리 반응하기 800~1300ms, 노래 속 단어 hit 뒤 +700ms)의 반응. HIT이 아니며 반응 속도 페널티 유형 }
+  INS: { label: 넘침(지시키 누르기),   in_score: true,  definition: 횟수 태그, 눌린 총 횟수가 요구보다 많음 (부정 지시에서 다른 키를 누른 경우 포함, 오경보 계열) }
+  NEG: { label: 부정 위반(지시키 누르기), in_score: true, definition: 부정 지시에서 부정된 키를 1회 이상 누름 (오경보 계열) }
+  EXT: { label: 추가 입력(지시키 누르기), in_score: true,  definition: 어느 지시에도 속하지 않는 입력 (맨 앞에 잘못 누른 키 등) }
+  TDL: { label: 지시 구분 오류(지시키 누르기), in_score: false, definition: 지시 사이 Space가 모자라거나 남음. 설명용(점수·요소에 넣지 않지만 그 문항은 오답) }
   ALN: { label: 정렬 실패,        in_score: false, definition: 구분 키로 나눈 조각 수가 지시 수와 다름. 분석 불가 }
   NRS: { label: 무응답,    in_score: true,  definition: 제한 시간 안에 응답이 없음 }
   CNT: { label: 등장 횟수 보고 오차, in_score: true,  definition: 노래 종료 후 보고한 목표 단어 등장 횟수 R이 실제 횟수 N과 다름. 오류 크기는 R과 N의 절대 차이를 N으로 나눈 값(최대 1) }
@@ -45,7 +40,7 @@ error_types:
 
 # ---------------------------------------------------------------
 # 3. 엔진별 공통 설정
-#    버튼 반응 활동 3개(목소리 반응하기, 노래 속 단어 찾기, 청기백기)는
+#    버튼 반응 활동 3개(목소리 반응하기, 노래 속 단어 찾기, 지시키 누르기)는
 #    같은 엔진을 쓰고 자극 내용과 반응 규칙만 다르다.
 # ---------------------------------------------------------------
 engines:
@@ -82,9 +77,10 @@ activities:
     keys: { to_reference: F, to_other: J }
     unit: utterance                       # 기회: 전환 시행(반응해야 함) + 비전환 시행(첫 발화 포함, 누르지 않아야 함)
     rt: { enabled: true, start: speaker_audio_onset, end: key_press, implausible_ms: 150 }   # 시작=오디오 실제 시작 시각. 150ms 미만은 예기 반응 플래그
-    response_window_ms: 1000
-    rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1000, weight: 0.2 }   # 점수 반영: 정답 키 반응(HIT·LAT) 중앙값을 floor~ceiling으로 0~1 환산. 후보값, 검증 전              # 전환 발화 시작 후, 1000 초과는 구간 밖(OMI 처리)
-    late_hit_start_ms: 800                # 800~1000 늦은 정반응, 정반응으로 세고 별도 비율 표시
+    response_window_ms: 1300              # [v2] late 끝(발화 시작 후). v1은 1000, v2에서 +300ms. 목소리 반응하기 반응 창의 단일 출처: activities/voice_reaction/config.py(NORMAL_MS, WINDOW_MS)는 여기서 읽는다
+    next_target_margin_ms: 200            # [v2 안전 규칙] 창의 끝은 (다음 자극 시작 - 이 값)을 넘지 않는다. 다음 자극에 대한 반응이 앞 자극의 늦은 반응으로 분류되는 것을 막는다
+    rt_scoring: { enabled: true, statistic: median, floor_ms: 150, ceiling_ms: 1300, weight: 0.2 }   # 점수 반영: 정답 키 반응(HIT·LAT) 중앙값을 floor~ceiling으로 0~1 환산. 후보값, 검증 전              # 전환 발화 시작 후, 1300 초과는 구간 밖(OMI 처리)
+    late_hit_start_ms: 800                # 800~1300 늦은 정반응(v1은 800~1000), 정반응으로 세고 별도 비율 표시
     late_hit: { code: LAT, in_hit: false, size: 0.5 }   # HIT이 아니라 반응 속도 페널티 유형. 오류 크기는 scoring.severity.LAT
     input_attribution: sounding_utterance # 간격 입력은 직전 발화, 첫 발화 전 입력은 첫 발화에 귀속
     duplicate_press_ms: 1                 # 같은 발화에서 이 시간 이내 같은 키 반복은 INP
@@ -94,11 +90,7 @@ activities:
     condition_tags: [speaker_gender_pair, n_transitions, utterance_length, tts_voice_id, reference_speaker]
     segments_enabled: true
     error_types: [WRG, OMI, COM, LAT]
-    weights:
-      LAT: { SEL: 0.2, SUS: 0.5, PRO: 0.3, MEM: 0.0 }
-      OMI: { SEL: 0.4, SUS: 0.5, PRO: 0.1, MEM: 0.0 }
-      COM: { SEL: 0.5, SUS: 0.3, PRO: 0.2, MEM: 0.0 }
-      WRG: { SEL: 0.3, SUS: 0.1, PRO: 0.6, MEM: 0.0 }
+    # weights: v2에서 없앴다. 오류 유형별 요소 가중치는 config/construct_weights.json (전부 0)
 
   song_word:                    # 노래 속 단어 찾기 (음원은 audio_packs/song_word/ 의 팩)
     label: 노래 속 단어 찾기
@@ -108,7 +100,7 @@ activities:
     rt: { enabled: true, start: target_word_onset, end: button_press, min_trials: null }   # min_trials = 변동성을 계산하는 최소 정답 시행 수   # 시작 = 음원에서 단어가 실제 시작되는 시점(검수 완료 값). RT는 점수에 넣지 않고 hit·late 중앙값을 따로 보여 준다
     response_window_ms: 800           # hit 범위: 정답 시각 ~ +800ms (경계 포함). 임시값(temporary): 예비 테스트 후 확정
     response_window_temporary: true   # true인 동안 상담가 화면·로그에 "임시값(미확정)"으로 표시한다
-    late_hit: { code: LAT, in_hit: false, weight: 0.5, tolerance_ms: 400, temporary: true }   # late 범위: hit 범위 뒤 +400ms(경계 포함). weight = late를 정답으로 인정하는 비율(오류 크기 = 1 - weight). 임시값
+    late_hit: { code: LAT, in_hit: false, weight: 0.5, tolerance_ms: 700, temporary: true, next_target_margin_ms: 200 }   # late 범위: hit 범위 뒤 +700ms(경계 포함; v1은 +400, v2에서 +300ms). next_target_margin_ms = [v2 안전 규칙] 어떤 범위의 끝도 (다음 정답 시각 - 이 값)을 넘지 않는다. 앞쪽(정답보다 일찍 누름) 하한은 그대로. weight = late를 정답으로 인정하는 비율(오류 크기 = 1 - weight). 임시값
     # 판정(정답 하나마다): hit = hit 범위에서 처음 누름 / late = hit 범위에서는 안 누르고 late 범위에서 처음 누름 / miss(OMI) = 둘 다 안 누름.
     # 추가 입력(COM) = 어떤 정답의 범위에도 속하지 않는 입력 + 이미 hit·late로 판정된 정답에 또 누른 입력 + 정답 시각보다 일찍 누른 입력.
     # 두 정답의 범위가 겹치면 입력은 아직 처리되지 않은 가장 이른 정답에 배정한다.
@@ -129,14 +121,10 @@ activities:
     audio_pack_fields: [audio_file, actual_target_count, target_words_onsets, onset_verified, duration, version]
     audio_pack_checks: [target_gap]   # 두 정답 간격이 hit + late 범위보다 짧으면 경고
     error_types: [OMI, LAT, COM, CNT]
-    weights:
-      OMI: { SEL: 0.4, SUS: 0.4, PRO: 0.2, MEM: 0.0 }
-      LAT: { SEL: 0.2, SUS: 0.5, PRO: 0.3, MEM: 0.0 }
-      COM: { SEL: 0.5, SUS: 0.2, PRO: 0.3, MEM: 0.0 }
-      CNT: { SEL: 0.0, SUS: 0.1, PRO: 0.2, MEM: 0.7 }
+    # weights: v2에서 없앴다. 오류 유형별 요소 가중치는 config/construct_weights.json (전부 0)
 
-  flag_game:                    # 청기백기: 문장 1개 = 지시 2~3개, 채점은 문제(문항) 단위 정답률
-    label: 청기백기
+  flag_game:                    # 지시키 누르기: 문장 1개 = 지시 2~3개, 채점은 문제(문항) 단위 정답률
+    label: 지시키 누르기
     engine: detect_respond
     response_mode: button_choice_sequence   # F/J 버튼 + 지시 사이 Space. 부정 지시("누르지 마") 자리는 아무 키도 누르지 않는다
     unit: instruction                       # 요소 점수의 기회 수 = 지시 수. 활동 점수는 문항 단위
@@ -148,13 +136,7 @@ activities:
     self_correction: restart_suffix         # 오답인데 틀린 입력 뒤에 정답 순서가 처음부터 끝까지 이어지면 "자기 수정" 표시(판정은 오답, 참고용)
     nrs_size: per_instruction               # 무응답 크기 = 문항의 지시 수(요소 부담 계산용)
     error_types: [SHT, INS, NEG, WRG, EXT, NRS]   # 오답의 이유. 한 문항에 여러 개면 모두 기록(지시마다 1건). TDL(지시 구분 오류)은 설명용으로만 센다
-    weights:                                # 요소 점수: 오류 유형별 건수(지시마다 1건, NRS는 지시 수)에 이 가중치를 곱해 요소별 부담으로 나눈다
-      SHT: { SEL: 0.1, SUS: 0.4, PRO: 0.5, MEM: 0.0 }
-      INS: { SEL: 0.2, SUS: 0.3, PRO: 0.5, MEM: 0.0 }
-      NEG: { SEL: 0.2, SUS: 0.2, PRO: 0.6, MEM: 0.0 }
-      WRG: { SEL: 0.1, SUS: 0.1, PRO: 0.8, MEM: 0.0 }
-      EXT: { SEL: 0.4, SUS: 0.3, PRO: 0.3, MEM: 0.0 }
-      NRS: { SEL: 0.1, SUS: 0.6, PRO: 0.3, MEM: 0.0 }
+    # weights: v2에서 없앴다. 오류 유형별 요소 가중치는 config/construct_weights.json (전부 0)
 
   repeat_say:                   # 받아 말하기: 주어진 문장을 그대로 말함
     label: 받아 말하기
@@ -167,11 +149,7 @@ activities:
     rt: { enabled: true, start: stimulus_end, end: speech_onset, record_only: true }   # 발화 시작 지연은 기록만, 점수·요소·주간에 쓰지 않음
     segments_enabled: false
     error_types: [DEL, ADD, ORD, NRS]
-    weights:
-      DEL: { SEL: 0.0, SUS: 0.1, PRO: 0.2, MEM: 0.7 }
-      ADD: { SEL: 0.0, SUS: 0.0, PRO: 0.5, MEM: 0.5 }
-      ORD: { SEL: 0.0, SUS: 0.0, PRO: 0.2, MEM: 0.8 }
-      NRS: { SEL: 0.0, SUS: 0.3, PRO: 0.2, MEM: 0.5 }
+    # weights: v2에서 없앴다. 오류 유형별 요소 가중치는 config/construct_weights.json (전부 0)
 
   memory_answer:                # 기억하고 답변하기: 질문 하나, 답은 단어 하나
     label: 기억하고 답변하기
@@ -186,10 +164,7 @@ activities:
     segments_enabled: false
     question_attribute: question_type   # 문항 데이터의 이 필드로 가중치를 고름 (fact | inference)
     error_types: [WRG, NRS]
-    weights:
-      "WRG:fact":      { SEL: 0.0, SUS: 0.0, PRO: 0.3, MEM: 0.7 }
-      "WRG:inference": { SEL: 0.0, SUS: 0.0, PRO: 0.7, MEM: 0.3 }
-      NRS:             { SEL: 0.0, SUS: 0.2, PRO: 0.3, MEM: 0.5 }
+    # weights: v2에서 없앴다. 오류 유형별 요소 가중치는 config/construct_weights.json (전부 0)
 
 # ---------------------------------------------------------------
 # 5. 점수 계산 설정
@@ -206,7 +181,7 @@ scoring:
   element_profile:
     exposure_correction: true   # R_k = 요소 부담 / 최대 가능 부담
     min_opportunities: null     # 이 값 미만이면 요소별 값을 숨기고 "자료 부족" 표시
-    min_opportunities_by_element: { SEL: null, SUS: null, PRO: null, MEM: null }   # 요소별 최소 기회 수(= 최대 가능 부담 X의 하한). null = 기준 없음(항상 표시). 상담가 추이 그래프에서 이 값 미만이면 그 세션의 그 요소는 점을 찍지 않는다
+    min_opportunities_by_element: { selective: null, sustained: null, switching: null, inhibition: null, working_memory: null, processing_speed: null }   # 요소별 최소 기회 수(= 최대 가능 부담 X의 하한). null = 기준 없음(항상 표시). 상담가 추이 그래프에서 이 값 미만이면 그 세션의 그 요소는 점을 찍지 않는다
   mapping_types:                # 활동-요소 매핑 유형 (평균 가중치 기준)
     primary_min: 0.5            # ● 주요: 이상
     secondary_min: 0.2          # ○ 보조: 이상 ~ primary_min 미만
@@ -259,4 +234,5 @@ report:
     관련될 수 있어 가중치로 나누어 반영했고, 입력·장치 오류와 STT 불일치는
     점수에서 제외했습니다.
   insufficient_data_label: 자료 부족
+  unset_weight_label: 가중치 미설정   # [v2] 요소의 가중치가 전부 0이면 점수 대신 이 문구를 보인다(0점 아님)
   show_raw_counts_first: true

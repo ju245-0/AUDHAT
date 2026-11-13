@@ -50,7 +50,7 @@ class AudioPlayer:
         if path in self._cache:
             return
         wav = _read_plain_wav(path)
-        if wav is not None:  # 청기백기 같은 16bit wav는 ffmpeg 없이 바로 읽는다
+        if wav is not None:  # 지시키 누르기 같은 16bit wav는 ffmpeg 없이 바로 읽는다
             self._cache[path] = wav
             return
         raw = subprocess.run(
@@ -58,6 +58,11 @@ class AudioPlayer:
             check=True, capture_output=True,
         ).stdout
         self._cache[path] = np.frombuffer(raw, dtype=np.float32).copy()
+
+    def samples(self, path: str) -> np.ndarray:
+        """디코드한 샘플(float32 모노, SAMPLE_RATE). 길이 계산과 소음 합성에 쓴다."""
+        self.preload(path)
+        return self._cache[path]
 
     def stop(self) -> None:
         """재생 중인 소리를 바로 끊는다(일시정지·Skip·중단용)."""
