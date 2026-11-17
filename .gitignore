@@ -57,3 +57,6 @@ SESSION_*.csv
 notes/
 # 나중에 웹 버전에서 내보낸 참가자 파일
 exports/
+
+# 테스트 도구(vitest)가 만드는 임시 결과
+.vitest/
