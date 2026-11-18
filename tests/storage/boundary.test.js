@@ -74,6 +74,20 @@ describe('storage boundary', () => {
     }
   });
 
+  it('the word "fetch" (the one way to read same-origin audio files) appears only in src/audio/loader.js, outside comments', () => {
+    const users = sourceFiles.filter((f) => /\bfetch\b/.test(codeOf(readFileSync(f, 'utf-8')))).map(norm);
+    expect(users).toEqual(['src/audio/loader.js']);
+  });
+
+  it('the audio loader uses no other storage or network API, and builds only relative same-origin urls', () => {
+    const code = codeOf(readFileSync('src/audio/loader.js', 'utf-8'));
+    expect(code).not.toMatch(/\b(indexedDB|localStorage|sessionStorage|XMLHttpRequest|WebSocket|sendBeacon|EventSource|BroadcastChannel)\b|\bcaches\s*\./);
+    expect(code).not.toMatch(/https?:\/\//);
+    for (const file of sourceFiles.filter((f) => norm(f).startsWith('src/audio/'))) {
+      expect(readFileSync(file, 'utf-8'), file).not.toMatch(/from\s+['"][^'"]*storage[^'"]*['"]/); // audio never touches records
+    }
+  });
+
   it('scoring_v3, core and activities import storage nowhere except through storage/index.js (scoring_v3 imports it not at all)', () => {
     for (const file of sourceFiles.filter((f) => norm(f).startsWith('src/scoring_v3/'))) {
       expect(readFileSync(file, 'utf-8'), file).not.toMatch(/from\s+['"][^'"]*storage[^'"]*['"]/);

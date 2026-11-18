@@ -28,6 +28,8 @@
 //     recordedAt:           string   ISO 8601 UTC timestamp, e.g. '2026-11-18T09:00:00.000Z'
 //     recordSchemaVersion?: integer  version of this record shape; stored as DEFAULT_RECORD_SCHEMA_VERSION (1) when missing;
 //                                    must be an integer >= 1 when given; kept through export / import
+//     stimulusSetVersion?:  string   which stimulus set the session used (e.g. 'legacy-v0'); optional, 1-64 chars, not only whitespace.
+//                                    Never filled in by the storage: the caller sets it; older records simply do not have it.
 //     data:                 object   the payload: raw data only (tags, measured values, trial units), JSON-serializable.
 //                                    Derived scores must not be stored: keys named like DERIVED_SCORE_KEYS are rejected at any depth.
 //   }
@@ -49,13 +51,14 @@ export const STORAGE_METHODS = Object.freeze(['saveRecord', 'getRecords', 'listR
 
 export const MAX_USER_ID_LENGTH = 64; // [ASSUMPTION] generous for a counselor-assigned code
 export const DEFAULT_RECORD_SCHEMA_VERSION = 1;
+export const MAX_STIMULUS_SET_VERSION_LENGTH = 64;
 
 /**
  * Key names that mean "derived score". A record whose data contains one of them (at any depth) is rejected,
  * because only raw data may be stored; scores are always recomputed from raw. Easy to edit: add names here.
  * [ASSUMPTION] matching ignores letter case and "_" / "-" (so activity_score and ActivityScore match too) and compares the whole key.
  */
-export const DERIVED_SCORE_KEYS = Object.freeze(['score', 'activityScore', 'elementScore', 'indicatorScore']);
+export const DERIVED_SCORE_KEYS = Object.freeze(['score', 'activityScore', 'elementScore', 'indicatorScore', 'points', 'grade', 'rating']);
 const normalizeKey = (key) => key.toLowerCase().replace(/[_-]/g, '');
 const DERIVED_SET = new Set(DERIVED_SCORE_KEYS.map(normalizeKey));
 
@@ -119,6 +122,12 @@ export function validateRecord(record) {
   if (record.userId.length > MAX_USER_ID_LENGTH) throw new TypeError(`record.userId must be at most ${MAX_USER_ID_LENGTH} characters`);
   if ('recordSchemaVersion' in record && (!Number.isInteger(record.recordSchemaVersion) || record.recordSchemaVersion < 1)) {
     throw new TypeError('record.recordSchemaVersion must be an integer >= 1 when present');
+  }
+  if ('stimulusSetVersion' in record) {
+    const v = record.stimulusSetVersion;
+    if (typeof v !== 'string' || v.trim() === '' || v.length > MAX_STIMULUS_SET_VERSION_LENGTH) {
+      throw new TypeError(`record.stimulusSetVersion must be a non-empty string of at most ${MAX_STIMULUS_SET_VERSION_LENGTH} characters when present`);
+    }
   }
   if (!ISO_UTC.test(record.recordedAt)) throw new TypeError('record.recordedAt must be an ISO 8601 UTC string like 2026-11-18T09:00:00.000Z');
   if (!isPlainObject(record.data)) throw new TypeError('record.data must be a plain object');

@@ -173,6 +173,7 @@ export function runStorageContract(label, createStorage) {
         { score: 80 }, { activityScore: 1 }, { elementScore: 1 }, { indicatorScore: 1 },
         { units: [{ tags: ['HIT'], elementScore: 3 }] }, { a: { b: { c: [{ score: 1 }] } } },
         { activity_score: 1 }, { ActivityScore: 1 }, { 'indicator-score': 1 },
+        { points: 12 }, { grade: 'B' }, { rating: 4 }, { units: [{ Grade: 'A' }] }, { a: [{ RATING: 1 }] },
       ];
       for (const data of bad) {
         const error = await s.saveRecord(rec({ data })).catch((e) => e);
@@ -181,8 +182,24 @@ export function runStorageContract(label, createStorage) {
       }
       expect(await s.getRecords({})).toEqual([]);
       // names that merely contain the word, and raw measures, are fine
-      await s.saveRecord(rec({ data: { scoreboard: 1, rt_ms: 500, tags: ['HIT'], units: [{ tag: 'FA', measures: { rt_ms: 400 } }] } }));
+      await s.saveRecord(rec({ data: { scoreboard: 1, pointsSource: 1, gradeLevel: 2, rt_ms: 500, tags: ['HIT'], units: [{ tag: 'FA', measures: { rt_ms: 400 } }] } }));
       expect(await s.getRecords({})).toHaveLength(1);
+    });
+
+    it('stimulusSetVersion is optional: kept as given, never filled in, and bad values are rejected', async () => {
+      const s = createStorage();
+      const a = await s.saveRecord(rec({ stimulusSetVersion: 'legacy-v0' }));
+      const b = await s.saveRecord(rec());
+      const c = await s.saveRecord(rec({ stimulusSetVersion: 'x'.repeat(64) }));
+      const all = Object.fromEntries((await s.getRecords({})).map((r) => [r.id, r]));
+      expect(all[a].stimulusSetVersion).toBe('legacy-v0');
+      expect('stimulusSetVersion' in all[b]).toBe(false);
+      expect(all[c].stimulusSetVersion).toHaveLength(64);
+      expect((await s.listRecords({ ids: [a] }))[0].stimulusSetVersion).toBe('legacy-v0');
+      for (const bad of ['', '   ', 5, null, ['legacy-v0'], 'x'.repeat(65)]) {
+        await expect(s.saveRecord(rec({ stimulusSetVersion: bad })), JSON.stringify(bad)).rejects.toThrow(TypeError);
+      }
+      expect(await s.getRecords({})).toHaveLength(3);
     });
 
     it('deleteRecord removes one record by id and says whether it existed', async () => {

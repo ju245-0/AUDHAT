@@ -1,0 +1,610 @@
+{
+  "manifestVersion": 1,
+  "stimulusSetVersion": "legacy-v0",
+  "provisional": true,
+  "activityId": "listening_in_noise",
+  "clips": [
+    {
+      "id": "bab_HyunsuMultilingual_BAB001",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB001.mp3",
+      "sha256": "248af263f035bc482964dc39ed96cc3a4bf655e4652f64a7a06ab1412aabc2cf",
+      "bytes": 21168,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "오늘은 날씨가 맑아서 산책하기 좋아요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB002",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB002.mp3",
+      "sha256": "c439400cd3288d2362b5b142c1a399de5f8d2c018ed4547e637be9464c352538",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "냉장고에 우유가 거의 다 떨어졌어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB003",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB003.mp3",
+      "sha256": "40927776a8446b625473ec97781bfb29fe5853de72879c605765e0482b600c65",
+      "bytes": 20016,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "버스를 기다리는 동안 노래를 들었어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB004",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB004.mp3",
+      "sha256": "964cb000a74c55a303cdc9382e1e8afb2fd793c6b8046e32a19a4fa8d1dbf88b",
+      "bytes": 22320,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "주말에는 친구들과 영화를 보기로 했어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB005",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB005.mp3",
+      "sha256": "eea4a5f76ab958acedde135db4439f2028e38816931ea503eabfc97a106c6374",
+      "bytes": 19440,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "창문을 열었더니 바람이 시원하네요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB006",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB006.mp3",
+      "sha256": "0c169ae24786a109327c0264333078e5dde73f4f6772c866e44feab2e40aeff0",
+      "bytes": 21600,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "이번 달 전기 요금이 조금 올랐어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB007",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB007.mp3",
+      "sha256": "4d5dbb4cbb0da20f71e3f85f915978bcf66f62cabe14d3287f6163e79b0ee5d8",
+      "bytes": 19440,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "저녁에는 국수를 끓여 먹을까 해요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB008",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB008.mp3",
+      "sha256": "16f34bcd5538acfb0e807e1d2bd67d4ec54dd8c0f2d15a5ae0ef608e8bdb0fd1",
+      "bytes": 21168,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "신발이 젖어서 양말을 갈아 신었어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB009",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB009.mp3",
+      "sha256": "69013fffd65257bcb740ece1500f77bd6a19dd3753aaf9c0ef2b3770d10a9c53",
+      "bytes": 19728,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "공원에서 아이들이 공을 차고 있어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB010",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB010.mp3",
+      "sha256": "c6a52185851862543159eb14c6e76f40ac6b65d39034e1324f77273d108dbecd",
+      "bytes": 19152,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "아침마다 커피를 한 잔씩 마셔요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB011",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB011.mp3",
+      "sha256": "33c8e3f799afc95bbef4c29d2c632fb3942aa48a2681127b434acbd9b572fd9a",
+      "bytes": 17856,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "책상 위에 안경이 놓여 있었어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB012",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB012.mp3",
+      "sha256": "d86a2c9d6248b12c729309c504901cd0144fe575858ec8a9906109e744535657",
+      "bytes": 19152,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "비가 그치면 빨래를 널어야겠어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB013",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB013.mp3",
+      "sha256": "7b81bf4cc2d9d91d729557001ace9473641d70c8a0b15987f02f357a2e4e743d",
+      "bytes": 20016,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "동네 빵집에서 갓 구운 빵을 샀어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB014",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB014.mp3",
+      "sha256": "7d06c2cb86e6b494f4912b0b77e9b0cc1d18dae55697f39fd3476151ac2870b1",
+      "bytes": 19440,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "고장 난 시계를 새것으로 바꿨어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB015",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB015.mp3",
+      "sha256": "018d700e3f8d12b25d844dd14ad38d46e0af7c47173e82f1bbe13f6beae88522",
+      "bytes": 18720,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "겨울이 오기 전에 이불을 꺼냈어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB016",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB016.mp3",
+      "sha256": "463c9780ac69042252a3cfe8c4687594b6018bcfd278429396adaaa4801d776d",
+      "bytes": 19008,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "마트에서 사과와 귤을 골랐어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB017",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB017.mp3",
+      "sha256": "5aa1e606082b7064c6415866b2663135fcd24217dc3fe60575a8f9565748f966",
+      "bytes": 20448,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "길가에 꽃이 하나둘 피기 시작했어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB018",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB018.mp3",
+      "sha256": "e5da39f64692a3f74d08c88f667ca6462dba297d3bd9e3c368234e24076dab6a",
+      "bytes": 21600,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "밤늦게까지 이웃집 불이 켜져 있었어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB019",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB019.mp3",
+      "sha256": "78983af8f3480e52cac39e4fde99dc0c79ab8f37a8e4b75d0bf092094407a3f3",
+      "bytes": 18864,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "우체통에 편지를 넣고 돌아왔어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB020",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB020.mp3",
+      "sha256": "846b133a26c42d01aca1895a17b479b23f84755dfe500c748497fd9d14d15305",
+      "bytes": 18432,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "새로 산 의자가 생각보다 편해요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB021",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB021.mp3",
+      "sha256": "947c799875cf1bbecf987cce05bbe4c53b18b0ae2b12f8a918458f0ab0806b8f",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "라디오에서 옛날 노래가 흘러나왔어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB022",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB022.mp3",
+      "sha256": "7d681b1e99a6fa665a3bd1c1cb6e28b06e259959d9375d0ba8c91a451b21e97e",
+      "bytes": 22320,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "오랜만에 자전거를 타고 강가에 갔어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB023",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB023.mp3",
+      "sha256": "f0390cceb9a044c32d305bac0593b230d12fe1d4f5bf755c8a1eac33353beb12",
+      "bytes": 19728,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "방이 좀 더워서 선풍기를 켰어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_HyunsuMultilingual_BAB024",
+      "path": "listening_in_noise/bab_HyunsuMultilingual_BAB024.mp3",
+      "sha256": "e7a190f1dc0a36ec06b60f5512fe6d84d786f78542d8e8100a49ad6900b6341e",
+      "bytes": 21600,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "시장은 아침부터 사람들로 붐볐어요.",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB001",
+      "path": "listening_in_noise/bab_SunHi_BAB001.mp3",
+      "sha256": "228f7a4275756313221c3c2a166447d3a7eee9e669d21ed4658de08e06e38750",
+      "bytes": 21888,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "오늘은 날씨가 맑아서 산책하기 좋아요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB002",
+      "path": "listening_in_noise/bab_SunHi_BAB002.mp3",
+      "sha256": "a57920e2a6011fbca52d9e47b05402b9f44ca9ac084072e875deb5fc8acc7873",
+      "bytes": 22608,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "냉장고에 우유가 거의 다 떨어졌어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB003",
+      "path": "listening_in_noise/bab_SunHi_BAB003.mp3",
+      "sha256": "798a8ef21b0568fbf8345560ea2c43aa46bb2d0c3a2b7871b14e45b9e3d6ece0",
+      "bytes": 21600,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "버스를 기다리는 동안 노래를 들었어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB004",
+      "path": "listening_in_noise/bab_SunHi_BAB004.mp3",
+      "sha256": "5b9870f710b6076a75803a0bb8a1ebcbe60dbc581ec37bd0009f1272b0e309be",
+      "bytes": 22176,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "주말에는 친구들과 영화를 보기로 했어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB005",
+      "path": "listening_in_noise/bab_SunHi_BAB005.mp3",
+      "sha256": "369616935ed6bf01dcec2cad1ff940f520777a3ae462c319e06d6f2b92715b8e",
+      "bytes": 20448,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "창문을 열었더니 바람이 시원하네요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB006",
+      "path": "listening_in_noise/bab_SunHi_BAB006.mp3",
+      "sha256": "33323b1323a87f7daf47ea1dbda1179e64b636b51159e4de7c4e85a0c9beaaca",
+      "bytes": 20592,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "이번 달 전기 요금이 조금 올랐어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB007",
+      "path": "listening_in_noise/bab_SunHi_BAB007.mp3",
+      "sha256": "d12eb9a1061d3aeb6653490e5bb5d9420af4bdd7f1fb538b585d63ed6d3d69ad",
+      "bytes": 19872,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "저녁에는 국수를 끓여 먹을까 해요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB008",
+      "path": "listening_in_noise/bab_SunHi_BAB008.mp3",
+      "sha256": "17826aa4f47266e3e52dbe647642ba9eb19fd4c2d05b6db75138b684fc3d8b87",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "신발이 젖어서 양말을 갈아 신었어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB009",
+      "path": "listening_in_noise/bab_SunHi_BAB009.mp3",
+      "sha256": "849ef1442e5a973723f43be36022baa4a47c89e1ce1625bd0020d94e19d6359b",
+      "bytes": 20304,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "공원에서 아이들이 공을 차고 있어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB010",
+      "path": "listening_in_noise/bab_SunHi_BAB010.mp3",
+      "sha256": "38cf9bd76e9a2f3275ec22818c7e8f90bfe5afd8cf1a7c7ea4f2c9079c28b3ad",
+      "bytes": 19728,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "아침마다 커피를 한 잔씩 마셔요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB011",
+      "path": "listening_in_noise/bab_SunHi_BAB011.mp3",
+      "sha256": "2cf9cf7cd7afb4e424bdb64429caded157d8f44854a6b03c7342c043395e8694",
+      "bytes": 18864,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "책상 위에 안경이 놓여 있었어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB012",
+      "path": "listening_in_noise/bab_SunHi_BAB012.mp3",
+      "sha256": "53e1886883011ccc75f3e45323af61def5a670883b68c94c960eef2a8f0f9efd",
+      "bytes": 20016,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "비가 그치면 빨래를 널어야겠어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB013",
+      "path": "listening_in_noise/bab_SunHi_BAB013.mp3",
+      "sha256": "de006bc0990e707781e3d1398bbbbbd5e83350cf6572ae559e5f171dfc715d5f",
+      "bytes": 21888,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "동네 빵집에서 갓 구운 빵을 샀어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB014",
+      "path": "listening_in_noise/bab_SunHi_BAB014.mp3",
+      "sha256": "402dea860e473a937122ba4980c5db75e1e31d76f3a1c937f7de9362e6efb51b",
+      "bytes": 19872,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "고장 난 시계를 새것으로 바꿨어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB015",
+      "path": "listening_in_noise/bab_SunHi_BAB015.mp3",
+      "sha256": "b3e2512f943663b8458e336c617b1a1510fbb8f5f441ba62725152f8de1fb0fd",
+      "bytes": 19440,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "겨울이 오기 전에 이불을 꺼냈어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB016",
+      "path": "listening_in_noise/bab_SunHi_BAB016.mp3",
+      "sha256": "6d347eebb2de52b49237142abd87bb6e8e02454e9cbfac439f8ebc0ae36bcfae",
+      "bytes": 19872,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "마트에서 사과와 귤을 골랐어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB017",
+      "path": "listening_in_noise/bab_SunHi_BAB017.mp3",
+      "sha256": "2206dc8cf435648d7bf0fd3e1781e6b2f4f3c22c13003b62e181c36ef80d581f",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "길가에 꽃이 하나둘 피기 시작했어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB018",
+      "path": "listening_in_noise/bab_SunHi_BAB018.mp3",
+      "sha256": "7d43a91ba77b664a5c6bdc10271506877b71d83bc0ce07be93a6568ecc8a2a13",
+      "bytes": 21744,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "밤늦게까지 이웃집 불이 켜져 있었어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB019",
+      "path": "listening_in_noise/bab_SunHi_BAB019.mp3",
+      "sha256": "44cb4507131a4d85f0119c0c76305e08d222a07941415ff70440548f1249c1e1",
+      "bytes": 19728,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "우체통에 편지를 넣고 돌아왔어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB020",
+      "path": "listening_in_noise/bab_SunHi_BAB020.mp3",
+      "sha256": "1c3e68ec9646a229b71a64e2b9e7f4b21c2148bf32d423f7fb6ce032c7254178",
+      "bytes": 19440,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "새로 산 의자가 생각보다 편해요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB021",
+      "path": "listening_in_noise/bab_SunHi_BAB021.mp3",
+      "sha256": "4110249b153f64134fcb099d65859146dc34d51b61c1de37fa22da4768fcbb45",
+      "bytes": 22320,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "라디오에서 옛날 노래가 흘러나왔어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB022",
+      "path": "listening_in_noise/bab_SunHi_BAB022.mp3",
+      "sha256": "bb94829d32b9149c42028654573cfe0d12afea2fdd85d67833408db25f01f273",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "오랜만에 자전거를 타고 강가에 갔어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB023",
+      "path": "listening_in_noise/bab_SunHi_BAB023.mp3",
+      "sha256": "80b3edb089edeb2158c6b62d7aae00d2d2ebc683bbb60c358673cf1b0f29b0e1",
+      "bytes": 20304,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "방이 좀 더워서 선풍기를 켰어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "bab_SunHi_BAB024",
+      "path": "listening_in_noise/bab_SunHi_BAB024.mp3",
+      "sha256": "ef9c1e9efcfabc0c75ec640a5e67cfba467f9e5db279d047986d1b2e4c09d2aa",
+      "bytes": 22608,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "시장은 아침부터 사람들로 붐볐어요.",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "pass_d1adda7daed9",
+      "path": "listening_in_noise/pass_d1adda7daed9.mp3",
+      "sha256": "6aede09ccb7f9beb80a04731e4d05e1baa04708346f2cde59adf7d73be3fbe3d",
+      "bytes": 125856,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "pass_d3ab9d09ef75",
+      "path": "listening_in_noise/pass_d3ab9d09ef75.mp3",
+      "sha256": "3b61081fabda4c658e6f8c2c254e930e6b151ae272666c7601813e84a478c9b6",
+      "bytes": 118800,
+      "duration_ms": null,
+      "source": "data",
+      "meta": {
+        "text": "여보세요, 한빛택배입니다. 주문하신 운동화가 오늘 오후 2시쯤 도착할 거예요. 집에 아무도 안 계시면 경비실에 맡겨 둘게요. 아, 잠시만요. 물건이 많아서 4시쯤 도착할 것 같아요.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    }
+  ],
+  "collisions": [],
+  "unlisted_duplicates": []
+}

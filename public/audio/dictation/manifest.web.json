@@ -1,0 +1,190 @@
+{
+  "manifestVersion": 1,
+  "stimulusSetVersion": "legacy-v0",
+  "provisional": true,
+  "activityId": "dictation",
+  "clips": [
+    {
+      "id": "DEMO_S001",
+      "path": "demo/dictation/DEMO_S001.mp3",
+      "sha256": "78e328c6bdb72d23c4d0ec5f8223cd744168e3cd57c350999adae312bff864e3",
+      "bytes": 17280,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "작은 새가 노래한다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S002",
+      "path": "demo/dictation/DEMO_S002.mp3",
+      "sha256": "a934c2451a2a9047cb87b99d0d245bf628091324af1effc7148e1129829e5492",
+      "bytes": 17280,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하얀 고양이가 잔다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S003",
+      "path": "demo/dictation/DEMO_S003.mp3",
+      "sha256": "37e0dc05025ba6c0172ffff84b493ee9a9820d5acbcd57ba02e4439b12beade7",
+      "bytes": 16560,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "뜨거운 물이 끓는다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S004",
+      "path": "demo/dictation/DEMO_S004.mp3",
+      "sha256": "9f59b859f653bba4d970302d8f84b269d7099ca3bf79617f8ff9e1c24a44a0a7",
+      "bytes": 20736,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "높은 나무가 바람에 흔들린다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S005",
+      "path": "demo/dictation/DEMO_S005.mp3",
+      "sha256": "efdc7645a50f2b8615c1dd9218512dd7d7239bb78a05e74431aa1bda3d2a4090",
+      "bytes": 20592,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "귀여운 아기가 엄마를 부른다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S006",
+      "path": "demo/dictation/DEMO_S006.mp3",
+      "sha256": "fa1efe517d2c01f2f33574dc813c85bef03d5bd51402392bab3f1c28b3341189",
+      "bytes": 20736,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "동그란 공이 언덕을 굴러간다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S007",
+      "path": "demo/dictation/DEMO_S007.mp3",
+      "sha256": "8d656eeff8076de4d8c74f45917ec5521a7027e6fb345ffdb70718926ff9bc71",
+      "bytes": 23616,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "친절한 아저씨가 무거운 짐을 옮긴다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S008",
+      "path": "demo/dictation/DEMO_S008.mp3",
+      "sha256": "49e779f8b4c849ce881dbbab10517cf0029edbf59d59d3ffe13e2624e652b26d",
+      "bytes": 25488,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "배고픈 강아지가 밥그릇을 천천히 비운다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S009",
+      "path": "demo/dictation/DEMO_S009.mp3",
+      "sha256": "a80a8b6882eea108598042673bdf177134e2ca96f541bfed8fa221a86e42b307",
+      "bytes": 22752,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "따뜻한 햇살이 넓은 마당을 비춘다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S010",
+      "path": "demo/dictation/DEMO_S010.mp3",
+      "sha256": "b9d34e5cbab609474ed3a874eb68cb925e3ac4f2d702c8db122a7c237f84cae5",
+      "bytes": 24336,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "작은 소녀가 예쁜 꽃을 정원에 심었다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S011",
+      "path": "demo/dictation/DEMO_S011.mp3",
+      "sha256": "07d6184f120370f857f7e204a371c339fa83d84b7e0e661ee5391a487e2f09ec",
+      "bytes": 24912,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "늦은 밤에 시원한 바람이 창문으로 들어온다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S012",
+      "path": "demo/dictation/DEMO_S012.mp3",
+      "sha256": "0d35f8a3d15665c510806dde57416fc475f073ebe42e43d899506525a43a18c9",
+      "bytes": 24336,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "씩씩한 형이 무거운 상자를 번쩍 들었다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S013",
+      "path": "demo/dictation/DEMO_S013.mp3",
+      "sha256": "4ef8418bed193134d3ac415f5317d925e327205c154ad419ff87dee2f54a98f0",
+      "bytes": 28368,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "어린 동생이 따뜻한 방에서 동화책을 조용히 읽는다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S014",
+      "path": "demo/dictation/DEMO_S014.mp3",
+      "sha256": "59aa510c2fb4018dedca7ce3b004795607ad9755f519c72394d95269834f5191",
+      "bytes": 29088,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "부지런한 농부가 이른 아침에 밭에서 감자를 캔다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S015",
+      "path": "demo/dictation/DEMO_S015.mp3",
+      "sha256": "7cd9eb9cb93f50816e1cd63ffc2175b741db13ca3542e89aad1df5dfa4cb1664",
+      "bytes": 26496,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "커다란 배가 푸른 바다 위를 천천히 지나간다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    }
+  ],
+  "collisions": [],
+  "unlisted_duplicates": []
+}

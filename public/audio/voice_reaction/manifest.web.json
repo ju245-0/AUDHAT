@@ -1,0 +1,3233 @@
+{
+  "manifestVersion": 1,
+  "stimulusSetVersion": "legacy-v0",
+  "provisional": true,
+  "activityId": "voice_reaction",
+  "clips": [
+    {
+      "id": "cue_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/cue_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "a70acd7b98a157c1127a19c15a2dc7f8dde759afd6cae840a4f09bb4b8acced8",
+      "bytes": 9452,
+      "duration_ms": 2243,
+      "source": "data",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "cue_ko-KR-InJoonNeural",
+      "path": "voice_reaction/cue_ko-KR-InJoonNeural.mp3",
+      "sha256": "6e1ddac5e7a33b10ceebef8109cb2ad12f6a399197ae98ab7d6177f47c749825",
+      "bytes": 8492,
+      "duration_ms": 2003,
+      "source": "data",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "cue_ko-KR-SunHiNeural",
+      "path": "voice_reaction/cue_ko-KR-SunHiNeural.mp3",
+      "sha256": "ebffc5a2b5a16d875bb9ff9e585aacd2350bfa8f1e85507fba2afcbafb7cf8a7",
+      "bytes": 8972,
+      "duration_ms": 2130,
+      "source": "data",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "guide_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/guide_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "74a7eb981966dcfce7563bcb7789759300323be268e75147554372f6924ba003",
+      "bytes": 40268,
+      "duration_ms": 9954,
+      "source": "data",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "guide_ko-KR-InJoonNeural",
+      "path": "voice_reaction/guide_ko-KR-InJoonNeural.mp3",
+      "sha256": "433d2f7c3f367ec57d25e3db41f26039e2c1c1a3852663cc56691a032ac2e4b7",
+      "bytes": 43532,
+      "duration_ms": 10764,
+      "source": "data",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "guide_ko-KR-SunHiNeural",
+      "path": "voice_reaction/guide_ko-KR-SunHiNeural.mp3",
+      "sha256": "44738a547cbace572b0ca2c2eba3fcb1e70e404f682aaa3370f4ba104e972b98",
+      "bytes": 41804,
+      "duration_ms": 10337,
+      "source": "data",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "82e8fc7b3b9fd57c757d863ae304f88aec084140a7c795f967c821da5ca6e482",
+      "bytes": 19916,
+      "duration_ms": 4871,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_0_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "5ac18ed9b59f03885b15c6d1443623046b60fe8332684576f3dcc09c44fe049c",
+      "bytes": 17420,
+      "duration_ms": 4226,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_0_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "cbba5c6501d26a8c68a9bcfc901557df93fc70c259bdc024c52907beb55d6be0",
+      "bytes": 17708,
+      "duration_ms": 4315,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "2a2beffb9a390bf4c0dfcd5aec37b583d34d8cf9a363ae175f6c4dbcb890469c",
+      "bytes": 17036,
+      "duration_ms": 4151,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_10_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "55349a99a2d95f7ac6f1505e2e44a19f4aae2df4209cc1ca12b240ef8805ca35",
+      "bytes": 15020,
+      "duration_ms": 3634,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_10_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "8fabb6be3daf02e760da629c30f491df4c437641578d54583149ae2b10297537",
+      "bytes": 16172,
+      "duration_ms": 3930,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "86c7a5cc4ee25cc13d635220ce74bfb1e5fe3fcc114fb2ef104ba0b09409e2e5",
+      "bytes": 18764,
+      "duration_ms": 4562,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_11_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "be6eb9c2c6cd53cf79e38c5e6c0379d22c65e80a57ce78cbc6ee14a736499dfd",
+      "bytes": 16844,
+      "duration_ms": 4093,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_11_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "985ad8cdaefc86450f1ad8e60b3cc46c8bf816096ca0fbb8b2c43f02bc3f1c46",
+      "bytes": 17420,
+      "duration_ms": 4230,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "8c8b541c2971fb8317b6422cb5f828ead367efcc052a589bd44976fc9edddc01",
+      "bytes": 20108,
+      "duration_ms": 4899,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_1_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "dc7f81cfd5c5400d82e7050abe42eecc6a536b896fe77852f90c9f0daa9e53fb",
+      "bytes": 18572,
+      "duration_ms": 4515,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_1_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "98b0e7f5d12184f112cc68db38ac588dbdf5a6af6a7f6dde98e6563a7df19f1a",
+      "bytes": 19724,
+      "duration_ms": 4809,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "797e7f3738394ff7b70b3d304f090ed3a1bc1c74915b13bc14d74a2574a4d3a7",
+      "bytes": 21260,
+      "duration_ms": 5201,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_2_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "45d2b29231a8ce5824aabb48377db961ac345363d57d9f3a7e710fd8a792cf7e",
+      "bytes": 19820,
+      "duration_ms": 4830,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_2_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "98acc0ad77cf3302c2d4c8308a486798616bbb4ddc51fbeab92374d7a5e9f7ab",
+      "bytes": 19916,
+      "duration_ms": 4869,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "7d99ccbac393ec6d6202b4f8ced92ec7f750013b0c981b652d4b4bba07e5f11d",
+      "bytes": 20972,
+      "duration_ms": 5115,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_3_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "0b54099159e71166c4ec275d4e56e2c4724df73749bd468ff3d664abd4a7211d",
+      "bytes": 18572,
+      "duration_ms": 4516,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_3_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "aaad1a5f5e2f21d2f4724c0305e68baa18a5211fc20eec1b08bfc10410a3c34a",
+      "bytes": 18860,
+      "duration_ms": 4597,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "39e7fddb8c38b442ca264ed0a87a0502e4b541457348e13f951a1a5b869605f6",
+      "bytes": 17804,
+      "duration_ms": 4330,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_4_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "5fffd98be8c2fcf7dbd5405f7ca6392e8681e1578e6c1b072c41631f1160112d",
+      "bytes": 15692,
+      "duration_ms": 3815,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_4_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "39bf465c65c6522d8ac147f853f41b2b77827f5500e441bfb5c9fed4bc2fe568",
+      "bytes": 16556,
+      "duration_ms": 4012,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "266dab48516f088b7cbd8b5c1618bc8d14d03ad6d7e1452d331c018611ef8d65",
+      "bytes": 19340,
+      "duration_ms": 4708,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_5_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "e758f25eb1d48f8b7de628ca8ac60901a334ecdf9fda278de4a5e41c05daf3d5",
+      "bytes": 17804,
+      "duration_ms": 4322,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_5_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "97648b96b1d0de1383bae9420d10db064ee934fd6ac5edb2da228d145cd16e7b",
+      "bytes": 18668,
+      "duration_ms": 4546,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "374f3e53887e307a1ca0ac857561f3d3700836a9b3ffe48deb3a2ee61949e480",
+      "bytes": 19916,
+      "duration_ms": 4855,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_6_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "2df1a28db29d2d3f7768fbf88dddea430f676027e755a06df4b7ba48168e7b00",
+      "bytes": 19052,
+      "duration_ms": 4642,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_6_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "bfe874faffc34662adce49dd1c9aa2ba9151ceb8f25537dd85f89470d7da23a9",
+      "bytes": 19340,
+      "duration_ms": 4720,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "05a4473efdbecffc0f403c2192be3d7dacd02ab759e734823492f2d65419e447",
+      "bytes": 15692,
+      "duration_ms": 3799,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_7_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "9cf508f846ad0cd10d01b6f9082d5e92de7184009d38b2c4e9e3a4b14ecf18bc",
+      "bytes": 13868,
+      "duration_ms": 3338,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_7_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "7d31dc3321e07b8d671762ba2fb6884b9e87c7a1d506aaf2a61ba8288fa0a885",
+      "bytes": 13964,
+      "duration_ms": 3371,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "32e1b856839d944b63150b666c525517ba2ebd2d151a341449cc7a4bc3631e50",
+      "bytes": 17996,
+      "duration_ms": 4373,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_8_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "2131614c0f7e3ea25013ac428f384f2e51faf6e360b4ef262e49241346213bc5",
+      "bytes": 15308,
+      "duration_ms": 3702,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_8_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "469a210e79dc468c8e26f4a14289d125a8521923e1dd7d31ea5b988a29a7f57f",
+      "bytes": 16172,
+      "duration_ms": 3934,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_001_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_001_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "dfa158ba64ef2a083c42153451dae7c434edaa3c6516749f8b7e94a0ef378594",
+      "bytes": 17324,
+      "duration_ms": 4213,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_001_9_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_001_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "27bb2fa76da79a1f84b6d4777018013bd0d7d64ffb16213583bf98243b91a05f",
+      "bytes": 15500,
+      "duration_ms": 3750,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_001_9_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_001_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "8212141a2a88a356c0baeddc7fbe4ae607cd70af8a7839c1b2ef6357bbf1c121",
+      "bytes": 15692,
+      "duration_ms": 3796,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_001",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "e1a00534daa6596bb46fffbfb45cfdc270fb6e6d51d44bae50c804844f74f7cf",
+      "bytes": 18764,
+      "duration_ms": 4573,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_0_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "54d73b800ac09ac5af6a9b6d9c19d1b83c8f0f1e73205003301ece73ec222893",
+      "bytes": 17324,
+      "duration_ms": 4202,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_0_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "762e527ff91d2167159cb83e49f71b1ddee581077eec235f6b98046c97bcc01a",
+      "bytes": 18092,
+      "duration_ms": 4394,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "dd012cb14b209e32ca3ab07c87625fb4766a3864f00110f1a49994e6f634c135",
+      "bytes": 20396,
+      "duration_ms": 4972,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_10_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "118e376707f264e3fdf38c2ba0c29d1f9edeef222a8e72913ff561de8474b073",
+      "bytes": 19052,
+      "duration_ms": 4639,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_10_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "ebfae49ecac324e995f6fbd076e03f75c9118986259b56edd5578cee45666711",
+      "bytes": 18764,
+      "duration_ms": 4584,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "aef169c9352ca5358c9cb2d91f778ea3632327909fab23ca1273524dfb1ee92c",
+      "bytes": 20300,
+      "duration_ms": 4947,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_11_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "d08605fe04bdc7f74bd1f78b506c90c9d3c65406ffe601cc25ec0ae09d0316c6",
+      "bytes": 19340,
+      "duration_ms": 4717,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_11_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "d767999c598378a307efe4fe0d7b710bac4996d6cf2647ccafe13aed9d6c015e",
+      "bytes": 18476,
+      "duration_ms": 4508,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_12_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_12_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b280a046cbf44a6838a890fdc68dac05c5e8c1edfda6bc8d6d12006448a9eeaa",
+      "bytes": 21740,
+      "duration_ms": 5318,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 12,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_12_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_12_ko-KR-InJoonNeural.mp3",
+      "sha256": "68741d0dd961b9291c38382aed5373bb043c5646b59791728ff0d599f953a7c1",
+      "bytes": 21740,
+      "duration_ms": 5309,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 12,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_12_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_12_ko-KR-SunHiNeural.mp3",
+      "sha256": "b218ee33c669c2298d05a2fc2459a43c5fedc5bd8f32c5dd7242385466713747",
+      "bytes": 20780,
+      "duration_ms": 5066,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 12,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_13_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_13_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "cde80965640ea383b15fdc04099750ce95cf9263f9cfffe19a251c6dde7c5440",
+      "bytes": 18284,
+      "duration_ms": 4458,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 13,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_13_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_13_ko-KR-InJoonNeural.mp3",
+      "sha256": "3997db742779dfe06294a215606d3c732a7d7db8f5f23db2908d232f6e2663ce",
+      "bytes": 16460,
+      "duration_ms": 4003,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 13,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_13_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_13_ko-KR-SunHiNeural.mp3",
+      "sha256": "9aded14a708afec930c1b6cb47a30aec1a3293e3c7519a61070424341a655f74",
+      "bytes": 17516,
+      "duration_ms": 4257,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 13,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "e6f754c8345273f74d93c27893b0182cd4a2d758726f285399213a697db6eda4",
+      "bytes": 18860,
+      "duration_ms": 4589,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_1_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "452e0712af23fc2f0656ee6094ad7d481869a0f03cce8217510cabc7d19494a3",
+      "bytes": 17420,
+      "duration_ms": 4226,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_1_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "bacf051f402060f2960d83066d93d94e201b4a7aac749b68e6c06f92dfbd0edb",
+      "bytes": 18380,
+      "duration_ms": 4473,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "e87e1838702a7740bc3d66ce4226f6d22be209500eb63f4bb8d0fa6f63bd6b9e",
+      "bytes": 17612,
+      "duration_ms": 4274,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_2_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "c83ad7c4adc9ccfa10464f7709ea5da78da600ec07800b627101307b3dfebe08",
+      "bytes": 17036,
+      "duration_ms": 4144,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_2_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "171200c01a0c7e904869e0586cb45ce1dd6101e8d8421481db5a6c27f0001a7b",
+      "bytes": 16556,
+      "duration_ms": 4011,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "ea44d319d6d1d3a960a67d474e58268f7d8efde49f3188b7a6367b6f32560cfa",
+      "bytes": 20300,
+      "duration_ms": 4963,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_3_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "428895ea27a26f472ab8931e7fa214bb69284566d32bd018889b9deb10c772e0",
+      "bytes": 19916,
+      "duration_ms": 4852,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_3_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "b9b4b5763a0cc5e77164db70aa5b726a931dbf1dd380766439fd517f9c4d15d6",
+      "bytes": 19628,
+      "duration_ms": 4798,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "ef7dc280f2679ec3cc920ae2d852344ef590c02bab5008d9961635f0edbf570e",
+      "bytes": 17804,
+      "duration_ms": 4340,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_4_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "f4d8fbd268fcb33da806145442955b08ed730786a676c561ed64abdf9c7de929",
+      "bytes": 16844,
+      "duration_ms": 4101,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_4_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "eddf733c9ee5e6e2de77602174a78bd768c5edae05762c4df5ba7687bfdf1bb3",
+      "bytes": 16748,
+      "duration_ms": 4075,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "02c0706fd949545299d9391c22c4d87257d2622a0bae17eab192daa12645ead3",
+      "bytes": 18188,
+      "duration_ms": 4418,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_5_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "e29a88c2a64e26112baaa828b78e5e1be1c08f18d92bd2dccbd6c32096dea7c6",
+      "bytes": 16268,
+      "duration_ms": 3955,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_5_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "4411ec000609a30d8c272ae0256781aed5cf6121891bbfb0688eca7cdefec622",
+      "bytes": 16940,
+      "duration_ms": 4117,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "efed851259ddc1bb2e54fb8309e046b5a5ec9863efc30d4c328f6683f29ea837",
+      "bytes": 16748,
+      "duration_ms": 4074,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_6_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "852f6020a03a564d5593dcefa9a2faaeb0d35a8eb229771f5b357e0bde5efd37",
+      "bytes": 14636,
+      "duration_ms": 3549,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_6_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "5f49f3c229c4a915089650adfe1875f3c80542bbe6ae4ebedff4af935cb45b8f",
+      "bytes": 14924,
+      "duration_ms": 3614,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "48217b05f879246df8e77f3d17fe3b96c06f89546a53a3b1d80c40ecfee6c9da",
+      "bytes": 20780,
+      "duration_ms": 5066,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_7_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "59de274ccb60cdd2f553b2841a1a528fb45912cde1d9d13dc71c3407efd2a440",
+      "bytes": 20108,
+      "duration_ms": 4915,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_7_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "4ae6d377cdd0e70babe1ec25c6b63e875de190d3e5b9bd0f306f0b8f1e44cd76",
+      "bytes": 18572,
+      "duration_ms": 4527,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "c5ae218242d06fd6c1cc760b154c2d9bda90f11b3f4912d909868ba13f7f9cb2",
+      "bytes": 16556,
+      "duration_ms": 4010,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_8_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "6616e1a89cbe7a1f8d69e62cb1f1b7f44b583b0915eff91ba27b82b50eb00c41",
+      "bytes": 14732,
+      "duration_ms": 3564,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_8_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "ce244f4e3c419160f29e30741fd867e574b4c012813950c917b5ce6759b9a843",
+      "bytes": 14348,
+      "duration_ms": 3460,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "proto_002_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "voice_reaction/proto_002_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "0bbf3fbcc521f403f8f2c261ed1feedd08a98348c5fbdc0350c0adbf4daf0380",
+      "bytes": 21548,
+      "duration_ms": 5279,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "proto_002_9_ko-KR-InJoonNeural",
+      "path": "voice_reaction/proto_002_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "b712e46e588f5dd20dd3b7ded19e65bcd92880ebc1f624751b4c4e625226efaf",
+      "bytes": 22316,
+      "duration_ms": 5455,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "proto_002_9_ko-KR-SunHiNeural",
+      "path": "voice_reaction/proto_002_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "6c2811301434bfa61cc846fd9b24761052a458055f6f1907deb5fc520cbc1b39",
+      "bytes": 20204,
+      "duration_ms": 4939,
+      "source": "data",
+      "meta": {
+        "script_id": "proto_002",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_cue_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "f76d5a29d59b80286d3f6453ecfa87c6044a1442f2e2b411993c0fee8cc030f3",
+      "bytes": 9452,
+      "duration_ms": 2243,
+      "source": "demo_content",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_cue_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-InJoonNeural.mp3",
+      "sha256": "05130bb85121cec52ff367e41abd4b33cec8e18ec59400d87017308b38f14ac7",
+      "bytes": 8492,
+      "duration_ms": 2003,
+      "source": "demo_content",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_cue_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-SunHiNeural.mp3",
+      "sha256": "29418a5bf3349eeae4e67a55e0f78dbbf174f957043ce7d80b9af4de2b33cdc3",
+      "bytes": 8972,
+      "duration_ms": 2129,
+      "source": "demo_content",
+      "meta": {
+        "kind": "cue",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "9bb6a087025e0c6e62d01bc03d83c190fa10334a09ee5d8e60d36dd3d5bd70e0",
+      "bytes": 20396,
+      "duration_ms": 4977,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_0_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "762a1bf3460cba452530105311249d0403334c9e6d1b10498cdbac4ce68f7e2a",
+      "bytes": 17420,
+      "duration_ms": 4248,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_0_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "0cb665c4f66e74455ec14ea90163b709fd3538479b088ebe45d89c2196d8d0c8",
+      "bytes": 19052,
+      "duration_ms": 4642,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b459c5cc13b7eb905703111b81b265a490f6f8d0bf5f0e770c3c78edf1f01d19",
+      "bytes": 19148,
+      "duration_ms": 4668,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_10_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "18e82e2dbbfac55bc0cfd60472e85ac159a50ab8bd9e64946087444ffa14f557",
+      "bytes": 17900,
+      "duration_ms": 4357,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_10_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "73b70badeaf2c6cb8ff0dd5a4d71f2f5ae628195605bc0d16c7616945494b1f9",
+      "bytes": 17900,
+      "duration_ms": 4358,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "c04a3dba906c8106827ccbac9537766f2bc7febcf8e1214121a7192224afc2c1",
+      "bytes": 11276,
+      "duration_ms": 2700,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_11_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "a70184cad6e9dc79b27e475197b68e22a26b34a1743af108676bced300c435b2",
+      "bytes": 8972,
+      "duration_ms": 2116,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_11_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "3f46933ffde06056c6982d8b9b2af8ac21add02693a1cbde3526da09138f020b",
+      "bytes": 9932,
+      "duration_ms": 2366,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "55a77a096b05924929db075d4414cf50824dd375929007afee2c09324d07b15d",
+      "bytes": 15500,
+      "duration_ms": 3764,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_1_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "405dfeb755065e2ec83cf2fa0734b475660b650f92bebab2f45f12e885eb656c",
+      "bytes": 14924,
+      "duration_ms": 3621,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_1_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "b16bd20ac71b92aff430746f043ed254e7837b676e0a2247868aa480f7e3978c",
+      "bytes": 14732,
+      "duration_ms": 3574,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "34481b8fd39b5c93405511da70b08aa251708630081ed58957150644f99b4c3a",
+      "bytes": 22124,
+      "duration_ms": 5411,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_2_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "87663960a6a7184372e2c6801f5e90a589939586847e8d3204b7b2eb1c4a8a18",
+      "bytes": 20972,
+      "duration_ms": 5133,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_2_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "a4fbf679e8c73ae9483016345220bd54345282ecbf1c648b8c30f317705a4a3b",
+      "bytes": 21452,
+      "duration_ms": 5249,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "5edf70ad975b2237f00a4f3b7cf44db7a54ae7876378c9e0e22cf113adc94706",
+      "bytes": 16556,
+      "duration_ms": 4021,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_3_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "56533d283ad910ff51f48a3534523f1c2ee45be1c4a64532fe3cdee429ec7e01",
+      "bytes": 14636,
+      "duration_ms": 3544,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_3_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "1ba05704f45d036a970bb1ef96e3d53cb0c8efb4ee7f4da63b447f0b7015dd49",
+      "bytes": 15980,
+      "duration_ms": 3880,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "8b20a2e5df17b4a73d74576f2ca1c61ecee3b0e8e9ed348bcc30635d4343fb3c",
+      "bytes": 13196,
+      "duration_ms": 3184,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_4_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "df12e6e703f700e00e040401160a1520fcdfe956f9623cdcef10f0929c080cc4",
+      "bytes": 11084,
+      "duration_ms": 2658,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_4_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "a8194e8d8dc3c8d0e5cf54784d28719d852a1d5086d7e5f97369642601c1c492",
+      "bytes": 12236,
+      "duration_ms": 2937,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "9774c86d3118ec771035f5301fe341876231f7318bb270ab3c764f15733d1ace",
+      "bytes": 16268,
+      "duration_ms": 3938,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_5_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "5f645441f5f74db85b9861b26bbffb0708464dd7b2a6e47f818dea52e44ec386",
+      "bytes": 15404,
+      "duration_ms": 3736,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_5_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "5437606b0b741e6ae6da6d75b170a1fd4619ab54cf1d1abe79aa00af30fd9e3d",
+      "bytes": 15500,
+      "duration_ms": 3750,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "45b2103c92d61f6ae4262601390571fec8e1f2ea8222b909e04978b3f1332475",
+      "bytes": 20108,
+      "duration_ms": 4917,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_6_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "30f371504e074ee558bb7d202d353f87ac08aa4c9e571ba221d209c1280bece4",
+      "bytes": 17132,
+      "duration_ms": 4157,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_6_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "1e7f871c51d786a57487512c7e6b40ecec4b55e2c36873aeb4c2566c3c1b138a",
+      "bytes": 17516,
+      "duration_ms": 4250,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b1c07868dcd8b3eff1f23188a9a26ea9b97f1311911e5874268805e30059f1a8",
+      "bytes": 13772,
+      "duration_ms": 3334,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_7_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "8c7b5eb4f0ca030366bac0af5ab03e24cc53f454046c0c94d09e8427c3fb8722",
+      "bytes": 12044,
+      "duration_ms": 2882,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_7_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "3541bc8c71215609532487e44703d7047bd98cb9e5959c29013ccb6bcb07bcd5",
+      "bytes": 12812,
+      "duration_ms": 3082,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "d3e7423f6a089af8558b11af70e86f9d97c2b7d55c0b4e7f074cb51416cce58b",
+      "bytes": 13004,
+      "duration_ms": 3144,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_8_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "b0c085dc94dbf44e890cbb171e3891fffaafdfc708f1cefb5284f8d63f625d8d",
+      "bytes": 12140,
+      "duration_ms": 2928,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_8_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "81d35de113125123a8a9c3b8ad7bda2777c173b688c964314622c75f482dfad8",
+      "bytes": 11852,
+      "duration_ms": 2854,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_001_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_001_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "c484946c6beac887c356b2fb7c381fcc82322f0dd708b194cae9ce05e6ad9fd0",
+      "bytes": 16652,
+      "duration_ms": 4052,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_001_9_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_001_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "2f56401e5c18d2ee485ca44d8e8207c734f6f88e1811e149f55e897aa829de47",
+      "bytes": 14828,
+      "duration_ms": 3581,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_001_9_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_001_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "48485380b2878878bc697edf3fa550061049bd040a6fc719108dbf0001b02e7b",
+      "bytes": 15500,
+      "duration_ms": 3748,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_001",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "35f06ad502f16e153f479d53d70c96236f438bb4cc2499da6948e8021e6ddf64",
+      "bytes": 20972,
+      "duration_ms": 5121,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_0_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "84b71affbb8973a19f347057a384372f1a08f517832c2772c98680cb728f58c7",
+      "bytes": 17420,
+      "duration_ms": 4244,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_0_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "539827835ed5377f1ee9389855c7a5b5e464dedaf719866dbdbc4465c7b115cc",
+      "bytes": 18860,
+      "duration_ms": 4604,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "5fd5040bbeaad2d4494aa44bb595c3ddc1c4a3ae62a7e1f021f93429d1fce1d3",
+      "bytes": 17900,
+      "duration_ms": 4346,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_10_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "b40288ff0aa99940b3268a0ba6c0ed1e05f372f8c1c46300164fd64932874515",
+      "bytes": 17228,
+      "duration_ms": 4190,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_10_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "e9d391a16997af8d00b0240241f177d30a19fd67ab63ecd4f193d61dcd85f679",
+      "bytes": 16364,
+      "duration_ms": 3982,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b9c9fcdcd732a0b111306abb8d67b521115f8d8387716bc70c77880e8929b310",
+      "bytes": 13100,
+      "duration_ms": 3167,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_11_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "9086e97ef995ac0e8da1f582a11b003a7405394496d9b2d25d7d45c5850ceb92",
+      "bytes": 10796,
+      "duration_ms": 2581,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_11_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "a4336817eb388300e8d88d40c1abbdca4ac4c16f2de30a8e15848748310eaad1",
+      "bytes": 12524,
+      "duration_ms": 3002,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "16eb7aa19f3b70768a830766850b93a3a6ffb7f948f419b67833be1e6e3c1eef",
+      "bytes": 22412,
+      "duration_ms": 5480,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_1_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "d196a74a04a811f5dd2c446e5e06e6ccf2f0566cc4467e447b77deb5d4d67293",
+      "bytes": 20876,
+      "duration_ms": 5107,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_1_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "f9e602509b0ac6c30da510ece9048be9babb077c45cc23e314b86eb4547363fd",
+      "bytes": 21068,
+      "duration_ms": 5158,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "232cf842981bb43389578624d2a495d905baa0627df6f33b3d74bb3960fc265f",
+      "bytes": 17420,
+      "duration_ms": 4246,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_2_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "570342d9f21d1b3bbe766be5e7c41fd8b97e67f75a5f8be1983f8637d79b732e",
+      "bytes": 14444,
+      "duration_ms": 3484,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_2_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "b9cd2c3caad235d8cd85a618db498380b40592b26c068a9ab4a82e065cc77666",
+      "bytes": 15596,
+      "duration_ms": 3773,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "445fd301bf13193723fc22da7e9eac86a71aa73de8339073f0fa6c3165f9e191",
+      "bytes": 17036,
+      "duration_ms": 4144,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_3_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "e182ecb93fb2a9922d7c7ef6225ea64d88a5acabf27f0e9ac19ce7ded3c3734f",
+      "bytes": 16076,
+      "duration_ms": 3909,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_3_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "e71b6bfeeb1a380fa081a404643104bfeb13f9506d7abd3a29fdb2309cfe30fd",
+      "bytes": 16364,
+      "duration_ms": 3983,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "84169ab1d01c3db06de7d80fcbe6cf9e5af4e05aca5f286cff9e572b0ccffb7e",
+      "bytes": 17324,
+      "duration_ms": 4202,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_4_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "6005642de56a7d5152404a7e675f02e6c26e6f90a6f5c98a8029aa438dfeafd3",
+      "bytes": 15884,
+      "duration_ms": 3858,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_4_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "434df5f9223ede8fb5e8dfd47a69919d541ba2a04f3a9909a6cdac6952c98cc7",
+      "bytes": 16460,
+      "duration_ms": 4005,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "34dbe6b3cb4c4046c27812623e819e8a5faa793711d11bcf5af5e1f870dbb59b",
+      "bytes": 12716,
+      "duration_ms": 3058,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_5_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "e30e07c30e94840e1d468d596054bea842937beee9750395c0b6d82d0ef66e27",
+      "bytes": 11180,
+      "duration_ms": 2670,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_5_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "e0a2fe283304dea30a8de96c91612a091a9d337c86ad99d6f5f613e913a7fc86",
+      "bytes": 12236,
+      "duration_ms": 2946,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "22f644278347e106b82b51e8fc1bdeeef8ba1912aa0aaa518a76cc1183104d29",
+      "bytes": 17900,
+      "duration_ms": 4362,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_6_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "227502445589fe8034c6c46925d290e2bc1c87e81180151978f4db8d9219cef3",
+      "bytes": 15020,
+      "duration_ms": 3645,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_6_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "9cf1215322096c0910b624527dcee3aba9272dedbc9257812585ee473c9ef7ae",
+      "bytes": 16076,
+      "duration_ms": 3894,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "a1afc2e3e5a54784c0dc8a17e0cf2e88c30d742c7a8854091cc37d91852c5194",
+      "bytes": 17804,
+      "duration_ms": 4339,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_7_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "71f5220b4e81a6be800b64ab9759111cd2c587515e06e97d91de230a5a60b0f3",
+      "bytes": 15500,
+      "duration_ms": 3748,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_7_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "3f19e5324f2aad07f12bdf506c429ffe362a3648914d53730b35538e333a9663",
+      "bytes": 15884,
+      "duration_ms": 3861,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "a86523fcf0aa669135c74251f0b40a88c5f226368ec47ad842d595d3004e802c",
+      "bytes": 12044,
+      "duration_ms": 2901,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_8_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "b14cabe19149c6518b739307b02c6d66867b16eddbee1a8892cce3aea85d295b",
+      "bytes": 10700,
+      "duration_ms": 2546,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_8_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "cbc1dc3b4c74cad8b46e03bbc8fcaf8bb3db8a7c177ff1987de943ac04479b82",
+      "bytes": 10796,
+      "duration_ms": 2590,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_002_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_002_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "dd865ef8b8bfeb7256708c21dbefdb84610e9f602cba7042ca256e954aa6f4b3",
+      "bytes": 12140,
+      "duration_ms": 2920,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_002_9_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_002_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "4ad3f06d5969f3ecddb90ea984673646cb6dd8b613c93c0febb425ce703ffb59",
+      "bytes": 10796,
+      "duration_ms": 2592,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_002_9_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_002_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "861544f4f876fae16c2c7c171508a0548cf39d22a10fd6ceded4b4433d6f144a",
+      "bytes": 11564,
+      "duration_ms": 2767,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_002",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "d162c0842118c747592c91e264ece940fc9e3548a3daf498eda7b30a19685c80",
+      "bytes": 20300,
+      "duration_ms": 4961,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_0_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "33ada900e18a73376f63792d2a8ad9a82b483025277620d4136031837cb2ee44",
+      "bytes": 17900,
+      "duration_ms": 4348,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_0_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "4affdd43000ee60380f5246581851e49bde7be680b95ac68f0da66711a31cb2f",
+      "bytes": 17708,
+      "duration_ms": 4316,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "da56922e324779664b010c8f205e3aad80d26f9d4b6a2e0e7b82181f5b1be374",
+      "bytes": 11372,
+      "duration_ms": 2733,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_10_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "ee3a8913739cadcbf8f84066f31761c533495117f2e13381106ed7050277de35",
+      "bytes": 9836,
+      "duration_ms": 2344,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_10_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "cb9de00c9c227318631b1fd419fff7a44ffc0224a79cef7d31d31bf4dc81e479",
+      "bytes": 10508,
+      "duration_ms": 2508,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "21b6676efe310419b0b75b2a793daf1c0262db944770d4b5023f5c102c4e4be3",
+      "bytes": 15116,
+      "duration_ms": 3660,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_11_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "bcc53c3e1afe607b887fce32de9635a70c4f1f1710ff85562c21be4945c22e25",
+      "bytes": 14540,
+      "duration_ms": 3522,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_11_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "9ed3c72bb1351479640b462c2d0eac4d028454a1729ec9aea4c2cca9640c7e21",
+      "bytes": 14636,
+      "duration_ms": 3530,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_12_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_12_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b138680d3adf8026f25f89e4931386bec7d11c337ef06529a6a2153ca01d5af8",
+      "bytes": 17708,
+      "duration_ms": 4308,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 12,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_12_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_12_ko-KR-InJoonNeural.mp3",
+      "sha256": "1406ef864358997dc227b021d85693b9fb61bae23e6807f6d71de7b304a83c63",
+      "bytes": 16268,
+      "duration_ms": 3938,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 12,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_12_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_12_ko-KR-SunHiNeural.mp3",
+      "sha256": "16d7b31688feebca24deb0b33e26703d36ece375b61e46c005d099c00ae77b0c",
+      "bytes": 15116,
+      "duration_ms": 3671,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 12,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_13_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_13_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "9b8b24f461278c727e824fdd6d4edcd16610a149db51e2648180238106cdd36e",
+      "bytes": 12620,
+      "duration_ms": 3038,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 13,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_13_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_13_ko-KR-InJoonNeural.mp3",
+      "sha256": "dde645f3a5261651d92eec2dee9205d1d51ba4bc009d21a05fad7fde8149aa85",
+      "bytes": 11276,
+      "duration_ms": 2690,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 13,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_13_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_13_ko-KR-SunHiNeural.mp3",
+      "sha256": "dcfceb87ed7b41bb0de850ebdd90b68977c49e6c42d3a51e1b1186a590e16f2a",
+      "bytes": 12140,
+      "duration_ms": 2910,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 13,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "015e366c82b2888d5ce5280d72f3f6ed280f97f6e6b3a68e03decd9160211722",
+      "bytes": 20780,
+      "duration_ms": 5079,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_1_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "28e438f187e20dccaa22a06289aecbde5abfddb7f35940b0999428f094e509a3",
+      "bytes": 19724,
+      "duration_ms": 4816,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_1_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "5af3d15917433efe85837f61a90341b71adb887693148e4961177e505dc5dae9",
+      "bytes": 19724,
+      "duration_ms": 4824,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "1276bc40eac2c57546bebf489b2cbf87e7f8230b6ac803058caf5060c7eb8a76",
+      "bytes": 14540,
+      "duration_ms": 3507,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_2_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "2cd0809cd013a370e2304d7077cd7359203462b6aa070da0332f2fb2ccbac13c",
+      "bytes": 11756,
+      "duration_ms": 2812,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_2_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "ca4aed708fa3bff6a451ef4f867923badb70070d7f62d8dea9a95643cfc8abce",
+      "bytes": 12812,
+      "duration_ms": 3090,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "69143ef918d43f4d996a6ed8b5c7cd44bdb9dcce43655a7c5761df4c8e3d5c1e",
+      "bytes": 13196,
+      "duration_ms": 3190,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_3_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "a3931a3237d3faf70b6242cf6951c715bf30248ffd02ac3bd062164ca02ac203",
+      "bytes": 11852,
+      "duration_ms": 2835,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_3_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "579c01e14db77e9ca055e2c4dff73ebbadf4aaa4be1cb20c490d73dfe5b981ef",
+      "bytes": 11756,
+      "duration_ms": 2812,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "fd89e78f270214ff900648ebccac32a22c956cd30952f598bf444ae400dbc7d7",
+      "bytes": 11468,
+      "duration_ms": 2742,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_4_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "fd1f980df242509074c9be1506cb62d83f2308eafbe0fa64b47c41b72d3a470f",
+      "bytes": 9068,
+      "duration_ms": 2155,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_4_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "337adad12f87a1c7e6bda57acee6677e56a5c3856acad5af25023004f9c0f7bf",
+      "bytes": 9836,
+      "duration_ms": 2330,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "9f3c0749423a2d0296135016f5ff776b2c89840465bda19223b274f234640f7c",
+      "bytes": 16172,
+      "duration_ms": 3922,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_5_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "c0b4b37009c365e2edc36d6573188fb8303529c9d9748ad25e9537a5dca78ad8",
+      "bytes": 15404,
+      "duration_ms": 3743,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_5_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "6cc08d2d884d8c221412e57eb01103ce22f0f88094b1b2237248717017b03a0d",
+      "bytes": 14540,
+      "duration_ms": 3513,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "c9e6966cf3f4d2445800be6a1b81ee60f139384c1c299a7624adab3faef164f6",
+      "bytes": 8396,
+      "duration_ms": 1986,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_6_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "e4f0503fddc9edb36a9d51a9b3bb3316b577ed7e98352a7234f315b465b1c880",
+      "bytes": 6956,
+      "duration_ms": 1629,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_6_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "701d5dd90a866b9f693c17db29271ef5a349fe8594077eadef7700de84e79dc5",
+      "bytes": 7532,
+      "duration_ms": 1755,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "c337c3187ff7d0e910ec9a4397a7fe0991c84b863c130e2ccd884744a790a05e",
+      "bytes": 11660,
+      "duration_ms": 2797,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_7_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "ce98d2e0377579ef68ea99c49304cda160be6767af1f18ef2db42472d0ba7e11",
+      "bytes": 10412,
+      "duration_ms": 2486,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_7_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "d25d86ed26cca0cc72382065295da249b823cee8675293da7cedfac42feaf6f8",
+      "bytes": 10796,
+      "duration_ms": 2583,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "70187e14a9d6c353aba5200fc6af213f17fe0d72d30659a6b4f4adf2d905c3a1",
+      "bytes": 16460,
+      "duration_ms": 4003,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_8_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "8d5cfca2611b4f9bad3936d8070abfafa276923d5e0db0dec954dccd1dce8eab",
+      "bytes": 15404,
+      "duration_ms": 3740,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_8_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "5f13b206e514393869681f6b13e57f28aa9587398219bfbda6370200c0b77aca",
+      "bytes": 15500,
+      "duration_ms": 3749,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_003_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_003_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "0f57a75b769526de5fd9b0d2c461c5b03cc29814a40dbd20478dceed80d041b9",
+      "bytes": 19052,
+      "duration_ms": 4634,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_003_9_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_003_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "1b057aa7b10ccae1b9c926ca9a9b80fe1906c994bfd47d3f35b103e755368fe8",
+      "bytes": 18764,
+      "duration_ms": 4567,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_003_9_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_003_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "daa3340279edd80bdd6dd562217e94e5c903e25edda5d3f9ca699559f90f8fd9",
+      "bytes": 17804,
+      "duration_ms": 4331,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_003",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_0_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_0_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "4d38c4a4a2db86b5ca9dbe6ab9a0e45b038d5fcb296733caf75615a3846ca975",
+      "bytes": 17420,
+      "duration_ms": 4234,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 0,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_0_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_0_ko-KR-InJoonNeural.mp3",
+      "sha256": "1f7a1dcb078b52dcfade0e459eea1a94ca2d6f29521582885eac44223fb7deb7",
+      "bytes": 14636,
+      "duration_ms": 3549,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 0,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_0_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_0_ko-KR-SunHiNeural.mp3",
+      "sha256": "1cad31a0403defdf41ab16905c6789c467da61ba375cc37bd52137a4fc2c5783",
+      "bytes": 14732,
+      "duration_ms": 3558,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 0,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_10_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_10_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "d9811b65ed5ea62683634eca8579d1195e6269e3d19bbb0e06e66bd57ecaf54a",
+      "bytes": 11180,
+      "duration_ms": 2666,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 10,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_10_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_10_ko-KR-InJoonNeural.mp3",
+      "sha256": "0aa73039d6d7cc7a3f436fcc46d5b0dcf9f656dd1a9a7d72eebcfd148fe48e5e",
+      "bytes": 9932,
+      "duration_ms": 2374,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 10,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_10_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_10_ko-KR-SunHiNeural.mp3",
+      "sha256": "8972d1c150f7c53f43b550a8e512a671ebc5a85182efe9a6be30ed842e187c5f",
+      "bytes": 10124,
+      "duration_ms": 2419,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 10,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_11_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_11_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "6ebd981568d9e62badebec8ab46e0802162237d4a4f499858d9a5516cfa14fd8",
+      "bytes": 8108,
+      "duration_ms": 1909,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 11,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_11_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_11_ko-KR-InJoonNeural.mp3",
+      "sha256": "8d2ef1234694f02b0973daea526aed1f771970db84fc7b4e09317c4fbb765764",
+      "bytes": 7340,
+      "duration_ms": 1711,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 11,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_11_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_11_ko-KR-SunHiNeural.mp3",
+      "sha256": "73cbad8cebf6f8132ac112ddea411a8d610a63b3cc983c7e00f62fbf42cad11f",
+      "bytes": 7244,
+      "duration_ms": 1686,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 11,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_12_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_12_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "df3e3c02274884be60e456d2a1dde919126b3caf07c07213418bde2b0cb7db99",
+      "bytes": 11084,
+      "duration_ms": 2642,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 12,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_12_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_12_ko-KR-InJoonNeural.mp3",
+      "sha256": "38806072f6d53aff03adfa48ec9edb7d09436d4b89451ac43b4b589b523afac7",
+      "bytes": 10028,
+      "duration_ms": 2392,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 12,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_12_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_12_ko-KR-SunHiNeural.mp3",
+      "sha256": "ae516dd260cc76932ce4b902e180726e87004d3e4d3ad1d1f1cf965aeceab6c9",
+      "bytes": 10508,
+      "duration_ms": 2498,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 12,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_13_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_13_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "7cc0e830435a4bb072f17692a63973e3bea8d95e2d3ba81dbc1dd24c0c6267a5",
+      "bytes": 17708,
+      "duration_ms": 4299,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 13,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_13_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_13_ko-KR-InJoonNeural.mp3",
+      "sha256": "b915575c7c9d4087c623909ba0450ca1489d094503180a72edd67ab2620455da",
+      "bytes": 15212,
+      "duration_ms": 3682,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 13,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_13_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_13_ko-KR-SunHiNeural.mp3",
+      "sha256": "324c6aeb186deff1e9bf715b7b429d9e1c05a504cb967414296ef77514b8f3b5",
+      "bytes": 16076,
+      "duration_ms": 3891,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 13,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_1_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_1_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "06581025179953607f1f81d0f686cdc024c7377c51a954bb9f7278583063399b",
+      "bytes": 15020,
+      "duration_ms": 3628,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 1,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_1_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_1_ko-KR-InJoonNeural.mp3",
+      "sha256": "aed48172aa7435d2ec3523db85ca778284fc64e93dceb2222cc959be071be4c3",
+      "bytes": 13868,
+      "duration_ms": 3342,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 1,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_1_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_1_ko-KR-SunHiNeural.mp3",
+      "sha256": "e68c4d6dfd1cf00d47f0da8b256d9c877a130ee04a86d58433725a2f2e5c6016",
+      "bytes": 13292,
+      "duration_ms": 3216,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 1,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_2_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_2_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "84dca0dd25c7404ce97c4a2f0610e9c75aea5b1c90500ec890921e7172c804a4",
+      "bytes": 18668,
+      "duration_ms": 4555,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 2,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_2_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_2_ko-KR-InJoonNeural.mp3",
+      "sha256": "04cd8e54c7989a4dfcaf48be1ab09fc8c8bb6d571a7f70fa7ecf3c4f57764ed1",
+      "bytes": 17900,
+      "duration_ms": 4364,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 2,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_2_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_2_ko-KR-SunHiNeural.mp3",
+      "sha256": "2e5b2ff6ade1474edf365819ec95fc3afc90b87812cfc18a96d152a82ea7b395",
+      "bytes": 17708,
+      "duration_ms": 4308,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 2,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_3_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_3_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "9ba9e0957577af807afb761bc717abf077f10e9aca7e9f32d2ee8be813fadbdf",
+      "bytes": 17324,
+      "duration_ms": 4216,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 3,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_3_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_3_ko-KR-InJoonNeural.mp3",
+      "sha256": "3a1dad702d8039a904b0684a4f44ded7b9ad04407f63c1d75576d41703ed24b2",
+      "bytes": 14540,
+      "duration_ms": 3512,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 3,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_3_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_3_ko-KR-SunHiNeural.mp3",
+      "sha256": "67b1873c332f7c25cd17198a01a6638d8e5c5c0d5d3dffb171dc3a83be5f493e",
+      "bytes": 15404,
+      "duration_ms": 3722,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 3,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_4_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_4_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "08e40a569e03f2d527c06f25517822f14594a285a9ec7d54984de28461aac82a",
+      "bytes": 14540,
+      "duration_ms": 3528,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 4,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_4_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_4_ko-KR-InJoonNeural.mp3",
+      "sha256": "f0a2cef2f6b37c49a79d32e6360b1df2f755c049684a6bce6d5eff1a1236d8c0",
+      "bytes": 13388,
+      "duration_ms": 3220,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 4,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_4_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_4_ko-KR-SunHiNeural.mp3",
+      "sha256": "c6801b66dfd6164a48409bfab79d7b1e3903a088c2dfb1d3971ae20bd113c949",
+      "bytes": 13100,
+      "duration_ms": 3148,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 4,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_5_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_5_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "b87ca43c7450500a0a11ea38c234d32a88551065254d9e21bb86217a85de6325",
+      "bytes": 20204,
+      "duration_ms": 4936,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 5,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_5_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_5_ko-KR-InJoonNeural.mp3",
+      "sha256": "cf0d9768839027cd2b74993fd93615587889e0edf3b54b1862e3156f4b3b2c0b",
+      "bytes": 16364,
+      "duration_ms": 3980,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 5,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_5_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_5_ko-KR-SunHiNeural.mp3",
+      "sha256": "2f8bfe030a6584154f959142238c3a14234a24ecef8c83bea6de524f05b24b9d",
+      "bytes": 17804,
+      "duration_ms": 4329,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 5,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_6_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_6_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "48c4a5257c4685afcd7599ba268a87c97fe3ee26fa0b4c3a913f3011df05deb6",
+      "bytes": 15692,
+      "duration_ms": 3795,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 6,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_6_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_6_ko-KR-InJoonNeural.mp3",
+      "sha256": "fb122b3afd97491c531f3b374d37994be8e35e81cefa0eb9d0dcf6730d60854e",
+      "bytes": 12332,
+      "duration_ms": 2970,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 6,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_6_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_6_ko-KR-SunHiNeural.mp3",
+      "sha256": "e63549fc06ab6e2020c624974aa601be0c31e6970ec05ecd396d4bfb8bb5691c",
+      "bytes": 13676,
+      "duration_ms": 3293,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 6,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_7_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_7_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "29243233698add53edf039c7faafccf39aefc45ef8922f23a488ab4457b1ea1e",
+      "bytes": 22028,
+      "duration_ms": 5386,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 7,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_7_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_7_ko-KR-InJoonNeural.mp3",
+      "sha256": "1c29dbc9aa40297126d6d6bbd569dd3daf6c5f534a54043d23b2e0a484a33d36",
+      "bytes": 17900,
+      "duration_ms": 4353,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 7,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_7_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_7_ko-KR-SunHiNeural.mp3",
+      "sha256": "743e2ed13d34375e4edd98e513a632d17c65fe2cdaffc021dc356d83af05d234",
+      "bytes": 19340,
+      "duration_ms": 4714,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 7,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_8_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_8_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "d5c50bdbf0ede7fe380cb4cf9f9bab0f863f013069e59d9236f1cc66dacef3c1",
+      "bytes": 12140,
+      "duration_ms": 2911,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 8,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_8_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_8_ko-KR-InJoonNeural.mp3",
+      "sha256": "76bf375f9f06a6719f1d9d7a16efa5420761eab1c03ae76b4626ed712a66612b",
+      "bytes": 9356,
+      "duration_ms": 2229,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 8,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_8_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_8_ko-KR-SunHiNeural.mp3",
+      "sha256": "e440e1f16bcaf18694a8cb58dcd234bdda156c649c882f11e8f2894ac700e770",
+      "bytes": 10316,
+      "duration_ms": 2450,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 8,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_004_9_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/demo_004_9_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "e1c382965396f10d6a8ce55a600a0a83ad94b010c10236f77e2f5ddd790b7e47",
+      "bytes": 13292,
+      "duration_ms": 3207,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 9,
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_004_9_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/demo_004_9_ko-KR-InJoonNeural.mp3",
+      "sha256": "8d9bae452a2c32469565fb540bcc037666984386f5e8851f02ce3c68ec34a132",
+      "bytes": 13004,
+      "duration_ms": 3139,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 9,
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_004_9_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/demo_004_9_ko-KR-SunHiNeural.mp3",
+      "sha256": "b4de1b7259673691b5258c3f7e96af8f340736674fb95035e84a3670c91b657e",
+      "bytes": 12620,
+      "duration_ms": 3041,
+      "source": "demo_content",
+      "meta": {
+        "script_id": "demo_004",
+        "index": 9,
+        "voice": "ko-KR-SunHiNeural"
+      }
+    },
+    {
+      "id": "demo_guide_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-HyunsuMultilingualNeural.mp3",
+      "sha256": "2b17186b4d39c38b03a8a15ea126de9025c80489c72a9253a35d432af03c726d",
+      "bytes": 58604,
+      "duration_ms": 14536,
+      "source": "demo_content",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-HyunsuMultilingualNeural"
+      }
+    },
+    {
+      "id": "demo_guide_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-InJoonNeural.mp3",
+      "sha256": "f39b9cfdcbe25fea9e932ac86471e766ff60d1249daa9674179e2b6883290006",
+      "bytes": 62444,
+      "duration_ms": 15482,
+      "source": "demo_content",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "demo_guide_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-SunHiNeural.mp3",
+      "sha256": "8b3a4643e18e8d61fbc03d12c4c01186cb73bc2f4e335b566bdc110208f5873b",
+      "bytes": 59756,
+      "duration_ms": 14811,
+      "source": "demo_content",
+      "meta": {
+        "kind": "guide",
+        "voice": "ko-KR-SunHiNeural"
+      }
+    }
+  ],
+  "collisions": [
+    {
+      "id": "cue_ko-KR-HyunsuMultilingualNeural",
+      "kept": "voice_reaction/cue_ko-KR-HyunsuMultilingualNeural.mp3",
+      "renamedTo": "demo_cue_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-HyunsuMultilingualNeural.mp3"
+    },
+    {
+      "id": "cue_ko-KR-InJoonNeural",
+      "kept": "voice_reaction/cue_ko-KR-InJoonNeural.mp3",
+      "renamedTo": "demo_cue_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-InJoonNeural.mp3"
+    },
+    {
+      "id": "cue_ko-KR-SunHiNeural",
+      "kept": "voice_reaction/cue_ko-KR-SunHiNeural.mp3",
+      "renamedTo": "demo_cue_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/cue_ko-KR-SunHiNeural.mp3"
+    },
+    {
+      "id": "guide_ko-KR-HyunsuMultilingualNeural",
+      "kept": "voice_reaction/guide_ko-KR-HyunsuMultilingualNeural.mp3",
+      "renamedTo": "demo_guide_ko-KR-HyunsuMultilingualNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-HyunsuMultilingualNeural.mp3"
+    },
+    {
+      "id": "guide_ko-KR-InJoonNeural",
+      "kept": "voice_reaction/guide_ko-KR-InJoonNeural.mp3",
+      "renamedTo": "demo_guide_ko-KR-InJoonNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-InJoonNeural.mp3"
+    },
+    {
+      "id": "guide_ko-KR-SunHiNeural",
+      "kept": "voice_reaction/guide_ko-KR-SunHiNeural.mp3",
+      "renamedTo": "demo_guide_ko-KR-SunHiNeural",
+      "path": "demo/voice_reaction/guide_ko-KR-SunHiNeural.mp3"
+    }
+  ],
+  "unlisted_duplicates": []
+}

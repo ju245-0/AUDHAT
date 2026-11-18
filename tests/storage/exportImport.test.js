@@ -144,6 +144,20 @@ describe.each(Object.entries(backends))('export / import with %s storage', (name
     expect((await target.getRecords({})).map((r) => [r.id, r.recordSchemaVersion])).toEqual([['a', 1], ['b', 2]]);
   });
 
+  it('stimulusSetVersion survives export -> import, and records without it stay without it', async () => {
+    const source = make();
+    await source.saveRecord(rec({ id: 'a', stimulusSetVersion: 'legacy-v0' }));
+    await source.saveRecord(rec({ id: 'b' }));
+    const target = make();
+    const report = await importRecords(target, exportToJson(await exportRecords(source)));
+    expect(report.rejected).toEqual([]);
+    const [a, b] = await target.getRecords({});
+    expect(a.stimulusSetVersion).toBe('legacy-v0');
+    expect('stimulusSetVersion' in b).toBe(false);
+    const bad = await importRecords(make(), docOf([rec({ id: 'x', stimulusSetVersion: '' })]));
+    expect(bad.rejected).toHaveLength(1);
+  });
+
   it('an imported record without recordSchemaVersion gets 1; bad versions, derived scores and bad userIds are rejected with a reason', async () => {
     const s = make();
     const report = await importRecords(s, docOf([

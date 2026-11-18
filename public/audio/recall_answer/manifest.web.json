@@ -1,0 +1,202 @@
+{
+  "manifestVersion": 1,
+  "stimulusSetVersion": "legacy-v0",
+  "provisional": true,
+  "activityId": "recall_answer",
+  "clips": [
+    {
+      "id": "DEMO_S01",
+      "path": "demo/recall_answer/DEMO_S01.mp3",
+      "sha256": "7ecaef9c9a6dc932173f56a8ce521c6255d1e6a0d53e22ba0c769f3808e57b60",
+      "bytes": 99360,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하린은 일요일 오후에 도서관에 갔다. 도서관에서 초록색 표지의 동화책을 두 권 빌렸다. 돌아오는 길에 빵집에 들러 식빵을 하나 샀다. 집에 온 하린은 책을 침대 옆에 두었다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S01Q1",
+      "path": "demo/recall_answer/DEMO_S01Q1.mp3",
+      "sha256": "599bba54c28564e5213c14a4854f4ddc9f51432b9e7af84dbcc206fd0f30a27a",
+      "bytes": 24192,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하린이 빵집에서 산 것은 무엇인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S01Q2",
+      "path": "demo/recall_answer/DEMO_S01Q2.mp3",
+      "sha256": "e20d6230557131cb7876429d716fbfd05387011ca07810b9f3e8859aada338e3",
+      "bytes": 26784,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하린이 빌린 동화책의 표지는 무슨 색인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S01Q3",
+      "path": "demo/recall_answer/DEMO_S01Q3.mp3",
+      "sha256": "55ebed8a52baf2fd11ace3eb1236fea65c46dc266d0ddaa1efd9e96fd5c15087",
+      "bytes": 22032,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하린은 동화책을 몇 권 빌렸나요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S01Q4",
+      "path": "demo/recall_answer/DEMO_S01Q4.mp3",
+      "sha256": "37d6fd07974520ab61817dcdb4f11bdb932f5d08447f59c8dd7e69a9646ed6e1",
+      "bytes": 24912,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "하린이 도서관에 간 날은 무슨 요일인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S02",
+      "path": "demo/recall_answer/DEMO_S02.mp3",
+      "sha256": "b184b7f4ed91ed850f81d3e7bff8881e6953b5a983687a2ba74e6e53965000d7",
+      "bytes": 99504,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "준호는 금요일 저녁에 친구와 공원에서 만났다. 준호와 도윤은 빨간색 연을 함께 날렸다. 바람이 세게 불어서 연이 나무에 걸렸다. 준호는 긴 막대기로 연을 겨우 꺼냈다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S02Q1",
+      "path": "demo/recall_answer/DEMO_S02Q1.mp3",
+      "sha256": "16e813eb17f050374e3365583ac7c7438fd4d21c0374a4130476046bd65a80aa",
+      "bytes": 28944,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "준호가 공원에서 친구와 함께 날린 것은 무엇인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S02Q2",
+      "path": "demo/recall_answer/DEMO_S02Q2.mp3",
+      "sha256": "42b2d2291b775b4979a2f095b029b9f0617d00e689d80e2415ce5b27c157cbb2",
+      "bytes": 17568,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "연은 무슨 색인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S02Q3",
+      "path": "demo/recall_answer/DEMO_S02Q3.mp3",
+      "sha256": "1b05dfeb3f67d9f8da9f754817b29bea2d208a2beca40be6fc5302427f6533c1",
+      "bytes": 21600,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "준호의 친구 이름은 무엇인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S02Q4",
+      "path": "demo/recall_answer/DEMO_S02Q4.mp3",
+      "sha256": "f6c759e000fad96cab09c282d816e3f9a73cf06f0b99825b84dc7662fccd04e4",
+      "bytes": 22176,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "준호는 무엇으로 연을 꺼냈나요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S03",
+      "path": "demo/recall_answer/DEMO_S03.mp3",
+      "sha256": "20e1e3b65e214b8e5e96a79ba0eb1bdf59825d336bf042b52d5b2675775808ea",
+      "bytes": 95472,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "수아는 화요일 아침에 엄마와 꽃집에 갔다. 꽃집에서 노란색 장미를 다섯 송이 샀다. 수아는 꽃을 하얀 꽃병에 꽂았다. 그 꽃병은 거실 창가에 놓여 있다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S03Q1",
+      "path": "demo/recall_answer/DEMO_S03Q1.mp3",
+      "sha256": "88550ddbd02709072b27014d3cad0b8b9fb3e07e8b02a73a8829114ec736ae0f",
+      "bytes": 24480,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "수아가 꽃집에서 산 꽃은 무엇인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S03Q2",
+      "path": "demo/recall_answer/DEMO_S03Q2.mp3",
+      "sha256": "1aacd37b97ade19b4513ef7b31da5f9e14297dd9126713c8d0e62830b9082565",
+      "bytes": 22320,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "수아가 산 장미는 무슨 색인가요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S03Q3",
+      "path": "demo/recall_answer/DEMO_S03Q3.mp3",
+      "sha256": "ddae56df5e7be53c947d21b2b3dea09a39f7e56bf713665b0eea40e7b156d0ed",
+      "bytes": 21456,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "수아는 장미를 몇 송이 샀나요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "DEMO_S03Q4",
+      "path": "demo/recall_answer/DEMO_S03Q4.mp3",
+      "sha256": "0b17814992dde29c19e171044603c581d6c699d4fc418c04e5c6169a06f713de",
+      "bytes": 19584,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "꽃병은 어디에 놓여 있나요?",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    },
+    {
+      "id": "NEXT_QUESTION",
+      "path": "demo/recall_answer/NEXT_QUESTION.mp3",
+      "sha256": "bdbc201e5031ea942c77d24c4746b341b39f4d27304d7900b3ec8878533f4439",
+      "bytes": 15984,
+      "duration_ms": null,
+      "source": "demo_content",
+      "meta": {
+        "text": "다음 질문입니다.",
+        "voice": "ko-KR-InJoonNeural"
+      }
+    }
+  ],
+  "collisions": [],
+  "unlisted_duplicates": []
+}
