@@ -329,15 +329,20 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     click('.start-today');
     await until(() => q('.begin'), 'activity start screen');
     expect(q('h2').textContent).toBe('청기백기');
-    expect(q('.overview').textContent).toMatch(/^오늘은 블록 1개 · 예상 시간 약 \d+분$/);
+    expect(q('.overview').textContent).toMatch(/^오늘은 블록 4개 · 예상 시간 약 \d+분$/);
     expect(q('.device').textContent).toContain('6키 패드');
     click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
     await until(() => q('.practice-ok')); click('.practice-ok');
-    await until(() => q('.block-continue'), 'block end');
+    for (let block = 1; block <= 3; block += 1) { // default volume: 4 blocks of 12; blocks 1-3 end with a reward message
+      await until(() => q('.block-continue') && !q('.block-continue').disabled, `block ${block} end`);
+      expect(q('.block-count').textContent).toBe(`${block} / 4`);
+      expect(q('.reward').textContent).not.toContain('활동을 마쳤습니다');
+      click('.block-continue');
+    }
+    await until(() => q('.block-continue') && q('.block-count').textContent === '4 / 4', 'last block end');
     await until(() => !q('.block-continue').disabled, 'button enabled after the reading time');
-    expect(q('.block-count').textContent).toBe('1 / 1');
-    expect(q('.reward').textContent).toBe('청기백기 활동을 마쳤습니다. 수고하셨습니다.'); // the only block is the last one
+    expect(q('.reward').textContent).toBe('청기백기 활동을 마쳤습니다. 수고하셨습니다.'); // the last block shows the activity end message
     expect(q('.skip')).toBeNull(); // the mode buttons are hidden on this screen
     click('.block-continue');
     await until(() => q('.face'), 'participation');

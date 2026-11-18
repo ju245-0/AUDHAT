@@ -40,6 +40,7 @@ export function watchInterruptions({ doc = globalThis.document, win = globalThis
  * @param {Function} [options.getCheckNotes]  check mode: returns the free-text note at the end
  * @param {Function} [options.beforeSave]  awaited after the activity ended and before the record is built (check mode: the tester finishes the note).
  *                                         It may return { evaluation } (raw answers of the activity evaluation, saved as data.evaluation).
+ * @param {Function} [options.shouldSave]  ({aborted, failed}) => boolean; false = the record is built but not saved (regular mode: 처음으로 ends the session without a partial record)
  * @param {boolean} [options.captureFailure=false]  true (the daily flow): an error thrown by the activity does not propagate; the partial record is saved
  *                                         with data.status 'failed', data.errorOccurred true, data.error (message) and the result has failed: true
  * @param {object} [options.extraData]    plain fields added to data (the daily flow adds data.flow = { dailySessionId, order }); never derived scores
@@ -48,7 +49,7 @@ export function watchInterruptions({ doc = globalThis.document, win = globalThis
  * @returns {Promise<{record, aborted, recordId}>}
  */
 export async function runActivity({
-  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, captureFailure = false, save = true,
+  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, captureFailure = false, save = true, shouldSave,
 }) {
   const sessionAbort = new AbortController();
   const outer = signal;
@@ -68,7 +69,7 @@ export async function runActivity({
     completeTrial: () => recorder.completeTrial(),
     checkpoint() { if (sessionAbort.signal.aborted) throw sessionAbort.signal.reason; },
     /** Cut the current problem short the same way a hidden tab does (used by the records panel); it restarts after resume. */
-    interrupt: (reason) => attemptAbort?.abort(new InterruptedError(reason)),
+    interrupt: (reason) => { if (!attemptAbort) return false; attemptAbort.abort(new InterruptedError(reason)); return true; },
     /** Skip the current problem (test / demo). It is recorded in raw as skipped with value "skip" and produces no unit. */
     skipCurrent: () => attemptAbort?.abort(new SkipProblemError()),
     /** Run one problem; if the page gets interrupted it is run again from the start. fn({signal, attempt}).
@@ -124,7 +125,7 @@ export async function runActivity({
     await activity.finish?.(ctx);
   } catch (error) {
     if (error instanceof SessionAbortError) aborted = true;
-    else if (captureFailure) failure = { message: String(error?.message ?? error) };
+    else if (captureFailure) failure = { message: String(error?.message ?? error), stack: typeof error?.stack === 'string' ? error.stack : null, error };
     else throw error;
   } finally {
     watcher.stop();
@@ -139,6 +140,7 @@ export async function runActivity({
     env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted, failure,
     checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData,
   });
-  const recordId = save && services.storage ? await services.storage.saveRecord(record) : null;
-  return { record, aborted, recordId, sessionId, failed: Boolean(failure), error: failure ? new Error(failure.message) : undefined };
+  const mustSave = save && (shouldSave ? shouldSave({ aborted, failed: Boolean(failure) }) : true);
+  const recordId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
+  return { record, aborted, recordId, sessionId, failed: Boolean(failure), error: failure ? failure.error : undefined };
 }

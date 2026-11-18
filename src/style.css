@@ -55,3 +55,18 @@ input[type='number'] { width: 4.5em; }
 .controls { display: flex; gap: 8px; margin-top: 20px; }
 .check-notes { width: 100%; margin-top: 20px; font: inherit; padding: 8px; }
 table.judgment { border-collapse: collapse; } table.judgment td, table.judgment th { border: 1px solid var(--line); padding: 4px 8px; }
+
+/* ---- shell: header + bottom bar of the test modes (step 5 part 6) ---- */
+.app-header { max-width: 640px; margin: 0 auto; padding: 8px 16px 0; }
+.app-header[hidden], .testbar[hidden] { display: none; }
+.testbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+  padding: 8px 12px; background: var(--card); border-top: 1px solid var(--line);
+}
+.testbar button { min-width: 5.5em; }
+.testbar button:disabled { opacity: 0.45; cursor: not-allowed; }
+.has-testbar .screen { padding-bottom: 72px; } /* the bar never covers the content */
+.has-testbar .overlay { padding-bottom: 84px; }
+.records-overlay { z-index: 30; }
+.records-view, .error-stack-text { white-space: pre-wrap; word-break: break-all; font-size: 0.75rem; }
+.error-stack { margin: 8px 0; font-size: 0.85rem; }

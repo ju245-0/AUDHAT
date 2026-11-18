@@ -59,7 +59,7 @@ export function buildSessionRecord({
     status: failure ? 'failed' : (aborted ? 'aborted' : 'completed'),
     units: s.units, raw: s.raw, presented: s.presented, env, settings, ...s.extra,
   };
-  if (failure) { data.errorOccurred = true; data.error = failure.message; }
+  if (failure) { data.errorOccurred = true; data.error = failure.stack ?? failure.message; } // the stack text (it starts with the message)
   if (checkNotes !== undefined) data.checkNotes = checkNotes;
   if (evaluation !== undefined) data.evaluation = evaluation;
   if (extraData) Object.assign(data, extraData);

@@ -2,7 +2,9 @@
 // test / demo: settings screen; check: pick ONE activity -> run -> done.
 import { budget } from '../activities/budgetConfig.js';
 import { ACTIVITY_MODULES, hasModule } from '../activities/registry.js';
-import { estimateSeconds, fitVolume, formatEstimate } from '../activities/timeBudget.js';
+import { SessionAbortError } from '../activities/framework/clock.js';
+import { defaultVolume } from '../activities/defaultVolume.js';
+import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
@@ -22,23 +24,104 @@ import { createRunScreen } from './runScreen.js';
  * @param {object} options.services { storage, personalization, getAudioContext(), createProvider(mode), clock, win, doc, activities, download? }
  */
 export function createApp({ root, services }) {
-  const state = { mode: 'regular', participantCode: '' };
+  const state = { mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false };
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
   const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
+  const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
+  const history = services.win?.history;
+
+  // ---------------------------------------------------------------- shell: header (처음으로) + screen + bottom bar (test / demo / check only)
+  // The bar buttons never take keyboard focus (tabindex -1, mousedown is cancelled), so the Space / Enter keys of the activities never press them.
+  const barButton = (cls, label, onclick) => h('button', { type: 'button', class: cls, tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick }, label);
+  const goStartButton = barButton('go-start', '처음으로', () => requestStart());
+  const header = h('header', { class: 'app-header', hidden: true }, goStartButton);
+  const screen = h('div', { class: 'screen' });
+  const skipButton = barButton('skip', '건너뛰기', () => doSkip());
+  const recordsButton = barButton('records', '기록', () => doRecords());
+  const abortButton = barButton('abort', '중단', () => doAbort());
+  const bar = h('div', { class: 'testbar', hidden: true, role: 'toolbar', 'aria-label': '테스트 도구' }); // the buttons are put in only in test / demo / check mode (regular mode has none)
+  const panel = h('div', { class: 'overlay records-overlay', hidden: true });
+  mount(root, header, screen, bar, panel);
+
+  const advanceButton = () => screen.querySelector('[data-advance]');
+  /** Which bar buttons apply right now. Not applicable = shown greyed (disabled), never removed. */
+  function refreshChrome() {
+    const testLike = state.mode !== 'regular' && !state.atStart;
+    header.hidden = state.atStart;
+    bar.hidden = !testLike;
+    root.classList.toggle('has-testbar', testLike);
+    if (!testLike) { bar.replaceChildren(); return; }
+    if (bar.childElementCount === 0) bar.append(skipButton, recordsButton, abortButton);
+    const b = behaviorsFor(state.mode);
+    skipButton.disabled = !(b.skipButton && (advanceButton() || state.run));
+    recordsButton.disabled = !b.recordsPanel;
+    abortButton.disabled = !b.abortAllowed;
+  }
+  if (globalThis.MutationObserver) new globalThis.MutationObserver(refreshChrome).observe(screen, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
+
+  /** 건너뛰기: a waiting step -> go on to the next step of the flow (ASSUMPTION); otherwise the running problem is skipped. */
+  function doSkip() {
+    const next = advanceButton();
+    if (next) { next.disabled = false; next.click(); return; }
+    if (state.run) state.run.controls.skip();
+  }
+
+  function showPanel(title, value) {
+    mount(panel, h('h3', {}, title), h('pre', { class: 'records-view' }, JSON.stringify(value, null, 2)),
+      h('button', { type: 'button', class: 'records-close', tabindex: '-1', onclick: () => { panel.hidden = true; mount(panel); } }, '닫기'));
+    panel.hidden = false;
+  }
+  /** 기록: any screen. A running problem is paused through the same path as before (the run screen shows the panel); otherwise it is shown here. */
+  async function doRecords() {
+    if (state.run) {
+      state.run.controls.openRecords();
+      if (state.run.controls.last.interrupted) return;
+      showPanel('지금까지의 기록', state.run.controls.last.snapshot);
+      return;
+    }
+    showPanel('이 모드에 저장된 기록', await services.storage.listRecords({ mode: state.mode }));
+  }
+  /** 중단: ends the flow (an activity that is running saves its partial record) and goes back; before any flow it just goes back. */
+  function doAbort() {
+    if (state.flow) state.flow.abort(); else showStart();
+  }
+  /** 처음으로 (header and browser back): asks first while a flow is running. */
+  async function requestStart() {
+    if (state.flow) {
+      if (!(await confirmFn('진행 중인 활동이 있어요. 그만하고 처음으로 돌아갈까요?'))) return;
+      state.returnToStart = true;
+      state.flow.abort();
+      return;
+    }
+    showStart();
+  }
+  // Browser back must not leave the app by accident: one history entry is pushed when the start screen is left, and every back press
+  // pushes it again and goes through the same "처음으로" question.
+  const onPop = () => { if (state.atStart) return; history.pushState({ audhat: true }, ''); requestStart(); };
+  if (history && services.win?.addEventListener) services.win.addEventListener('popstate', onPop);
 
   /** Wrap a screen with the mode banner: full-width for test, small corner label for demo. */
   function frame(...content) {
     const b = behaviorsFor(state.mode);
-    mount(root, h('main', { class: 'wrap' },
+    leaveStartIfNeeded(state.nextIsStart);
+    state.nextIsStart = false;
+    mount(screen, h('main', { class: 'wrap' },
       b.banner === 'full' ? h('div', { class: 'banner banner-full' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       b.banner === 'corner' ? h('div', { class: 'banner banner-corner' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       ...content));
+    refreshChrome();
+  }
+
+  function leaveStartIfNeeded(isStart) {
+    if (state.atStart && !isStart && history && !state.hadPush) { history.pushState({ audhat: true }, ''); state.hadPush = true; }
+    state.atStart = isStart;
   }
 
   // ---------------------------------------------------------------- start
   function showStart() {
     state.mode = 'regular';
+    state.nextIsStart = true;
     const error = h('p', { class: 'error', role: 'alert' }, '');
     const codeInput = h('input', { type: 'text', id: 'participant-code', placeholder: '참가자 코드', autocomplete: 'off', value: state.participantCode });
     const modeError = h('p', { class: 'error mode-error', role: 'alert' }, '');
@@ -152,7 +235,10 @@ export function createApp({ root, services }) {
       askDailyEvaluation: () => flowScreens.dailyEvaluation(),
       showResultsReady: () => flowScreens.resultsReady(),
       showResults: (cards) => flowScreens.results(cards),
-      showActivityError: (info) => flowScreens.activityError(info),
+      showActivityError: (info) => {
+        if (info.stack) console.error(`[AUDHAT] ${info.name} failed:`, info.stack); // test / demo / check only (the flow passes a stack only there)
+        return flowScreens.activityError(info);
+      },
     };
     const prepare = async (entry) => {
       if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
@@ -161,7 +247,7 @@ export function createApp({ root, services }) {
       const material = await mod.load(provider);
       const itemStimulusS = mod.itemStimulusS(material);
       const volume = entry.volume ?? (() => {
-        const f = fitVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material) });
+        const f = defaultVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material) });
         return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
       })();
       return { provider, mod, material, volume, estimatedSeconds: estimateSeconds(budget, entry.activityId, { ...volume, itemStimulusS }) };
@@ -169,13 +255,18 @@ export function createApp({ root, services }) {
     const runEntry = (entry, prepared, hooks) => runOne(entry, prepared, hooks, mode, userId, entryState);
 
     let outcome;
+    const flowAbort = new AbortController();
+    state.flow = { abort: () => flowAbort.abort(new SessionAbortError('user')) };
     try {
       await recoverAbandoned(services.storage, userId, mode);
-      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng });
+      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal });
     } catch (error) {
+      state.flow = null;
       frame(h('h2', {}, '문제가 생겼어요'), h('p', { class: 'error' }, error.message), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
       return;
     }
+    state.flow = null;
+    if (state.returnToStart) { state.returnToStart = false; showStart(); return; }
     if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
     else if (behaviors.endsAt === 'home') showHome(userId);
     else showStart();
@@ -193,35 +284,42 @@ export function createApp({ root, services }) {
     const settings = mod.settings();
     let ctxHolder = null;
     const controls = createSessionControls({ mode, ctxRef: () => ctxHolder });
-    mount(root); // clear the previous screen
+    leaveStartIfNeeded(false);
+    mount(screen); // clear the previous screen
     const stage = h('main', { class: 'wrap' }, h('p', { class: 'error', role: 'alert' }, ''));
     const b = behaviorsFor(mode);
     if (b.banner !== 'none') stage.prepend(h('div', { class: `banner banner-${b.banner}` }, `${MODE_LABEL_KO[mode]} 모드`));
     const runRoot = h('section', { class: 'run' });
     stage.append(runRoot);
-    root.append(stage);
-    const screen = createRunScreen(runRoot, { controls, title: name, wait: services.wait ? (ms) => services.wait(ms) : undefined });
-    entryState.screen = screen;
+    screen.append(stage);
+    const runUi = createRunScreen(runRoot, { controls, title: name, wait: services.wait ? (ms) => services.wait(ms) : undefined });
+    entryState.screen = runUi;
+    state.run = { controls };
+    refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
-      ui: { showGuide: screen.showGuide, showStatus: screen.showStatus, waitReference: screen.waitReference, showPracticeFeedback: screen.showPracticeFeedback },
-      onJudgment: b.judgmentPanel ? screen.showJudgment : undefined,
+      ui: { showGuide: runUi.showGuide, showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback },
+      onJudgment: b.judgmentPanel ? runUi.showJudgment : undefined,
     });
     try {
       return await runActivity({
-        activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: screen.waitForResume, blockEnd: hooks.blockEnd }, doc: services.doc, win: services.win },
+        activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: runUi.waitForResume, blockEnd: hooks.blockEnd }, doc: services.doc, win: services.win },
         identity: { userId, mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
         signal: hooks.signal, extraData: hooks.extraData, captureFailure: true,
+        shouldSave: ({ aborted }) => b.abortAllowed || !aborted, // regular mode: 처음으로 ends the session without a partial record
         getCheckNotes: () => controls.getCheckNotes(), onContext: (c) => { ctxHolder = c; },
         // the participation rating (if the mode has it), then check mode: the tester finishes the ONE note before the record is saved
         beforeSave: async ({ aborted }) => {
           const evaluation = await hooks.evaluate?.({ aborted });
-          if (mode === 'check') await screen.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.');
+          if (mode === 'check') await runUi.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.');
           return evaluation;
         },
       });
     } catch (error) {
       return { aborted: true, failed: true, error };
+    } finally {
+      state.run = null;
+      refreshChrome();
     }
   }
 
@@ -240,5 +338,5 @@ export function createApp({ root, services }) {
     flowScreens.records({ list: recordsList(await flowRecordsOf(userId)) }, { onHome: () => showHome(userId) });
   }
 
-  return { start: showStart, state };
+  return { start: showStart, state, dispose: () => services.win?.removeEventListener?.('popstate', onPop) };
 }

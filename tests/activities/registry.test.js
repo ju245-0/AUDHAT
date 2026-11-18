@@ -60,3 +60,15 @@ describe('time budget overrides are laid over the earlier config without changin
     expect(personalizationStubActivities()).toEqual(['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word']);
   });
 });
+
+describe('default volumes (step 5 part 5)', () => {
+  it('song word 3 x 1 (one song per block), cheongbaek 4 x 12, shape 3 x 8; others keep the time-budget fit; capped by the pool', async () => {
+    const { defaultVolume } = await import('../../src/activities/defaultVolume.js');
+    expect(defaultVolume(budget, 'song_word', { capacity: 3 })).toEqual({ blocks: 3, itemsPerBlock: 1 });
+    expect(defaultVolume(budget, 'song_word', { capacity: 2 })).toEqual({ blocks: 2, itemsPerBlock: 1 });
+    expect(defaultVolume(budget, 'cheongbaek_flags', { capacity: null })).toEqual({ blocks: 4, itemsPerBlock: 12 });
+    expect(defaultVolume(budget, 'shape_direction_switch', { capacity: null })).toEqual({ blocks: 3, itemsPerBlock: 8 });
+    expect(defaultVolume(budget, 'cheongbaek_flags', { capacity: 20 })).toEqual({ blocks: 1, itemsPerBlock: 12 });
+    expect(defaultVolume(budget, 'voice_reaction', { itemStimulusS: 56, capacity: 6 })).toEqual({ blocks: 3, itemsPerBlock: 1 });
+  });
+});

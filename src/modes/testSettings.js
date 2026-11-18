@@ -1,7 +1,8 @@
 // Model of the test / demo settings screen (no DOM): a checkbox per activity, up/down order, blocks (1-20) and items per block (1-60),
 // defaults from the time-budget helper, an estimated time per row, and the legacy-style warning when the stimulus pool is smaller
 // than the request. The screen (src/ui/settingsScreen.js) only draws this model.
-import { estimateSeconds, fitVolume } from '../activities/timeBudget.js';
+import { defaultVolume } from '../activities/defaultVolume.js';
+import { estimateSeconds } from '../activities/timeBudget.js';
 
 export const BLOCK_RANGE = Object.freeze({ min: 1, max: 20 });
 export const ITEM_RANGE = Object.freeze({ min: 1, max: 60 });
@@ -27,7 +28,7 @@ const clampInt = (value, range) => {
  */
 export function createSettingsModel({ activities, budget, itemStimulusS = {}, capacities = {} }) {
   const rows = activities.map((a) => {
-    const fit = fitVolume(budget, a.id, { itemStimulusS: itemStimulusS[a.id], capacity: capacities[a.id] ?? null });
+    const fit = defaultVolume(budget, a.id, { itemStimulusS: itemStimulusS[a.id], capacity: capacities[a.id] ?? null });
     return { id: a.id, name: a.name, selected: false, blocks: fit.blocks, itemsPerBlock: fit.itemsPerBlock };
   });
   const find = (id) => {

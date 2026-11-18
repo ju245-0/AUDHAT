@@ -20,23 +20,19 @@ const tagText = (u) => u.tags.join('+');
  */
 export function createRunScreen(root, { controls, title, wait }) {
   const available = controls.available();
-  let snapshot = null; // what the records panel shows (taken when the 기록 button is pressed)
   const status = h('p', { class: 'status', 'aria-live': 'polite' }, '');
   const area = h('div', { class: 'run-area' });
   const overlay = h('div', { class: 'overlay', hidden: true });
   const notes = available.checkNotes
     ? h('textarea', { class: 'check-notes', rows: 4, placeholder: '사용하며 느낀 점(불편한 점, 결과에 대한 것 등)을 자유롭게 적어 주세요. 세션 전체에 대한 메모 하나입니다.', oninput: (e) => controls.setCheckNotes(e.target.value) })
     : null;
-  const bar = h('div', { class: 'controls' },
-    available.skip ? h('button', { type: 'button', class: 'skip', onclick: () => controls.skip() }, '건너뛰기') : null,
-    available.records ? h('button', { type: 'button', class: 'records', onclick: () => { snapshot = controls.openRecords(); } }, '기록') : null,
-    available.abort ? h('button', { type: 'button', class: 'abort', onclick: () => controls.abort() }, '중단') : null);
-  mount(root, h('h2', {}, title), status, area, bar, notes, overlay);
+  // the 건너뛰기 / 기록 / 중단 buttons live in the app-level bar (src/ui/app.js), visible on every screen of the test modes
+  mount(root, h('h2', {}, title), status, area, notes, overlay);
 
   const showOverlay = (...nodes) => { overlay.hidden = false; mount(overlay, ...nodes); };
   const hideOverlay = () => { overlay.hidden = true; mount(overlay); };
   const clickPromise = (label, cls = 'next') => new Promise((resolve) => {
-    area.append(h('button', { type: 'button', class: cls, onclick: (e) => { e.target.remove(); resolve(); } }, label));
+    area.append(h('button', { type: 'button', class: cls, 'data-advance': '', onclick: (e) => { e.target.remove(); resolve(); } }, label));
   });
 
   return {
@@ -46,14 +42,14 @@ export function createRunScreen(root, { controls, title, wait }) {
         return new Promise((resolve) => {
           showOverlay(
             h('h3', {}, '지금까지의 기록'),
-            h('pre', { class: 'records-view' }, JSON.stringify(snapshot, null, 2)),
+            h('pre', { class: 'records-view' }, JSON.stringify(controls.last?.snapshot ?? null, null, 2)),
             h('p', { class: 'note' }, '닫으면 현재 문제가 처음부터 다시 시작돼요.'),
             h('button', { type: 'button', class: 'close', onclick: () => { hideOverlay(); resolve(); } }, '닫고 계속하기'));
         });
       }
       return new Promise((resolve) => {
         showOverlay(h('p', {}, '화면이 가려졌거나 다른 창으로 이동해서 현재 문제를 처음부터 다시 시작해요.'),
-          h('button', { type: 'button', class: 'resume', onclick: () => { hideOverlay(); resolve(); } }, '계속하기'));
+          h('button', { type: 'button', class: 'resume', 'data-advance': '', onclick: () => { hideOverlay(); resolve(); } }, '계속하기'));
       });
     },
     /** activity ui */
@@ -70,22 +66,20 @@ export function createRunScreen(root, { controls, title, wait }) {
       return new Promise((resolve) => {
         const buttons = [];
         if (canReplay) buttons.push(h('button', { type: 'button', class: 'replay', onclick: () => { area.replaceChildren(); resolve('replay'); } }, '다시 듣기 (1번)'));
-        buttons.push(h('button', { type: 'button', class: 'start-problem', onclick: () => { area.replaceChildren(); resolve('start'); } }, '시작'));
+        buttons.push(h('button', { type: 'button', class: 'start-problem', 'data-advance': '', onclick: () => { area.replaceChildren(); resolve('start'); } }, '시작'));
         mount(area, ...buttons);
       });
     },
     /** Daily flow: the block-end screen (count, reward message, 계속하기). The mode buttons are hidden while it is shown (legacy: only during the activity). */
     showBlockEnd(info) {
       status.textContent = '';
-      bar.hidden = true;
       return new Promise((resolve) => {
-        mount(area, ...blockEndNodes(info, () => { area.replaceChildren(); bar.hidden = Boolean(info.last); resolve(); }, wait));
+        mount(area, ...blockEndNodes(info, () => { area.replaceChildren(); resolve(); }, wait));
       });
     },
     /** Daily flow: the participation rating after the activity; resolves with 1-5 (the participant's own answer). */
     askParticipation({ name }) {
       status.textContent = '';
-      bar.hidden = true;
       return new Promise((resolve) => { mount(area, ...participationNodes(name, (value) => { area.replaceChildren(); resolve(value); })); });
     },
     /** Practice answers (shown after practice; practice is never scored). */
@@ -109,15 +103,15 @@ export function createRunScreen(root, { controls, title, wait }) {
           h('p', {}, onsets.map((t) => Math.round(t)).join(', ')),
           h('h4', {}, '사용한 창 값(ms)'),
           h('pre', {}, JSON.stringify(windows, null, 2)),
-          h('button', { type: 'button', class: 'judgment-next', onclick: () => { hideOverlay(); resolve(); } }, '다음'));
+          h('button', { type: 'button', class: 'judgment-next', 'data-advance': '', onclick: () => { hideOverlay(); resolve(); } }, '다음'));
       });
     },
     /** check mode: show the end of the run and wait until the tester presses the button (the note is saved with the record). */
     waitForNotes(text) {
       status.textContent = `${text} 메모를 확인한 뒤 아래 버튼을 눌러 저장하세요.`;
-      area.replaceChildren(); bar.hidden = true;
-      return new Promise((resolve) => area.append(h('button', { type: 'button', class: 'check-done', onclick: () => { area.replaceChildren(); resolve(); } }, '메모 저장하고 끝내기')));
+      area.replaceChildren();
+      return new Promise((resolve) => area.append(h('button', { type: 'button', class: 'check-done', 'data-advance': '', onclick: () => { area.replaceChildren(); resolve(); } }, '메모 저장하고 끝내기')));
     },
-    finish(text) { status.textContent = text; area.replaceChildren(); bar.hidden = true; },
+    finish(text) { status.textContent = text; area.replaceChildren(); },
   };
 }

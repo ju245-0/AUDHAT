@@ -15,6 +15,7 @@
 import behaviorsConfig from '../config/flowBehaviors.json';
 import behaviorsOverrides from '../config/flowBehaviorsOverrides.json';
 import { SessionAbortError, raceAbort } from '../activities/framework/clock.js';
+import errorDisplay from '../config/errorDisplay.json';
 import { FLOW_KIND, dayOf, newFlowRecord } from './flowRecords.js';
 import { activityEndMessage, createRewardPicker, readingTimeMs } from './rewards.js';
 import { buildResultCards } from './resultCards.js';
@@ -88,7 +89,11 @@ export async function runSession({
           ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, ...blockMessage(info, name) }, sig)
           : undefined,
         evaluate: behaviors.participationRating
-          ? async ({ aborted }) => (aborted ? undefined : { evaluation: { participation: await ui.askParticipation({ name }, signal) } })
+          ? async ({ aborted }) => {
+            if (aborted) return undefined;
+            const participation = await ui.askParticipation({ name }, signal);
+            return participation === null || participation === undefined ? undefined : { evaluation: { participation } }; // skipped (test modes): no answer is stored
+          }
           : undefined,
       };
       let result;
@@ -104,7 +109,8 @@ export async function runSession({
         row.status = 'failed';
         row.error = String(result.error?.message ?? 'failed');
         await save();
-        await wait(ui.showActivityError?.({ name, message: row.error }, signal));
+        const stack = errorDisplay.showStack[mode] && typeof result.error?.stack === 'string' ? result.error.stack : null; // test / demo / check only
+        await wait(ui.showActivityError?.({ name, message: row.error, stack }, signal));
         continue;
       }
       row.status = result.aborted ? 'aborted' : 'completed';

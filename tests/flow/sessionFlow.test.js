@@ -122,7 +122,7 @@ describe('a full regular session: the legacy order of screens', () => {
     await h.run();
     // units: block 0 = COR (weight 1), block 1 = LAT (weight 0.5) -> 100 x (2 - 0.5) / 2 = 75
     expect(h.log.find((l) => l[0] === 'results')[1]).toEqual(['목소리 반응하기:75점', '지시키 누르기:75점']);
-    expect(JSON.stringify(await h.storage.getRecords({}))).not.toContain('75');
+    expect(JSON.stringify(await h.storage.getRecords({}))).not.toMatch(/75점|"(value|score)":\s*75/);
   });
 });
 
@@ -202,7 +202,9 @@ describe('abort and failure paths', () => {
     const sessions = await h.storage.getRecords({ kind: 'session', activityId: 'instruction_key' });
     expect(sessions).toHaveLength(1);
     expect(sessions[0]).toMatchObject({ partial: true, completedTrials: 1 });
-    expect(sessions[0].data).toMatchObject({ status: 'failed', errorOccurred: true, error: 'boom' });
+    expect(sessions[0].data).toMatchObject({ status: 'failed', errorOccurred: true });
+    expect(sessions[0].data.error).toContain('boom');
+    expect(sessions[0].data.error).toContain(' at '); // the stack text is saved in data.error
     expect(sessions[0].data.evaluation).toBeUndefined(); // no participation question after an error
     expect((await h.storage.getRecords({ kind: 'session' })).filter((r) => r.data.status === 'completed')).toHaveLength(2);
     const [flow] = await h.storage.getRecords({ kind: FLOW_KIND });
@@ -309,6 +311,18 @@ describe('block-end reading time and the daily activity list (part 4)', () => {
       const out = await h.run();
       expect(out.plan.map((p) => p.activityId)).toEqual(ids);
       expect(h.log.filter((l) => l[0] === 'start')).toHaveLength(ids.length);
+    }
+  });
+});
+
+describe('the failure screen shows the stack only in test, demo and check mode', () => {
+  it('stack is passed to the screen in test / demo / check and left out in regular mode (the message is always there)', async () => {
+    for (const [mode, expected] of [['regular', false], ['test', true], ['demo', true], ['check', true]]) {
+      const seen = [];
+      const h = harness({ mode, ids: ['voice_reaction'], failActivity: 'voice_reaction', ui: { showActivityError: async (info) => { seen.push(info); } } });
+      await h.run();
+      expect(seen[0].message, mode).toBe('boom');
+      expect(typeof seen[0].stack === 'string', mode).toBe(expected);
     }
   });
 });

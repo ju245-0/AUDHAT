@@ -27,7 +27,9 @@ export class AudioNotRunningError extends Error {
  * Wait `ms` milliseconds, or reject when `signal` aborts. For pauses BETWEEN things (for example the wait between problems).
  * Never use this for stimulus timing: sounds are scheduled on the audio clock (audio.js).
  */
-export function abortableWait(ms, signal, timers = { set: setTimeout, clear: clearTimeout }) {
+// Arrow wrappers, NOT `{ set: setTimeout }`: calling timers.set(...) would call setTimeout with this = timers, and browsers throw
+// TypeError "Illegal invocation" for that (this was the bug that made every activity fail at start in Chrome).
+export function abortableWait(ms, signal, timers = { set: (...args) => setTimeout(...args), clear: (...args) => clearTimeout(...args) }) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return; }
     const onAbort = () => { timers.clear(id); reject(signal.reason); };

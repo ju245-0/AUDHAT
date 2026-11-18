@@ -11,7 +11,7 @@ const fill = (template, values) => Object.entries(values).reduce((s, [k, v]) => 
 export function participationNodes(name, onSubmit) {
   const t = texts.participation;
   let chosen = null;
-  const next = h('button', { type: 'button', class: 'participation-next', disabled: true, onclick: () => onSubmit(chosen) }, t.next);
+  const next = h('button', { type: 'button', class: 'participation-next', 'data-advance': '', disabled: true, onclick: () => onSubmit(chosen) }, t.next);
   const faces = t.faces.map((f) => h('button', {
     type: 'button', class: 'face', 'data-value': f.value, 'aria-pressed': 'false',
     onclick: (e) => {
@@ -29,7 +29,7 @@ export function participationNodes(name, onSubmit) {
  */
 export function blockEndNodes({ completed, total, message, enableAfterMs = 0 }, onContinue, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
   const t = texts.blockEnd;
-  const button = h('button', { type: 'button', class: 'block-continue', disabled: enableAfterMs > 0, onclick: onContinue }, t.continueButton);
+  const button = h('button', { type: 'button', class: 'block-continue', 'data-advance': '', disabled: enableAfterMs > 0, onclick: onContinue }, t.continueButton);
   if (enableAfterMs > 0) wait(enableAfterMs).then(() => { button.disabled = false; });
   return [
     h('div', { class: 'block-count' }, fill(t.countTemplate, { M: completed, N: total })),
@@ -47,7 +47,7 @@ export function createFlowScreens({ frame }) {
         const t = texts.activityStart;
         frame(
           h('h2', {}, name),
-          h('button', { type: 'button', class: 'begin', onclick: () => { onStart?.(); resolve(); } }, t.startButton),
+          h('button', { type: 'button', class: 'begin', 'data-advance': '', onclick: () => { onStart?.(); resolve(); } }, t.startButton),
           h('p', { class: 'overview' }, fill(t.overview, { blocks, minutes })),
           deviceText ? h('p', { class: 'device note' }, deviceText) : null,
           h('p', { class: 'note' }, t.webSoundNote));
@@ -58,13 +58,13 @@ export function createFlowScreens({ frame }) {
         const t = texts.dailyEvaluation;
         const box = h('textarea', { class: 'daily-text', rows: 6, placeholder: t.placeholder });
         frame(h('h2', {}, t.title), h('p', {}, t.prompt), box,
-          h('button', { type: 'button', class: 'daily-submit', onclick: () => resolve(box.value.trim()) }, t.submit));
+          h('button', { type: 'button', class: 'daily-submit', 'data-advance': '', onclick: () => resolve(box.value.trim()) }, t.submit));
       });
     },
     resultsReady() {
       return new Promise((resolve) => {
         const t = texts.resultsReady;
-        frame(h('h2', {}, t.title), h('button', { type: 'button', class: 'results-open', onclick: resolve }, t.button));
+        frame(h('h2', {}, t.title), h('button', { type: 'button', class: 'results-open', 'data-advance': '', onclick: resolve }, t.button));
       });
     },
     /** ONE summary screen: one line per activity run today with its activity score (or 가중치 미설정 / (오류 발생)). No element values. */
@@ -76,10 +76,11 @@ export function createFlowScreens({ frame }) {
       });
     },
     /** An activity threw: a short message, then the next activity. */
-    activityError({ name, message }) {
+    activityError({ name, message, stack }) {
       return new Promise((resolve) => {
         frame(h('h2', {}, name), h('p', { class: 'error', role: 'alert' }, resultTexts.errorMessage), message ? h('p', { class: 'error-detail note' }, message) : null,
-          h('button', { type: 'button', class: 'error-next', onclick: resolve }, resultTexts.errorNext));
+          stack ? h('details', { class: 'error-stack' }, h('summary', {}, '자세히 보기 (스택)'), h('pre', { class: 'error-stack-text' }, stack)) : null,
+          h('button', { type: 'button', class: 'error-next', 'data-advance': '', onclick: resolve }, resultTexts.errorNext));
       });
     },
     sessionEnd({ text, error }, onHome) {

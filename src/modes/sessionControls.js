@@ -11,9 +11,12 @@ import { behaviorsFor } from './modes.js';
 
 export function createSessionControls({ mode, ctxRef, behaviors = behaviorsFor(mode) }) {
   let checkNotes = '';
+  const last = { snapshot: null, interrupted: false };
   const need = (flag, what) => { if (!behaviors[flag]) throw new Error(`${what} is not available in ${mode} mode`); };
   return {
     behaviors,
+    /** what the last openRecords() returned and whether it cut a running problem short (false = nothing was running; the screen shows the panel itself) */
+    get last() { return last; },
     available() {
       return {
         skip: behaviors.skipButton, records: behaviors.recordsPanel, abort: behaviors.abortAllowed,
@@ -25,8 +28,9 @@ export function createSessionControls({ mode, ctxRef, behaviors = behaviorsFor(m
     openRecords() {
       need('recordsPanel', 'The records panel');
       const ctx = ctxRef();
-      ctx?.interrupt('records_panel');
-      return ctx ? ctx.recorder.snapshot() : null;
+      last.interrupted = Boolean(ctx?.interrupt('records_panel'));
+      last.snapshot = ctx ? ctx.recorder.snapshot() : null;
+      return last.snapshot;
     },
     abort() { need('abortAllowed', 'Abort'); ctxRef()?.abort(); },
     setCheckNotes(text) { need('checkNotes', 'Check notes'); if (typeof text !== 'string') throw new TypeError('notes must be a string'); checkNotes = text; },
