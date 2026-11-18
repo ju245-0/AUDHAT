@@ -1,0 +1,18 @@
+// Block reward messages and the activity end message (legacy core/flow/rewards.py). Texts live in src/config/flowTexts.json.
+// RewardPicker picks at random but never the same message twice in a row. rng() must return a number in [0, 1).
+import texts from '../config/flowTexts.json';
+
+export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, rng = Math.random } = {}) {
+  if (messages.length < 2) throw new RangeError('at least two reward messages are needed to avoid immediate repeats');
+  let last = null;
+  return {
+    pick(completedBlocks) {
+      const choices = messages.map((_, i) => i).filter((i) => i !== last);
+      last = choices[Math.min(choices.length - 1, Math.floor(rng() * choices.length))];
+      return messages[last].replace('{M}', String(completedBlocks));
+    },
+  };
+}
+
+/** "{A} 활동을 마쳤습니다. 수고하셨습니다." (the same sentence for the last or any other activity; legacy does not announce the next one) */
+export const activityEndMessage = (activityName) => texts.blockEnd.activityEnd.replace('{A}', activityName);

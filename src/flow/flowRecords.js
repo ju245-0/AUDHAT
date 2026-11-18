@@ -1,0 +1,66 @@
+// The record of one day-session ("flow record") and the home / my-records summaries. Raw only: no scores.
+// A flow record is stored through the storage interface (record.kind = 'flow', activityId = 'daily_flow') and is saved again (same id)
+// whenever it changes, so a closed tab leaves a record that still says 'in_progress'; recoverAbandoned() turns those into 'interrupted'
+// the next time the participant comes back (legacy flow_repo.recover_abandoned).
+//
+// data = { status: 'in_progress' | 'completed' | 'aborted' | 'interrupted' | 'failed',
+//          startedAt, endedAt, mode, day: 'YYYY-MM-DD',
+//          plan: [{ order, activityId, name, plannedBlocks, plannedItemsPerBlock, status: 'pending' | 'completed' | 'aborted' | 'not_run', sessionId, participation }],
+//          preference: { todays: [...], chosen } | null,        regular mode only
+//          dailyEvaluation: { text, answeredAt } | null,         the participant's own free text, raw
+//          resultsViewedAt: string | null }
+export const FLOW_KIND = 'flow';
+export const FLOW_ACTIVITY_ID = 'daily_flow';
+
+/** Local calendar day as YYYY-MM-DD (the participant's own day, not UTC). */
+export const dayOf = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+export function newFlowRecord({ id, userId, mode, now = new Date(), plan, preference = null }) {
+  return {
+    id, userId, activityId: FLOW_ACTIVITY_ID, sessionId: id, kind: FLOW_KIND, recordedAt: now.toISOString(), mode,
+    data: {
+      status: 'in_progress', startedAt: now.toISOString(), endedAt: null, mode, day: dayOf(now),
+      plan: plan.map((p, i) => ({ order: i + 1, status: 'pending', sessionId: null, participation: null, ...p })),
+      preference, dailyEvaluation: null, resultsViewedAt: null,
+    },
+  };
+}
+
+/** Mark day-sessions of this user that are still 'in_progress' (and are not the one running now) as 'interrupted'. Returns how many. */
+export async function recoverAbandoned(storage, userId, mode, { exceptId = null, now = new Date() } = {}) {
+  const rows = await storage.getRecords({ userId, mode, kind: FLOW_KIND });
+  let n = 0;
+  for (const r of rows) {
+    if (r.id === exceptId || r.data.status !== 'in_progress') continue;
+    await storage.saveRecord({ ...r, data: { ...r.data, status: 'interrupted', endedAt: now.toISOString(), plan: r.data.plan.map((p) => (p.status === 'pending' ? { ...p, status: 'not_run' } : p)) } });
+    n += 1;
+  }
+  return n;
+}
+
+const addDays = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return dayOf(d); };
+
+/**
+ * What the home screen shows, from the flow records of one participant (regular mode).
+ * A day "participated" when at least one activity of a flow record of that day was completed. ASSUMPTION: the streak counts back from
+ * today (or from yesterday when today has nothing yet); the legacy rule lives in core/daily and was not copied.
+ */
+export function homeSummary(flowRecords, today = dayOf()) {
+  const completedByDay = new Map();
+  for (const r of flowRecords) {
+    const n = r.data.plan.filter((p) => p.status === 'completed').length;
+    if (n > 0) completedByDay.set(r.data.day, (completedByDay.get(r.data.day) ?? 0) + n);
+  }
+  const participated = (day) => completedByDay.has(day);
+  let streak = 0;
+  for (let day = participated(today) ? today : addDays(today, -1); participated(day); day = addDays(day, -1)) streak += 1;
+  const week = Array.from({ length: 7 }, (_, i) => { const day = addDays(today, i - 6); return { day, participated: participated(day) }; });
+  return { todayCompleted: completedByDay.get(today) ?? 0, streak, week };
+}
+
+/** The "내 기록" list: one row per day-session, newest first (no scores). */
+export function recordsList(flowRecords) {
+  return flowRecords
+    .map((r) => ({ day: r.data.day, status: r.data.status, completed: r.data.plan.filter((p) => p.status === 'completed').length, id: r.id, startedAt: r.data.startedAt }))
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+}

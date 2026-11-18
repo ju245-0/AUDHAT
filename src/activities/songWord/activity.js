@@ -1,7 +1,7 @@
 // Song word (노래 속 단어 찾기, id song_word) wired to the shared framework.
 // Per song: the song plays; the participant presses the Space key whenever they hear the target word. One unit per target occurrence.
-// Needs songs that are cleared for use; today NONE is (the three demo songs and dev_rabbit_play are excluded), so the activity
-// reports an empty pool and cannot run until songs are supplied.
+// Songs come from the provider; dev_rabbit_play is excluded (src/config/excludedStimuli.json). With no usable song the pool is empty
+// and the activity cannot be chosen for a run.
 import { abortableWait } from '../framework/index.js';
 import { playScript } from '../framework/scriptPlayer.js';
 import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../common.js';

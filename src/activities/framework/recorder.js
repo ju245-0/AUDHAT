@@ -9,6 +9,8 @@
 //   env:       { outputLatency, baseLatency, sampleRate, userAgent, timerResolutionMs, ... },
 //   settings:  the settings the session ran with (windows etc.)
 //   checkNotes?: string   (check mode only: one free-text note for the whole session)
+//   evaluation?: { participation: 1-5 }   (daily flow: the participant's own raw answer after the activity; never a score)
+//   flow?: { dailySessionId, order }      (daily flow: which day-session the record belongs to)
 // }
 
 /** Smallest visible step of performance.now(), measured over a few reads (null when it cannot be measured). */
@@ -50,7 +52,7 @@ export function createRecorder() {
  * userId: regular = participant code; test "TEST"; demo "DEMO"; check "CHECK" (decided by the mode layer and passed in).
  */
 export function buildSessionRecord({
-  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, checkNotes, now = () => new Date(),
+  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, checkNotes, evaluation, extraData, now = () => new Date(),
 }) {
   const s = recorder.snapshot();
   const data = {
@@ -58,6 +60,8 @@ export function buildSessionRecord({
     units: s.units, raw: s.raw, presented: s.presented, env, settings, ...s.extra,
   };
   if (checkNotes !== undefined) data.checkNotes = checkNotes;
+  if (evaluation !== undefined) data.evaluation = evaluation;
+  if (extraData) Object.assign(data, extraData);
   const record = {
     userId, activityId, sessionId, kind: 'session', recordedAt: now().toISOString(), mode,
     partial: aborted, completedTrials: s.completedTrials, data,

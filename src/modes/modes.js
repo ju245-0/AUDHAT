@@ -1,6 +1,7 @@
 // Modes: regular (default), test, demo, check. Which code opens which mode, which user id a mode stores, and its behavior flags.
 import behaviors from '../config/modeBehaviors.json';
 import todays from '../config/todaysActivities.json';
+import todaysExtra from '../config/todaysActivitiesExtra.json';
 import {
   CHECK_MODE_CODE, CHECK_USER_ID, DEMO_MODE_CODE, DEMO_USER_ID, TEST_MODE_CODE, TEST_USER_ID,
 } from '../config/modeCodes.js';
@@ -45,4 +46,4 @@ export function behaviorsFor(mode) {
 
 export const extraTrialsOnPreference = () => behaviors.extraTrialsOnPreference;
 export const instructionKeyExampleFor = (mode) => behaviors.instructionKeyExample[mode] === true;
-export const personalizationStubActivities = () => [...todays.stubActivities];
+export const personalizationStubActivities = () => [...new Set([...todays.stubActivities, ...todaysExtra.add])];

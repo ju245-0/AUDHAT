@@ -12,10 +12,10 @@ const provider = () => createStimulusProvider({ loader: stubLoader(FOLDERS) });
 
 describe('activity statuses (src/activities.js)', () => {
   const status = Object.fromEntries(ACTIVITIES.map((a) => [a.id, a.status]));
-  it('four activities are ready, song word waits for songs, the typed-answer / speech ones are left for step 7', () => {
+  it('five activities are ready; the typed-answer / speech ones are left for step 7', () => {
     expect(status).toEqual({
       instruction_key: 'ready', cheongbaek_flags: 'ready', shape_direction_switch: 'ready', voice_reaction: 'ready',
-      song_word: 'waiting_content', recall_answer: 'later', listening_in_noise: 'later', dictation: 'later',
+      song_word: 'ready', recall_answer: 'later', listening_in_noise: 'later', dictation: 'later',
     });
   });
   it('every ready activity is in the registry, and the registry knows no other id', () => {
@@ -26,7 +26,7 @@ describe('activity statuses (src/activities.js)', () => {
 
 describe('time budget: every finished activity fits about 5 minutes within its stimulus pool', () => {
   const rows = [];
-  for (const id of ['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch']) {
+  for (const id of ['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word']) {
     it(id, async () => {
       const mod = ACTIVITY_MODULES[id];
       const m = await mod.load(provider());
@@ -43,10 +43,6 @@ describe('time budget: every finished activity fits about 5 minutes within its s
       console.info(rows[rows.length - 1]);
     });
   }
-  it('song word has no usable song, so its pool is 0 and it is not offered', async () => {
-    const m = await ACTIVITY_MODULES.song_word.load(provider());
-    expect(ACTIVITY_MODULES.song_word.capacity(m)).toBe(0);
-  });
 });
 
 describe('time budget overrides are laid over the earlier config without changing it', () => {
@@ -55,11 +51,12 @@ describe('time budget overrides are laid over the earlier config without changin
     const base = (await import('../../src/config/activityTimeBudget.json')).default;
     expect(budget.activities.shape_direction_switch).toMatchObject({ introS: 50, practiceS: 80 });
     expect(base.activities.shape_direction_switch).toMatchObject({ introS: 40, practiceS: 40 }); // untouched
-    expect(budget.activities.voice_reaction).toEqual(base.activities.voice_reaction);
+    expect(base.activities.voice_reaction).toMatchObject({ blockRewardS: 8, evaluationS: 20 }); // untouched
+    expect(budget.activities.voice_reaction).toMatchObject({ introS: 40, blockRewardS: 7, evaluationS: 11 }); // reward / evaluation now derived from the legacy texts
     expect(() => mergeBudget(base, { activities: { nope: { introS: 1 } } })).toThrow(TypeError);
   });
-  it('the stub personalization list lists the four finished activities', async () => {
+  it('the stub personalization list lists the five finished activities (todaysActivities.json plus the part 3 extra file)', async () => {
     const { personalizationStubActivities } = await import('../../src/modes/modes.js');
-    expect(personalizationStubActivities()).toEqual(['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch']);
+    expect(personalizationStubActivities()).toEqual(['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word']);
   });
 });

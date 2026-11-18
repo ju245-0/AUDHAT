@@ -25,16 +25,36 @@ describe('instruction key items: parity with Python helpers', () => {
       expect(item.required.map((c, i) => (c === 0 ? '' : item.instructions[i].key.repeat(c))).join('␣')).toBe(row.targetEvents);
     }
   });
-  it('assembleSession draws the composition from the pool, never the practice items, never twice (simplified: no balancing; not parity-checked)', () => {
+  it('assembleSession (balanced retry) gives exactly the Python session for every seed / size / pool, errors included', () => {
+    const full = base.ik.assemblePools.full;
+    const pools = { full, thin: full.filter((_, i) => i % base.ik.assemblePools.thinStep === 0) };
+    expect(base.ik.assemble.length).toBeGreaterThanOrEqual(90);
+    let errors = 0;
+    for (const e of base.ik.assemble) {
+      const label = `${e.pool} seed ${e.seed} ${e.itemsPerBlock}x${e.blocks}`;
+      if (e.error) { errors += 1; expect(() => assembleSession(e.seed, pools[e.pool], e.itemsPerBlock, e.blocks), label).toThrow(RangeError); continue; }
+      const plan = assembleSession(e.seed, pools[e.pool], e.itemsPerBlock, e.blocks);
+      expect(plan.practice.map((p) => p.dsl), label).toEqual(e.practice);
+      expect(plan.blocks.map((b) => b.map((i) => i.dsl)), label).toEqual(e.blocks_items);
+    }
+    expect(errors).toBeGreaterThan(0); // the "pool too small" error path is covered too
+  });
+  it('the balance rules hold in what it builds: neighbours differ in structure, blocks are balanced, an item is used once', () => {
     const dsls = FOLDERS.cheonggi_baekgi.map((c) => c.meta.dsl);
-    const plan = assembleSession(7, dsls, 6, 2);
-    expect(plan.practice.map((p) => p.dsl)).toEqual(['F1,J2', '~F1,J2']);
-    const all = plan.blocks.flat().map((i) => i.dsl);
-    expect(all).toHaveLength(12);
-    expect(new Set(all).size).toBe(12);
-    expect(all).not.toContain('F1,J2');
-    expect(plan.blocks[0].map((i) => i.structure).filter((s) => s.includes('N')).length).toBe(3); // half of 6 are negations
-    expect(assembleSession(7, dsls, 6, 2).blocks.flat().map((i) => i.dsl)).toEqual(all); // same seed, same plan
+    const plan = assembleSession(7, dsls, 6, 3);
+    const all = plan.blocks.flat();
+    expect(all).toHaveLength(18);
+    expect(new Set(all.map((i) => i.dsl)).size).toBe(18);
+    expect(all.map((i) => i.dsl)).not.toContain('F1,J2');
+    const chain = [plan.practice[plan.practice.length - 1], ...all].map((i) => i.structure);
+    for (let i = 1; i < chain.length; i += 1) expect(chain[i]).not.toBe(chain[i - 1]);
+    const spread = (xs) => Math.max(...xs) - Math.min(...xs);
+    const per = (f) => plan.blocks.map((b) => b.flatMap((it) => it.instructions).filter(f).length);
+    expect(spread(per((x) => x.count === 1))).toBeLessThanOrEqual(2);
+    expect(spread(per((x) => x.count === 2))).toBeLessThanOrEqual(2);
+    expect(spread(per((x) => x.count === 3))).toBeLessThanOrEqual(2);
+    expect(spread(plan.blocks.map((b) => b.flatMap((it) => it.instructions).reduce((n, x) => n + (x.key === 'F' ? 1 : -1), 0)))).toBeLessThanOrEqual(2);
+    expect(assembleSession(7, dsls, 6, 3).blocks.flat().map((i) => i.dsl)).toEqual(all.map((i) => i.dsl)); // same seed, same plan
   });
 });
 

@@ -2,7 +2,11 @@
 // test / demo: settings screen; check: pick ONE activity -> run -> done.
 import { budget } from '../activities/budgetConfig.js';
 import { ACTIVITY_MODULES, hasModule } from '../activities/registry.js';
-import { fitVolume, formatEstimate } from '../activities/timeBudget.js';
+import { estimateSeconds, fitVolume, formatEstimate } from '../activities/timeBudget.js';
+import flowTexts from '../config/flowTexts.json';
+import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
+import { createFlowScreens } from '../flow/flowScreens.js';
+import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, runActivity } from '../activities/framework/index.js';
 import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipantCode } from '../modes/modes.js';
 import { itemsForActivity } from '../modes/personalization.js';
@@ -21,6 +25,7 @@ export function createApp({ root, services }) {
   const state = { mode: 'regular', participantCode: '' };
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
+  const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
 
   /** Wrap a screen with the mode banner: full-width for test, small corner label for demo. */
   function frame(...content) {
@@ -76,14 +81,15 @@ export function createApp({ root, services }) {
     let chosen = null;
     const start = h('button', { type: 'button', class: 'start-today', disabled: true, onclick: async () => {
       await services.personalization.onPreferenceSelected(userId, chosen);
-      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId);
+      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId, { todays: [...todays], chosen });
     } }, '시작');
     frame(
       h('h2', {}, '오늘의 활동'),
       h('ul', { class: 'list' }, todays.map((id) => h('li', { class: 'card' },
         h('label', {}, h('input', { type: 'radio', name: 'preferred', value: id, onchange: () => { chosen = id; start.disabled = false; } }), ` ${nameOf(id)}`)))),
       h('p', {}, '오늘 가장 마음에 드는 활동을 골라주세요.'),
-      start);
+      start,
+      h('button', { type: 'button', class: 'tab-home link', onclick: () => showHome(userId) }, '홈'));
   }
 
   // ---------------------------------------------------------------- test / demo: settings
@@ -128,73 +134,113 @@ export function createApp({ root, services }) {
       h('button', { type: 'button', class: 'back link', onclick: showStart }, '처음으로'));
   }
 
-  // ---------------------------------------------------------------- run
-  async function runPlan(entries, mode, userId) {
-    for (const entry of entries) {
-      const { aborted, failed } = await runOne(entry, mode, userId);
-      if (failed) return; // an error screen is already shown
-      if (aborted) break;
-    }
-    frame(h('h2', {}, '수고하셨습니다.'), h('p', {}, '기록이 이 브라우저에 저장되었어요.'), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
-  }
-
-  function runOne(entry, mode, userId) {
-    return new Promise((resolve) => {
+  // ---------------------------------------------------------------- run (the daily flow, src/flow/)
+  async function runPlan(entries, mode, userId, preference = null) {
+    const behaviors = flowBehaviorsFor(mode);
+    const entryState = { audio: null, unlocking: null, screen: null };
+    const ui = {
+      showActivityStart: (info) => {
+        const deviceText = flowTexts.deviceText[info.activityId] ?? '';
+        return flowScreens.activityStart({ ...info, deviceText }, () => {
+          // the audio is unlocked INSIDE the click (browsers allow sound only after a gesture)
+          entryState.audio = createAudioPlayback({ audioContext: services.getAudioContext() });
+          entryState.unlocking = entryState.audio.unlock().then(() => null, (error) => error);
+        });
+      },
+      showBlockEnd: (info) => entryState.screen.showBlockEnd(info),
+      askParticipation: (info) => entryState.screen.askParticipation(info),
+      askDailyEvaluation: () => flowScreens.dailyEvaluation(),
+      showResultsReady: () => flowScreens.resultsReady(),
+      showResults: (cards) => flowScreens.results(cards),
+    };
+    const prepare = async (entry) => {
       if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
-      const name = nameOf(entry.activityId);
-      frame(h('h2', {}, name), h('p', {}, '소리가 나오는 활동이에요. 준비되면 시작 버튼을 눌러 주세요.'),
-        h('button', { type: 'button', class: 'begin', onclick: () => begin(entry, mode, userId, name).then(resolve) }, '시작'));
-    });
+      const provider = services.createProvider(mode);
+      const mod = ACTIVITY_MODULES[entry.activityId];
+      const material = await mod.load(provider);
+      const itemStimulusS = mod.itemStimulusS(material);
+      const volume = entry.volume ?? (() => {
+        const f = fitVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material) });
+        return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
+      })();
+      return { provider, mod, material, volume, estimatedSeconds: estimateSeconds(budget, entry.activityId, { ...volume, itemStimulusS }) };
+    };
+    const runEntry = (entry, prepared, hooks) => runOne(entry, prepared, hooks, mode, userId, entryState);
+
+    let outcome;
+    try {
+      await recoverAbandoned(services.storage, userId, mode);
+      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng });
+    } catch (error) {
+      frame(h('h2', {}, '문제가 생겼어요'), h('p', { class: 'error' }, error.message), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
+      return;
+    }
+    if (outcome.failed) {
+      const failedRow = outcome.plan.find((p) => p.error);
+      flowScreens.sessionEnd({ text: '문제가 생겨 활동을 멈췄어요.', error: failedRow?.error }, showStart);
+    } else if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
+    else if (behaviors.endsAt === 'home') showHome(userId);
+    else if (!behaviors.resultsScreen) flowScreens.sessionEnd({ text: '기록이 이 브라우저에 저장되었어요.' }, showStart);
+    else showStart();
   }
 
-  async function begin(entry, mode, userId, name) {
-    const audio = createAudioPlayback({ audioContext: services.getAudioContext() });
-    const msg = h('p', { class: 'error', role: 'alert' }, '');
-    try {
-      await audio.unlock(); // from the click
-    } catch (error) {
-      frame(h('h2', {}, name), h('p', { class: 'error' }, `소리를 재생할 수 없어요. 브라우저의 소리 허용을 확인한 뒤 다시 시도해 주세요. (${error.message})`),
-        h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
-      return { aborted: true, failed: true };
+  async function runOne(entry, prepared, hooks, mode, userId, entryState) {
+    const name = nameOf(entry.activityId);
+    const audio = entryState.audio ?? createAudioPlayback({ audioContext: services.getAudioContext() });
+    const unlockError = entryState.unlocking ? await entryState.unlocking : await audio.unlock().then(() => null, (e) => e);
+    entryState.audio = null; entryState.unlocking = null;
+    if (unlockError) {
+      return { aborted: true, failed: true, error: new Error(`소리를 재생할 수 없어요. 브라우저의 소리 허용을 확인한 뒤 다시 시도해 주세요. (${unlockError.message})`) };
     }
-    const provider = services.createProvider(mode);
-    const mod = ACTIVITY_MODULES[entry.activityId];
-    const material = await mod.load(provider);
+    const { provider, mod, material, volume } = prepared;
     const settings = mod.settings();
-    const volume = entry.volume ?? (() => {
-      const f = fitVolume(budget, entry.activityId, { itemStimulusS: mod.itemStimulusS(material), capacity: mod.capacity(material) });
-      return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
-    })();
     let ctxHolder = null;
     const controls = createSessionControls({ mode, ctxRef: () => ctxHolder });
     mount(root); // clear the previous screen
-    const stage = h('main', { class: 'wrap' }, msg);
+    const stage = h('main', { class: 'wrap' }, h('p', { class: 'error', role: 'alert' }, ''));
     const b = behaviorsFor(mode);
     if (b.banner !== 'none') stage.prepend(h('div', { class: `banner banner-${b.banner}` }, `${MODE_LABEL_KO[mode]} 모드`));
     const runRoot = h('section', { class: 'run' });
     stage.append(runRoot);
     root.append(stage);
     const screen = createRunScreen(runRoot, { controls, title: name });
+    entryState.screen = screen;
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
       ui: { showGuide: screen.showGuide, showStatus: screen.showStatus, waitReference: screen.waitReference, showPracticeFeedback: screen.showPracticeFeedback },
       onJudgment: b.judgmentPanel ? screen.showJudgment : undefined,
     });
     try {
-      const result = await runActivity({
-        activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: screen.waitForResume }, doc: services.doc, win: services.win },
+      return await runActivity({
+        activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: screen.waitForResume, blockEnd: hooks.blockEnd }, doc: services.doc, win: services.win },
         identity: { userId, mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
+        signal: hooks.signal, extraData: hooks.extraData,
         getCheckNotes: () => controls.getCheckNotes(), onContext: (c) => { ctxHolder = c; },
-        // check mode: let the tester finish the ONE note before the record is saved
-        beforeSave: mode === 'check' ? ({ aborted }) => screen.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.') : undefined,
+        // the participation rating (if the mode has it), then check mode: the tester finishes the ONE note before the record is saved
+        beforeSave: async ({ aborted }) => {
+          const evaluation = await hooks.evaluate?.({ aborted });
+          if (mode === 'check') await screen.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.');
+          return evaluation;
+        },
       });
-      screen.finish(result.aborted ? '중단했어요. 지금까지의 기록이 저장되었어요.' : '활동이 끝났어요.');
-      return result;
     } catch (error) {
-      screen.finish(`문제가 생겨 활동을 멈췄어요: ${error.message}`);
-      runRoot.append(h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
-      return { aborted: true, failed: true };
+      return { aborted: true, failed: true, error };
     }
+  }
+
+  // ---------------------------------------------------------------- regular: home / my records
+  const flowRecordsOf = (userId) => services.storage.getRecords({ userId, mode: 'regular', kind: FLOW_KIND });
+
+  async function showHome(userId = userIdFor('regular', state.participantCode)) {
+    state.mode = 'regular';
+    const records = await flowRecordsOf(userId);
+    flowScreens.home({ userId, summary: homeSummary(records), hasRecords: records.length > 0 }, {
+      onToday: showToday, onRecords: () => showRecords(userId), onSwitchUser: showStart, onExport: exportAll,
+    });
+  }
+
+  async function showRecords(userId) {
+    flowScreens.records({ list: recordsList(await flowRecordsOf(userId)) }, { onHome: () => showHome(userId) });
   }
 
   return { start: showStart, state };

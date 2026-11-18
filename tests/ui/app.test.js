@@ -93,7 +93,7 @@ describe('start screen', () => {
     makeApp();
     enterCode('0002');
     await until(() => q('input[name="check-activity"]'), 'picker');
-    expect([...document.querySelectorAll('input[name="check-activity"]')].map((i) => i.value).sort()).toEqual(['cheongbaek_flags', 'instruction_key', 'shape_direction_switch', 'voice_reaction']);
+    expect([...document.querySelectorAll('input[name="check-activity"]')].map((i) => i.value).sort()).toEqual(['cheongbaek_flags', 'instruction_key', 'shape_direction_switch', 'song_word', 'voice_reaction']);
     expect(q('.run-check').disabled).toBe(true);
   });
   it('the export button downloads a JSON of the stored records', async () => {
@@ -146,7 +146,7 @@ describe('settings screen (test / demo)', () => {
   }
   it('has a checkbox, up/down buttons, blocks (1-20) and items (1-60) inputs and an estimated time per activity', async () => {
     await openSettings();
-    expect(document.querySelectorAll('li[data-activity]')).toHaveLength(4);
+    expect(document.querySelectorAll('li[data-activity]')).toHaveLength(5);
     expect(q('.sel')).not.toBeNull();
     expect(q('.up')).not.toBeNull(); expect(q('.down')).not.toBeNull();
     expect(q('.blocks').min).toBe('1'); expect(q('.blocks').max).toBe('20');
@@ -171,6 +171,16 @@ describe('settings screen (test / demo)', () => {
     expect(q(`${VR} .items`).value).toBe('1');
   });
 });
+
+/** After the last problem of the LAST activity: block end -> participation -> daily evaluation -> results ready -> result cards -> start screen. */
+async function finishTestFlow(face = '4', text = '오늘 한 활동 메모') {
+  await until(() => q('.block-continue'), 'block end'); click('.block-continue');
+  await until(() => q('.face'), 'participation'); q(`.face[data-value="${face}"]`).click(); click('.participation-next');
+  await until(() => q('.daily-text'), 'daily evaluation'); typeInto('.daily-text', text); click('.daily-submit');
+  await until(() => q('.results-open'), 'results ready'); click('.results-open');
+  await until(() => q('.result-next'), 'results'); click('.result-next');
+  await until(() => q('.start'), 'start screen');
+}
 
 /** Click through one voice-reaction session. */
 async function playThrough({ problems = 1 } = {}) {
@@ -198,9 +208,12 @@ describe('running an activity', () => {
     expect(q('.skip')).not.toBeNull(); expect(q('.records')).not.toBeNull();
     click('.abort');
     await until(() => q('.home'), 'home');
-    const [rec] = await storage.getRecords({ mode: 'test' });
+    const [rec] = await storage.getRecords({ mode: 'test', activityId: 'voice_reaction' });
     expect(rec).toMatchObject({ userId: 'TEST', mode: 'test', partial: true, completedTrials: 0 });
     expect(rec.data.status).toBe('aborted');
+    const [flow] = await storage.getRecords({ mode: 'test', kind: 'flow' });
+    expect(flow.data).toMatchObject({ status: 'aborted' });
+    expect(flow.data.plan[0]).toMatchObject({ activityId: 'voice_reaction', status: 'aborted' });
   });
 
   it('check mode: after a problem a judgment panel appears, and ONE note is saved in data.checkNotes with mode "check"', async () => {
@@ -214,15 +227,16 @@ describe('running an activity', () => {
     typeInto('.check-notes', '키 안내가 헷갈렸다');
     // problems in this session: the fitted volume; click through each one
     for (let guard = 0; guard < 20; guard += 1) {
-      const el = await until(() => q('.start-problem') || q('.judgment-next') || q('.check-done'), 'next step');
+      const el = await until(() => q('.start-problem') || q('.judgment-next') || q('.block-continue') || q('.check-done'), 'next step');
       if (el.className === 'start-problem') click('.start-problem');
       else if (el.className === 'judgment-next') click('.judgment-next');
+      else if (el.className === 'block-continue') click('.block-continue');
       else break;
     }
     expect(q('.check-notes').value).toBe('키 안내가 헷갈렸다');
     click('.check-done');
     await until(() => q('.home'), 'home');
-    const [rec] = await storage.getRecords({ mode: 'check' });
+    const [rec] = await storage.getRecords({ mode: 'check', kind: 'session' });
     expect(rec).toMatchObject({ userId: 'CHECK', mode: 'check', partial: false });
     expect(rec.data.checkNotes).toBe('키 안내가 헷갈렸다');
     expect(rec.data.units.length).toBeGreaterThan(0);
@@ -237,7 +251,8 @@ describe('running an activity', () => {
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.error'), 'error');
     expect(q('.error').textContent).toMatch(/소리를 재생할 수 없어요/);
-    expect(await storage.getRecords({})).toEqual([]);
+    expect(await storage.getRecords({ kind: 'session' })).toEqual([]); // no activity record (only the flow record, marked failed)
+    expect((await storage.getRecords({ kind: 'flow' }))[0].data.status).toBe('failed');
   });
 });
 
@@ -255,9 +270,11 @@ describe('running the other finished activities through the screens (fake audio,
     await until(() => q('.practice-ok'), 'practice answers');
     expect(q('.practice-answers').textContent).toContain('청기 올려');
     click('.practice-ok');
-    await until(() => q('.home'), 'done');
+    await finishTestFlow('3');
     const [rec] = await storage.getRecords({ mode: 'test', activityId: 'cheongbaek_flags' });
     expect(rec).toMatchObject({ userId: 'TEST', partial: false, completedTrials: 7 });
+    expect(rec.data.evaluation).toEqual({ participation: 3 });
+    expect(rec.data.flow).toMatchObject({ order: 1 });
     expect(rec.data.units.filter((u) => !u.practice)).toHaveLength(3);
   });
 
@@ -279,5 +296,56 @@ describe('running the other finished activities through the screens (fake audio,
       expect(q('.judgment').textContent).toMatch(/COR|OMI|SHT|CRJ/);
       click('.abort'); // available in check mode
     }
+  });
+});
+
+describe('the daily flow through the screens (regular mode, fake audio, instant waits)', () => {
+  it('code entry -> preference -> start screen -> activity -> block end with reward -> participation -> daily evaluation -> results -> home; records are saved per mode', async () => {
+    makeApp({ personalization: createPersonalizationStub({ todaysActivities: ['cheongbaek_flags'] }) });
+    typeInto('#participant-code', 'P777');
+    click('.start');
+    await until(() => q('input[name="preferred"]'), 'today');
+    q('input[name="preferred"]').click();
+    click('.start-today');
+    await until(() => q('.begin'), 'activity start screen');
+    expect(q('h2').textContent).toBe('청기백기');
+    expect(q('.overview').textContent).toMatch(/^오늘은 블록 1개 · 예상 시간 약 \d+분$/);
+    expect(q('.device').textContent).toContain('6키 패드');
+    click('.begin');
+    await until(() => q('.guide-ok')); click('.guide-ok');
+    await until(() => q('.practice-ok')); click('.practice-ok');
+    await until(() => q('.block-continue'), 'block end');
+    expect(q('.block-count').textContent).toBe('1 / 1');
+    expect(q('.reward').textContent).toBe('청기백기 활동을 마쳤습니다. 수고하셨습니다.'); // the only block is the last one
+    expect(q('.skip')).toBeNull(); // the mode buttons are hidden on this screen
+    click('.block-continue');
+    await until(() => q('.face'), 'participation');
+    expect(root.textContent).toContain('이번 활동에 얼마나 적극적으로 참여했나요?');
+    expect(q('.participation-next').disabled).toBe(true);
+    q('.face[data-value="5"]').click();
+    expect(q('.participation-next').disabled).toBe(false);
+    click('.participation-next');
+    await until(() => q('.daily-text'), 'daily evaluation');
+    typeInto('.daily-text', '조금 어려웠어요');
+    click('.daily-submit');
+    await until(() => q('.results-open'), 'results ready');
+    expect(root.textContent).toContain('오늘의 활동을 모두 마쳤어요');
+    click('.results-open');
+    await until(() => q('.result-next'), 'results');
+    expect(q('.result-card').textContent).toBe('청기백기: 완료');
+    expect(root.textContent).not.toMatch(/점|%/);
+    click('.result-next');
+    await until(() => q('.today-summary'), 'home');
+    expect(q('.today-summary').textContent).toBe('오늘의 기록: 완료 활동 1개');
+    expect(q('.streak').textContent).toBe('연속 참여 1일째');
+    const [rec] = await storage.getRecords({ mode: 'regular', kind: 'session' });
+    expect(rec).toMatchObject({ userId: 'P777', activityId: 'cheongbaek_flags', partial: false });
+    expect(rec.data.evaluation).toEqual({ participation: 5 });
+    const [flow] = await storage.getRecords({ mode: 'regular', kind: 'flow' });
+    expect(flow.data).toMatchObject({ status: 'completed', dailyEvaluation: { text: '조금 어려웠어요' }, preference: { chosen: 'cheongbaek_flags' } });
+    expect(await storage.getRecords({ mode: 'test' })).toEqual([]);
+    click('.tab-records'); // 내 기록
+    await until(() => q('.records-list'), 'my records');
+    expect(q('.records-list').textContent).toMatch(/완료 활동 1개/);
   });
 });

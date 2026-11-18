@@ -123,3 +123,45 @@ describe('shape tag mapping (PROVISIONAL)', () => {
     }
   });
 });
+
+describe('SWF and RMF are two separate tags (user decision, step 5 part 3)', () => {
+  const other = (over) => tag(trial(over), 'wu', 800);
+  it('SWF: a wrong-rule key on the FIRST trial after a rule-SWITCH cue (any key of the other rule)', () => {
+    expect(other({ position: 0, cueType: 'switch' }).tags).toEqual(['SWF']);
+    expect(tag(trial({ position: 0, cueType: 'switch' }), 'wd', 800).tags).toEqual(['SWF']);
+    expect(tag(trial({ position: 0, cueType: 'switch', rule: 'direction', correct: 'wu', otherRuleCorrect: 't' }), 't', 800).tags).toEqual(['SWF']);
+  });
+  it('RMF: a wrong-rule key anywhere else (later trial after a switch cue, same-rule cue, first cue of the session, no cue)', () => {
+    expect(other({ position: 1, cueType: null }).tags).toEqual(['RMF']);
+    expect(other({ position: 3, cueType: null }).tags).toEqual(['RMF']);
+    expect(other({ position: 0, cueType: 'repeat' }).tags).toEqual(['RMF']);
+    expect(other({ position: 0, cueType: 'initial' }).tags).toEqual(['RMF']);
+  });
+  it('a unit never carries both tags, and a correct or same-rule answer carries neither', () => {
+    for (const position of [0, 1, 2]) for (const cueType of [null, 'initial', 'repeat', 'switch']) {
+      const tags = other({ position, cueType }).tags;
+      expect(tags.includes('SWF') && tags.includes('RMF')).toBe(false);
+      expect(tags.filter((t) => t === 'SWF' || t === 'RMF')).toHaveLength(1);
+    }
+    expect(tag(trial({ position: 0, cueType: 'switch' }), 't', 800).tags).toEqual(['COR']);
+    expect(tag(trial({ position: 0, cueType: 'switch' }), 's', 800).tags).toEqual(['WRG']);
+  });
+  it('both tags are registered separately in scoring_v3 (no alias, no merged name)', async () => {
+    const { ERROR_TAGS } = await import('../../src/scoring_v3/constants.js');
+    expect(ERROR_TAGS).toContain('SWF');
+    expect(ERROR_TAGS).toContain('RMF');
+    expect(ERROR_TAGS.filter((t) => /SWF|RMF/.test(t))).toEqual(['SWF', 'RMF']);
+  });
+  it('over a whole generated sequence answered with the other rule, SWF only follows switch cues', async () => {
+    const { generate } = await import('../../src/activities/shapeDirectionSwitch/trials.js');
+    const s = generate(52, 'fixed4', 3);
+    const trials = (Array.isArray(s) ? s : s.trials).map((t, i) => ({ ...t, index: i, correct: t.shape ? t.correct : t.correct, wordOnsets: { shapeMs: 100, directionMs: 500 } }));
+    expect(trials.length).toBe(52);
+    for (const t of trials) {
+      const key = t.rule === 'shape' ? 'wu' : 't';
+      const tags = tagTrials([{ ...t, otherRuleCorrect: key }], [1000], [[0, 6000]], [{ key, timeStamp: 1800 }], W)[0].tags;
+      if (t.position === 0 && t.cueType === 'switch') expect(tags).toEqual(['SWF']);
+      else expect(tags).toEqual(['RMF']);
+    }
+  });
+});

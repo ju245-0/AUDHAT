@@ -39,25 +39,35 @@ describe('song word tag mapping (PROVISIONAL)', () => {
   });
 });
 
-describe('song pool: excluded songs are never used', () => {
-  it('the real manifest still lists the three demo songs, but the provider returns none of them', async () => {
+describe('song pool: three songs are cleared (user decision, step 5 part 3); dev_rabbit_play stays excluded', () => {
+  const mk = (id, title) => ({ id, path: `song_word/${id}.mp3`, sha256: null, bytes: 10, duration_ms: 1000, meta: { title, target_word: 'x', target_onsets_ms: [100] } });
+  const providerOf = (clips) => createStimulusProvider({ loader: { loadManifest: async () => ({ stimulusSetVersion: 'x', provisional: true, clips }), loadClip: async () => ({}) } });
+  it('the real manifest lists three songs and the provider returns all three', async () => {
     const doc = manifestOf('song_word');
     expect(doc.clips.map((c) => c.id).sort()).toEqual(['apple_like', 'blue_whale', 'duck_family']);
-    const loader = { loadManifest: async () => ({ stimulusSetVersion: 'x', provisional: true, clips: doc.clips }), loadClip: async () => ({}) };
-    expect((await createStimulusProvider({ loader }).songWord()).songs).toEqual([]);
+    const { songs } = await providerOf(doc.clips).songWord();
+    expect(songs.map((s) => s.id).sort()).toEqual(['apple_like', 'blue_whale', 'duck_family']);
+    for (const s of songs) { expect(s.targetOnsetsMs.length).toBeGreaterThan(0); expect(s.durationMs).toBeGreaterThan(30000); }
   });
-  it('a song that is not excluded is offered; one excluded by title or id is not', async () => {
-    const mk = (id, title) => ({ id, path: `song_word/${id}.mp3`, sha256: null, bytes: 10, duration_ms: 1000, meta: { title, target_word: 'x', target_onsets_ms: [100] } });
-    const clips = [mk('ok_song', '다른 노래'), mk('x1', '사과처럼'), mk('apple_like', 'y'), mk('dev_rabbit_play', 'z')];
-    const loader = { loadManifest: async () => ({ stimulusSetVersion: 'x', provisional: true, clips }), loadClip: async () => ({}) };
-    expect((await createStimulusProvider({ loader }).songWord()).songs.map((s) => s.id)).toEqual(['ok_song']);
+  it('dev_rabbit_play is excluded by id; any other song is offered', async () => {
+    const clips = [mk('ok_song', '다른 노래'), mk('dev_rabbit_play', 'z'), mk('apple_like', '사과처럼')];
+    expect((await providerOf(clips).songWord()).songs.map((s) => s.id)).toEqual(['ok_song', 'apple_like']);
   });
-  it('with no usable song the capacity is 0, so the activity cannot be chosen for a run', async () => {
+  it('the exclusion list names only dev_rabbit_play', async () => {
+    const excluded = (await import('../../src/config/excludedStimuli.json')).default;
+    expect(excluded.songWord.packIds).toEqual(['dev_rabbit_play']);
+    expect(excluded.songWord.titles).toEqual([]);
+  });
+  it('pool size 3: the capacity is 3 and the fit helper picks a volume inside it (real song length)', async () => {
     const doc = manifestOf('song_word');
-    const provider = createStimulusProvider({ loader: { loadManifest: async () => ({ stimulusSetVersion: 'x', provisional: true, clips: doc.clips }), loadClip: async () => ({}) } });
-    const m = await ACTIVITY_MODULES.song_word.load(provider);
-    expect(ACTIVITY_MODULES.song_word.capacity(m)).toBe(0);
-    expect(fitVolume(budget, 'song_word', { itemStimulusS: 60, capacity: 0 }).exceedsTarget).toBe(true);
+    const m = await ACTIVITY_MODULES.song_word.load(providerOf(doc.clips));
+    const capacity = ACTIVITY_MODULES.song_word.capacity(m);
+    expect(capacity).toBe(3);
+    const itemStimulusS = ACTIVITY_MODULES.song_word.itemStimulusS(m);
+    const v = fitVolume(budget, 'song_word', { itemStimulusS, capacity });
+    expect(v.blocks * v.itemsPerBlock).toBeLessThanOrEqual(3);
+    expect(v.exceedsTarget).toBe(false);
+    console.info(`song_word: pool ${capacity}, item ${itemStimulusS.toFixed(1)} s -> ${v.blocks} x ${v.itemsPerBlock} = ${Math.round(v.estimatedSeconds)} s`);
   });
 });
 

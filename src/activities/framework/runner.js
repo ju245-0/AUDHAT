@@ -10,6 +10,9 @@
 // ctx (made by the runner): { activityId, mode, userId, sessionId, signal, clock, audio, recorder, services, runProblem,
 //                             completeTrial, isAborted, abort }
 //
+// Block end (daily flow): after EVERY block (the last one too) the runner awaits services.ui.blockEnd({ completed, total, last }, signal)
+// when the UI provides it; an abort during that wait ends the session like any other abort (a partial record is saved).
+//
 // Interruptions (tab hidden / window blurred): ONE path. The current problem attempt is cancelled, sound is stopped, the attempt
 // is marked in raw ({type:'interruption', ...}), the UI is asked to wait for a click (services.ui.waitForResume), and the SAME
 // problem runs again from its start. The cancelled attempt's units are never used.
@@ -35,13 +38,15 @@ export function watchInterruptions({ doc = globalThis.document, win = globalThis
  * @param {string} [options.stimulusSetVersion]
  * @param {AbortSignal} [options.signal]  aborts the session (a partial record is saved)
  * @param {Function} [options.getCheckNotes]  check mode: returns the free-text note at the end
- * @param {Function} [options.beforeSave]  awaited after the activity ended and before the record is built (check mode: the tester finishes the note)
+ * @param {Function} [options.beforeSave]  awaited after the activity ended and before the record is built (check mode: the tester finishes the note).
+ *                                         It may return { evaluation } (raw answers of the activity evaluation, saved as data.evaluation).
+ * @param {object} [options.extraData]    plain fields added to data (the daily flow adds data.flow = { dailySessionId, order }); never derived scores
  * @param {Function} [options.onContext]  called once with ctx (the mode controls use it to skip / interrupt / abort)
  * @param {boolean} [options.save=true]
  * @returns {Promise<{record, aborted, recordId}>}
  */
 export async function runActivity({
-  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, save = true,
+  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, save = true,
 }) {
   const sessionAbort = new AbortController();
   const outer = signal;
@@ -111,6 +116,7 @@ export async function runActivity({
     for (let b = 0; b < blocks; b += 1) {
       ctx.checkpoint();
       await activity.runBlock(ctx, b);
+      await raceAbort(services.ui?.blockEnd?.({ completed: b + 1, total: blocks, last: b + 1 === blocks }, sessionAbort.signal), sessionAbort.signal);
     }
     await activity.finish?.(ctx);
   } catch (error) {
@@ -123,11 +129,11 @@ export async function runActivity({
     try { await activity.dispose?.(ctx); } catch { /* dispose must never hide the result */ }
   }
 
-  await beforeSave?.({ aborted }); // (not cancellable: the session is over)
+  const before = await beforeSave?.({ aborted }); // (not cancellable: the session is over)
   const record = buildSessionRecord({
     activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
     env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted,
-    checkNotes: getCheckNotes ? getCheckNotes() : undefined,
+    checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData,
   });
   const recordId = save && services.storage ? await services.storage.saveRecord(record) : null;
   return { record, aborted, recordId, sessionId };

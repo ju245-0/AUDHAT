@@ -11,5 +11,6 @@
   "enterToFinish": true,
   "chatterMs": 30,
   "practiceDsls": ["F1,J2", "~F1,J2"],
-  "practiceFeedback": false
+  "practiceFeedback": false,
+  "balance": { "negPositionMaxDiff": 1, "balanceMaxDiff": 2, "assemblyMaxAttempts": 3000 }
 }

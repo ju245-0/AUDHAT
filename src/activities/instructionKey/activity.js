@@ -45,7 +45,7 @@ export function createInstructionKeyActivity({
     plan: () => plan,
 
     async load(ctx) {
-      plan = assembleSession(seed, material.dsls(), volume.itemsPerBlock, volume.blocks, settings.practiceDsls);
+      plan = assembleSession(seed, material.dsls(), volume.itemsPerBlock, volume.blocks, settings.practiceDsls, settings.balance);
       ctx.recorder.set('sessionSeed', seed);
       const all = [...plan.practice, ...plan.blocks.flat()];
       const missing = all.filter((it) => !clipOf(it));

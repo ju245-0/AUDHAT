@@ -1,0 +1,137 @@
+// The daily session flow (framework-independent logic; the screens are plugged in through `ui`).
+// Legacy: legacy_python/ui/daily_flow/daily_flow_controller.py + ui/flow/activity_host.py.
+//
+//   for each activity:  start screen (name, blocks, about N minutes, input device)  ->  the activity
+//                        (guide, practice, blocks; after EVERY block a block-end screen with a reward message,
+//                         after the LAST block the activity end message)  ->  participation rating (1-5)
+//   after the last activity: daily evaluation (free text) -> "all done" screen with 결과 확인하기 -> result cards -> home / start
+//
+// One record per activity session (written by the activity framework; the flow adds data.flow and data.evaluation) plus ONE flow record
+// for the whole day-session (flowRecords.js). Everything is raw: the participation number and the text are the participant's own answers.
+// Aborting: the activity's 중단 button (or `signal`) ends the whole day-session; what was recorded is saved, the rest is 'not_run'.
+// NOT implemented on purpose: the legacy anti-streak rule for the preference screen and the extra problems for the preferred activity
+// (the hook itemsForActivity() in src/modes/personalization.js stays as it was).
+import behaviorsConfig from '../config/flowBehaviors.json';
+import texts from '../config/flowTexts.json';
+import { SessionAbortError, raceAbort } from '../activities/framework/clock.js';
+import { FLOW_KIND, dayOf, newFlowRecord } from './flowRecords.js';
+import { activityEndMessage, createRewardPicker } from './rewards.js';
+
+export function flowBehaviorsFor(mode) {
+  const b = behaviorsConfig.modes[mode];
+  if (!b) throw new TypeError(`unknown mode "${mode}"`);
+  return Object.freeze({ ...b });
+}
+
+let counter = 0;
+const defaultId = (now) => `F${now.toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${(counter += 1).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** "약 N분" as in the legacy start screen: rounded UP, at least 1. */
+export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(seconds / 60)) : 1);
+
+/**
+ * @param {object} o
+ * @param {string} o.mode  @param {string} o.userId
+ * @param {Array<{activityId, preferred?, volume?}>} o.entries     the activities in the order to run
+ * @param {object|null} [o.preference]  { todays, chosen } (regular mode)
+ * @param {object} o.storage            the storage interface (saveRecord / getRecords ...)
+ * @param {(id) => string} o.nameOf
+ * @param {(entry) => Promise<{volume:{blocks,itemsPerBlock}, estimatedSeconds:number}>} o.prepare   resolves the volume of one activity
+ * @param {(entry, prepared, hooks) => Promise<{record, aborted, recordId, sessionId, failed?}>} o.runEntry   runs ONE activity (the framework)
+ *        hooks = { blockEnd(info, signal) | undefined, evaluate({aborted}) | undefined, extraData, signal }
+ * @param {object} o.ui   the screens (all return promises that settle when the participant clicks):
+ *        showActivityStart(info, signal), showBlockEnd(info, signal), askParticipation(info, signal), askDailyEvaluation(signal),
+ *        showResultsReady(signal), showResults(cards, signal)
+ * @returns {Promise<{status, flowId, plan, aborted, failed}>}
+ */
+export async function runSession({
+  mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal,
+  behaviors = flowBehaviorsFor(mode), now = () => new Date(), newId = defaultId, rng = Math.random,
+}) {
+  if (!entries.length) throw new RangeError('a session needs at least one activity');
+  const picker = createRewardPicker({ rng });
+  const started = now();
+  const flowId = newId(started);
+  const prepared = [];
+  for (const entry of entries) prepared.push(await prepare(entry));
+  const plan = entries.map((e, i) => ({
+    activityId: e.activityId, name: nameOf(e.activityId), plannedBlocks: prepared[i].volume.blocks, plannedItemsPerBlock: prepared[i].volume.itemsPerBlock,
+  }));
+  const flow = newFlowRecord({ id: flowId, userId, mode, now: started, plan, preference });
+  const save = async () => { await storage.saveRecord({ ...flow, recordedAt: flow.recordedAt }); };
+  const wait = (p) => raceAbort(p, signal);
+  await save();
+
+  let status = 'completed';
+  try {
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      const row = flow.data.plan[i];
+      const name = row.name;
+      if (behaviors.activityStartScreen) {
+        await wait(ui.showActivityStart({
+          index: i, total: entries.length, activityId: entry.activityId, name, blocks: row.plannedBlocks,
+          estimatedSeconds: prepared[i].estimatedSeconds, minutes: estimateMinutes(prepared[i].estimatedSeconds),
+        }, signal));
+      }
+      const hooks = {
+        signal,
+        extraData: { flow: { dailySessionId: flowId, order: i + 1 } },
+        blockEnd: behaviors.blockEndScreen
+          ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, message: info.last ? activityEndMessage(name) : picker.pick(info.completed) }, sig)
+          : undefined,
+        evaluate: behaviors.participationRating
+          ? async ({ aborted }) => (aborted ? undefined : { evaluation: { participation: await ui.askParticipation({ name }, signal) } })
+          : undefined,
+      };
+      let result;
+      try {
+        result = await runEntry(entry, prepared[i], hooks);
+      } catch (error) {
+        if (error instanceof SessionAbortError) throw error;
+        row.status = 'not_run';
+        row.error = String(error?.message ?? error);
+        status = 'failed';
+        await save();
+        break;
+      }
+      row.sessionId = result.sessionId ?? null;
+      if (result.failed) { row.status = 'not_run'; row.error = String(result.error?.message ?? 'failed'); status = 'failed'; await save(); break; }
+      row.status = result.aborted ? 'aborted' : 'completed';
+      row.participation = result.record?.data?.evaluation?.participation ?? null;
+      await save();
+      if (result.aborted) { status = 'aborted'; break; }
+    }
+  } catch (error) {
+    if (!(error instanceof SessionAbortError)) throw error;
+    status = 'interrupted'; // the flow's own signal fired between screens
+  }
+
+  for (const row of flow.data.plan) if (row.status === 'pending') row.status = 'not_run';
+  const allDone = status === 'completed';
+  try {
+    if (allDone && behaviors.dailyEvaluation) {
+      const text = await wait(ui.askDailyEvaluation(signal));
+      flow.data.dailyEvaluation = { text, answeredAt: now().toISOString() };
+    }
+    flow.data.status = status;
+    flow.data.endedAt = now().toISOString();
+    await save();
+    if (allDone && behaviors.resultsScreen) {
+      await wait(ui.showResultsReady(signal));
+      flow.data.resultsViewedAt = now().toISOString();
+      await save();
+      const cards = flow.data.plan.filter((p) => p.status === 'completed').map((p) => ({ activityId: p.activityId, name: p.name, text: texts.results.completedLabel }));
+      await wait(ui.showResults(cards, signal));
+    }
+  } catch (error) {
+    if (!(error instanceof SessionAbortError)) throw error;
+    flow.data.status = 'interrupted';
+    flow.data.endedAt = now().toISOString();
+    await save();
+    status = 'interrupted';
+  }
+  return { status, flowId, plan: flow.data.plan, aborted: status === 'aborted' || status === 'interrupted', failed: status === 'failed', day: dayOf(started) };
+}
+
+export { FLOW_KIND };

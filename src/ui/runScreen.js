@@ -1,5 +1,6 @@
 // The screen shown while voice reaction runs: status text, reference replay, mode controls (Skip / 기록 / 중단),
 // records panel, judgment panel (check mode) and the single check-mode note. Minimal plain UI, Korean text.
+import { blockEndNodes, participationNodes } from '../flow/flowScreens.js';
 import { h, mount } from './dom.js';
 
 const STATUS_TEXT = {
@@ -72,6 +73,20 @@ export function createRunScreen(root, { controls, title }) {
         buttons.push(h('button', { type: 'button', class: 'start-problem', onclick: () => { area.replaceChildren(); resolve('start'); } }, '시작'));
         mount(area, ...buttons);
       });
+    },
+    /** Daily flow: the block-end screen (count, reward message, 계속하기). The mode buttons are hidden while it is shown (legacy: only during the activity). */
+    showBlockEnd(info) {
+      status.textContent = '';
+      bar.hidden = true;
+      return new Promise((resolve) => {
+        mount(area, ...blockEndNodes(info, () => { area.replaceChildren(); bar.hidden = Boolean(info.last); resolve(); }));
+      });
+    },
+    /** Daily flow: the participation rating after the activity; resolves with 1-5 (the participant's own answer). */
+    askParticipation({ name }) {
+      status.textContent = '';
+      bar.hidden = true;
+      return new Promise((resolve) => { mount(area, ...participationNodes(name, (value) => { area.replaceChildren(); resolve(value); })); });
     },
     /** Practice answers (shown after practice; practice is never scored). */
     showPracticeFeedback(lines) {

@@ -8024,6 +8024,4622 @@
     "dsl": "J4,F1",
     "parse_error": true
    }
-  ]
+  ],
+  "assemble": [
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J3",
+      "F1,J1,J3",
+      "J2,~F1",
+      "F3,~F2,J1",
+      "F3,~J1",
+      "J1,F2",
+      "F2,~F2,~J3",
+      "F3,F2",
+      "J3,J3,F2",
+      "F2,~F2,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,~J3",
+      "J2,J1,J2",
+      "F3,F3,~J2",
+      "F3,F2",
+      "F3,~J2,F3",
+      "J3,J1",
+      "F1,J2,J2",
+      "~F1,~F3,J1",
+      "J3,F2",
+      "~J1,J2"
+     ],
+     [
+      "F2,F3",
+      "J1,~F1",
+      "J2,J2",
+      "~F1,J3,F3",
+      "F3,J2,J2",
+      "J3,~J2,~F1",
+      "J1,~F2",
+      "J3,J3",
+      "J3,F3,F2",
+      "~J2,J3,F2"
+     ],
+     [
+      "J3,~J2,~J2",
+      "F1,J3,~F2",
+      "~J3,J3",
+      "J3,F3",
+      "J3,J2,F2",
+      "~F2,F3,F2",
+      "F1,F2",
+      "J3,J2,F1",
+      "J2,~J1",
+      "J1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F2,F2,~J3",
+      "F1,~F3",
+      "F3,J3",
+      "J1,F3,F2",
+      "F1,J3",
+      "F1,J1,~J2"
+     ],
+     [
+      "~J2,~J2,J3",
+      "F2,J2",
+      "F2,~J2",
+      "F1,F3",
+      "F1,J1,F3",
+      "J3,F1,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J1,~J1",
+      "F2,J3,J1",
+      "~F1,J3,~F1",
+      "J1,J3",
+      "F3,~F3",
+      "J1,F2",
+      "F2,J1,F3",
+      "~F3,J2"
+     ],
+     [
+      "F1,J3",
+      "J1,J2,~F1",
+      "J1,J2",
+      "J2,J3,F1",
+      "~F3,F3,~F1",
+      "F3,~J1",
+      "~J2,F2",
+      "J2,J1,F1"
+     ],
+     [
+      "~J1,F3,F3",
+      "~J1,F3",
+      "J2,F2,F2",
+      "~F2,J3",
+      "F2,F1",
+      "J3,~J2,~J1",
+      "F1,F1,J1",
+      "J1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,~J2,F2",
+      "J1,J3",
+      "~J2,J2",
+      "F3,F2,F3",
+      "J2,~F3,~F1"
+     ],
+     [
+      "~J2,J1,~F2",
+      "F2,~F3,J3",
+      "J3,F3",
+      "J1,F2,F1",
+      "J3,~J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F2,F3",
+      "J2,F2",
+      "~J1,J1",
+      "F3,J2",
+      "~J1,F2",
+      "F2,~F2,J3",
+      "F2,F3,F1",
+      "F3,F1",
+      "F1,F2,F3",
+      "~J2,F3,F1",
+      "J2,~J2,~F1",
+      "~F2,J3,F1",
+      "J3,~F1",
+      "F1,J1,F1",
+      "F2,F1",
+      "~J2,J2,~J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 0,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,~J3,F3",
+      "F3,J2,J1",
+      "~J1,F2",
+      "F2,F3"
+     ],
+     [
+      "J1,J2,F2",
+      "F3,F3",
+      "F1,~F3",
+      "J3,~J1,J1"
+     ],
+     [
+      "J2,J2",
+      "J1,~F2,F1",
+      "F3,J1,J3",
+      "~F3,F2"
+     ],
+     [
+      "J3,J1",
+      "F3,J1,~F2",
+      "F1,~J3",
+      "F1,F2,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J3,F3",
+      "~J3,~F1,J2",
+      "F3,J1",
+      "J2,~F2,F2",
+      "F2,~F1",
+      "F3,F2,J2",
+      "F1,~F2",
+      "F1,F2",
+      "F1,F2,~F1",
+      "F1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J1",
+      "~J1,J2",
+      "F2,J1,J3",
+      "F1,~F2,F1",
+      "J2,J1,~F3",
+      "F3,F1",
+      "~J3,~F3,F2",
+      "J3,J3",
+      "~J2,F2",
+      "F3,F2,F1"
+     ],
+     [
+      "J1,F3",
+      "~F3,J2,F1",
+      "J1,F1,F2",
+      "J3,J1",
+      "J1,~J2,~F3",
+      "J1,F3,F2",
+      "~F1,J3",
+      "F2,F2",
+      "J2,~F3",
+      "~F2,J1,J3"
+     ],
+     [
+      "J1,J3",
+      "F1,~F2,J3",
+      "J2,F1",
+      "F2,J2,F3",
+      "J2,~J1,~F1",
+      "~F3,J2",
+      "~F2,J2,J1",
+      "J3,F2,F2",
+      "F3,J1",
+      "~F3,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,~F1,F1",
+      "F1,F2",
+      "J1,J2,J1",
+      "F3,J2",
+      "~J3,F3,~J1",
+      "~J2,J3"
+     ],
+     [
+      "J1,J1,F1",
+      "~F3,J1",
+      "J2,F2",
+      "F2,~J1,J3",
+      "~J2,~J2,J3",
+      "F3,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1",
+      "F3,F3,J2",
+      "~J2,~F1,J1",
+      "F3,J1,F2",
+      "J3,F1",
+      "~J1,F1",
+      "J3,~J3",
+      "J2,F2,~J3"
+     ],
+     [
+      "~F1,F1",
+      "~F3,J2,~F3",
+      "J3,J1,J2",
+      "J3,J3",
+      "J3,J3,F1",
+      "F2,J1",
+      "~F3,J1",
+      "J1,~F1,F2"
+     ],
+     [
+      "F1,F3,F3",
+      "~J1,F3,~J2",
+      "J2,J3",
+      "J1,~J3",
+      "J2,F1,J2",
+      "J1,F2",
+      "~F3,F3",
+      "J1,J1,~J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F2,J1,~F3",
+      "J2,~J2",
+      "J1,J1,F1",
+      "F3,J1",
+      "~F3,F3,J2"
+     ],
+     [
+      "F2,J1,J3",
+      "~J2,~J2,J3",
+      "~F2,J1,F3",
+      "J3,F2",
+      "J1,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,~J3",
+      "~J1,J3,F3",
+      "J2,F1",
+      "F1,~J1,~J2",
+      "J3,F1",
+      "J2,J2,F2",
+      "J3,J3",
+      "F1,~J2,J1",
+      "F2,J3",
+      "J1,~J2,F3",
+      "F3,J2,J2",
+      "~J2,F1",
+      "J1,J1,F1",
+      "~J3,~F2,F2",
+      "F1,F2,F2",
+      "~J3,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 1,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F3,F3,J1",
+      "F1,J2,J3",
+      "J2,~F1",
+      "F1,J3"
+     ],
+     [
+      "J2,F1,J1",
+      "F3,J2",
+      "J2,F1,~F1",
+      "F1,~J3"
+     ],
+     [
+      "~J1,F1",
+      "F3,~J1,J1",
+      "F3,F1,J2",
+      "F2,J1"
+     ],
+     [
+      "J1,F2,J3",
+      "J1,~F1",
+      "F1,J2,~J1",
+      "F1,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F3,F3,J1",
+      "J1,J3",
+      "J2,F2,~F3",
+      "J1,J1,F2",
+      "J3,F2",
+      "F1,~J2",
+      "F1,J1,J3",
+      "F2,~J3,~J1",
+      "~J3,F2",
+      "F1,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,F3,F2",
+      "J1,~J1",
+      "F3,~F1,J2",
+      "J3,J3",
+      "F2,~F1,J1",
+      "J2,J2",
+      "J2,F1,F3",
+      "J1,F2",
+      "~F1,J3",
+      "J3,~J3,~J1"
+     ],
+     [
+      "J2,F3,~F1",
+      "J3,F1",
+      "~J2,~F3,F1",
+      "J3,J3,J2",
+      "F3,~F1",
+      "F3,J1",
+      "J2,~J3",
+      "J3,J1",
+      "~F1,J1,F2",
+      "J2,F3,J1"
+     ],
+     [
+      "J2,~J2",
+      "J2,F3",
+      "J3,J1,J3",
+      "J1,F2,~F3",
+      "F1,J3,F2",
+      "~J3,F1,F2",
+      "J2,~J3,~J1",
+      "F3,F1",
+      "F2,~J3",
+      "J1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J3",
+      "J2,F1,F1",
+      "~F1,F3,J1",
+      "F3,J1",
+      "J1,~J1,~F2",
+      "~J3,J3"
+     ],
+     [
+      "J3,F1",
+      "~J3,~J1,F1",
+      "F3,F2,F3",
+      "J3,J1",
+      "~J3,F1",
+      "~F3,J1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F1,~J2,F2",
+      "J3,~F3",
+      "J1,J2,J1",
+      "J3,F3",
+      "F1,J2,J3",
+      "~J2,F1",
+      "~F3,F1,F3",
+      "F3,F3"
+     ],
+     [
+      "F2,~J1,~F3",
+      "~J2,F3",
+      "F3,~J1,F2",
+      "J1,J3",
+      "J2,F3,F1",
+      "~J1,F1",
+      "J1,F3",
+      "J3,F3,J3"
+     ],
+     [
+      "~F2,F1",
+      "J2,~F3,J1",
+      "J3,J3",
+      "J3,F2,F1",
+      "F3,F1",
+      "F1,J3,F1",
+      "~F3,J1,~J1",
+      "J3,~J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J1,~F2",
+      "F3,~F1",
+      "J2,F1",
+      "F1,J2,F1",
+      "~J1,~J3,F3"
+     ],
+     [
+      "J3,F1,J1",
+      "F1,~J2",
+      "F1,J1",
+      "~J2,~F3,J1",
+      "F2,F3,~J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F3,F1",
+      "~J2,F1,F1",
+      "F3,F2,J1",
+      "F1,~J3,F3",
+      "J3,J1",
+      "J2,~F3,J1",
+      "~F1,J1",
+      "~J1,~F2,F3",
+      "J2,F3",
+      "~J2,J1",
+      "F3,J3,F2",
+      "J2,J1",
+      "~F1,~J2,F3",
+      "~J3,J1",
+      "J2,J2",
+      "F1,F3,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 7,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,~F2",
+      "J3,J3,~J2",
+      "F2,F1,F2",
+      "J1,F2"
+     ],
+     [
+      "~J2,F1",
+      "F2,F2,~J3",
+      "J2,J1,F3",
+      "J3,J3"
+     ],
+     [
+      "J2,J3,~F2",
+      "F2,J3",
+      "F1,J2,F3",
+      "~J1,F3"
+     ],
+     [
+      "J3,F3,F2",
+      "~J1,J2",
+      "J2,J1",
+      "F2,F3,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F1,~F1",
+      "F1,J3",
+      "F1,F2,J3",
+      "F3,J2",
+      "J3,J1,~F1",
+      "~J1,F2",
+      "F1,~J1,~F3",
+      "F2,J2,F1",
+      "F2,F3",
+      "~J2,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,F1,J2",
+      "F2,F2",
+      "~F3,F3,~F2",
+      "J1,~F1",
+      "J1,~F2,F3",
+      "~J2,J1,F3",
+      "J1,J3,F3",
+      "J3,J3",
+      "J3,~F3",
+      "F2,J2"
+     ],
+     [
+      "J1,J1,J2",
+      "J3,F3",
+      "F2,~J3,J1",
+      "F2,F3",
+      "~F2,F3",
+      "F3,F3,F2",
+      "F2,F1",
+      "~J3,F2",
+      "J2,~J1,J3",
+      "F2,~J2,~J3"
+     ],
+     [
+      "J3,F2,F2",
+      "F2,J1",
+      "F1,F1,J1",
+      "~J3,~F2,F3",
+      "~J1,J3",
+      "J3,F2",
+      "F3,~F1,J2",
+      "~F3,F3",
+      "F2,J3",
+      "J2,~F3,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F3,J2,F2",
+      "~J1,F1",
+      "J1,F2,F3",
+      "J2,F1",
+      "~F2,~F1,J3",
+      "J2,F2"
+     ],
+     [
+      "~F3,~J1,F2",
+      "F3,F3",
+      "~J1,F2",
+      "F1,J3",
+      "J2,F3,F1",
+      "~J2,J1,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J1,J3",
+      "~F3,~J2,J3",
+      "J2,F1",
+      "J1,J1,~F3",
+      "F1,F1,F3",
+      "~F3,J2",
+      "F2,~J2",
+      "J3,J2"
+     ],
+     [
+      "~F1,J3,~J3",
+      "J1,~F2,F1",
+      "F2,~J3",
+      "F2,F2,J3",
+      "F2,J2",
+      "J3,F2,J3",
+      "J3,J1",
+      "J2,~F1"
+     ],
+     [
+      "F1,F2",
+      "F3,~J2",
+      "J3,J1,F1",
+      "J3,~J3",
+      "F2,J2,F3",
+      "F1,J1",
+      "F2,J3,~F2",
+      "~F3,~J1,J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J3,F2",
+      "~J3,J2,F3",
+      "F1,F3",
+      "~J3,F1",
+      "~J1,~J2,J3"
+     ],
+     [
+      "~F1,J3,~F2",
+      "J2,F3",
+      "F1,J1,F3",
+      "J3,~J3",
+      "~F3,F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J3,F3",
+      "~J2,J2,F1",
+      "J3,F2",
+      "J1,J3,J1",
+      "F2,~J2",
+      "~F2,J3,F2",
+      "~J3,J2",
+      "J2,J2",
+      "~F3,F3",
+      "F3,F2",
+      "J3,~F1,~F3",
+      "F3,F2,F3",
+      "~F3,J3,F2",
+      "J2,J3,F1",
+      "J2,~J1,~J2",
+      "J2,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 42,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J2,J2",
+      "~F1,J1,F2",
+      "F2,~J1",
+      "J3,J3"
+     ],
+     [
+      "~F1,F3",
+      "J3,J3,J2",
+      "J2,F1",
+      "J2,F1,~J3"
+     ],
+     [
+      "J1,J3,J2",
+      "~F2,F1,F3",
+      "J2,J3",
+      "~F2,J2"
+     ],
+     [
+      "F1,F3",
+      "~J1,J2",
+      "F3,J1,J2",
+      "J3,J2,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,~J1",
+      "J2,J1",
+      "J2,F1,J3",
+      "~J1,J1,J1",
+      "F2,J3",
+      "~F2,~F1,F2",
+      "F2,~F3,J2",
+      "F1,J3",
+      "F2,F3,F1",
+      "J1,~J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1",
+      "J2,J3,J2",
+      "F1,~J3",
+      "~J1,F2,F2",
+      "F2,F1",
+      "~J1,J3",
+      "F3,J2,F2",
+      "J3,~F1,F3",
+      "F2,J1",
+      "~J2,~F1,F1"
+     ],
+     [
+      "J2,J3",
+      "~F1,~J1,F2",
+      "~J2,J2,J3",
+      "F1,J1",
+      "F2,~J3",
+      "~F1,F2,J1",
+      "J2,J2,J3",
+      "F2,F3",
+      "F3,F2,F3",
+      "~F1,J1"
+     ],
+     [
+      "F2,~F3,~F3",
+      "F3,F1",
+      "J1,J2,F1",
+      "~F3,J1",
+      "J2,F3",
+      "~F2,J1",
+      "J2,J2,F3",
+      "J2,~J3,J3",
+      "J1,F1",
+      "~F2,F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F2,F1",
+      "J2,J2",
+      "J3,~J1",
+      "~F1,J3,~J1",
+      "F1,F3",
+      "~F2,F2,F1"
+     ],
+     [
+      "F3,~F1,J3",
+      "F1,F1",
+      "~F2,F1,~J1",
+      "F2,J1,J2",
+      "~J1,J3",
+      "J2,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F1",
+      "J1,~F1,~F2",
+      "~F3,F1",
+      "F3,J1",
+      "F1,F2,J2",
+      "J2,~J3,F1",
+      "~J2,J3",
+      "F2,J1,J3"
+     ],
+     [
+      "F2,~J3",
+      "F1,F3",
+      "F1,J1,F1",
+      "J2,J3",
+      "~F1,~F1,J3",
+      "J2,J1,J1",
+      "~J2,F3,F2",
+      "~J2,F2"
+     ],
+     [
+      "F3,F1,J1",
+      "~J2,~F1,F3",
+      "~J1,F2",
+      "J1,J2,F1",
+      "J3,J1",
+      "~F2,J2",
+      "F1,F2",
+      "F3,~F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J3,J2",
+      "J1,J2",
+      "~F3,~F2,J2",
+      "F1,~F2",
+      "J1,~F2,J1"
+     ],
+     [
+      "~J1,J2",
+      "F1,F2",
+      "J1,~J1,J3",
+      "J2,J3,F3",
+      "~J3,~F2,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F3",
+      "F2,F2,J3",
+      "J3,~J3,J1",
+      "J2,F2,~J3",
+      "J3,J2,F2",
+      "F2,F2",
+      "F3,~J2",
+      "~J3,J1",
+      "J3,F3,F2",
+      "J2,~F3",
+      "F1,J3",
+      "J3,J1,~J3",
+      "J3,J1",
+      "F3,~J3,~J2",
+      "~F2,~F2,J2",
+      "F2,J2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 12345,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,F3,~J2",
+      "~J2,F1",
+      "J3,F3",
+      "F1,F2,J1"
+     ],
+     [
+      "J1,J1",
+      "J1,J3,~F2",
+      "F3,~J3",
+      "F2,F2,F1"
+     ],
+     [
+      "~J1,F1",
+      "F2,J1,J3",
+      "J3,~J1,F3",
+      "J2,F2"
+     ],
+     [
+      "~J3,J2",
+      "F3,F2",
+      "J1,~F2,F2",
+      "F1,J2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F3",
+      "F1,F1,J2",
+      "J2,~J3,~J2",
+      "F3,J2",
+      "~F2,F1",
+      "F3,F2",
+      "J2,J1,J3",
+      "~F1,F1,J3",
+      "~F1,F2",
+      "~F1,F2,J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,~F2",
+      "J3,F1,J1",
+      "F2,F3",
+      "J2,~F3,J2",
+      "F1,J3",
+      "F2,~J1",
+      "J2,J1,J2",
+      "F2,~F3,J3",
+      "F3,J1",
+      "~J1,~J1,F1"
+     ],
+     [
+      "J2,~J1,F1",
+      "J3,~F1,~F1",
+      "F3,F2,F3",
+      "J2,~J3",
+      "J2,J2",
+      "~J1,F3,F2",
+      "J1,J1",
+      "J3,J2,J1",
+      "F1,~F1",
+      "F2,F1"
+     ],
+     [
+      "J3,~J3,F2",
+      "F1,~J1",
+      "F3,J3",
+      "J1,~J2",
+      "~F1,~F1,J3",
+      "F2,J2,F2",
+      "J3,~J2,F1",
+      "F1,J1",
+      "F2,F3,F2",
+      "F2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,F1",
+      "J2,J3,J3",
+      "J1,F1,~F2",
+      "J2,~F3",
+      "~F3,J1,~F3",
+      "J2,J2"
+     ],
+     [
+      "~F1,F2,~J2",
+      "F1,J3,~J1",
+      "J2,F2",
+      "F1,J3,J3",
+      "~F3,F3",
+      "J2,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J2",
+      "J2,~J2",
+      "F1,J1,J3",
+      "~J2,F3,~F3",
+      "J2,~J3",
+      "J2,J2",
+      "~F3,F2,F3",
+      "J1,F1,F3"
+     ],
+     [
+      "J2,~F2,F1",
+      "~F2,F3,~J2",
+      "J3,J2",
+      "~J2,J3",
+      "F3,F3",
+      "J1,F1,J1",
+      "~F2,F3",
+      "F2,J3,J2"
+     ],
+     [
+      "F1,~J3",
+      "F1,F3,F3",
+      "~J2,J2",
+      "F3,F3,~F3",
+      "F1,J1",
+      "~J2,~J2,J2",
+      "J3,J1,J2",
+      "F3,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J2,J2",
+      "~F3,~F1,F2",
+      "J2,~F1",
+      "J1,J3",
+      "J2,F3,~F3"
+     ],
+     [
+      "F1,~F2",
+      "J2,F1,~F3",
+      "J3,F3,J3",
+      "F2,~J2,~J1",
+      "J2,J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,F3,~F1",
+      "J1,J3",
+      "F1,F3,F2",
+      "F1,F1",
+      "F1,J2,J1",
+      "J3,F1",
+      "F2,J3,~F1",
+      "F3,~J3",
+      "J3,~F2,~F3",
+      "F3,~F1",
+      "F2,F2,J3",
+      "J2,J1",
+      "~F3,J3",
+      "F3,~F2,~J3",
+      "J2,F3,F3",
+      "F3,J3,~F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 2147483647,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,J3",
+      "J1,J2,F3",
+      "~F1,F3",
+      "F1,F3,~J1"
+     ],
+     [
+      "J1,F2",
+      "~J1,F1",
+      "F3,F2,J3",
+      "J3,F1,~J3"
+     ],
+     [
+      "~F3,J2",
+      "F3,~J1,J1",
+      "F3,J1",
+      "F3,J3,J1"
+     ],
+     [
+      "~J2,J2",
+      "J1,F1",
+      "J3,~F3,J3",
+      "F1,F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J2,J2,F2",
+      "F1,J3",
+      "J2,J1,J3",
+      "J1,J3",
+      "~F1,F2",
+      "~J1,J2,J2",
+      "~F2,J2",
+      "J2,J1",
+      "F2,J1,J2",
+      "J3,~F2,~F3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,F2,F2",
+      "~F1,J1,~J1",
+      "J3,J3,F1",
+      "J1,J2",
+      "J3,~F1",
+      "F2,~F1,J2",
+      "F3,J2",
+      "F3,~F3",
+      "~F2,J3,F3",
+      "F2,J1"
+     ],
+     [
+      "~F3,J3,F3",
+      "F3,F1,J2",
+      "J2,F1",
+      "J2,J2,~F3",
+      "F1,F1",
+      "J1,~F3",
+      "J2,J1",
+      "F2,F2,F1",
+      "~J3,~J1,F3",
+      "~J2,F3"
+     ],
+     [
+      "J2,F3,J2",
+      "J1,~J3,J2",
+      "F2,J2",
+      "~J2,~F1,F3",
+      "~F3,J1",
+      "F3,F3",
+      "F3,~F1",
+      "~F3,F2,F1",
+      "J1,J1,F2",
+      "J3,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,F1",
+      "J3,F1,J2",
+      "F1,~F1",
+      "~F2,~J3,J2",
+      "F2,~J3,J3",
+      "J3,F3"
+     ],
+     [
+      "F1,~J1,F3",
+      "F3,F2,F3",
+      "~J2,~F2,J2",
+      "J2,J3",
+      "J3,~F1",
+      "J3,J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J3",
+      "J1,F3,J1",
+      "F2,J3,~J2",
+      "~J1,F2",
+      "F3,~J3,~J1",
+      "F2,~J2",
+      "J2,F2",
+      "F1,F2,F1"
+     ],
+     [
+      "F1,J3",
+      "F2,F2,F1",
+      "J1,J3",
+      "J3,~J1",
+      "F2,F1,~J3",
+      "J2,J3,J2",
+      "J2,~F2,~F2",
+      "~F2,F1"
+     ],
+     [
+      "F2,~J3,~F2",
+      "F2,F1,J3",
+      "F3,~J1,J3",
+      "F1,~J2",
+      "J1,J1",
+      "F1,J2,J2",
+      "F3,F2",
+      "~F1,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J3,J2,~J3",
+      "F3,F2,F1",
+      "F2,J3",
+      "F1,~J1,F1",
+      "J2,~F1"
+     ],
+     [
+      "~F2,J2",
+      "~J1,J3,F3",
+      "J3,F3",
+      "J2,F1,F1",
+      "F3,~F3,~J2"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J2,J1",
+      "F3,J2",
+      "F1,F1,~F3",
+      "F3,~J1",
+      "~J1,F2,F2",
+      "~J1,~J3,F1",
+      "J2,J1,J1",
+      "F2,~J3",
+      "F1,J3,J1",
+      "~J3,~J2,J2",
+      "F2,F3",
+      "J1,F3,F1",
+      "F3,F2",
+      "J1,~F1,F2",
+      "~J3,J2",
+      "J1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "full",
+    "seed": 987654321,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1,F3",
+      "~F3,J2,J1",
+      "~J3,F2",
+      "F3,F1"
+     ],
+     [
+      "~J3,J1",
+      "~J2,J3,J3",
+      "F3,F1,J1",
+      "F1,F1"
+     ],
+     [
+      "~J1,J2",
+      "~F3,J3,F1",
+      "F1,J3,J3",
+      "F1,F3"
+     ],
+     [
+      "F3,J3,F3",
+      "F3,~J1",
+      "~J2,J3,F1",
+      "J2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J3",
+      "F1,J2,J2",
+      "J1,~J1",
+      "J1,~F3,J2",
+      "F3,~F1",
+      "J1,J2",
+      "F3,~F1,~F2",
+      "F2,J1",
+      "F2,J2,J3",
+      "F2,~J1,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J3,F3,~J1",
+      "F2,~F3",
+      "J1,J2",
+      "J1,F3,F2",
+      "J3,F1",
+      "J1,J2,~F2"
+     ],
+     [
+      "~J3,~J2,F3",
+      "F1,F1",
+      "F1,~J2",
+      "J3,J3",
+      "F2,J2,J3",
+      "J1,F1,~J2"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,J2,~F1",
+      "J2,J1,J3",
+      "~F2,F2,~F3",
+      "F3,F2",
+      "J1,~J1",
+      "F1,F1",
+      "J1,J2,F3",
+      "~J2,J2"
+     ],
+     [
+      "J3,F1",
+      "J1,J2,~F2",
+      "J1,J2",
+      "F3,J1,J1",
+      "~J2,F1,~J3",
+      "F3,~F1",
+      "~J1,J3",
+      "F2,F2,F2"
+     ],
+     [
+      "~F2,F3,F2",
+      "~F1,J1",
+      "F2,F1,J1",
+      "~J3,J1",
+      "J3,J3",
+      "J3,~F2,~F3",
+      "J2,J2,J1",
+      "F1,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,~J2,F2",
+      "F2,J1",
+      "~F3,F2",
+      "F1,J3,F3",
+      "F1,~J1,~J1"
+     ],
+     [
+      "~J1,F1,~J1",
+      "J2,~F2,F3",
+      "J2,F3",
+      "F2,F1,J1",
+      "F3,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F2,J3",
+      "J3,F1",
+      "~F3,F2",
+      "J1,J2",
+      "~F2,F3",
+      "F3,~F3,J1",
+      "F2,J2,F1",
+      "F1,J3",
+      "F2,J2,J3",
+      "~F1,F3,J2",
+      "J3,~F3,~J3",
+      "~F3,F2,J3",
+      "F3,~J3",
+      "F1,J1,F2",
+      "F1,F1",
+      "~F2,F2,~F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 0,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,~F2,J2",
+      "F2,J3,J1",
+      "~F1,J1",
+      "F3,F2"
+     ],
+     [
+      "F2,F1,J1",
+      "J3,F1",
+      "F1,~J2",
+      "F3,~J1,F2"
+     ],
+     [
+      "F2,J1",
+      "F1,~F1,J3",
+      "J3,J1,F2",
+      "~F3,F2"
+     ],
+     [
+      "F1,J3",
+      "F2,J1,~F2",
+      "J1,~J1",
+      "F2,F2,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,F3,J3",
+      "~F3,~F1,F1",
+      "F1,J3",
+      "F3,~J2,J2",
+      "F1,~J2",
+      "F1,F2,F1",
+      "F2,~F3",
+      "J3,F1",
+      "J2,J3,~F1",
+      "F1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,~J1,F3",
+      "J2,F3",
+      "J3,F1,F3",
+      "F2,J1",
+      "~J2,F1,~J3",
+      "~F3,F2"
+     ],
+     [
+      "J2,J3,F2",
+      "~J2,J2",
+      "J3,J3",
+      "F1,~F1,F1",
+      "~J1,~F3,F1",
+      "J3,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,F3,F2",
+      "J1,J2",
+      "J3,~F1,J3",
+      "F1,~J2",
+      "~F2,J3,~J2",
+      "F2,J2,J3",
+      "~F3,F2",
+      "J3,F1"
+     ],
+     [
+      "J1,F3,~J3",
+      "F2,J1",
+      "J2,J3,F2",
+      "~F1,J1",
+      "J3,F3,J1",
+      "F3,F2",
+      "F3,~F1",
+      "~J2,~J2,J3"
+     ],
+     [
+      "~J3,J1",
+      "J3,F2,F1",
+      "F1,J3",
+      "F3,~J3",
+      "F1,~J2,~F2",
+      "F2,~J2,J1",
+      "J2,F3",
+      "F2,J1,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J3,J2,~J2",
+      "J1,~J1",
+      "F1,F1,F3",
+      "J3,F1",
+      "~F2,J3,F1"
+     ],
+     [
+      "J1,J3,J3",
+      "~F1,~F2,F1",
+      "~J2,J2,J1",
+      "F1,J3",
+      "F3,~J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,~F1",
+      "~J2,J3,F2",
+      "J2,F3",
+      "F1,~J2,~F2",
+      "F3,F2",
+      "J3,J3,F3",
+      "J3,F1",
+      "F1,~J3,F1",
+      "F1,J3",
+      "J2,~J2,F2",
+      "J1,J1,J2",
+      "~F3,F2",
+      "J2,J1,F1",
+      "~F1,~F2,F1",
+      "J2,F3,F3",
+      "~F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 1,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F2,F1,F1",
+      "J3,~J2",
+      "J1,J2",
+      "F1,J3,F3"
+     ],
+     [
+      "~J1,F1",
+      "F3,F3,F1",
+      "J2,F3",
+      "J2,J3,~J3"
+     ],
+     [
+      "~F2,F3",
+      "F2,J1",
+      "J1,F2,J1",
+      "J2,~F3,J3"
+     ],
+     [
+      "F3,~J3",
+      "~J3,F3,J2",
+      "J3,F1",
+      "F2,F1,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~F3,J3,F3",
+      "J2,F3",
+      "J3,F3,~F3",
+      "J2,F3,F3",
+      "J1,J2",
+      "J3,~J2",
+      "J2,F1,F2",
+      "F1,~J1,~J1",
+      "~J3,J1",
+      "F1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J3",
+      "F2,J3,J1",
+      "~J1,J3,J2",
+      "F2,J1",
+      "F2,~F1,~F1",
+      "~F3,F2"
+     ],
+     [
+      "J3,F1",
+      "~F1,~F3,J2",
+      "F1,J3,F3",
+      "F1,F1",
+      "~J2,J2",
+      "~F2,F2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J1,F2",
+      "J2,~F3,J3",
+      "J1,J2",
+      "F3,~F1",
+      "J2,F3",
+      "J3,F2,F1",
+      "~J1,J3",
+      "~J3,F2,~F1"
+     ],
+     [
+      "F2,F3,J2",
+      "J3,J3",
+      "~F1,J1",
+      "J3,F1",
+      "F1,J3,~F2",
+      "F2,~J2,~F3",
+      "J1,~J1",
+      "J3,F3,J1"
+     ],
+     [
+      "F1,~J2",
+      "F2,J1",
+      "F3,J3,J2",
+      "~F3,~F1,J3",
+      "F2,F3,~J1",
+      "F1,J2,J2",
+      "F1,J3",
+      "~J1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1,~F1",
+      "F2,~F3",
+      "J3,J3",
+      "J2,J2,J1",
+      "~J1,~J2,J1"
+     ],
+     [
+      "F3,J3,J2",
+      "J1,~J1",
+      "J1,J2",
+      "~J2,~F2,J1",
+      "J1,F3,~F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F3,J1",
+      "~J3,F1,J1",
+      "F3,J3,J2",
+      "F2,~F1,F2",
+      "F1,F1",
+      "J2,~F2,F3",
+      "~J3,J1",
+      "~J2,~J3,J2",
+      "J1,J2",
+      "~J1,F1",
+      "J1,J2,F3",
+      "J2,F3",
+      "~F1,~J3,F2",
+      "~J1,J3",
+      "J3,F1",
+      "F1,F3,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 7,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J1,J1,J1",
+      "~F2,F3",
+      "F2,F2,F2",
+      "J3,J3"
+     ],
+     [
+      "J2,J1,F1",
+      "~J2,J2",
+      "F1,F1",
+      "J2,~F2,F3"
+     ],
+     [
+      "J1,J2",
+      "F2,J1,F3",
+      "~J2,J1,F1",
+      "F2,~F3"
+     ],
+     [
+      "J2,J2,J1",
+      "~F2,F3,F2",
+      "J2,~F2",
+      "J3,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J1,~J3",
+      "F1,F1",
+      "J3,J3,F3",
+      "F2,J1",
+      "F3,J2,~J3",
+      "~F1,J1",
+      "F2,~J3,~J3",
+      "F1,J3,F3",
+      "J2,F3",
+      "~J1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J2,F3,F3",
+      "~J1,F1",
+      "J3,J2,J2",
+      "J3,J3",
+      "~F2,~F3,F2",
+      "F2,J1"
+     ],
+     [
+      "~F2,~F2,F3",
+      "F1,J3",
+      "~J3,J1",
+      "J3,F1",
+      "J2,J2,J1",
+      "~F3,F2,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J2,J1,~J2",
+      "F2,F2,F2",
+      "F1,J3",
+      "F3,J1,J1",
+      "~J3,J1",
+      "J1,~J2,F1",
+      "F3,F2",
+      "J3,~J2"
+     ],
+     [
+      "J2,J2,J1",
+      "F3,~F1",
+      "F1,F1",
+      "~F3,J1,~J3",
+      "J2,F3",
+      "J3,F2,~J2",
+      "J2,~F2",
+      "J2,J1,J3"
+     ],
+     [
+      "F2,~F3",
+      "J2,F2,J2",
+      "J1,~J1",
+      "J2,J3,F2",
+      "J3,F1",
+      "J1,F1,~J2",
+      "~J3,F2,~F1",
+      "J3,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J3,J1",
+      "~F3,J3,F3",
+      "F1,J3",
+      "~F1,J1",
+      "~J1,~F3,F1"
+     ],
+     [
+      "~F1,J3,~F3",
+      "F3,F2",
+      "J1,F2,J1",
+      "J1,~J1",
+      "~F3,F2,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,F2,F2",
+      "~J3,J3,J1",
+      "J3,J3",
+      "J3,F1,F3",
+      "F2,~F3",
+      "~F3,F2,F1",
+      "~J1,J3",
+      "J3,F1",
+      "~J2,J2",
+      "F3,F2",
+      "F2,~J3,~F1",
+      "J2,J3,F2",
+      "~F2,J2,F3",
+      "F3,J3,J2",
+      "J1,~J1,~F2",
+      "F2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 42,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,F3,~F1",
+      "J3,~J2",
+      "J2,F3",
+      "F2,J2,F1"
+     ],
+     [
+      "F1,~J3,J3",
+      "~J1,F1",
+      "F3,F2",
+      "J2,F2,J2"
+     ],
+     [
+      "F3,~F1",
+      "J1,J1,J2",
+      "J3,J3",
+      "J2,F3,~F2"
+     ],
+     [
+      "J1,~J2,J3",
+      "F1,J3",
+      "~F1,J1",
+      "F2,F2,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,~J1",
+      "J3,F1",
+      "J3,F2,F1",
+      "~J2,J1,F1",
+      "F1,J3",
+      "~F2,~F3,F2",
+      "F2,~J2,J1",
+      "J3,J3",
+      "F1,J1,F2",
+      "F2,~F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,J3,J2",
+      "F1,J3",
+      "F1,~J2",
+      "~J3,J2,~J2",
+      "J1,J2",
+      "~F2,J2,F3"
+     ],
+     [
+      "J3,~J1,J2",
+      "J3,F1",
+      "~J3,F1,~F3",
+      "F2,J2,J3",
+      "~J2,J2",
+      "F2,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J1,F1",
+      "J2,~J3,~J1",
+      "F3,~F1",
+      "J1,F3,F2",
+      "F1,J3",
+      "~F3,F2",
+      "J2,F3",
+      "J1,~J2,J3"
+     ],
+     [
+      "F3,J1,~F3",
+      "J1,~J1",
+      "F3,J3,J2",
+      "F2,J1",
+      "J3,~F2,~F3",
+      "F3,F2",
+      "J1,F2,J1",
+      "~J1,J3"
+     ],
+     [
+      "F3,F3,J3",
+      "J3,~F1,~J2",
+      "J3,~J2,F3",
+      "F3,~J3",
+      "F1,F1",
+      "~J2,J2",
+      "J1,J2",
+      "F1,J1,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J2,J1,J3",
+      "J3,F1",
+      "~J3,~F2,F1",
+      "J1,~J1",
+      "F2,~F3,F3"
+     ],
+     [
+      "~F2,F3",
+      "F1,J3",
+      "F1,~J1,J2",
+      "F2,J2,J3",
+      "~F3,~J3,J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J3",
+      "F2,J2,F1",
+      "J3,~F2,J1",
+      "F1,J3,~F2",
+      "F3,F3,J3",
+      "J1,J2",
+      "J3,~J2",
+      "~J1,F1",
+      "F1,J1,F2",
+      "F3,~J3",
+      "F3,F2",
+      "F2,J2,~J2",
+      "F1,J3",
+      "F2,~J1,~J2",
+      "~F1,~F2,F1",
+      "J1,J2,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 12345,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,~F3,F2",
+      "J1,J2,F3",
+      "J1,~J1",
+      "F3,F2"
+     ],
+     [
+      "~J1,F2,F3",
+      "J3,~J2",
+      "J3,F1",
+      "F2,F1,J1"
+     ],
+     [
+      "J2,~F2",
+      "F2,J1,F3",
+      "F1,~J2,F3",
+      "J1,J2"
+     ],
+     [
+      "F2,F3,~J1",
+      "J1,F2,J1",
+      "F1,J3",
+      "F2,~F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F1",
+      "F1,F2,F1",
+      "F3,~F1,~F2",
+      "F1,F1",
+      "~F2,F3",
+      "J3,J3",
+      "F1,F2,J3",
+      "~F1,F2,F2",
+      "~F1,J1",
+      "~J1,J2,F2"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F2,J1",
+      "F1,J2,J2",
+      "F1,F3,~F3",
+      "J3,~J2",
+      "~J2,F1,~J3",
+      "F1,J3"
+     ],
+     [
+      "~F3,F1,~F2",
+      "J2,F1,~J3",
+      "J2,F3",
+      "J3,J2,J2",
+      "~J3,J1",
+      "F1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J3",
+      "J1,~J1",
+      "J3,F1,F3",
+      "~J1,J3,~J1",
+      "F2,~F3",
+      "F2,J1",
+      "~F1,J2,J3",
+      "F3,F2,F3"
+     ],
+     [
+      "F3,~J1,F2",
+      "~J1,F3,~J2",
+      "J3,F1",
+      "~J1,J3",
+      "F3,F2",
+      "J3,J1,F2",
+      "~J1,F1",
+      "J2,J3,F2"
+     ],
+     [
+      "J3,~J2",
+      "F3,J3,J2",
+      "~F3,F2",
+      "J1,J1,~J1",
+      "J1,J2",
+      "~F3,~F3,J1",
+      "F1,F2,F1",
+      "J2,F3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,J3,J3",
+      "~J2,~F3,F3",
+      "J2,~F2",
+      "F1,J3",
+      "F3,F2,~F2"
+     ],
+     [
+      "F1,~J2",
+      "F3,F3,~J2",
+      "F1,J1,F2",
+      "J3,~F3,~J3",
+      "J3,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1,~F1",
+      "J2,F3",
+      "F1,F3,J1",
+      "J3,F1",
+      "F1,F1,F3",
+      "F1,F1",
+      "J1,J3,~J2",
+      "F3,~F1",
+      "F3,~F3,~F3",
+      "J3,~J2",
+      "F3,F1,J2",
+      "F2,J1",
+      "~J1,F1",
+      "F3,~F2,~J2",
+      "J1,F2,J1",
+      "J3,J1,~J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 2147483647,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,F1",
+      "F3,F1,J2",
+      "~F2,F3",
+      "J3,J1,~J3"
+     ],
+     [
+      "F3,F2",
+      "~J1,F1",
+      "F3,J1,J1",
+      "J3,J3,~F2"
+     ],
+     [
+      "~F3,F2",
+      "J3,~J1,J2",
+      "J2,F3",
+      "F1,J1,F2"
+     ],
+     [
+      "~J1,J3",
+      "J1,J2",
+      "F3,~F2,F1",
+      "F2,J3,J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 10,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J3,J3,J1",
+      "F1,J3",
+      "J3,J2,J2",
+      "J3,J3",
+      "~F3,F2",
+      "~J3,J2,F1",
+      "~J2,J2",
+      "F1,F1",
+      "J2,J2,J1",
+      "F2,~F1,~J3"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 10,
+    "blocks": 3,
+    "error": "pool does not contain enough items for the required block structures"
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 6,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F1,J3",
+      "F3,F3,F1",
+      "F1,~J2",
+      "~J3,~F2,J3",
+      "J1,~F3,J2",
+      "J2,F3"
+     ],
+     [
+      "F3,~J1,F2",
+      "J3,F2,J3",
+      "~F2,~J3,J1",
+      "J3,J3",
+      "J2,~F2",
+      "F1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 8,
+    "blocks": 3,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J3,J1,~F1",
+      "~J2,J2",
+      "F3,F2",
+      "F3,J3,J2",
+      "J1,~J1",
+      "J1,J2,F3",
+      "F1,J3",
+      "~J3,~F2,J3"
+     ],
+     [
+      "~J3,J1",
+      "~J2,~J2,J3",
+      "J2,F2,~J1",
+      "J1,J3,J3",
+      "J1,J2",
+      "F3,J2,F2",
+      "F3,~F1",
+      "J2,F3"
+     ],
+     [
+      "J1,J3,F1",
+      "~J1,J2,~F1",
+      "J3,~J2",
+      "J3,F2,J3",
+      "J3,J3",
+      "J2,~F2",
+      "J3,F1",
+      "~J2,J1,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 5,
+    "blocks": 2,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "~J3,J1,~F2",
+      "J3,F2,J3",
+      "F3,F2",
+      "F3,~J1,F2",
+      "J2,~F2"
+     ],
+     [
+      "~F2,F3",
+      "~F1,J2,F1",
+      "J1,J2",
+      "F2,F3,J2",
+      "J2,~J3,~J1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 16,
+    "blocks": 1,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "F3,F2,F3",
+      "F1,F1",
+      "F3,F2,~F2",
+      "F3,~J3",
+      "~J2,J2,J1",
+      "~J3,~J2,F3",
+      "F2,J2,F1",
+      "F2,~F3",
+      "F2,F1,J1",
+      "~J2,~F1,J2",
+      "J3,J3",
+      "F2,J3,J1",
+      "J1,J2",
+      "J3,~J1,J2",
+      "~J1,J3",
+      "J3,F1"
+     ]
+    ]
+   },
+   {
+    "pool": "thin",
+    "seed": 987654321,
+    "itemsPerBlock": 4,
+    "blocks": 4,
+    "practice": [
+     "F1,J2",
+     "~F1,J2"
+    ],
+    "blocks_items": [
+     [
+      "J1,J2",
+      "F2,~F3",
+      "J1,J2,F3",
+      "F1,~J3,F1"
+     ],
+     [
+      "J2,J3,F2",
+      "J3,F1",
+      "F3,~F1,F3",
+      "~F1,J1"
+     ],
+     [
+      "F2,~J1,J3",
+      "~J2,J2",
+      "F1,F1,F3",
+      "F1,F1"
+     ],
+     [
+      "J1,~F2,F2",
+      "F1,F2,J3",
+      "~J1,J3",
+      "F2,J1"
+     ]
+    ]
+   }
+  ],
+  "assemblePools": {
+   "thinStep": 5,
+   "full": [
+    "F1,F1",
+    "F1,F2",
+    "F1,F3",
+    "F1,J1",
+    "F1,J2",
+    "F1,J3",
+    "F1,~F1",
+    "F1,~F2",
+    "F1,~F3",
+    "F1,~J1",
+    "F1,~J2",
+    "F1,~J3",
+    "F2,F1",
+    "F2,F2",
+    "F2,F3",
+    "F2,J1",
+    "F2,J2",
+    "F2,J3",
+    "F2,~F1",
+    "F2,~F2",
+    "F2,~F3",
+    "F2,~J1",
+    "F2,~J2",
+    "F2,~J3",
+    "F3,F1",
+    "F3,F2",
+    "F3,F3",
+    "F3,J1",
+    "F3,J2",
+    "F3,J3",
+    "F3,~F1",
+    "F3,~F2",
+    "F3,~F3",
+    "F3,~J1",
+    "F3,~J2",
+    "F3,~J3",
+    "J1,F1",
+    "J1,F2",
+    "J1,F3",
+    "J1,J1",
+    "J1,J2",
+    "J1,J3",
+    "J1,~F1",
+    "J1,~F2",
+    "J1,~F3",
+    "J1,~J1",
+    "J1,~J2",
+    "J1,~J3",
+    "J2,F1",
+    "J2,F2",
+    "J2,F3",
+    "J2,J1",
+    "J2,J2",
+    "J2,J3",
+    "J2,~F1",
+    "J2,~F2",
+    "J2,~F3",
+    "J2,~J1",
+    "J2,~J2",
+    "J2,~J3",
+    "J3,F1",
+    "J3,F2",
+    "J3,F3",
+    "J3,J1",
+    "J3,J2",
+    "J3,J3",
+    "J3,~F1",
+    "J3,~F2",
+    "J3,~F3",
+    "J3,~J1",
+    "J3,~J2",
+    "J3,~J3",
+    "~F1,F1",
+    "~F1,F2",
+    "~F1,F3",
+    "~F1,J1",
+    "~F1,J2",
+    "~F1,J3",
+    "~F2,F1",
+    "~F2,F2",
+    "~F2,F3",
+    "~F2,J1",
+    "~F2,J2",
+    "~F2,J3",
+    "~F3,F1",
+    "~F3,F2",
+    "~F3,F3",
+    "~F3,J1",
+    "~F3,J2",
+    "~F3,J3",
+    "~J1,F1",
+    "~J1,F2",
+    "~J1,F3",
+    "~J1,J1",
+    "~J1,J2",
+    "~J1,J3",
+    "~J2,F1",
+    "~J2,F2",
+    "~J2,F3",
+    "~J2,J1",
+    "~J2,J2",
+    "~J2,J3",
+    "~J3,F1",
+    "~J3,F2",
+    "~J3,F3",
+    "~J3,J1",
+    "~J3,J2",
+    "~J3,J3",
+    "F1,F1,F1",
+    "F1,F1,F2",
+    "F1,F1,F3",
+    "F1,F1,J1",
+    "F1,F1,J2",
+    "F1,F1,J3",
+    "F1,F1,~F1",
+    "F1,F1,~F2",
+    "F1,F1,~F3",
+    "F1,F1,~J1",
+    "F1,F1,~J2",
+    "F1,F1,~J3",
+    "F1,F2,F1",
+    "F1,F2,F2",
+    "F1,F2,F3",
+    "F1,F2,J1",
+    "F1,F2,J2",
+    "F1,F2,J3",
+    "F1,F2,~F1",
+    "F1,F2,~F2",
+    "F1,F2,~F3",
+    "F1,F2,~J1",
+    "F1,F2,~J2",
+    "F1,F2,~J3",
+    "F1,F3,F1",
+    "F1,F3,F2",
+    "F1,F3,F3",
+    "F1,F3,J1",
+    "F1,F3,J2",
+    "F1,F3,J3",
+    "F1,F3,~F1",
+    "F1,F3,~F2",
+    "F1,F3,~F3",
+    "F1,F3,~J1",
+    "F1,F3,~J2",
+    "F1,F3,~J3",
+    "F1,J1,F1",
+    "F1,J1,F2",
+    "F1,J1,F3",
+    "F1,J1,J1",
+    "F1,J1,J2",
+    "F1,J1,J3",
+    "F1,J1,~F1",
+    "F1,J1,~F2",
+    "F1,J1,~F3",
+    "F1,J1,~J1",
+    "F1,J1,~J2",
+    "F1,J1,~J3",
+    "F1,J2,F1",
+    "F1,J2,F2",
+    "F1,J2,F3",
+    "F1,J2,J1",
+    "F1,J2,J2",
+    "F1,J2,J3",
+    "F1,J2,~F1",
+    "F1,J2,~F2",
+    "F1,J2,~F3",
+    "F1,J2,~J1",
+    "F1,J2,~J2",
+    "F1,J2,~J3",
+    "F1,J3,F1",
+    "F1,J3,F2",
+    "F1,J3,F3",
+    "F1,J3,J1",
+    "F1,J3,J2",
+    "F1,J3,J3",
+    "F1,J3,~F1",
+    "F1,J3,~F2",
+    "F1,J3,~F3",
+    "F1,J3,~J1",
+    "F1,J3,~J2",
+    "F1,J3,~J3",
+    "F1,~F1,F1",
+    "F1,~F1,F2",
+    "F1,~F1,F3",
+    "F1,~F1,J1",
+    "F1,~F1,J2",
+    "F1,~F1,J3",
+    "F1,~F1,~F1",
+    "F1,~F1,~F2",
+    "F1,~F1,~F3",
+    "F1,~F1,~J1",
+    "F1,~F1,~J2",
+    "F1,~F1,~J3",
+    "F1,~F2,F1",
+    "F1,~F2,F2",
+    "F1,~F2,F3",
+    "F1,~F2,J1",
+    "F1,~F2,J2",
+    "F1,~F2,J3",
+    "F1,~F2,~F1",
+    "F1,~F2,~F2",
+    "F1,~F2,~F3",
+    "F1,~F2,~J1",
+    "F1,~F2,~J2",
+    "F1,~F2,~J3",
+    "F1,~F3,F1",
+    "F1,~F3,F2",
+    "F1,~F3,F3",
+    "F1,~F3,J1",
+    "F1,~F3,J2",
+    "F1,~F3,J3",
+    "F1,~F3,~F1",
+    "F1,~F3,~F2",
+    "F1,~F3,~F3",
+    "F1,~F3,~J1",
+    "F1,~F3,~J2",
+    "F1,~F3,~J3",
+    "F1,~J1,F1",
+    "F1,~J1,F2",
+    "F1,~J1,F3",
+    "F1,~J1,J1",
+    "F1,~J1,J2",
+    "F1,~J1,J3",
+    "F1,~J1,~F1",
+    "F1,~J1,~F2",
+    "F1,~J1,~F3",
+    "F1,~J1,~J1",
+    "F1,~J1,~J2",
+    "F1,~J1,~J3",
+    "F1,~J2,F1",
+    "F1,~J2,F2",
+    "F1,~J2,F3",
+    "F1,~J2,J1",
+    "F1,~J2,J2",
+    "F1,~J2,J3",
+    "F1,~J2,~F1",
+    "F1,~J2,~F2",
+    "F1,~J2,~F3",
+    "F1,~J2,~J1",
+    "F1,~J2,~J2",
+    "F1,~J2,~J3",
+    "F1,~J3,F1",
+    "F1,~J3,F2",
+    "F1,~J3,F3",
+    "F1,~J3,J1",
+    "F1,~J3,J2",
+    "F1,~J3,J3",
+    "F1,~J3,~F1",
+    "F1,~J3,~F2",
+    "F1,~J3,~F3",
+    "F1,~J3,~J1",
+    "F1,~J3,~J2",
+    "F1,~J3,~J3",
+    "F2,F1,F1",
+    "F2,F1,F2",
+    "F2,F1,F3",
+    "F2,F1,J1",
+    "F2,F1,J2",
+    "F2,F1,J3",
+    "F2,F1,~F1",
+    "F2,F1,~F2",
+    "F2,F1,~F3",
+    "F2,F1,~J1",
+    "F2,F1,~J2",
+    "F2,F1,~J3",
+    "F2,F2,F1",
+    "F2,F2,F2",
+    "F2,F2,F3",
+    "F2,F2,J1",
+    "F2,F2,J2",
+    "F2,F2,J3",
+    "F2,F2,~F1",
+    "F2,F2,~F2",
+    "F2,F2,~F3",
+    "F2,F2,~J1",
+    "F2,F2,~J2",
+    "F2,F2,~J3",
+    "F2,F3,F1",
+    "F2,F3,F2",
+    "F2,F3,F3",
+    "F2,F3,J1",
+    "F2,F3,J2",
+    "F2,F3,J3",
+    "F2,F3,~F1",
+    "F2,F3,~F2",
+    "F2,F3,~F3",
+    "F2,F3,~J1",
+    "F2,F3,~J2",
+    "F2,F3,~J3",
+    "F2,J1,F1",
+    "F2,J1,F2",
+    "F2,J1,F3",
+    "F2,J1,J1",
+    "F2,J1,J2",
+    "F2,J1,J3",
+    "F2,J1,~F1",
+    "F2,J1,~F2",
+    "F2,J1,~F3",
+    "F2,J1,~J1",
+    "F2,J1,~J2",
+    "F2,J1,~J3",
+    "F2,J2,F1",
+    "F2,J2,F2",
+    "F2,J2,F3",
+    "F2,J2,J1",
+    "F2,J2,J2",
+    "F2,J2,J3",
+    "F2,J2,~F1",
+    "F2,J2,~F2",
+    "F2,J2,~F3",
+    "F2,J2,~J1",
+    "F2,J2,~J2",
+    "F2,J2,~J3",
+    "F2,J3,F1",
+    "F2,J3,F2",
+    "F2,J3,F3",
+    "F2,J3,J1",
+    "F2,J3,J2",
+    "F2,J3,J3",
+    "F2,J3,~F1",
+    "F2,J3,~F2",
+    "F2,J3,~F3",
+    "F2,J3,~J1",
+    "F2,J3,~J2",
+    "F2,J3,~J3",
+    "F2,~F1,F1",
+    "F2,~F1,F2",
+    "F2,~F1,F3",
+    "F2,~F1,J1",
+    "F2,~F1,J2",
+    "F2,~F1,J3",
+    "F2,~F1,~F1",
+    "F2,~F1,~F2",
+    "F2,~F1,~F3",
+    "F2,~F1,~J1",
+    "F2,~F1,~J2",
+    "F2,~F1,~J3",
+    "F2,~F2,F1",
+    "F2,~F2,F2",
+    "F2,~F2,F3",
+    "F2,~F2,J1",
+    "F2,~F2,J2",
+    "F2,~F2,J3",
+    "F2,~F2,~F1",
+    "F2,~F2,~F2",
+    "F2,~F2,~F3",
+    "F2,~F2,~J1",
+    "F2,~F2,~J2",
+    "F2,~F2,~J3",
+    "F2,~F3,F1",
+    "F2,~F3,F2",
+    "F2,~F3,F3",
+    "F2,~F3,J1",
+    "F2,~F3,J2",
+    "F2,~F3,J3",
+    "F2,~F3,~F1",
+    "F2,~F3,~F2",
+    "F2,~F3,~F3",
+    "F2,~F3,~J1",
+    "F2,~F3,~J2",
+    "F2,~F3,~J3",
+    "F2,~J1,F1",
+    "F2,~J1,F2",
+    "F2,~J1,F3",
+    "F2,~J1,J1",
+    "F2,~J1,J2",
+    "F2,~J1,J3",
+    "F2,~J1,~F1",
+    "F2,~J1,~F2",
+    "F2,~J1,~F3",
+    "F2,~J1,~J1",
+    "F2,~J1,~J2",
+    "F2,~J1,~J3",
+    "F2,~J2,F1",
+    "F2,~J2,F2",
+    "F2,~J2,F3",
+    "F2,~J2,J1",
+    "F2,~J2,J2",
+    "F2,~J2,J3",
+    "F2,~J2,~F1",
+    "F2,~J2,~F2",
+    "F2,~J2,~F3",
+    "F2,~J2,~J1",
+    "F2,~J2,~J2",
+    "F2,~J2,~J3",
+    "F2,~J3,F1",
+    "F2,~J3,F2",
+    "F2,~J3,F3",
+    "F2,~J3,J1",
+    "F2,~J3,J2",
+    "F2,~J3,J3",
+    "F2,~J3,~F1",
+    "F2,~J3,~F2",
+    "F2,~J3,~F3",
+    "F2,~J3,~J1",
+    "F2,~J3,~J2",
+    "F2,~J3,~J3",
+    "F3,F1,F1",
+    "F3,F1,F2",
+    "F3,F1,F3",
+    "F3,F1,J1",
+    "F3,F1,J2",
+    "F3,F1,J3",
+    "F3,F1,~F1",
+    "F3,F1,~F2",
+    "F3,F1,~F3",
+    "F3,F1,~J1",
+    "F3,F1,~J2",
+    "F3,F1,~J3",
+    "F3,F2,F1",
+    "F3,F2,F2",
+    "F3,F2,F3",
+    "F3,F2,J1",
+    "F3,F2,J2",
+    "F3,F2,J3",
+    "F3,F2,~F1",
+    "F3,F2,~F2",
+    "F3,F2,~F3",
+    "F3,F2,~J1",
+    "F3,F2,~J2",
+    "F3,F2,~J3",
+    "F3,F3,F1",
+    "F3,F3,F2",
+    "F3,F3,F3",
+    "F3,F3,J1",
+    "F3,F3,J2",
+    "F3,F3,J3",
+    "F3,F3,~F1",
+    "F3,F3,~F2",
+    "F3,F3,~F3",
+    "F3,F3,~J1",
+    "F3,F3,~J2",
+    "F3,F3,~J3",
+    "F3,J1,F1",
+    "F3,J1,F2",
+    "F3,J1,F3",
+    "F3,J1,J1",
+    "F3,J1,J2",
+    "F3,J1,J3",
+    "F3,J1,~F1",
+    "F3,J1,~F2",
+    "F3,J1,~F3",
+    "F3,J1,~J1",
+    "F3,J1,~J2",
+    "F3,J1,~J3",
+    "F3,J2,F1",
+    "F3,J2,F2",
+    "F3,J2,F3",
+    "F3,J2,J1",
+    "F3,J2,J2",
+    "F3,J2,J3",
+    "F3,J2,~F1",
+    "F3,J2,~F2",
+    "F3,J2,~F3",
+    "F3,J2,~J1",
+    "F3,J2,~J2",
+    "F3,J2,~J3",
+    "F3,J3,F1",
+    "F3,J3,F2",
+    "F3,J3,F3",
+    "F3,J3,J1",
+    "F3,J3,J2",
+    "F3,J3,J3",
+    "F3,J3,~F1",
+    "F3,J3,~F2",
+    "F3,J3,~F3",
+    "F3,J3,~J1",
+    "F3,J3,~J2",
+    "F3,J3,~J3",
+    "F3,~F1,F1",
+    "F3,~F1,F2",
+    "F3,~F1,F3",
+    "F3,~F1,J1",
+    "F3,~F1,J2",
+    "F3,~F1,J3",
+    "F3,~F1,~F1",
+    "F3,~F1,~F2",
+    "F3,~F1,~F3",
+    "F3,~F1,~J1",
+    "F3,~F1,~J2",
+    "F3,~F1,~J3",
+    "F3,~F2,F1",
+    "F3,~F2,F2",
+    "F3,~F2,F3",
+    "F3,~F2,J1",
+    "F3,~F2,J2",
+    "F3,~F2,J3",
+    "F3,~F2,~F1",
+    "F3,~F2,~F2",
+    "F3,~F2,~F3",
+    "F3,~F2,~J1",
+    "F3,~F2,~J2",
+    "F3,~F2,~J3",
+    "F3,~F3,F1",
+    "F3,~F3,F2",
+    "F3,~F3,F3",
+    "F3,~F3,J1",
+    "F3,~F3,J2",
+    "F3,~F3,J3",
+    "F3,~F3,~F1",
+    "F3,~F3,~F2",
+    "F3,~F3,~F3",
+    "F3,~F3,~J1",
+    "F3,~F3,~J2",
+    "F3,~F3,~J3",
+    "F3,~J1,F1",
+    "F3,~J1,F2",
+    "F3,~J1,F3",
+    "F3,~J1,J1",
+    "F3,~J1,J2",
+    "F3,~J1,J3",
+    "F3,~J1,~F1",
+    "F3,~J1,~F2",
+    "F3,~J1,~F3",
+    "F3,~J1,~J1",
+    "F3,~J1,~J2",
+    "F3,~J1,~J3",
+    "F3,~J2,F1",
+    "F3,~J2,F2",
+    "F3,~J2,F3",
+    "F3,~J2,J1",
+    "F3,~J2,J2",
+    "F3,~J2,J3",
+    "F3,~J2,~F1",
+    "F3,~J2,~F2",
+    "F3,~J2,~F3",
+    "F3,~J2,~J1",
+    "F3,~J2,~J2",
+    "F3,~J2,~J3",
+    "F3,~J3,F1",
+    "F3,~J3,F2",
+    "F3,~J3,F3",
+    "F3,~J3,J1",
+    "F3,~J3,J2",
+    "F3,~J3,J3",
+    "F3,~J3,~F1",
+    "F3,~J3,~F2",
+    "F3,~J3,~F3",
+    "F3,~J3,~J1",
+    "F3,~J3,~J2",
+    "F3,~J3,~J3",
+    "J1,F1,F1",
+    "J1,F1,F2",
+    "J1,F1,F3",
+    "J1,F1,J1",
+    "J1,F1,J2",
+    "J1,F1,J3",
+    "J1,F1,~F1",
+    "J1,F1,~F2",
+    "J1,F1,~F3",
+    "J1,F1,~J1",
+    "J1,F1,~J2",
+    "J1,F1,~J3",
+    "J1,F2,F1",
+    "J1,F2,F2",
+    "J1,F2,F3",
+    "J1,F2,J1",
+    "J1,F2,J2",
+    "J1,F2,J3",
+    "J1,F2,~F1",
+    "J1,F2,~F2",
+    "J1,F2,~F3",
+    "J1,F2,~J1",
+    "J1,F2,~J2",
+    "J1,F2,~J3",
+    "J1,F3,F1",
+    "J1,F3,F2",
+    "J1,F3,F3",
+    "J1,F3,J1",
+    "J1,F3,J2",
+    "J1,F3,J3",
+    "J1,F3,~F1",
+    "J1,F3,~F2",
+    "J1,F3,~F3",
+    "J1,F3,~J1",
+    "J1,F3,~J2",
+    "J1,F3,~J3",
+    "J1,J1,F1",
+    "J1,J1,F2",
+    "J1,J1,F3",
+    "J1,J1,J1",
+    "J1,J1,J2",
+    "J1,J1,J3",
+    "J1,J1,~F1",
+    "J1,J1,~F2",
+    "J1,J1,~F3",
+    "J1,J1,~J1",
+    "J1,J1,~J2",
+    "J1,J1,~J3",
+    "J1,J2,F1",
+    "J1,J2,F2",
+    "J1,J2,F3",
+    "J1,J2,J1",
+    "J1,J2,J2",
+    "J1,J2,J3",
+    "J1,J2,~F1",
+    "J1,J2,~F2",
+    "J1,J2,~F3",
+    "J1,J2,~J1",
+    "J1,J2,~J2",
+    "J1,J2,~J3",
+    "J1,J3,F1",
+    "J1,J3,F2",
+    "J1,J3,F3",
+    "J1,J3,J1",
+    "J1,J3,J2",
+    "J1,J3,J3",
+    "J1,J3,~F1",
+    "J1,J3,~F2",
+    "J1,J3,~F3",
+    "J1,J3,~J1",
+    "J1,J3,~J2",
+    "J1,J3,~J3",
+    "J1,~F1,F1",
+    "J1,~F1,F2",
+    "J1,~F1,F3",
+    "J1,~F1,J1",
+    "J1,~F1,J2",
+    "J1,~F1,J3",
+    "J1,~F1,~F1",
+    "J1,~F1,~F2",
+    "J1,~F1,~F3",
+    "J1,~F1,~J1",
+    "J1,~F1,~J2",
+    "J1,~F1,~J3",
+    "J1,~F2,F1",
+    "J1,~F2,F2",
+    "J1,~F2,F3",
+    "J1,~F2,J1",
+    "J1,~F2,J2",
+    "J1,~F2,J3",
+    "J1,~F2,~F1",
+    "J1,~F2,~F2",
+    "J1,~F2,~F3",
+    "J1,~F2,~J1",
+    "J1,~F2,~J2",
+    "J1,~F2,~J3",
+    "J1,~F3,F1",
+    "J1,~F3,F2",
+    "J1,~F3,F3",
+    "J1,~F3,J1",
+    "J1,~F3,J2",
+    "J1,~F3,J3",
+    "J1,~F3,~F1",
+    "J1,~F3,~F2",
+    "J1,~F3,~F3",
+    "J1,~F3,~J1",
+    "J1,~F3,~J2",
+    "J1,~F3,~J3",
+    "J1,~J1,F1",
+    "J1,~J1,F2",
+    "J1,~J1,F3",
+    "J1,~J1,J1",
+    "J1,~J1,J2",
+    "J1,~J1,J3",
+    "J1,~J1,~F1",
+    "J1,~J1,~F2",
+    "J1,~J1,~F3",
+    "J1,~J1,~J1",
+    "J1,~J1,~J2",
+    "J1,~J1,~J3",
+    "J1,~J2,F1",
+    "J1,~J2,F2",
+    "J1,~J2,F3",
+    "J1,~J2,J1",
+    "J1,~J2,J2",
+    "J1,~J2,J3",
+    "J1,~J2,~F1",
+    "J1,~J2,~F2",
+    "J1,~J2,~F3",
+    "J1,~J2,~J1",
+    "J1,~J2,~J2",
+    "J1,~J2,~J3",
+    "J1,~J3,F1",
+    "J1,~J3,F2",
+    "J1,~J3,F3",
+    "J1,~J3,J1",
+    "J1,~J3,J2",
+    "J1,~J3,J3",
+    "J1,~J3,~F1",
+    "J1,~J3,~F2",
+    "J1,~J3,~F3",
+    "J1,~J3,~J1",
+    "J1,~J3,~J2",
+    "J1,~J3,~J3",
+    "J2,F1,F1",
+    "J2,F1,F2",
+    "J2,F1,F3",
+    "J2,F1,J1",
+    "J2,F1,J2",
+    "J2,F1,J3",
+    "J2,F1,~F1",
+    "J2,F1,~F2",
+    "J2,F1,~F3",
+    "J2,F1,~J1",
+    "J2,F1,~J2",
+    "J2,F1,~J3",
+    "J2,F2,F1",
+    "J2,F2,F2",
+    "J2,F2,F3",
+    "J2,F2,J1",
+    "J2,F2,J2",
+    "J2,F2,J3",
+    "J2,F2,~F1",
+    "J2,F2,~F2",
+    "J2,F2,~F3",
+    "J2,F2,~J1",
+    "J2,F2,~J2",
+    "J2,F2,~J3",
+    "J2,F3,F1",
+    "J2,F3,F2",
+    "J2,F3,F3",
+    "J2,F3,J1",
+    "J2,F3,J2",
+    "J2,F3,J3",
+    "J2,F3,~F1",
+    "J2,F3,~F2",
+    "J2,F3,~F3",
+    "J2,F3,~J1",
+    "J2,F3,~J2",
+    "J2,F3,~J3",
+    "J2,J1,F1",
+    "J2,J1,F2",
+    "J2,J1,F3",
+    "J2,J1,J1",
+    "J2,J1,J2",
+    "J2,J1,J3",
+    "J2,J1,~F1",
+    "J2,J1,~F2",
+    "J2,J1,~F3",
+    "J2,J1,~J1",
+    "J2,J1,~J2",
+    "J2,J1,~J3",
+    "J2,J2,F1",
+    "J2,J2,F2",
+    "J2,J2,F3",
+    "J2,J2,J1",
+    "J2,J2,J2",
+    "J2,J2,J3",
+    "J2,J2,~F1",
+    "J2,J2,~F2",
+    "J2,J2,~F3",
+    "J2,J2,~J1",
+    "J2,J2,~J2",
+    "J2,J2,~J3",
+    "J2,J3,F1",
+    "J2,J3,F2",
+    "J2,J3,F3",
+    "J2,J3,J1",
+    "J2,J3,J2",
+    "J2,J3,J3",
+    "J2,J3,~F1",
+    "J2,J3,~F2",
+    "J2,J3,~F3",
+    "J2,J3,~J1",
+    "J2,J3,~J2",
+    "J2,J3,~J3",
+    "J2,~F1,F1",
+    "J2,~F1,F2",
+    "J2,~F1,F3",
+    "J2,~F1,J1",
+    "J2,~F1,J2",
+    "J2,~F1,J3",
+    "J2,~F1,~F1",
+    "J2,~F1,~F2",
+    "J2,~F1,~F3",
+    "J2,~F1,~J1",
+    "J2,~F1,~J2",
+    "J2,~F1,~J3",
+    "J2,~F2,F1",
+    "J2,~F2,F2",
+    "J2,~F2,F3",
+    "J2,~F2,J1",
+    "J2,~F2,J2",
+    "J2,~F2,J3",
+    "J2,~F2,~F1",
+    "J2,~F2,~F2",
+    "J2,~F2,~F3",
+    "J2,~F2,~J1",
+    "J2,~F2,~J2",
+    "J2,~F2,~J3",
+    "J2,~F3,F1",
+    "J2,~F3,F2",
+    "J2,~F3,F3",
+    "J2,~F3,J1",
+    "J2,~F3,J2",
+    "J2,~F3,J3",
+    "J2,~F3,~F1",
+    "J2,~F3,~F2",
+    "J2,~F3,~F3",
+    "J2,~F3,~J1",
+    "J2,~F3,~J2",
+    "J2,~F3,~J3",
+    "J2,~J1,F1",
+    "J2,~J1,F2",
+    "J2,~J1,F3",
+    "J2,~J1,J1",
+    "J2,~J1,J2",
+    "J2,~J1,J3",
+    "J2,~J1,~F1",
+    "J2,~J1,~F2",
+    "J2,~J1,~F3",
+    "J2,~J1,~J1",
+    "J2,~J1,~J2",
+    "J2,~J1,~J3",
+    "J2,~J2,F1",
+    "J2,~J2,F2",
+    "J2,~J2,F3",
+    "J2,~J2,J1",
+    "J2,~J2,J2",
+    "J2,~J2,J3",
+    "J2,~J2,~F1",
+    "J2,~J2,~F2",
+    "J2,~J2,~F3",
+    "J2,~J2,~J1",
+    "J2,~J2,~J2",
+    "J2,~J2,~J3",
+    "J2,~J3,F1",
+    "J2,~J3,F2",
+    "J2,~J3,F3",
+    "J2,~J3,J1",
+    "J2,~J3,J2",
+    "J2,~J3,J3",
+    "J2,~J3,~F1",
+    "J2,~J3,~F2",
+    "J2,~J3,~F3",
+    "J2,~J3,~J1",
+    "J2,~J3,~J2",
+    "J2,~J3,~J3",
+    "J3,F1,F1",
+    "J3,F1,F2",
+    "J3,F1,F3",
+    "J3,F1,J1",
+    "J3,F1,J2",
+    "J3,F1,J3",
+    "J3,F1,~F1",
+    "J3,F1,~F2",
+    "J3,F1,~F3",
+    "J3,F1,~J1",
+    "J3,F1,~J2",
+    "J3,F1,~J3",
+    "J3,F2,F1",
+    "J3,F2,F2",
+    "J3,F2,F3",
+    "J3,F2,J1",
+    "J3,F2,J2",
+    "J3,F2,J3",
+    "J3,F2,~F1",
+    "J3,F2,~F2",
+    "J3,F2,~F3",
+    "J3,F2,~J1",
+    "J3,F2,~J2",
+    "J3,F2,~J3",
+    "J3,F3,F1",
+    "J3,F3,F2",
+    "J3,F3,F3",
+    "J3,F3,J1",
+    "J3,F3,J2",
+    "J3,F3,J3",
+    "J3,F3,~F1",
+    "J3,F3,~F2",
+    "J3,F3,~F3",
+    "J3,F3,~J1",
+    "J3,F3,~J2",
+    "J3,F3,~J3",
+    "J3,J1,F1",
+    "J3,J1,F2",
+    "J3,J1,F3",
+    "J3,J1,J1",
+    "J3,J1,J2",
+    "J3,J1,J3",
+    "J3,J1,~F1",
+    "J3,J1,~F2",
+    "J3,J1,~F3",
+    "J3,J1,~J1",
+    "J3,J1,~J2",
+    "J3,J1,~J3",
+    "J3,J2,F1",
+    "J3,J2,F2",
+    "J3,J2,F3",
+    "J3,J2,J1",
+    "J3,J2,J2",
+    "J3,J2,J3",
+    "J3,J2,~F1",
+    "J3,J2,~F2",
+    "J3,J2,~F3",
+    "J3,J2,~J1",
+    "J3,J2,~J2",
+    "J3,J2,~J3",
+    "J3,J3,F1",
+    "J3,J3,F2",
+    "J3,J3,F3",
+    "J3,J3,J1",
+    "J3,J3,J2",
+    "J3,J3,J3",
+    "J3,J3,~F1",
+    "J3,J3,~F2",
+    "J3,J3,~F3",
+    "J3,J3,~J1",
+    "J3,J3,~J2",
+    "J3,J3,~J3",
+    "J3,~F1,F1",
+    "J3,~F1,F2",
+    "J3,~F1,F3",
+    "J3,~F1,J1",
+    "J3,~F1,J2",
+    "J3,~F1,J3",
+    "J3,~F1,~F1",
+    "J3,~F1,~F2",
+    "J3,~F1,~F3",
+    "J3,~F1,~J1",
+    "J3,~F1,~J2",
+    "J3,~F1,~J3",
+    "J3,~F2,F1",
+    "J3,~F2,F2",
+    "J3,~F2,F3",
+    "J3,~F2,J1",
+    "J3,~F2,J2",
+    "J3,~F2,J3",
+    "J3,~F2,~F1",
+    "J3,~F2,~F2",
+    "J3,~F2,~F3",
+    "J3,~F2,~J1",
+    "J3,~F2,~J2",
+    "J3,~F2,~J3",
+    "J3,~F3,F1",
+    "J3,~F3,F2",
+    "J3,~F3,F3",
+    "J3,~F3,J1",
+    "J3,~F3,J2",
+    "J3,~F3,J3",
+    "J3,~F3,~F1",
+    "J3,~F3,~F2",
+    "J3,~F3,~F3",
+    "J3,~F3,~J1",
+    "J3,~F3,~J2",
+    "J3,~F3,~J3",
+    "J3,~J1,F1",
+    "J3,~J1,F2",
+    "J3,~J1,F3",
+    "J3,~J1,J1",
+    "J3,~J1,J2",
+    "J3,~J1,J3",
+    "J3,~J1,~F1",
+    "J3,~J1,~F2",
+    "J3,~J1,~F3",
+    "J3,~J1,~J1",
+    "J3,~J1,~J2",
+    "J3,~J1,~J3",
+    "J3,~J2,F1",
+    "J3,~J2,F2",
+    "J3,~J2,F3",
+    "J3,~J2,J1",
+    "J3,~J2,J2",
+    "J3,~J2,J3",
+    "J3,~J2,~F1",
+    "J3,~J2,~F2",
+    "J3,~J2,~F3",
+    "J3,~J2,~J1",
+    "J3,~J2,~J2",
+    "J3,~J2,~J3",
+    "J3,~J3,F1",
+    "J3,~J3,F2",
+    "J3,~J3,F3",
+    "J3,~J3,J1",
+    "J3,~J3,J2",
+    "J3,~J3,J3",
+    "J3,~J3,~F1",
+    "J3,~J3,~F2",
+    "J3,~J3,~F3",
+    "J3,~J3,~J1",
+    "J3,~J3,~J2",
+    "J3,~J3,~J3",
+    "~F1,F1,F1",
+    "~F1,F1,F2",
+    "~F1,F1,F3",
+    "~F1,F1,J1",
+    "~F1,F1,J2",
+    "~F1,F1,J3",
+    "~F1,F1,~F1",
+    "~F1,F1,~F2",
+    "~F1,F1,~F3",
+    "~F1,F1,~J1",
+    "~F1,F1,~J2",
+    "~F1,F1,~J3",
+    "~F1,F2,F1",
+    "~F1,F2,F2",
+    "~F1,F2,F3",
+    "~F1,F2,J1",
+    "~F1,F2,J2",
+    "~F1,F2,J3",
+    "~F1,F2,~F1",
+    "~F1,F2,~F2",
+    "~F1,F2,~F3",
+    "~F1,F2,~J1",
+    "~F1,F2,~J2",
+    "~F1,F2,~J3",
+    "~F1,F3,F1",
+    "~F1,F3,F2",
+    "~F1,F3,F3",
+    "~F1,F3,J1",
+    "~F1,F3,J2",
+    "~F1,F3,J3",
+    "~F1,F3,~F1",
+    "~F1,F3,~F2",
+    "~F1,F3,~F3",
+    "~F1,F3,~J1",
+    "~F1,F3,~J2",
+    "~F1,F3,~J3",
+    "~F1,J1,F1",
+    "~F1,J1,F2",
+    "~F1,J1,F3",
+    "~F1,J1,J1",
+    "~F1,J1,J2",
+    "~F1,J1,J3",
+    "~F1,J1,~F1",
+    "~F1,J1,~F2",
+    "~F1,J1,~F3",
+    "~F1,J1,~J1",
+    "~F1,J1,~J2",
+    "~F1,J1,~J3",
+    "~F1,J2,F1",
+    "~F1,J2,F2",
+    "~F1,J2,F3",
+    "~F1,J2,J1",
+    "~F1,J2,J2",
+    "~F1,J2,J3",
+    "~F1,J2,~F1",
+    "~F1,J2,~F2",
+    "~F1,J2,~F3",
+    "~F1,J2,~J1",
+    "~F1,J2,~J2",
+    "~F1,J2,~J3",
+    "~F1,J3,F1",
+    "~F1,J3,F2",
+    "~F1,J3,F3",
+    "~F1,J3,J1",
+    "~F1,J3,J2",
+    "~F1,J3,J3",
+    "~F1,J3,~F1",
+    "~F1,J3,~F2",
+    "~F1,J3,~F3",
+    "~F1,J3,~J1",
+    "~F1,J3,~J2",
+    "~F1,J3,~J3",
+    "~F1,~F1,F1",
+    "~F1,~F1,F2",
+    "~F1,~F1,F3",
+    "~F1,~F1,J1",
+    "~F1,~F1,J2",
+    "~F1,~F1,J3",
+    "~F1,~F2,F1",
+    "~F1,~F2,F2",
+    "~F1,~F2,F3",
+    "~F1,~F2,J1",
+    "~F1,~F2,J2",
+    "~F1,~F2,J3",
+    "~F1,~F3,F1",
+    "~F1,~F3,F2",
+    "~F1,~F3,F3",
+    "~F1,~F3,J1",
+    "~F1,~F3,J2",
+    "~F1,~F3,J3",
+    "~F1,~J1,F1",
+    "~F1,~J1,F2",
+    "~F1,~J1,F3",
+    "~F1,~J1,J1",
+    "~F1,~J1,J2",
+    "~F1,~J1,J3",
+    "~F1,~J2,F1",
+    "~F1,~J2,F2",
+    "~F1,~J2,F3",
+    "~F1,~J2,J1",
+    "~F1,~J2,J2",
+    "~F1,~J2,J3",
+    "~F1,~J3,F1",
+    "~F1,~J3,F2",
+    "~F1,~J3,F3",
+    "~F1,~J3,J1",
+    "~F1,~J3,J2",
+    "~F1,~J3,J3",
+    "~F2,F1,F1",
+    "~F2,F1,F2",
+    "~F2,F1,F3",
+    "~F2,F1,J1",
+    "~F2,F1,J2",
+    "~F2,F1,J3",
+    "~F2,F1,~F1",
+    "~F2,F1,~F2",
+    "~F2,F1,~F3",
+    "~F2,F1,~J1",
+    "~F2,F1,~J2",
+    "~F2,F1,~J3",
+    "~F2,F2,F1",
+    "~F2,F2,F2",
+    "~F2,F2,F3",
+    "~F2,F2,J1",
+    "~F2,F2,J2",
+    "~F2,F2,J3",
+    "~F2,F2,~F1",
+    "~F2,F2,~F2",
+    "~F2,F2,~F3",
+    "~F2,F2,~J1",
+    "~F2,F2,~J2",
+    "~F2,F2,~J3",
+    "~F2,F3,F1",
+    "~F2,F3,F2",
+    "~F2,F3,F3",
+    "~F2,F3,J1",
+    "~F2,F3,J2",
+    "~F2,F3,J3",
+    "~F2,F3,~F1",
+    "~F2,F3,~F2",
+    "~F2,F3,~F3",
+    "~F2,F3,~J1",
+    "~F2,F3,~J2",
+    "~F2,F3,~J3",
+    "~F2,J1,F1",
+    "~F2,J1,F2",
+    "~F2,J1,F3",
+    "~F2,J1,J1",
+    "~F2,J1,J2",
+    "~F2,J1,J3",
+    "~F2,J1,~F1",
+    "~F2,J1,~F2",
+    "~F2,J1,~F3",
+    "~F2,J1,~J1",
+    "~F2,J1,~J2",
+    "~F2,J1,~J3",
+    "~F2,J2,F1",
+    "~F2,J2,F2",
+    "~F2,J2,F3",
+    "~F2,J2,J1",
+    "~F2,J2,J2",
+    "~F2,J2,J3",
+    "~F2,J2,~F1",
+    "~F2,J2,~F2",
+    "~F2,J2,~F3",
+    "~F2,J2,~J1",
+    "~F2,J2,~J2",
+    "~F2,J2,~J3",
+    "~F2,J3,F1",
+    "~F2,J3,F2",
+    "~F2,J3,F3",
+    "~F2,J3,J1",
+    "~F2,J3,J2",
+    "~F2,J3,J3",
+    "~F2,J3,~F1",
+    "~F2,J3,~F2",
+    "~F2,J3,~F3",
+    "~F2,J3,~J1",
+    "~F2,J3,~J2",
+    "~F2,J3,~J3",
+    "~F2,~F1,F1",
+    "~F2,~F1,F2",
+    "~F2,~F1,F3",
+    "~F2,~F1,J1",
+    "~F2,~F1,J2",
+    "~F2,~F1,J3",
+    "~F2,~F2,F1",
+    "~F2,~F2,F2",
+    "~F2,~F2,F3",
+    "~F2,~F2,J1",
+    "~F2,~F2,J2",
+    "~F2,~F2,J3",
+    "~F2,~F3,F1",
+    "~F2,~F3,F2",
+    "~F2,~F3,F3",
+    "~F2,~F3,J1",
+    "~F2,~F3,J2",
+    "~F2,~F3,J3",
+    "~F2,~J1,F1",
+    "~F2,~J1,F2",
+    "~F2,~J1,F3",
+    "~F2,~J1,J1",
+    "~F2,~J1,J2",
+    "~F2,~J1,J3",
+    "~F2,~J2,F1",
+    "~F2,~J2,F2",
+    "~F2,~J2,F3",
+    "~F2,~J2,J1",
+    "~F2,~J2,J2",
+    "~F2,~J2,J3",
+    "~F2,~J3,F1",
+    "~F2,~J3,F2",
+    "~F2,~J3,F3",
+    "~F2,~J3,J1",
+    "~F2,~J3,J2",
+    "~F2,~J3,J3",
+    "~F3,F1,F1",
+    "~F3,F1,F2",
+    "~F3,F1,F3",
+    "~F3,F1,J1",
+    "~F3,F1,J2",
+    "~F3,F1,J3",
+    "~F3,F1,~F1",
+    "~F3,F1,~F2",
+    "~F3,F1,~F3",
+    "~F3,F1,~J1",
+    "~F3,F1,~J2",
+    "~F3,F1,~J3",
+    "~F3,F2,F1",
+    "~F3,F2,F2",
+    "~F3,F2,F3",
+    "~F3,F2,J1",
+    "~F3,F2,J2",
+    "~F3,F2,J3",
+    "~F3,F2,~F1",
+    "~F3,F2,~F2",
+    "~F3,F2,~F3",
+    "~F3,F2,~J1",
+    "~F3,F2,~J2",
+    "~F3,F2,~J3",
+    "~F3,F3,F1",
+    "~F3,F3,F2",
+    "~F3,F3,F3",
+    "~F3,F3,J1",
+    "~F3,F3,J2",
+    "~F3,F3,J3",
+    "~F3,F3,~F1",
+    "~F3,F3,~F2",
+    "~F3,F3,~F3",
+    "~F3,F3,~J1",
+    "~F3,F3,~J2",
+    "~F3,F3,~J3",
+    "~F3,J1,F1",
+    "~F3,J1,F2",
+    "~F3,J1,F3",
+    "~F3,J1,J1",
+    "~F3,J1,J2",
+    "~F3,J1,J3",
+    "~F3,J1,~F1",
+    "~F3,J1,~F2",
+    "~F3,J1,~F3",
+    "~F3,J1,~J1",
+    "~F3,J1,~J2",
+    "~F3,J1,~J3",
+    "~F3,J2,F1",
+    "~F3,J2,F2",
+    "~F3,J2,F3",
+    "~F3,J2,J1",
+    "~F3,J2,J2",
+    "~F3,J2,J3",
+    "~F3,J2,~F1",
+    "~F3,J2,~F2",
+    "~F3,J2,~F3",
+    "~F3,J2,~J1",
+    "~F3,J2,~J2",
+    "~F3,J2,~J3",
+    "~F3,J3,F1",
+    "~F3,J3,F2",
+    "~F3,J3,F3",
+    "~F3,J3,J1",
+    "~F3,J3,J2",
+    "~F3,J3,J3",
+    "~F3,J3,~F1",
+    "~F3,J3,~F2",
+    "~F3,J3,~F3",
+    "~F3,J3,~J1",
+    "~F3,J3,~J2",
+    "~F3,J3,~J3",
+    "~F3,~F1,F1",
+    "~F3,~F1,F2",
+    "~F3,~F1,F3",
+    "~F3,~F1,J1",
+    "~F3,~F1,J2",
+    "~F3,~F1,J3",
+    "~F3,~F2,F1",
+    "~F3,~F2,F2",
+    "~F3,~F2,F3",
+    "~F3,~F2,J1",
+    "~F3,~F2,J2",
+    "~F3,~F2,J3",
+    "~F3,~F3,F1",
+    "~F3,~F3,F2",
+    "~F3,~F3,F3",
+    "~F3,~F3,J1",
+    "~F3,~F3,J2",
+    "~F3,~F3,J3",
+    "~F3,~J1,F1",
+    "~F3,~J1,F2",
+    "~F3,~J1,F3",
+    "~F3,~J1,J1",
+    "~F3,~J1,J2",
+    "~F3,~J1,J3",
+    "~F3,~J2,F1",
+    "~F3,~J2,F2",
+    "~F3,~J2,F3",
+    "~F3,~J2,J1",
+    "~F3,~J2,J2",
+    "~F3,~J2,J3",
+    "~F3,~J3,F1",
+    "~F3,~J3,F2",
+    "~F3,~J3,F3",
+    "~F3,~J3,J1",
+    "~F3,~J3,J2",
+    "~F3,~J3,J3",
+    "~J1,F1,F1",
+    "~J1,F1,F2",
+    "~J1,F1,F3",
+    "~J1,F1,J1",
+    "~J1,F1,J2",
+    "~J1,F1,J3",
+    "~J1,F1,~F1",
+    "~J1,F1,~F2",
+    "~J1,F1,~F3",
+    "~J1,F1,~J1",
+    "~J1,F1,~J2",
+    "~J1,F1,~J3",
+    "~J1,F2,F1",
+    "~J1,F2,F2",
+    "~J1,F2,F3",
+    "~J1,F2,J1",
+    "~J1,F2,J2",
+    "~J1,F2,J3",
+    "~J1,F2,~F1",
+    "~J1,F2,~F2",
+    "~J1,F2,~F3",
+    "~J1,F2,~J1",
+    "~J1,F2,~J2",
+    "~J1,F2,~J3",
+    "~J1,F3,F1",
+    "~J1,F3,F2",
+    "~J1,F3,F3",
+    "~J1,F3,J1",
+    "~J1,F3,J2",
+    "~J1,F3,J3",
+    "~J1,F3,~F1",
+    "~J1,F3,~F2",
+    "~J1,F3,~F3",
+    "~J1,F3,~J1",
+    "~J1,F3,~J2",
+    "~J1,F3,~J3",
+    "~J1,J1,F1",
+    "~J1,J1,F2",
+    "~J1,J1,F3",
+    "~J1,J1,J1",
+    "~J1,J1,J2",
+    "~J1,J1,J3",
+    "~J1,J1,~F1",
+    "~J1,J1,~F2",
+    "~J1,J1,~F3",
+    "~J1,J1,~J1",
+    "~J1,J1,~J2",
+    "~J1,J1,~J3",
+    "~J1,J2,F1",
+    "~J1,J2,F2",
+    "~J1,J2,F3",
+    "~J1,J2,J1",
+    "~J1,J2,J2",
+    "~J1,J2,J3",
+    "~J1,J2,~F1",
+    "~J1,J2,~F2",
+    "~J1,J2,~F3",
+    "~J1,J2,~J1",
+    "~J1,J2,~J2",
+    "~J1,J2,~J3",
+    "~J1,J3,F1",
+    "~J1,J3,F2",
+    "~J1,J3,F3",
+    "~J1,J3,J1",
+    "~J1,J3,J2",
+    "~J1,J3,J3",
+    "~J1,J3,~F1",
+    "~J1,J3,~F2",
+    "~J1,J3,~F3",
+    "~J1,J3,~J1",
+    "~J1,J3,~J2",
+    "~J1,J3,~J3",
+    "~J1,~F1,F1",
+    "~J1,~F1,F2",
+    "~J1,~F1,F3",
+    "~J1,~F1,J1",
+    "~J1,~F1,J2",
+    "~J1,~F1,J3",
+    "~J1,~F2,F1",
+    "~J1,~F2,F2",
+    "~J1,~F2,F3",
+    "~J1,~F2,J1",
+    "~J1,~F2,J2",
+    "~J1,~F2,J3",
+    "~J1,~F3,F1",
+    "~J1,~F3,F2",
+    "~J1,~F3,F3",
+    "~J1,~F3,J1",
+    "~J1,~F3,J2",
+    "~J1,~F3,J3",
+    "~J1,~J1,F1",
+    "~J1,~J1,F2",
+    "~J1,~J1,F3",
+    "~J1,~J1,J1",
+    "~J1,~J1,J2",
+    "~J1,~J1,J3",
+    "~J1,~J2,F1",
+    "~J1,~J2,F2",
+    "~J1,~J2,F3",
+    "~J1,~J2,J1",
+    "~J1,~J2,J2",
+    "~J1,~J2,J3",
+    "~J1,~J3,F1",
+    "~J1,~J3,F2",
+    "~J1,~J3,F3",
+    "~J1,~J3,J1",
+    "~J1,~J3,J2",
+    "~J1,~J3,J3",
+    "~J2,F1,F1",
+    "~J2,F1,F2",
+    "~J2,F1,F3",
+    "~J2,F1,J1",
+    "~J2,F1,J2",
+    "~J2,F1,J3",
+    "~J2,F1,~F1",
+    "~J2,F1,~F2",
+    "~J2,F1,~F3",
+    "~J2,F1,~J1",
+    "~J2,F1,~J2",
+    "~J2,F1,~J3",
+    "~J2,F2,F1",
+    "~J2,F2,F2",
+    "~J2,F2,F3",
+    "~J2,F2,J1",
+    "~J2,F2,J2",
+    "~J2,F2,J3",
+    "~J2,F2,~F1",
+    "~J2,F2,~F2",
+    "~J2,F2,~F3",
+    "~J2,F2,~J1",
+    "~J2,F2,~J2",
+    "~J2,F2,~J3",
+    "~J2,F3,F1",
+    "~J2,F3,F2",
+    "~J2,F3,F3",
+    "~J2,F3,J1",
+    "~J2,F3,J2",
+    "~J2,F3,J3",
+    "~J2,F3,~F1",
+    "~J2,F3,~F2",
+    "~J2,F3,~F3",
+    "~J2,F3,~J1",
+    "~J2,F3,~J2",
+    "~J2,F3,~J3",
+    "~J2,J1,F1",
+    "~J2,J1,F2",
+    "~J2,J1,F3",
+    "~J2,J1,J1",
+    "~J2,J1,J2",
+    "~J2,J1,J3",
+    "~J2,J1,~F1",
+    "~J2,J1,~F2",
+    "~J2,J1,~F3",
+    "~J2,J1,~J1",
+    "~J2,J1,~J2",
+    "~J2,J1,~J3",
+    "~J2,J2,F1",
+    "~J2,J2,F2",
+    "~J2,J2,F3",
+    "~J2,J2,J1",
+    "~J2,J2,J2",
+    "~J2,J2,J3",
+    "~J2,J2,~F1",
+    "~J2,J2,~F2",
+    "~J2,J2,~F3",
+    "~J2,J2,~J1",
+    "~J2,J2,~J2",
+    "~J2,J2,~J3",
+    "~J2,J3,F1",
+    "~J2,J3,F2",
+    "~J2,J3,F3",
+    "~J2,J3,J1",
+    "~J2,J3,J2",
+    "~J2,J3,J3",
+    "~J2,J3,~F1",
+    "~J2,J3,~F2",
+    "~J2,J3,~F3",
+    "~J2,J3,~J1",
+    "~J2,J3,~J2",
+    "~J2,J3,~J3",
+    "~J2,~F1,F1",
+    "~J2,~F1,F2",
+    "~J2,~F1,F3",
+    "~J2,~F1,J1",
+    "~J2,~F1,J2",
+    "~J2,~F1,J3",
+    "~J2,~F2,F1",
+    "~J2,~F2,F2",
+    "~J2,~F2,F3",
+    "~J2,~F2,J1",
+    "~J2,~F2,J2",
+    "~J2,~F2,J3",
+    "~J2,~F3,F1",
+    "~J2,~F3,F2",
+    "~J2,~F3,F3",
+    "~J2,~F3,J1",
+    "~J2,~F3,J2",
+    "~J2,~F3,J3",
+    "~J2,~J1,F1",
+    "~J2,~J1,F2",
+    "~J2,~J1,F3",
+    "~J2,~J1,J1",
+    "~J2,~J1,J2",
+    "~J2,~J1,J3",
+    "~J2,~J2,F1",
+    "~J2,~J2,F2",
+    "~J2,~J2,F3",
+    "~J2,~J2,J1",
+    "~J2,~J2,J2",
+    "~J2,~J2,J3",
+    "~J2,~J3,F1",
+    "~J2,~J3,F2",
+    "~J2,~J3,F3",
+    "~J2,~J3,J1",
+    "~J2,~J3,J2",
+    "~J2,~J3,J3",
+    "~J3,F1,F1",
+    "~J3,F1,F2",
+    "~J3,F1,F3",
+    "~J3,F1,J1",
+    "~J3,F1,J2",
+    "~J3,F1,J3",
+    "~J3,F1,~F1",
+    "~J3,F1,~F2",
+    "~J3,F1,~F3",
+    "~J3,F1,~J1",
+    "~J3,F1,~J2",
+    "~J3,F1,~J3",
+    "~J3,F2,F1",
+    "~J3,F2,F2",
+    "~J3,F2,F3",
+    "~J3,F2,J1",
+    "~J3,F2,J2",
+    "~J3,F2,J3",
+    "~J3,F2,~F1",
+    "~J3,F2,~F2",
+    "~J3,F2,~F3",
+    "~J3,F2,~J1",
+    "~J3,F2,~J2",
+    "~J3,F2,~J3",
+    "~J3,F3,F1",
+    "~J3,F3,F2",
+    "~J3,F3,F3",
+    "~J3,F3,J1",
+    "~J3,F3,J2",
+    "~J3,F3,J3",
+    "~J3,F3,~F1",
+    "~J3,F3,~F2",
+    "~J3,F3,~F3",
+    "~J3,F3,~J1",
+    "~J3,F3,~J2",
+    "~J3,F3,~J3",
+    "~J3,J1,F1",
+    "~J3,J1,F2",
+    "~J3,J1,F3",
+    "~J3,J1,J1",
+    "~J3,J1,J2",
+    "~J3,J1,J3",
+    "~J3,J1,~F1",
+    "~J3,J1,~F2",
+    "~J3,J1,~F3",
+    "~J3,J1,~J1",
+    "~J3,J1,~J2",
+    "~J3,J1,~J3",
+    "~J3,J2,F1",
+    "~J3,J2,F2",
+    "~J3,J2,F3",
+    "~J3,J2,J1",
+    "~J3,J2,J2",
+    "~J3,J2,J3",
+    "~J3,J2,~F1",
+    "~J3,J2,~F2",
+    "~J3,J2,~F3",
+    "~J3,J2,~J1",
+    "~J3,J2,~J2",
+    "~J3,J2,~J3",
+    "~J3,J3,F1",
+    "~J3,J3,F2",
+    "~J3,J3,F3",
+    "~J3,J3,J1",
+    "~J3,J3,J2",
+    "~J3,J3,J3",
+    "~J3,J3,~F1",
+    "~J3,J3,~F2",
+    "~J3,J3,~F3",
+    "~J3,J3,~J1",
+    "~J3,J3,~J2",
+    "~J3,J3,~J3",
+    "~J3,~F1,F1",
+    "~J3,~F1,F2",
+    "~J3,~F1,F3",
+    "~J3,~F1,J1",
+    "~J3,~F1,J2",
+    "~J3,~F1,J3",
+    "~J3,~F2,F1",
+    "~J3,~F2,F2",
+    "~J3,~F2,F3",
+    "~J3,~F2,J1",
+    "~J3,~F2,J2",
+    "~J3,~F2,J3",
+    "~J3,~F3,F1",
+    "~J3,~F3,F2",
+    "~J3,~F3,F3",
+    "~J3,~F3,J1",
+    "~J3,~F3,J2",
+    "~J3,~F3,J3",
+    "~J3,~J1,F1",
+    "~J3,~J1,F2",
+    "~J3,~J1,F3",
+    "~J3,~J1,J1",
+    "~J3,~J1,J2",
+    "~J3,~J1,J3",
+    "~J3,~J2,F1",
+    "~J3,~J2,F2",
+    "~J3,~J2,F3",
+    "~J3,~J2,J1",
+    "~J3,~J2,J2",
+    "~J3,~J2,J3",
+    "~J3,~J3,F1",
+    "~J3,~J3,F2",
+    "~J3,~J3,F3",
+    "~J3,~J3,J1",
+    "~J3,~J3,J2",
+    "~J3,~J3,J3"
+   ]
+  }
  }
 }

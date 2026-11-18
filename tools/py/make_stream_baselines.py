@@ -42,6 +42,24 @@ for d in dsls:
     except ValueError:
         res.append({"dsl": d, "parse_error": True})
 out["ik"]["parse"] = res
+
+# assemble_session (balanced retry): several seeds x volumes, on the full legacy pool and on a thinned pool; errors are recorded too
+full_pool = [i.dsl for i in ikm.enumerate_pool(include_practice=True)]
+thin_pool = full_pool[::5]
+asm = []
+for pool_name, pool in (("full", full_pool), ("thin", thin_pool)):
+    for seed in SEEDS:
+        for ipb, nblocks in [(10, 1), (10, 3), (6, 2), (8, 3), (5, 2), (16, 1), (4, 4)]:
+            entry = {"pool": pool_name, "seed": seed, "itemsPerBlock": ipb, "blocks": nblocks}
+            try:
+                plan = ikm.assemble_session(seed, pool, ipb, nblocks)
+                entry["practice"] = [t.item.dsl for t in plan if t.is_practice]
+                entry["blocks_items"] = [[t.item.dsl for t in plan if t.blockindex == b] for b in range(1, nblocks + 1)]
+            except ValueError as error:
+                entry["error"] = str(error)
+            asm.append(entry)
+out["ik"]["assemble"] = asm
+out["ik"]["assemblePools"] = {"thinStep": 5, "full": full_pool}
 dest = ROOT / "tests" / "fixtures" / "python_stream_baseline.json"
 dest.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print("wrote", dest)
