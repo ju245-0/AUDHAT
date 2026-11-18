@@ -1,0 +1,37 @@
+// The result card: ONE summary of the day's activities, one line per activity run today, with its ACTIVITY SCORE (0-100).
+// The score is computed here from the saved raw records with scoring_v3 (computeActivityScore) and is NEVER stored.
+// Weights: the real config weights are all 0, so the card says 가중치 미설정. PROVISIONAL demo weights (activityScoreWeights.demo.json) are
+// used only when activityScoreFlags.json says so. The card shows no element and no indicator value.
+import flags from '../config/activityScoreFlags.json';
+import demoWeights from '../config/activityScoreWeights.demo.json';
+import cardTexts from '../config/flowResultTexts.json';
+import { computeActivityScore, defaultTagWeights } from '../scoring_v3/index.js';
+
+export function activityScoreWeights({ useProvisional = flags.useProvisionalActivityScoreWeights } = {}) {
+  return useProvisional ? { ...defaultTagWeights(), ...demoWeights.tagWeights } : defaultTagWeights();
+}
+
+/** Text of one card line for a score result. */
+export function scoreText(result) {
+  if (result.status === 'ok') return cardTexts.scoreTemplate.replace('{value}', String(Math.round(result.value)));
+  if (result.status === 'unset') return cardTexts.weightsNotSet;
+  return cardTexts.notComputable; // invalid weights, or no valid unit
+}
+
+/**
+ * @param {Array} plan  flow plan rows { activityId, name, status, sessionId }
+ * @param {Map<string, object>} recordsBySession  saved activity records of the day-session
+ * @returns {Array<{activityId, name, text, failed}>}
+ */
+export function buildResultCards(plan, recordsBySession, { useProvisional } = {}) {
+  const tagWeights = activityScoreWeights({ useProvisional });
+  const cards = [];
+  for (const row of plan) {
+    if (row.status === 'failed') { cards.push({ activityId: row.activityId, name: row.name, text: cardTexts.errorMark, failed: true }); continue; }
+    if (row.status !== 'completed') continue;
+    const record = recordsBySession.get(row.sessionId);
+    const text = record ? scoreText(computeActivityScore(record.data.units, { tagWeights })) : cardTexts.notComputable;
+    cards.push({ activityId: row.activityId, name: row.name, text, failed: false });
+  }
+  return cards;
+}

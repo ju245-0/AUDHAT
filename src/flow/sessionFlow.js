@@ -8,19 +8,21 @@
 //
 // One record per activity session (written by the activity framework; the flow adds data.flow and data.evaluation) plus ONE flow record
 // for the whole day-session (flowRecords.js). Everything is raw: the participation number and the text are the participant's own answers.
+// An activity error: the partial record is saved with data.status 'failed' (+ errorOccurred, error), a short message is shown, the NEXT activity runs.
 // Aborting: the activity's 중단 button (or `signal`) ends the whole day-session; what was recorded is saved, the rest is 'not_run'.
 // NOT implemented on purpose: the legacy anti-streak rule for the preference screen and the extra problems for the preferred activity
 // (the hook itemsForActivity() in src/modes/personalization.js stays as it was).
 import behaviorsConfig from '../config/flowBehaviors.json';
-import texts from '../config/flowTexts.json';
+import behaviorsOverrides from '../config/flowBehaviorsOverrides.json';
 import { SessionAbortError, raceAbort } from '../activities/framework/clock.js';
 import { FLOW_KIND, dayOf, newFlowRecord } from './flowRecords.js';
-import { activityEndMessage, createRewardPicker } from './rewards.js';
+import { activityEndMessage, createRewardPicker, readingTimeMs } from './rewards.js';
+import { buildResultCards } from './resultCards.js';
 
 export function flowBehaviorsFor(mode) {
   const b = behaviorsConfig.modes[mode];
   if (!b) throw new TypeError(`unknown mode "${mode}"`);
-  return Object.freeze({ ...b });
+  return Object.freeze({ ...b, ...(behaviorsOverrides.modes?.[mode] ?? {}) }); // part 4: check mode gets the rating, evaluation and result card
 }
 
 let counter = 0;
@@ -45,7 +47,7 @@ export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(sec
  * @returns {Promise<{status, flowId, plan, aborted, failed}>}
  */
 export async function runSession({
-  mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal,
+  mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal, useProvisional,
   behaviors = flowBehaviorsFor(mode), now = () => new Date(), newId = defaultId, rng = Math.random,
 }) {
   if (!entries.length) throw new RangeError('a session needs at least one activity');
@@ -60,6 +62,11 @@ export async function runSession({
   const flow = newFlowRecord({ id: flowId, userId, mode, now: started, plan, preference });
   const save = async () => { await storage.saveRecord({ ...flow, recordedAt: flow.recordedAt }); };
   const wait = (p) => raceAbort(p, signal);
+  // the message and how long it takes to read (the 계속하기 button turns on after that; with a clip it would be the clip length)
+  const blockMessage = (info, name) => {
+    const message = info.last ? activityEndMessage(name) : picker.pick(info.completed);
+    return { message, enableAfterMs: readingTimeMs(message) };
+  };
   await save();
 
   let status = 'completed';
@@ -78,7 +85,7 @@ export async function runSession({
         signal,
         extraData: { flow: { dailySessionId: flowId, order: i + 1 } },
         blockEnd: behaviors.blockEndScreen
-          ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, message: info.last ? activityEndMessage(name) : picker.pick(info.completed) }, sig)
+          ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, ...blockMessage(info, name) }, sig)
           : undefined,
         evaluate: behaviors.participationRating
           ? async ({ aborted }) => (aborted ? undefined : { evaluation: { participation: await ui.askParticipation({ name }, signal) } })
@@ -89,14 +96,17 @@ export async function runSession({
         result = await runEntry(entry, prepared[i], hooks);
       } catch (error) {
         if (error instanceof SessionAbortError) throw error;
-        row.status = 'not_run';
-        row.error = String(error?.message ?? error);
-        status = 'failed';
-        await save();
-        break;
+        result = { failed: true, error }; // nothing could be recorded
       }
       row.sessionId = result.sessionId ?? null;
-      if (result.failed) { row.status = 'not_run'; row.error = String(result.error?.message ?? 'failed'); status = 'failed'; await save(); break; }
+      if (result.failed) {
+        // user decision (part 4): skip the activity, mark it failed, go on with the NEXT one (no substitute activity; that is decided later)
+        row.status = 'failed';
+        row.error = String(result.error?.message ?? 'failed');
+        await save();
+        await wait(ui.showActivityError?.({ name, message: row.error }, signal));
+        continue;
+      }
       row.status = result.aborted ? 'aborted' : 'completed';
       row.participation = result.record?.data?.evaluation?.participation ?? null;
       await save();
@@ -108,7 +118,7 @@ export async function runSession({
   }
 
   for (const row of flow.data.plan) if (row.status === 'pending') row.status = 'not_run';
-  const allDone = status === 'completed';
+  const allDone = status === 'completed'; // activities that failed do not end the session: 'completed' means every activity was tried
   try {
     if (allDone && behaviors.dailyEvaluation) {
       const text = await wait(ui.askDailyEvaluation(signal));
@@ -121,7 +131,8 @@ export async function runSession({
       await wait(ui.showResultsReady(signal));
       flow.data.resultsViewedAt = now().toISOString();
       await save();
-      const cards = flow.data.plan.filter((p) => p.status === 'completed').map((p) => ({ activityId: p.activityId, name: p.name, text: texts.results.completedLabel }));
+      const sessions = await storage.getRecords({ userId, mode, kind: 'session' });
+      const cards = buildResultCards(flow.data.plan, new Map(sessions.filter((r) => r.data.flow?.dailySessionId === flowId).map((r) => [r.sessionId, r])), { useProvisional });
       await wait(ui.showResults(cards, signal));
     }
   } catch (error) {
@@ -131,7 +142,7 @@ export async function runSession({
     await save();
     status = 'interrupted';
   }
-  return { status, flowId, plan: flow.data.plan, aborted: status === 'aborted' || status === 'interrupted', failed: status === 'failed', day: dayOf(started) };
+  return { status, flowId, plan: flow.data.plan, aborted: status === 'aborted' || status === 'interrupted', failed: flow.data.plan.some((p) => p.status === 'failed'), day: dayOf(started) };
 }
 
 export { FLOW_KIND };

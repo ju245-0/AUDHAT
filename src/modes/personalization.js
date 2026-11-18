@@ -4,9 +4,10 @@
 //   onPreferenceSelected(userId, activityId) -> Promise  the participant chose the activity they liked most today
 //
 // The stub returns a configurable list and remembers nothing.
-import { extraTrialsOnPreference, personalizationStubActivities } from './modes.js';
+import { dailyActivityCount, extraTrialsOnPreference, personalizationStubActivities } from './modes.js';
 
-export function createPersonalizationStub({ todaysActivities = personalizationStubActivities(), onSelected } = {}) {
+export function createPersonalizationStub({ todaysActivities = personalizationStubActivities(), count = dailyActivityCount(), onSelected } = {}) {
+  todaysActivities = todaysActivities.slice(0, count); // ASSUMPTION: the first N of the configured list, in that order (src/config/dailyActivities.json)
   const chosen = [];
   return {
     async getTodaysActivities() { return [...todaysActivities]; },

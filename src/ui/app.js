@@ -152,6 +152,7 @@ export function createApp({ root, services }) {
       askDailyEvaluation: () => flowScreens.dailyEvaluation(),
       showResultsReady: () => flowScreens.resultsReady(),
       showResults: (cards) => flowScreens.results(cards),
+      showActivityError: (info) => flowScreens.activityError(info),
     };
     const prepare = async (entry) => {
       if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
@@ -175,12 +176,8 @@ export function createApp({ root, services }) {
       frame(h('h2', {}, '문제가 생겼어요'), h('p', { class: 'error' }, error.message), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
       return;
     }
-    if (outcome.failed) {
-      const failedRow = outcome.plan.find((p) => p.error);
-      flowScreens.sessionEnd({ text: '문제가 생겨 활동을 멈췄어요.', error: failedRow?.error }, showStart);
-    } else if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
+    if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
     else if (behaviors.endsAt === 'home') showHome(userId);
-    else if (!behaviors.resultsScreen) flowScreens.sessionEnd({ text: '기록이 이 브라우저에 저장되었어요.' }, showStart);
     else showStart();
   }
 
@@ -203,7 +200,7 @@ export function createApp({ root, services }) {
     const runRoot = h('section', { class: 'run' });
     stage.append(runRoot);
     root.append(stage);
-    const screen = createRunScreen(runRoot, { controls, title: name });
+    const screen = createRunScreen(runRoot, { controls, title: name, wait: services.wait ? (ms) => services.wait(ms) : undefined });
     entryState.screen = screen;
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
@@ -214,7 +211,7 @@ export function createApp({ root, services }) {
       return await runActivity({
         activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: screen.waitForResume, blockEnd: hooks.blockEnd }, doc: services.doc, win: services.win },
         identity: { userId, mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
-        signal: hooks.signal, extraData: hooks.extraData,
+        signal: hooks.signal, extraData: hooks.extraData, captureFailure: true,
         getCheckNotes: () => controls.getCheckNotes(), onContext: (c) => { ctxHolder = c; },
         // the participation rating (if the mode has it), then check mode: the tester finishes the ONE note before the record is saved
         beforeSave: async ({ aborted }) => {

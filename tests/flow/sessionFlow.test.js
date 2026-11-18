@@ -5,17 +5,24 @@ import behaviorsConfig from '../../src/config/flowBehaviors.json';
 import { runActivity } from '../../src/activities/framework/index.js';
 import { createMemoryStorage } from '../../src/storage/index.js';
 import { FLOW_KIND, dayOf, homeSummary, newFlowRecord, recordsList, recoverAbandoned } from '../../src/flow/flowRecords.js';
-import { activityEndMessage, createRewardPicker } from '../../src/flow/rewards.js';
+import { activityEndMessage, createRewardPicker, readingTimeMs } from '../../src/flow/rewards.js';
+import { createPersonalizationStub } from '../../src/modes/personalization.js';
+import { personalizationStubActivities, dailyActivityCount } from '../../src/modes/modes.js';
 import { estimateMinutes, flowBehaviorsFor, runSession } from '../../src/flow/sessionFlow.js';
 
 // ---- fakes: a tiny activity (blocks of one problem), a runEntry that uses the REAL framework, and a UI that records every screen
-const tinyActivity = (id, blocks) => ({
+const tinyActivity = (id, blocks, failAtBlock = null) => ({
   id,
   blockCount: () => blocks,
-  async runBlock(ctx, b) { await ctx.runProblem(`p${b}`, async () => {}); ctx.completeTrial(); },
+  async runBlock(ctx, b) {
+    if (b === failAtBlock) throw new Error('boom');
+    await ctx.runProblem(`p${b}`, async () => {});
+    ctx.recorder.addUnit({ id: `u${b}`, tags: [b % 2 === 0 ? 'COR' : 'LAT'], measures: { rt_ms: 500 }, attrs: {} });
+    ctx.completeTrial();
+  },
 });
 
-function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, throwOn = null } = {}) {
+function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, useProvisional } = {}) {
   const log = [];
   const ctxs = [];
   let n = 0;
@@ -27,17 +34,18 @@ function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode
     askDailyEvaluation: async () => { log.push(['daily']); return '오늘은 괜찮았어요'; },
     showResultsReady: async () => { log.push(['resultsReady']); },
     showResults: async (cards) => { log.push(['results', cards.map((c) => `${c.name}:${c.text}`)]); },
+    showActivityError: async (info) => { log.push(['error', info.name]); },
     ...uiOver,
   };
-  const run = () => runSession({
+  const run = () => runSession({ useProvisional,
     mode, userId, entries, preference: mode === 'regular' ? { todays: ids, chosen: ids[0] } : null, storage, ui, signal,
     nameOf: (id) => ({ voice_reaction: '목소리 반응하기', instruction_key: '지시키 누르기' }[id] ?? id),
     prepare: async () => ({ volume: { blocks, itemsPerBlock: 1 }, estimatedSeconds: 250 }),
     rng: () => 0, newId: () => `FLOW${mode === 'regular' ? '' : `-${mode}-`}${(n += 1)}`,
     runEntry: async (entry, prepared, hooks) => {
-      if (throwOn === entry.activityId) throw new Error('boom');
+      if (rejectActivity === entry.activityId) throw new Error('boom');
       return runActivity({
-        activity: tinyActivity(entry.activityId, prepared.volume.blocks),
+        activity: tinyActivity(entry.activityId, prepared.volume.blocks, failActivity === entry.activityId ? 1 : null), captureFailure: true,
         services: { clock: { now: () => 1000 }, storage, ui: { blockEnd: hooks.blockEnd }, doc: undefined, win: undefined },
         identity: { userId, mode }, signal: hooks.signal, extraData: hooks.extraData, onContext: (c) => ctxs.push(c),
         beforeSave: async ({ aborted }) => hooks.evaluate?.({ aborted }),
@@ -103,15 +111,23 @@ describe('a full regular session: the legacy order of screens', () => {
     expect(text).not.toMatch(/"(score|percent|accuracy|total)[A-Za-z_]*"\s*:/i);
   });
 
-  it('the result cards carry no score: only the activity name and "완료"', async () => {
+  it('the result card is ONE screen with the activity score line per activity; with the real (all 0) weights it says 가중치 미설정', async () => {
     const h = harness();
     await h.run();
-    expect(h.log.find((l) => l[0] === 'results')[1]).toEqual(['목소리 반응하기:완료', '지시키 누르기:완료']);
+    expect(h.log.filter((l) => l[0] === 'results')).toHaveLength(1);
+    expect(h.log.find((l) => l[0] === 'results')[1]).toEqual(['목소리 반응하기:가중치 미설정', '지시키 누르기:가중치 미설정']);
+  });
+  it('with the PROVISIONAL demo weights switched on, the card shows the computed score (never stored)', async () => {
+    const h = harness({ blocks: 2, useProvisional: true });
+    await h.run();
+    // units: block 0 = COR (weight 1), block 1 = LAT (weight 0.5) -> 100 x (2 - 0.5) / 2 = 75
+    expect(h.log.find((l) => l[0] === 'results')[1]).toEqual(['목소리 반응하기:75점', '지시키 누르기:75점']);
+    expect(JSON.stringify(await h.storage.getRecords({}))).not.toContain('75');
   });
 });
 
 describe('modes differ only through the flags in flowBehaviors.json (legacy: regular = test = demo; check is web-only)', () => {
-  it('regular, test and demo run the same screens; check has start and block-end screens only', async () => {
+  it('regular, test, demo AND check run the same screens (user decision, part 4)', async () => {
     const seq = {};
     for (const mode of ['regular', 'test', 'demo', 'check']) {
       const h = harness({ mode, ids: ['voice_reaction'] });
@@ -119,24 +135,22 @@ describe('modes differ only through the flags in flowBehaviors.json (legacy: reg
       seq[mode] = h.log.map((l) => l[0]);
     }
     const full = ['start', 'blockEnd', 'blockEnd', 'participation', 'daily', 'resultsReady', 'results'];
-    expect(seq.regular).toEqual(full);
-    expect(seq.test).toEqual(full);
-    expect(seq.demo).toEqual(full);
-    expect(seq.check).toEqual(['start', 'blockEnd', 'blockEnd']);
+    for (const mode of ['regular', 'test', 'demo', 'check']) expect(seq[mode], mode).toEqual(full);
   });
   it('the flags: preference only in regular; regular ends at home, the others at the start screen', () => {
     expect(Object.keys(behaviorsConfig.modes).sort()).toEqual(['check', 'demo', 'regular', 'test']);
     expect(flowBehaviorsFor('regular')).toMatchObject({ preferenceScreen: true, endsAt: 'home' });
     for (const m of ['test', 'demo', 'check']) expect(flowBehaviorsFor(m)).toMatchObject({ preferenceScreen: false, endsAt: 'start' });
+    expect(flowBehaviorsFor('check')).toMatchObject({ participationRating: true, dailyEvaluation: true, resultsScreen: true });
     expect(() => flowBehaviorsFor('nope')).toThrow(TypeError);
   });
-  it('check mode saves no evaluation and no daily text', async () => {
+  it('check mode also saves the participation answer and the daily evaluation', async () => {
     const h = harness({ mode: 'check', ids: ['voice_reaction'] });
     await h.run();
     const [rec] = await h.storage.getRecords({ kind: 'session' });
-    expect(rec.data.evaluation).toBeUndefined();
+    expect(rec.data.evaluation).toEqual({ participation: 4 });
     const [flow] = await h.storage.getRecords({ kind: FLOW_KIND });
-    expect(flow.data.dailyEvaluation).toBeNull();
+    expect(flow.data.dailyEvaluation.text).toBe('오늘은 괜찮았어요');
     expect(flow.data.status).toBe('completed');
   });
   it('mode separation: records of one mode are never returned for another, and the user ids are the mode ids', async () => {
@@ -179,14 +193,31 @@ describe('abort and failure paths', () => {
     expect(flow.data.status).toBe('interrupted');
     expect(flow.data.plan.map((p) => p.status)).toEqual(['not_run', 'not_run']);
   });
-  it('an activity that throws ends the session as failed, keeps the error text, and runs nothing after it', async () => {
-    const h = harness({ throwOn: 'voice_reaction' });
+  it('an activity that throws: its partial record is saved as failed, a message is shown, the NEXT activity runs, the card says (오류 발생)', async () => {
+    const h = harness({ blocks: 3, ids: ['voice_reaction', 'instruction_key', 'cheongbaek_flags'], failActivity: 'instruction_key' });
     const out = await h.run();
-    expect(out).toMatchObject({ status: 'failed', failed: true });
-    expect(h.log.map((l) => l[0])).toEqual(['start']);
+    expect(out).toMatchObject({ status: 'completed', aborted: false, failed: true });
+    const marks = h.log.map((l) => l[0] + (l[1] ? `:${l[1]}` : '')).filter((x) => /^(start|error|participation)/.test(x));
+    expect(marks).toEqual(['start:voice_reaction', 'participation:목소리 반응하기', 'start:instruction_key', 'error:지시키 누르기', 'start:cheongbaek_flags', 'participation:cheongbaek_flags']);
+    const sessions = await h.storage.getRecords({ kind: 'session', activityId: 'instruction_key' });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ partial: true, completedTrials: 1 });
+    expect(sessions[0].data).toMatchObject({ status: 'failed', errorOccurred: true, error: 'boom' });
+    expect(sessions[0].data.evaluation).toBeUndefined(); // no participation question after an error
+    expect((await h.storage.getRecords({ kind: 'session' })).filter((r) => r.data.status === 'completed')).toHaveLength(2);
     const [flow] = await h.storage.getRecords({ kind: FLOW_KIND });
-    expect(flow.data.plan.map((p) => p.status)).toEqual(['not_run', 'not_run']);
-    expect(flow.data.plan[0].error).toBe('boom');
+    expect(flow.data.plan.map((p) => p.status)).toEqual(['completed', 'failed', 'completed']);
+    expect(flow.data.plan[1].error).toBe('boom');
+    expect(h.log.find((l) => l[0] === 'results')[1]).toEqual(['목소리 반응하기:가중치 미설정', '지시키 누르기:(오류 발생)', 'cheongbaek_flags:가중치 미설정']);
+    expect(h.log.map((l) => l[0])).toContain('daily'); // the day still ends normally
+  });
+  it('an activity that fails before anything could be recorded (the runner call itself rejects) is also skipped and marked failed', async () => {
+    const h = harness({ rejectActivity: 'voice_reaction' });
+    const out = await h.run();
+    expect(out).toMatchObject({ status: 'completed', failed: true });
+    expect(h.log.map((l) => l[0]).slice(0, 3)).toEqual(['start', 'error', 'start']);
+    const [flow] = await h.storage.getRecords({ kind: FLOW_KIND });
+    expect(flow.data.plan.map((p) => p.status)).toEqual(['failed', 'completed']);
   });
   it('an unfinished day-session (tab closed) is marked interrupted the next time; other users, modes and the running one are left alone', async () => {
     const storage = createMemoryStorage();
@@ -248,5 +279,36 @@ describe('home and my records (no scores)', () => {
     const list = recordsList([rec('2026-11-17', ['completed']), rec('2026-11-19', ['completed', 'completed'])]);
     expect(list.map((r) => [r.day, r.completed])).toEqual([['2026-11-19', 2], ['2026-11-17', 1]]);
     expect(dayOf(new Date(2026, 10, 9))).toBe('2026-11-09');
+  });
+});
+
+describe('block-end reading time and the daily activity list (part 4)', () => {
+  it('reading time: about 5 syllables per second plus 1.5 s; a clip length wins', () => {
+    expect(readingTimeMs('가나다라마')).toBe(2500); // 5 syllables = 1 s + 1.5 s
+    expect(readingTimeMs('가 나, 다! 1번')).toBe(Math.round((4 / 5 + 1.5) * 1000)); // only Hangul counts
+    expect(readingTimeMs('가나다라마', { clipMs: 3200 })).toBe(3200);
+    expect(readingTimeMs('가나다라마', { config: { syllablesPerSecond: 10, extraS: 0 } })).toBe(500);
+  });
+  it('the block-end info carries enableAfterMs for the message of every block, the last one included', async () => {
+    const infos = [];
+    const h = harness({ ids: ['voice_reaction'], blocks: 2, ui: { showBlockEnd: async (i) => { infos.push(i); } } });
+    await h.run();
+    expect(infos.map((i) => i.enableAfterMs)).toEqual(infos.map((i) => readingTimeMs(i.message)));
+    expect(infos.every((i) => i.enableAfterMs > 1500)).toBe(true);
+  });
+  it('the stub returns the first N activities of the configured list (default 3), any list length works', async () => {
+    expect(dailyActivityCount()).toBe(3);
+    expect(await createPersonalizationStub().getTodaysActivities('P1')).toEqual(personalizationStubActivities().slice(0, 3));
+    expect(await createPersonalizationStub({ count: 2 }).getTodaysActivities('P1')).toEqual(personalizationStubActivities().slice(0, 2));
+    expect(await createPersonalizationStub({ todaysActivities: ['a', 'b', 'c', 'd', 'e'], count: 5 }).getTodaysActivities('P1')).toHaveLength(5);
+    expect(await createPersonalizationStub({ todaysActivities: ['voice_reaction'] }).getTodaysActivities('P1')).toEqual(['voice_reaction']);
+  });
+  it('the flow runs any list: one activity, or five', async () => {
+    for (const ids of [['voice_reaction'], ['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word']]) {
+      const h = harness({ ids });
+      const out = await h.run();
+      expect(out.plan.map((p) => p.activityId)).toEqual(ids);
+      expect(h.log.filter((l) => l[0] === 'start')).toHaveLength(ids.length);
+    }
   });
 });

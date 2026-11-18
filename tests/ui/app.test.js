@@ -8,6 +8,7 @@ import { createPersonalizationStub } from '../../src/modes/personalization.js';
 import { createMemoryStorage } from '../../src/storage/index.js';
 import { createStimulusProvider } from '../../src/stimuli/provider.js';
 import { fakeAudioContext } from '../activities/fakes.js';
+import { blockEndNodes } from '../../src/flow/flowScreens.js';
 
 const manifests = {};
 const manifestOf = (folder) => (manifests[folder] ??= JSON.parse(readFileSync(`public/audio/${folder}/manifest.web.json`, 'utf-8')));
@@ -174,13 +175,22 @@ describe('settings screen (test / demo)', () => {
 
 /** After the last problem of the LAST activity: block end -> participation -> daily evaluation -> results ready -> result cards -> start screen. */
 async function finishTestFlow(face = '4', text = '오늘 한 활동 메모') {
-  await until(() => q('.block-continue'), 'block end'); click('.block-continue');
+  await clickBlockContinue();
+  await rateAndFinish(face, text);
+}
+const clickBlockContinue = async () => { // 계속하기 turns on only after the message was read (the fake wait ends at once)
+  await until(() => q('.block-continue') && !q('.block-continue').disabled, 'block end (enabled)'); click('.block-continue');
+};
+const rateAndFinish = async (face = '4', text = '오늘 한 활동 메모') => {
   await until(() => q('.face'), 'participation'); q(`.face[data-value="${face}"]`).click(); click('.participation-next');
+  await dailyTail(text);
+};
+const dailyTail = async (text = '오늘 한 활동 메모') => {
   await until(() => q('.daily-text'), 'daily evaluation'); typeInto('.daily-text', text); click('.daily-submit');
   await until(() => q('.results-open'), 'results ready'); click('.results-open');
   await until(() => q('.result-next'), 'results'); click('.result-next');
   await until(() => q('.start'), 'start screen');
-}
+};
 
 /** Click through one voice-reaction session. */
 async function playThrough({ problems = 1 } = {}) {
@@ -227,17 +237,20 @@ describe('running an activity', () => {
     typeInto('.check-notes', '키 안내가 헷갈렸다');
     // problems in this session: the fitted volume; click through each one
     for (let guard = 0; guard < 20; guard += 1) {
-      const el = await until(() => q('.start-problem') || q('.judgment-next') || q('.block-continue') || q('.check-done'), 'next step');
+      const el = await until(() => q('.start-problem') || q('.judgment-next') || (q('.block-continue') && !q('.block-continue').disabled && q('.block-continue')) || q('.face') || q('.check-done'), 'next step');
       if (el.className === 'start-problem') click('.start-problem');
       else if (el.className === 'judgment-next') click('.judgment-next');
       else if (el.className === 'block-continue') click('.block-continue');
+      else if (el.className === 'face') { q('.face[data-value="2"]').click(); click('.participation-next'); }
       else break;
     }
     expect(q('.check-notes').value).toBe('키 안내가 헷갈렸다');
     click('.check-done');
-    await until(() => q('.home'), 'home');
+    await dailyTail('점검 모드에서도 묻는다'); // part 4: the daily evaluation and the result card are also in check mode
     const [rec] = await storage.getRecords({ mode: 'check', kind: 'session' });
     expect(rec).toMatchObject({ userId: 'CHECK', mode: 'check', partial: false });
+    expect(rec.data.evaluation).toEqual({ participation: 2 });
+    expect((await storage.getRecords({ mode: 'check', kind: 'flow' }))[0].data.dailyEvaluation.text).toBe('점검 모드에서도 묻는다');
     expect(rec.data.checkNotes).toBe('키 안내가 헷갈렸다');
     expect(rec.data.units.length).toBeGreaterThan(0);
   });
@@ -249,10 +262,17 @@ describe('running an activity', () => {
     await until(() => q('.settings'));
     q(`${VR} .sel`).click(); click('.run-plan');
     await until(() => q('.begin')); click('.begin');
-    await until(() => q('.error'), 'error');
-    expect(q('.error').textContent).toMatch(/소리를 재생할 수 없어요/);
-    expect(await storage.getRecords({ kind: 'session' })).toEqual([]); // no activity record (only the flow record, marked failed)
-    expect((await storage.getRecords({ kind: 'flow' }))[0].data.status).toBe('failed');
+    await until(() => q('.error-next'), 'error');
+    expect(q('.error-detail').textContent).toMatch(/소리를 재생할 수 없어요/);
+    expect(q('.error').textContent).toMatch(/건너뛰어요/);
+    expect(await storage.getRecords({ kind: 'session' })).toEqual([]); // nothing was recorded for the activity
+    click('.error-next');
+    await until(() => q('.daily-text')); typeInto('.daily-text', 'x'); click('.daily-submit');
+    await until(() => q('.results-open')); click('.results-open');
+    await until(() => q('.result-card'));
+    expect(q('.result-card').textContent).toContain('(오류 발생)');
+    const [flow] = await storage.getRecords({ kind: 'flow' });
+    expect(flow.data.plan[0]).toMatchObject({ status: 'failed' });
   });
 });
 
@@ -315,6 +335,7 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     await until(() => q('.guide-ok')); click('.guide-ok');
     await until(() => q('.practice-ok')); click('.practice-ok');
     await until(() => q('.block-continue'), 'block end');
+    await until(() => !q('.block-continue').disabled, 'button enabled after the reading time');
     expect(q('.block-count').textContent).toBe('1 / 1');
     expect(q('.reward').textContent).toBe('청기백기 활동을 마쳤습니다. 수고하셨습니다.'); // the only block is the last one
     expect(q('.skip')).toBeNull(); // the mode buttons are hidden on this screen
@@ -332,8 +353,8 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     expect(root.textContent).toContain('오늘의 활동을 모두 마쳤어요');
     click('.results-open');
     await until(() => q('.result-next'), 'results');
-    expect(q('.result-card').textContent).toBe('청기백기: 완료');
-    expect(root.textContent).not.toMatch(/점|%/);
+    expect(q('.result-card').textContent).toBe('청기백기: 가중치 미설정'); // real weights are all 0
+    expect(root.querySelectorAll('.result-card')).toHaveLength(1);
     click('.result-next');
     await until(() => q('.today-summary'), 'home');
     expect(q('.today-summary').textContent).toBe('오늘의 기록: 완료 활동 1개');
@@ -347,5 +368,22 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     click('.tab-records'); // 내 기록
     await until(() => q('.records-list'), 'my records');
     expect(q('.records-list').textContent).toMatch(/완료 활동 1개/);
+  });
+});
+
+describe('block-end 계속하기 waits for the message (legacy: the voice must end first)', () => {
+  it('the button is off until the wait ends, and on at once when there is nothing to wait for', async () => {
+    let release;
+    const wait = () => new Promise((r) => { release = r; });
+    const holder = document.createElement('div');
+    holder.append(...blockEndNodes({ completed: 1, total: 2, message: '수고하셨습니다.', enableAfterMs: 5000 }, () => {}, wait));
+    const button = holder.querySelector('.block-continue');
+    expect(button.disabled).toBe(true);
+    release();
+    await Promise.resolve(); await Promise.resolve();
+    expect(button.disabled).toBe(false);
+    const now = document.createElement('div');
+    now.append(...blockEndNodes({ completed: 1, total: 2, message: 'x', enableAfterMs: 0 }, () => {}, wait));
+    expect(now.querySelector('.block-continue').disabled).toBe(false);
   });
 });

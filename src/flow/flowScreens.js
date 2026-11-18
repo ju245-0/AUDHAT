@@ -1,6 +1,7 @@
 // Thin DOM for the screens of the daily flow that stand alone (the block-end and participation screens live in the run screen,
 // src/ui/runScreen.js). Every screen that waits returns a promise that settles on the click. No logic here: texts come from
 // src/config/flowTexts.json and the numbers from the flow controller. No scores are shown anywhere.
+import resultTexts from '../config/flowResultTexts.json';
 import texts from '../config/flowTexts.json';
 import { h } from '../ui/dom.js';
 
@@ -22,13 +23,19 @@ export function participationNodes(name, onSubmit) {
   return [h('h3', {}, fill(t.titleTemplate, { name })), h('p', {}, t.question), h('div', { class: 'faces' }, faces), next];
 }
 
-export function blockEndNodes({ completed, total, message }, onContinue) {
+/**
+ * Block-end screen. Legacy: 계속하기 stays OFF until the reward message has finished (voice). Here the message is text, so the button turns on
+ * after `enableAfterMs` (an estimated reading time, or the clip length when there is a clip). `wait(ms)` makes the delay testable.
+ */
+export function blockEndNodes({ completed, total, message, enableAfterMs = 0 }, onContinue, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
   const t = texts.blockEnd;
+  const button = h('button', { type: 'button', class: 'block-continue', disabled: enableAfterMs > 0, onclick: onContinue }, t.continueButton);
+  if (enableAfterMs > 0) wait(enableAfterMs).then(() => { button.disabled = false; });
   return [
     h('div', { class: 'block-count' }, fill(t.countTemplate, { M: completed, N: total })),
     h('p', { class: 'block-done' }, t.doneLabel),
     h('p', { class: 'reward', 'aria-live': 'polite' }, message),
-    h('button', { type: 'button', class: 'block-continue', onclick: onContinue }, t.continueButton),
+    button,
   ];
 }
 
@@ -60,18 +67,19 @@ export function createFlowScreens({ frame }) {
         frame(h('h2', {}, t.title), h('button', { type: 'button', class: 'results-open', onclick: resolve }, t.button));
       });
     },
-    /** One card per activity, one after another (no total, no score). */
+    /** ONE summary screen: one line per activity run today with its activity score (or 가중치 미설정 / (오류 발생)). No element values. */
     results(cards) {
       return new Promise((resolve) => {
-        const t = texts.results;
-        let i = 0;
-        const render = () => {
-          const last = i >= cards.length - 1;
-          frame(h('h2', {}, fill(t.summaryTemplate, { n: cards.length })),
-            cards.length ? h('p', { class: 'result-card' }, `${cards[i].name}: ${cards[i].text}`) : null,
-            h('button', { type: 'button', class: 'result-next', onclick: () => { if (last) resolve(); else { i += 1; render(); } } }, last ? t.confirm : t.next));
-        };
-        render();
+        frame(h('h2', {}, resultTexts.title),
+          h('ul', { class: 'list result-list' }, cards.map((c) => h('li', { class: `card result-card${c.failed ? ' failed' : ''}` }, `${c.name}: ${c.text}`))),
+          h('button', { type: 'button', class: 'result-next', onclick: resolve }, texts.results.confirm));
+      });
+    },
+    /** An activity threw: a short message, then the next activity. */
+    activityError({ name, message }) {
+      return new Promise((resolve) => {
+        frame(h('h2', {}, name), h('p', { class: 'error', role: 'alert' }, resultTexts.errorMessage), message ? h('p', { class: 'error-detail note' }, message) : null,
+          h('button', { type: 'button', class: 'error-next', onclick: resolve }, resultTexts.errorNext));
       });
     },
     sessionEnd({ text, error }, onHome) {

@@ -1,5 +1,6 @@
 // Block reward messages and the activity end message (legacy core/flow/rewards.py). Texts live in src/config/flowTexts.json.
 // RewardPicker picks at random but never the same message twice in a row. rng() must return a number in [0, 1).
+import timing from '../config/blockEndTiming.json';
 import texts from '../config/flowTexts.json';
 
 export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, rng = Math.random } = {}) {
@@ -12,6 +13,16 @@ export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, r
       return messages[last].replace('{M}', String(completedBlocks));
     },
   };
+}
+
+/**
+ * How long the block-end message takes before 계속하기 may be pressed (legacy: the button waits for the end of the voice).
+ * With a clip: its duration. Without: ESTIMATE = Hangul syllables / syllablesPerSecond + extraS (src/config/blockEndTiming.json).
+ */
+export function readingTimeMs(text, { clipMs = null, config = timing } = {}) {
+  if (clipMs !== null && clipMs !== undefined) return Math.max(0, clipMs);
+  const syllables = [...text].filter((c) => c >= '가' && c <= '힣').length;
+  return Math.round((syllables / config.syllablesPerSecond + config.extraS) * 1000);
 }
 
 /** "{A} 활동을 마쳤습니다. 수고하셨습니다." (the same sentence for the last or any other activity; legacy does not announce the next one) */

@@ -52,19 +52,20 @@ export function createRecorder() {
  * userId: regular = participant code; test "TEST"; demo "DEMO"; check "CHECK" (decided by the mode layer and passed in).
  */
 export function buildSessionRecord({
-  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, checkNotes, evaluation, extraData, now = () => new Date(),
+  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, failure, checkNotes, evaluation, extraData, now = () => new Date(),
 }) {
   const s = recorder.snapshot();
   const data = {
-    status: aborted ? 'aborted' : 'completed',
+    status: failure ? 'failed' : (aborted ? 'aborted' : 'completed'),
     units: s.units, raw: s.raw, presented: s.presented, env, settings, ...s.extra,
   };
+  if (failure) { data.errorOccurred = true; data.error = failure.message; }
   if (checkNotes !== undefined) data.checkNotes = checkNotes;
   if (evaluation !== undefined) data.evaluation = evaluation;
   if (extraData) Object.assign(data, extraData);
   const record = {
     userId, activityId, sessionId, kind: 'session', recordedAt: now().toISOString(), mode,
-    partial: aborted, completedTrials: s.completedTrials, data,
+    partial: aborted || Boolean(failure), completedTrials: s.completedTrials, data,
   };
   if (stimulusSetVersion !== undefined) record.stimulusSetVersion = stimulusSetVersion;
   return record;

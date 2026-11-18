@@ -18,7 +18,7 @@ const tagText = (u) => u.tags.join('+');
  * @param {object} options.controls   from createSessionControls (available(), skip(), openRecords(), abort(), setCheckNotes())
  * @param {string} options.title      activity name
  */
-export function createRunScreen(root, { controls, title }) {
+export function createRunScreen(root, { controls, title, wait }) {
   const available = controls.available();
   let snapshot = null; // what the records panel shows (taken when the 기록 button is pressed)
   const status = h('p', { class: 'status', 'aria-live': 'polite' }, '');
@@ -79,7 +79,7 @@ export function createRunScreen(root, { controls, title }) {
       status.textContent = '';
       bar.hidden = true;
       return new Promise((resolve) => {
-        mount(area, ...blockEndNodes(info, () => { area.replaceChildren(); bar.hidden = Boolean(info.last); resolve(); }));
+        mount(area, ...blockEndNodes(info, () => { area.replaceChildren(); bar.hidden = Boolean(info.last); resolve(); }, wait));
       });
     },
     /** Daily flow: the participation rating after the activity; resolves with 1-5 (the participant's own answer). */

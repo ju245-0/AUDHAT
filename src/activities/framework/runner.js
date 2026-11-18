@@ -40,13 +40,15 @@ export function watchInterruptions({ doc = globalThis.document, win = globalThis
  * @param {Function} [options.getCheckNotes]  check mode: returns the free-text note at the end
  * @param {Function} [options.beforeSave]  awaited after the activity ended and before the record is built (check mode: the tester finishes the note).
  *                                         It may return { evaluation } (raw answers of the activity evaluation, saved as data.evaluation).
+ * @param {boolean} [options.captureFailure=false]  true (the daily flow): an error thrown by the activity does not propagate; the partial record is saved
+ *                                         with data.status 'failed', data.errorOccurred true, data.error (message) and the result has failed: true
  * @param {object} [options.extraData]    plain fields added to data (the daily flow adds data.flow = { dailySessionId, order }); never derived scores
  * @param {Function} [options.onContext]  called once with ctx (the mode controls use it to skip / interrupt / abort)
  * @param {boolean} [options.save=true]
  * @returns {Promise<{record, aborted, recordId}>}
  */
 export async function runActivity({
-  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, save = true,
+  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, captureFailure = false, save = true,
 }) {
   const sessionAbort = new AbortController();
   const outer = signal;
@@ -106,6 +108,7 @@ export async function runActivity({
   });
 
   let aborted = false;
+  let failure = null; // an activity error: what was recorded is saved as a partial record with data.status 'failed'
   try {
     await activity.load?.(ctx);
     ctx.checkpoint();
@@ -120,8 +123,9 @@ export async function runActivity({
     }
     await activity.finish?.(ctx);
   } catch (error) {
-    if (!(error instanceof SessionAbortError)) throw error;
-    aborted = true;
+    if (error instanceof SessionAbortError) aborted = true;
+    else if (captureFailure) failure = { message: String(error?.message ?? error) };
+    else throw error;
   } finally {
     watcher.stop();
     outer?.removeEventListener('abort', onOuterAbort);
@@ -129,12 +133,12 @@ export async function runActivity({
     try { await activity.dispose?.(ctx); } catch { /* dispose must never hide the result */ }
   }
 
-  const before = await beforeSave?.({ aborted }); // (not cancellable: the session is over)
+  const before = await beforeSave?.({ aborted: aborted || Boolean(failure), failed: Boolean(failure) }); // (not cancellable: the session is over)
   const record = buildSessionRecord({
     activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
-    env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted,
+    env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted, failure,
     checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData,
   });
   const recordId = save && services.storage ? await services.storage.saveRecord(record) : null;
-  return { record, aborted, recordId, sessionId };
+  return { record, aborted, recordId, sessionId, failed: Boolean(failure), error: failure ? new Error(failure.message) : undefined };
 }
