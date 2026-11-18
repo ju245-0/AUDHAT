@@ -5,7 +5,7 @@ export const ACTIVITIES = [
   { id: 'instruction_key', name: '지시키 누르기', input: '6키 패드', status: 'planned' },
   { id: 'cheongbaek_flags', name: '청기백기', input: '6키 패드', status: 'planned' },
   { id: 'shape_direction_switch', name: '모양 방향 바꾸기', input: '6키 패드', status: 'planned' },
-  { id: 'voice_reaction', name: '목소리 반응하기', input: '6키 패드', status: 'planned' },
+  { id: 'voice_reaction', name: '목소리 반응하기', input: '6키 패드', status: 'ready' },
   { id: 'song_word', name: '노래 속 단어 찾기', input: '6키 패드', status: 'planned' },
   { id: 'recall_answer', name: '기억하고 답변하기', input: '키 입력', status: 'planned' },
   { id: 'listening_in_noise', name: '소음 속 듣기', input: '키 입력', status: 'planned' },

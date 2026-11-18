@@ -1,28 +1,30 @@
 import './style.css';
-import { ACTIVITIES, STATUS_LABEL } from './activities.js';
+import { ACTIVITIES } from './activities.js';
+import { createAudioLoader } from './audio/index.js';
+import { createClock } from './activities/framework/index.js';
+import { createPersonalizationStub } from './modes/personalization.js';
+import { createStorage } from './storage/index.js';
+import { createStimulusProvider } from './stimuli/provider.js';
+import { createApp } from './ui/app.js';
 
-const app = document.querySelector('#app');
+// One AudioContext for the whole page, created on first use (inside a button click, so the browser lets it run).
+let audioContext = null;
+const getAudioContext = () => {
+  audioContext ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
+  return audioContext;
+};
 
-function render() {
-  const items = ACTIVITIES.map(
-    (a) => `
-      <li class="card">
-        <div>
-          <strong>${a.name}</strong>
-          <span class="meta">${a.input}</span>
-        </div>
-        <span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>
-      </li>`
-  ).join('');
-
-  app.innerHTML = `
-    <main class="wrap">
-      <h1>AUDHAT 웹</h1>
-      <p class="note">
-        모든 기록은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.
-      </p>
-      <ul class="list">${items}</ul>
-    </main>`;
-}
-
-render();
+const app = createApp({
+  root: document.querySelector('#app'),
+  services: {
+    storage: createStorage(),
+    personalization: createPersonalizationStub(),
+    getAudioContext,
+    createProvider: (mode) => createStimulusProvider({ loader: createAudioLoader({ getAudioContext }), mode }),
+    clock: createClock(),
+    win: window,
+    doc: document,
+    activities: ACTIVITIES,
+  },
+});
+app.start();

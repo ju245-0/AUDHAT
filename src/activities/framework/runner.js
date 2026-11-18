@@ -1,0 +1,134 @@
+// Activity lifecycle: load -> intro -> practice -> blocks -> finish -> dispose. Everything is cancellable.
+//
+// An activity is a plain object (every step optional except runBlock):
+//   { id,
+//     async load(ctx), async intro(ctx), async practice(ctx),
+//     blockCount(ctx) -> number,
+//     async runBlock(ctx, blockIndex),          // calls ctx.runProblem(trialId, fn) for each problem
+//     async finish(ctx), dispose(ctx) }
+//
+// ctx (made by the runner): { activityId, mode, userId, sessionId, signal, clock, audio, recorder, services, runProblem,
+//                             completeTrial, isAborted, abort }
+//
+// Interruptions (tab hidden / window blurred): ONE path. The current problem attempt is cancelled, sound is stopped, the attempt
+// is marked in raw ({type:'interruption', ...}), the UI is asked to wait for a click (services.ui.waitForResume), and the SAME
+// problem runs again from its start. The cancelled attempt's units are never used.
+import { InterruptedError, SessionAbortError, SkipProblemError, raceAbort } from './clock.js';
+import { buildSessionRecord, collectEnv, createRecorder, newSessionId } from './recorder.js';
+
+/** Calls onInterrupt(reason) when the page is hidden or the window loses focus. Returns { stop() }. */
+export function watchInterruptions({ doc = globalThis.document, win = globalThis.window, onInterrupt }) {
+  const onVisibility = () => { if (doc.visibilityState === 'hidden') onInterrupt('hidden'); };
+  const onBlur = () => onInterrupt('blur');
+  doc?.addEventListener('visibilitychange', onVisibility);
+  win?.addEventListener('blur', onBlur);
+  return { stop() { doc?.removeEventListener('visibilitychange', onVisibility); win?.removeEventListener('blur', onBlur); } };
+}
+
+/**
+ * @param {object} options
+ * @param {object} options.activity
+ * @param {object} options.services   { clock, audio, ui, provider?, storage?, doc?, win? }
+ *   ui: { waitForResume?(reason) }       (optional; without it the problem restarts at once)
+ * @param {object} options.identity   { userId, mode }
+ * @param {object} [options.settings] saved in the record (the windows etc. the session ran with)
+ * @param {string} [options.stimulusSetVersion]
+ * @param {AbortSignal} [options.signal]  aborts the session (a partial record is saved)
+ * @param {Function} [options.getCheckNotes]  check mode: returns the free-text note at the end
+ * @param {Function} [options.beforeSave]  awaited after the activity ended and before the record is built (check mode: the tester finishes the note)
+ * @param {Function} [options.onContext]  called once with ctx (the mode controls use it to skip / interrupt / abort)
+ * @param {boolean} [options.save=true]
+ * @returns {Promise<{record, aborted, recordId}>}
+ */
+export async function runActivity({
+  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, save = true,
+}) {
+  const sessionAbort = new AbortController();
+  const outer = signal;
+  const onOuterAbort = () => sessionAbort.abort(new SessionAbortError('aborted by user'));
+  if (outer?.aborted) onOuterAbort(); else outer?.addEventListener('abort', onOuterAbort, { once: true });
+
+  const recorder = createRecorder();
+  const sessionId = newSessionId();
+  let attemptAbort = null;
+  const interruptions = [];
+
+  const ctx = {
+    activityId: activity.id, mode: identity.mode, userId: identity.userId, sessionId, settings,
+    signal: sessionAbort.signal, clock: services.clock, audio: services.audio, recorder, services,
+    isAborted: () => sessionAbort.signal.aborted,
+    abort: () => sessionAbort.abort(new SessionAbortError('aborted by user')),
+    completeTrial: () => recorder.completeTrial(),
+    checkpoint() { if (sessionAbort.signal.aborted) throw sessionAbort.signal.reason; },
+    /** Cut the current problem short the same way a hidden tab does (used by the records panel); it restarts after resume. */
+    interrupt: (reason) => attemptAbort?.abort(new InterruptedError(reason)),
+    /** Skip the current problem (test / demo). It is recorded in raw as skipped with value "skip" and produces no unit. */
+    skipCurrent: () => attemptAbort?.abort(new SkipProblemError()),
+    /** Run one problem; if the page gets interrupted it is run again from the start. fn({signal, attempt}).
+     *  Returns {skipped:true} when the problem was skipped. */
+    async runProblem(trialId, fn) {
+      for (let attempt = 1; ; attempt += 1) {
+        ctx.checkpoint();
+        attemptAbort = new AbortController();
+        const both = AbortSignal.any([sessionAbort.signal, attemptAbort.signal]);
+        try {
+          return await fn({ signal: both, attempt });
+        } catch (error) {
+          if (sessionAbort.signal.aborted) throw sessionAbort.signal.reason;
+          if (error instanceof SkipProblemError || (both.aborted && both.reason instanceof SkipProblemError)) {
+            services.audio?.stopAll();
+            recorder.addRaw({ type: 'skipped', trialId, value: 'skip', attempt, atMs: services.clock.now() });
+            return { skipped: true };
+          }
+          if (!(error instanceof InterruptedError) && !(both.reason instanceof InterruptedError && both.aborted)) throw error;
+          const reason = (error instanceof InterruptedError ? error : both.reason).reason;
+          services.audio?.stopAll();
+          const mark = { type: 'interruption', trialId, attempt, reason, atMs: services.clock.now() };
+          recorder.addRaw(mark);
+          interruptions.push(mark);
+          await raceAbort(services.ui?.waitForResume?.(reason, sessionAbort.signal), sessionAbort.signal);
+        } finally {
+          attemptAbort = null;
+        }
+      }
+    },
+  };
+
+  onContext?.(ctx);
+  const watcher = watchInterruptions({
+    doc: services.doc, win: services.win,
+    onInterrupt: (reason) => attemptAbort?.abort(new InterruptedError(reason)),
+  });
+
+  let aborted = false;
+  try {
+    await activity.load?.(ctx);
+    ctx.checkpoint();
+    await activity.intro?.(ctx);
+    ctx.checkpoint();
+    await activity.practice?.(ctx);
+    const blocks = activity.blockCount(ctx);
+    for (let b = 0; b < blocks; b += 1) {
+      ctx.checkpoint();
+      await activity.runBlock(ctx, b);
+    }
+    await activity.finish?.(ctx);
+  } catch (error) {
+    if (!(error instanceof SessionAbortError)) throw error;
+    aborted = true;
+  } finally {
+    watcher.stop();
+    outer?.removeEventListener('abort', onOuterAbort);
+    services.audio?.stopAll();
+    try { await activity.dispose?.(ctx); } catch { /* dispose must never hide the result */ }
+  }
+
+  await beforeSave?.({ aborted }); // (not cancellable: the session is over)
+  const record = buildSessionRecord({
+    activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
+    env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted,
+    checkNotes: getCheckNotes ? getCheckNotes() : undefined,
+  });
+  const recordId = save && services.storage ? await services.storage.saveRecord(record) : null;
+  return { record, aborted, recordId, sessionId };
+}

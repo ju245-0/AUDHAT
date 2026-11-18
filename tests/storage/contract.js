@@ -202,6 +202,26 @@ export function runStorageContract(label, createStorage) {
       expect(await s.getRecords({})).toHaveLength(3);
     });
 
+    it('mode, partial and completedTrials are optional, validated, kept, never filled in; mode is a query filter', async () => {
+      const s = createStorage();
+      const a = await s.saveRecord(rec({ mode: 'regular' }));
+      const b = await s.saveRecord(rec({ mode: 'test', partial: true, completedTrials: 3 }));
+      const c = await s.saveRecord(rec()); // an older record without them
+      const all = Object.fromEntries((await s.getRecords({})).map((r) => [r.id, r]));
+      expect(all[b]).toMatchObject({ mode: 'test', partial: true, completedTrials: 3 });
+      expect(['mode', 'partial', 'completedTrials'].some((k) => k in all[c])).toBe(false);
+      expect((await s.getRecords({ mode: 'test' })).map((r) => r.id)).toEqual([b]);
+      expect((await s.listRecords({ mode: 'regular' })).map((r) => r.id)).toEqual([a]);
+      expect((await s.listRecords({ mode: 'regular' }))[0].mode).toBe('regular');
+      expect(await s.getRecords({ mode: 'demo' })).toEqual([]);
+      for (const bad of [{ mode: 'Regular' }, { mode: '' }, { mode: 5 }, { mode: null }, { partial: 'yes' }, { partial: 1 }, { completedTrials: -1 }, { completedTrials: 1.5 }, { completedTrials: '3' }]) {
+        await expect(s.saveRecord(rec(bad)), JSON.stringify(bad)).rejects.toThrow(TypeError);
+      }
+      await expect(s.getRecords({ mode: 'weird' })).resolves.toEqual([]); // [ASSUMPTION] an unknown mode in a query just matches nothing
+      await expect(s.getRecords({ mode: '' })).rejects.toThrow(TypeError);
+      expect(await s.getRecords({})).toHaveLength(3);
+    });
+
     it('deleteRecord removes one record by id and says whether it existed', async () => {
       const s = createStorage();
       await s.saveRecord(rec({ id: 'a' }));

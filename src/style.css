@@ -36,3 +36,22 @@ h1 { margin: 0 0 8px; font-size: 1.6rem; }
 .meta { margin-left: 8px; color: var(--muted); font-size: 0.85rem; }
 .badge { padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); color: var(--muted); }
 .badge.ready { color: var(--accent); border-color: var(--accent); }
+
+/* ---- modes and activity screens (step 5) ---- */
+.banner { text-align: center; font-weight: 700; padding: 8px; }
+.banner-full { background: var(--accent); color: #fff; margin: -32px -16px 20px; }
+.banner-corner { position: fixed; top: 8px; right: 12px; font-size: 0.8rem; padding: 3px 10px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); background: var(--card); }
+.error { color: #c0392b; min-height: 1.2em; margin: 6px 0; }
+.small-row { display: flex; gap: 14px; margin-top: 28px; }
+button.link { background: none; border: none; color: var(--muted); font-size: 0.8rem; cursor: pointer; text-decoration: underline; padding: 0; }
+button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+input[type='text'], input[type='password'], input[type='number'] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+input[type='number'] { width: 4.5em; }
+.row-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.warnings { color: #b45309; }
+.overlay { position: fixed; inset: 0; background: var(--bg); padding: 24px; overflow: auto; z-index: 10; }
+.overlay[hidden] { display: none; }
+.guide { font-size: 1.1rem; line-height: 1.6; }
+.controls { display: flex; gap: 8px; margin-top: 20px; }
+.check-notes { width: 100%; margin-top: 20px; font: inherit; padding: 8px; }
+table.judgment { border-collapse: collapse; } table.judgment td, table.judgment th { border: 1px solid var(--line); padding: 4px 8px; }

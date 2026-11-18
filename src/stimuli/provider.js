@@ -1,0 +1,103 @@
+// Stimulus provider: the ONLY thing activities ask for sounds and problem material. Activities never know file names,
+// folders or sentences. Today it reads public/audio/... manifests through src/audio/ (stimulusSetVersion "legacy-v0") plus
+// legacy-ported JSON under src/stimuli/legacy/. When the stimulus database exists, only this file changes.
+//
+//   const provider = createStimulusProvider({ loader, mode: 'regular' });
+//   const material = await provider.voiceReaction();            // scripts + clip lookup + settings
+//   const { buffer, entry } = await provider.loadClip('voice_reaction', clipId);
+//   await provider.stimulusSetVersion('voice_reaction');         // goes into every saved record
+import { createAudioLoader } from '../audio/index.js';
+import { parseScript } from '../activities/voiceReaction/problemBuilder.js';
+import regularScripts from './legacy/voice_scripts.regular.json';
+import demoScripts from './legacy/voice_scripts.demo.json';
+import voiceSettings from './legacy/voice_reaction.settings.json';
+
+// activity id (src/activities.js) -> audio folder name under public/audio/. Folders are NOT renamed.
+export const AUDIO_FOLDERS = Object.freeze({
+  instruction_key: 'cheonggi_baekgi',
+  cheongbaek_flags: 'cheongbaek_flags',
+  shape_direction_switch: 'shape_direction_switch',
+  voice_reaction: 'voice_reaction',
+  song_word: 'song_word',
+  recall_answer: 'recall_answer',
+  listening_in_noise: 'listening_in_noise',
+  dictation: 'dictation',
+});
+
+/**
+ * Demo-only hook. A manifest entry may later carry `demoOnly: true`; such an entry is then offered in demo mode only.
+ * Today no entry has the flag, so this changes nothing: regular and demo use ONE shared pool.
+ * [ASSUMPTION] "filtered in demo mode" = demo-only entries are hidden outside demo mode.
+ */
+export function isEntryAvailable(entry, mode) {
+  return entry?.demoOnly === true ? mode === 'demo' : true;
+}
+
+export function createStimulusProvider({
+  loader = createAudioLoader(), mode = 'regular', folders = AUDIO_FOLDERS,
+  scripts = { ...regularScripts.scripts, ...demoScripts.scripts }, settings = voiceSettings,
+} = {}) {
+  const folderOf = (activityId) => {
+    const folder = folders[activityId];
+    if (!folder) throw new TypeError(`unknown activity "${activityId}"`);
+    return folder;
+  };
+  const visible = (entry) => isEntryAvailable(entry, mode);
+
+  async function manifestOf(activityId) {
+    return loader.loadManifest(folderOf(activityId));
+  }
+
+  return {
+    mode,
+    /** Version label of the stimulus set the activity will use (saved in every record). */
+    async stimulusSetVersion(activityId) {
+      return (await manifestOf(activityId)).stimulusSetVersion;
+    },
+    async isProvisional(activityId) {
+      return (await manifestOf(activityId)).provisional;
+    },
+    /** Clip entries that this mode may use (copies). */
+    async listClips(activityId) {
+      return (await manifestOf(activityId)).clips.filter(visible).map((c) => ({ ...c }));
+    },
+    /** Decoded clip: { id, buffer, entry }. */
+    async loadClip(activityId, clipId) {
+      const entry = (await manifestOf(activityId)).clips.find((c) => c.id === clipId);
+      if (entry && !visible(entry)) throw new RangeError(`Clip "${clipId}" is not available in ${mode} mode.`);
+      return loader.loadClip(folderOf(activityId), clipId);
+    },
+
+    /**
+     * Material for voice reaction: which scripts exist, how to find the clip of (script, index, voice), the guide / cue clips
+     * per voice, and the provisional settings (windows, gaps). Scripts without a complete set of clips are left out.
+     */
+    async voiceReaction() {
+      const clips = (await manifestOf('voice_reaction')).clips.filter(visible);
+      const utterance = new Map();
+      const lines = new Map();
+      for (const c of clips) {
+        const m = c.meta;
+        if (m && m.script_id !== undefined) utterance.set(`${m.script_id}|${m.index}|${m.voice}`, c);
+        else if (m && m.kind) lines.set(`${m.kind}|${m.voice}`, c);
+      }
+      const lookupClip = (scriptId, index, voice) => {
+        const c = utterance.get(`${scriptId}|${index}|${voice}`);
+        if (!c) throw new RangeError(`no clip for script ${scriptId} #${index} in voice ${voice}`);
+        return { clipId: c.id, durationMs: c.duration_ms, sha256: c.sha256 };
+      };
+      const usable = {};
+      for (const [id, lines2] of Object.entries(scripts)) {
+        const parsed = parseScript(lines2);
+        const complete = parsed.every((u) => settings.voicePool.every((voice) => utterance.has(`${id}|${u.index}|${voice}`)));
+        if (complete) usable[id] = parsed;
+      }
+      const voiceLine = (kind, voice) => {
+        const c = lines.get(`${kind}|${voice}`);
+        if (!c) throw new RangeError(`no ${kind} clip for voice ${voice}`);
+        return { clipId: c.id, durationMs: c.duration_ms };
+      };
+      return { settings, scripts: usable, scriptIds: Object.keys(usable).sort(), lookupClip, voiceLine };
+    },
+  };
+}

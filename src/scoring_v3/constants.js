@@ -11,7 +11,8 @@
 // Every judgment unit has exactly one of: a correct tag, or one-or-more error tags (error reasons may overlap).
 // Auxiliary tags are extra information; they never decide correct/error.
 export const CORRECT_TAGS = Object.freeze(['HIT', 'COR', 'CRJ']);
-export const ERROR_TAGS = Object.freeze(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD']);
+// SHT (fewer presses than required) and INS (more presses than required) were added for the instruction-key judgment (step 5).
+export const ERROR_TAGS = Object.freeze(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD', 'SHT', 'INS']);
 export const AUXILIARY_TAGS = Object.freeze(['MUL', 'ADI', 'INP', 'CRY']);
 // Only ANT has sub types (ANT:PREP, ANT:POST). A bare ANT is also accepted.
 export const TAG_SUBTYPES = Object.freeze({ ANT: Object.freeze(['PREP', 'POST']) });

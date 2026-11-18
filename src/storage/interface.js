@@ -30,12 +30,16 @@
 //                                    must be an integer >= 1 when given; kept through export / import
 //     stimulusSetVersion?:  string   which stimulus set the session used (e.g. 'legacy-v0'); optional, 1-64 chars, not only whitespace.
 //                                    Never filled in by the storage: the caller sets it; older records simply do not have it.
+//     mode?:                string   'regular' | 'test' | 'demo' | 'check' (see RECORD_MODES). Which mode produced the record. Optional and NEVER
+//                                    filled in by the storage: the activity framework always sets it. Records without it are older ones.
+//     partial?:             boolean  true when the session was aborted before it finished
+//     completedTrials?:     integer  >= 0, how many trials were completed (meaningful together with `partial`)
 //     data:                 object   the payload: raw data only (tags, measured values, trial units), JSON-serializable.
 //                                    Derived scores must not be stored: keys named like DERIVED_SCORE_KEYS are rejected at any depth.
 //   }
 //
 // Query (every field optional; all given fields must match; an empty query matches everything):
-//   { ids?: string[], userId?, activityId?, sessionId?, kind?, from?: ISO string, to?: ISO string }
+//   { ids?: string[], userId?, activityId?, sessionId?, kind?, mode?, from?: ISO string, to?: ISO string }
 //   `from` and `to` are inclusive and compared on `recordedAt` as instants (time values), not as text.
 //
 // Summary: the record without `data`.
@@ -52,6 +56,7 @@ export const STORAGE_METHODS = Object.freeze(['saveRecord', 'getRecords', 'listR
 export const MAX_USER_ID_LENGTH = 64; // [ASSUMPTION] generous for a counselor-assigned code
 export const DEFAULT_RECORD_SCHEMA_VERSION = 1;
 export const MAX_STIMULUS_SET_VERSION_LENGTH = 64;
+export const RECORD_MODES = Object.freeze(['regular', 'test', 'demo', 'check']);
 
 /**
  * Key names that mean "derived score". A record whose data contains one of them (at any depth) is rejected,
@@ -128,6 +133,11 @@ export function validateRecord(record) {
     if (typeof v !== 'string' || v.trim() === '' || v.length > MAX_STIMULUS_SET_VERSION_LENGTH) {
       throw new TypeError(`record.stimulusSetVersion must be a non-empty string of at most ${MAX_STIMULUS_SET_VERSION_LENGTH} characters when present`);
     }
+  }
+  if ('mode' in record && !RECORD_MODES.includes(record.mode)) throw new TypeError(`record.mode must be one of ${RECORD_MODES.join(', ')} when present`);
+  if ('partial' in record && typeof record.partial !== 'boolean') throw new TypeError('record.partial must be true or false when present');
+  if ('completedTrials' in record && (!Number.isInteger(record.completedTrials) || record.completedTrials < 0)) {
+    throw new TypeError('record.completedTrials must be an integer >= 0 when present');
   }
   if (!ISO_UTC.test(record.recordedAt)) throw new TypeError('record.recordedAt must be an ISO 8601 UTC string like 2026-11-18T09:00:00.000Z');
   if (!isPlainObject(record.data)) throw new TypeError('record.data must be a plain object');

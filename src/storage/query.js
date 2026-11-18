@@ -1,10 +1,10 @@
 // Query rules shared by every storage implementation, so they all filter and order records the same way.
 //
 // Query (every field optional; all given fields must match; an empty query matches everything):
-//   { ids?: string[], userId?, activityId?, sessionId?, kind?, from?: ISO string, to?: ISO string }
+//   { ids?: string[], userId?, activityId?, sessionId?, kind?, mode?, from?: ISO string, to?: ISO string }
 // `from` / `to` are inclusive and compared as instants (time values), not as text.
 
-const STRING_FIELDS = ['userId', 'activityId', 'sessionId', 'kind'];
+const STRING_FIELDS = ['userId', 'activityId', 'sessionId', 'kind', 'mode'];
 const QUERY_FIELDS = ['ids', 'from', 'to', ...STRING_FIELDS];
 
 /** Throws TypeError when the query is not a plain object of the allowed fields with sensible values. */
