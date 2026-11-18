@@ -1,4 +1,13 @@
 // The single entry point for saving and reading records. Import from here, never from a backend file.
-// Only the in-memory implementation exists so far (for tests). Persistent storage is added later behind the same interface.
+// App code should call createStorage() and use only saveRecord / getRecords / listRecords; it must not know which backend runs.
 export { STORAGE_METHODS, assertJsonSafe, assertStorage, validateRecord } from './interface.js';
 export { createMemoryStorage } from './memoryStorage.js';
+export { createIndexedDbStorage } from './indexedDbStorage.js';
+export { BACKENDS, createStorage, defaultBackend } from './factory.js';
+export {
+  EXPORT_FORMAT, EXPORT_SCHEMA_VERSION, IMPORT_MODES, exportRecords, exportToJson, importRecords, parseExport,
+} from './exportImport.js';
+export { downloadJson, exportFilename, readTextFile } from './browserFiles.js';
+export {
+  StorageBlockedError, StorageError, StorageFormatError, StorageQuotaError, StorageUnavailableError, StorageVersionError, mapError,
+} from './errors.js';

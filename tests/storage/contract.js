@@ -89,6 +89,31 @@ export function runStorageContract(label, createStorage) {
       expect((await s.getRecords({ from: '2026-11-18T09:00:00.000Z', to: '2026-11-18T09:00:00.000Z' })).map((r) => r.id)).toEqual(['x']);
     });
 
+    it('rejects a malformed query with TypeError (unknown field, wrong type, bad date)', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec());
+      for (const bad of [{ nope: 1 }, { userId: 5 }, { userId: '' }, { ids: 'a' }, { ids: [1] }, { from: 'yesterday' }, { to: 5 }, null, []]) {
+        await expect(s.getRecords(bad), JSON.stringify(bad)).rejects.toThrow(TypeError);
+        await expect(s.listRecords(bad), JSON.stringify(bad)).rejects.toThrow(TypeError);
+      }
+    });
+
+    it('an empty ids list matches nothing; from later than to matches nothing', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec({ id: 'a' }));
+      expect(await s.getRecords({ ids: [] })).toEqual([]);
+      expect(await s.getRecords({ from: '2026-11-19T00:00:00.000Z', to: '2026-11-18T00:00:00.000Z' })).toEqual([]);
+    });
+
+    it('keeps many records and many saves at once consistent', async () => {
+      const s = createStorage();
+      const ids = await Promise.all(Array.from({ length: 40 }, (_, i) => s.saveRecord(rec({ recordedAt: `2026-11-18T09:00:${String(i % 60).padStart(2, '0')}.000Z`, data: { i } }))));
+      expect(new Set(ids).size).toBe(40);
+      const all = await s.getRecords({});
+      expect(all).toHaveLength(40);
+      expect(all.map((r) => r.data.i)).toEqual(Array.from({ length: 40 }, (_, i) => i)); // time order, which here equals save order
+    });
+
     it('works with no query argument', async () => {
       const s = createStorage();
       await s.saveRecord(rec());

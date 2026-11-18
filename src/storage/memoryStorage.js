@@ -1,21 +1,9 @@
 // In-memory implementation of the storage interface (see interface.js). Used by tests.
 // Nothing is persisted: data lives only as long as the returned object. Each call creates an independent store.
 import { validateRecord } from './interface.js';
+import { compareEntries, matchesQuery, validateQuery } from './query.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
-
-/** True when `record` satisfies every field given in `query` (empty query matches all). */
-function matches(record, query) {
-  if (query.ids && !query.ids.includes(record.id)) return false;
-  for (const field of ['userId', 'activityId', 'sessionId', 'kind']) {
-    if (query[field] !== undefined && record[field] !== query[field]) return false;
-  }
-  // Compare as instants (not as strings): '...:00Z' and '...:00.000Z' are the same moment.
-  const at = Date.parse(record.recordedAt);
-  if (query.from !== undefined && at < Date.parse(query.from)) return false;
-  if (query.to !== undefined && at > Date.parse(query.to)) return false;
-  return true;
-}
 
 export function createMemoryStorage() {
   /** @type {Map<string, {record: object, order: number}>} */
@@ -23,11 +11,13 @@ export function createMemoryStorage() {
   let idCounter = 0;
   let orderCounter = 0;
 
-  const select = (query = {}) =>
-    [...records.values()]
-      .filter(({ record }) => matches(record, query))
-      .sort((a, b) => Date.parse(a.record.recordedAt) - Date.parse(b.record.recordedAt) || a.order - b.order)
+  const select = (query = {}) => {
+    validateQuery(query);
+    return [...records.values()]
+      .filter(({ record }) => matchesQuery(record, query))
+      .sort(compareEntries)
       .map(({ record }) => record);
+  };
 
   return {
     async saveRecord(record) {

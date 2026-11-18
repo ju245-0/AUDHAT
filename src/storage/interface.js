@@ -31,6 +31,11 @@
 //
 // Summary: the record without `data`.
 //
+// Backends: memoryStorage.js (tests) and indexedDbStorage.js (the browser). createStorage() in factory.js picks one.
+// Both must pass the same contract tests (tests/storage/contract.js). A backend may also offer an optional close().
+// Errors: a record or query that breaks the rules is a TypeError; storage failures are typed errors from errors.js
+// (StorageUnavailableError, StorageBlockedError, StorageQuotaError, StorageVersionError).
+//
 // Re-scoring principle: store raw data + tags here, never derived scores as the source of truth.
 
 export const STORAGE_METHODS = Object.freeze(['saveRecord', 'getRecords', 'listRecords']);
