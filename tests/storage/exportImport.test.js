@@ -123,6 +123,41 @@ describe.each(Object.entries(backends))('export / import with %s storage', (name
     expect((await s.getRecords({})).map((r) => r.id)).toEqual(['z', 'a', 'm']);
   });
 
+  it('a deleted record is not in a later export, and importing that export does not bring it back', async () => {
+    const s = make();
+    await s.saveRecord(rec({ id: 'a' }));
+    await s.saveRecord(rec({ id: 'b' }));
+    await s.deleteRecord('a');
+    const doc = await exportRecords(s);
+    expect(doc.records.map((r) => r.id)).toEqual(['b']);
+    const target = make();
+    await importRecords(target, doc);
+    expect((await target.getRecords({})).map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('recordSchemaVersion survives export -> import (default 1 and an explicit 2)', async () => {
+    const source = make();
+    await source.saveRecord(rec({ id: 'a' }));
+    await source.saveRecord(rec({ id: 'b', recordSchemaVersion: 2 }));
+    const target = make();
+    await importRecords(target, exportToJson(await exportRecords(source)));
+    expect((await target.getRecords({})).map((r) => [r.id, r.recordSchemaVersion])).toEqual([['a', 1], ['b', 2]]);
+  });
+
+  it('an imported record without recordSchemaVersion gets 1; bad versions, derived scores and bad userIds are rejected with a reason', async () => {
+    const s = make();
+    const report = await importRecords(s, docOf([
+      rec({ id: 'ok' }),
+      rec({ id: 'v', recordSchemaVersion: 1.5 }),
+      rec({ id: 'sc', data: { units: [], activityScore: 80 } }),
+      rec({ id: 'u', userId: '   ' }),
+    ]));
+    expect(report.added).toBe(1);
+    expect(report.rejected.map((r) => r.index)).toEqual([1, 2, 3]);
+    expect(report.rejected[1].reason).toMatch(/derived scores must not be stored/);
+    expect((await s.getRecords({}))[0].recordSchemaVersion).toBe(1);
+  });
+
   it('handles more records than one id lookup chunk (500)', async () => {
     const s = make();
     const n = name === 'memory' ? 1100 : 520;

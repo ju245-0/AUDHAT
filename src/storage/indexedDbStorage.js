@@ -7,17 +7,15 @@
 //   - one database ("audhat"), one object store "records" (keyPath "id"), indexes in migrations.js
 //   - the database is opened lazily on first use; `close()` releases the connection (optional, used by tests)
 //   - ids come from crypto.randomUUID() when a record has none; existing ids are kept; saving an existing id replaces that record
-//   - records come back exactly as they were saved (plus the id); the two internal fields are removed
+//   - records come back exactly as they were saved (plus the id and recordSchemaVersion, default 1); the two internal fields are removed
 //   - every failure is a typed error (errors.js): unavailable, blocked, quota, version. Nothing fails silently.
 //   - navigator.storage.persist() is requested once, best effort (the result is ignored)
 import { StorageBlockedError, StorageUnavailableError, mapError } from './errors.js';
-import { validateRecord } from './interface.js';
+import { normalizeRecord, validateId } from './interface.js';
 import {
   CURRENT_DB_VERSION, DEFAULT_DB_NAME, MIGRATIONS, RECORDS_STORE, runMigrations,
 } from './migrations.js';
 import { compareEntries, matchesQuery, validateQuery } from './query.js';
-
-const jsonClone = (value) => JSON.parse(JSON.stringify(value));
 
 /** Random v4 id. Uses crypto.randomUUID() when present, else crypto.getRandomValues() (insecure pages have no randomUUID). */
 export function generateId(cryptoObject = globalThis.crypto) {
@@ -181,8 +179,7 @@ export function createIndexedDbStorage({
 
   return {
     async saveRecord(record) {
-      validateRecord(record);
-      const stored = jsonClone(record);
+      const stored = normalizeRecord(record);
       if (stored.id === undefined) stored.id = makeId();
       await run('readwrite', 'save the record', async (store) => {
         const existing = await promisify(store.get(stored.id));
@@ -194,6 +191,15 @@ export function createIndexedDbStorage({
         store.put({ ...stored, _recordedAtMs: Date.parse(stored.recordedAt), _seq: seq });
       });
       return stored.id;
+    },
+
+    async deleteRecord(id) {
+      validateId(id);
+      return run('readwrite', 'delete the record', async (store) => {
+        const existed = (await promisify(store.getKey(id))) !== undefined;
+        if (existed) store.delete(id);
+        return existed;
+      });
     },
 
     async getRecords(query = {}) {

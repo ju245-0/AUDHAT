@@ -23,7 +23,7 @@ describe('createStorage', () => {
       const s = createStorage(options);
       assertStorage(s);
       const id = await s.saveRecord(rec());
-      expect(await s.getRecords({ ids: [id] })).toEqual([{ ...rec(), id }]);
+      expect(await s.getRecords({ ids: [id] })).toEqual([{ ...rec(), id, recordSchemaVersion: 1 }]);
       await s.close?.();
     }
   });
@@ -53,6 +53,6 @@ describe('createStorage', () => {
 
   it('the app code can use the storage knowing only the interface (no backend name needed)', async () => {
     const storage = createStorage(); // memory here, IndexedDB in a browser
-    for (const method of ['saveRecord', 'getRecords', 'listRecords']) expect(typeof storage[method]).toBe('function');
+    for (const method of ['saveRecord', 'getRecords', 'listRecords', 'deleteRecord']) expect(typeof storage[method]).toBe('function');
   });
 });

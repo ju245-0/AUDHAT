@@ -1,7 +1,7 @@
 // Reusable contract tests for any storage implementation (in-memory now, IndexedDB or server storage later).
 // A future implementation passes `createStorage` (a function returning a FRESH, empty storage) to runStorageContract.
 import { describe, it, expect } from 'vitest';
-import { assertStorage } from '../../src/storage/index.js';
+import { MAX_USER_ID_LENGTH, assertStorage } from '../../src/storage/index.js';
 
 const rec = (over = {}) => ({
   userId: 'test-user-1',
@@ -15,7 +15,7 @@ const rec = (over = {}) => ({
 
 export function runStorageContract(label, createStorage) {
   describe(`storage contract: ${label}`, () => {
-    it('has exactly the three interface methods', () => {
+    it('has exactly the four interface methods', () => {
       assertStorage(createStorage());
       expect(() => assertStorage({ saveRecord() {} })).toThrow(TypeError);
     });
@@ -24,7 +24,7 @@ export function runStorageContract(label, createStorage) {
       const s = createStorage();
       const id = await s.saveRecord(rec());
       expect(typeof id).toBe('string');
-      expect(await s.getRecords({})).toEqual([{ ...rec(), id }]);
+      expect(await s.getRecords({})).toEqual([{ ...rec(), id, recordSchemaVersion: 1 }]);
     });
 
     it('keeps a caller-supplied id, and saving the same id again replaces the record (upsert)', async () => {
@@ -50,7 +50,7 @@ export function runStorageContract(label, createStorage) {
       const s = createStorage();
       await s.saveRecord(rec({ id: 'r1' }));
       const list = await s.listRecords({});
-      expect(list).toEqual([{ id: 'r1', userId: 'test-user-1', activityId: 'song_word', sessionId: 'S1', kind: 'trial', recordedAt: '2026-11-18T09:00:00.000Z' }]);
+      expect(list).toEqual([{ id: 'r1', userId: 'test-user-1', activityId: 'song_word', sessionId: 'S1', kind: 'trial', recordSchemaVersion: 1, recordedAt: '2026-11-18T09:00:00.000Z' }]);
       expect('data' in list[0]).toBe(false);
     });
 
@@ -142,6 +142,83 @@ export function runStorageContract(label, createStorage) {
       const data = { trials: [{ tag: 'COR', rt_ms: 512.5, flags: [true, false, null] }], note: '한글 메모' };
       const id = await s.saveRecord(rec({ data }));
       expect((await s.getRecords({ ids: [id] }))[0].data).toEqual(data);
+    });
+
+    it('userId is a participant code: any characters allowed, but not empty, not only whitespace, not too long', async () => {
+      const s = createStorage();
+      for (const userId of ['P-0042', '참가자 7', 'a b/c.d', 'x'.repeat(MAX_USER_ID_LENGTH)]) {
+        await expect(s.saveRecord(rec({ userId })), userId).resolves.toEqual(expect.any(String));
+      }
+      for (const userId of [' ', '\t\n', 'x'.repeat(MAX_USER_ID_LENGTH + 1)]) {
+        await expect(s.saveRecord(rec({ userId })), JSON.stringify(userId)).rejects.toThrow(TypeError);
+      }
+      expect(await s.getRecords({})).toHaveLength(4);
+    });
+
+    it('recordSchemaVersion defaults to 1, keeps a given integer, and rejects anything else', async () => {
+      const s = createStorage();
+      const a = await s.saveRecord(rec());
+      const b = await s.saveRecord(rec({ recordSchemaVersion: 3 }));
+      const byId = Object.fromEntries((await s.getRecords({})).map((r) => [r.id, r.recordSchemaVersion]));
+      expect(byId).toEqual({ [a]: 1, [b]: 3 });
+      for (const bad of [0, -1, 1.5, '1', null, NaN]) {
+        await expect(s.saveRecord(rec({ recordSchemaVersion: bad })), String(bad)).rejects.toThrow(TypeError);
+      }
+      expect(await s.getRecords({})).toHaveLength(2);
+    });
+
+    it('rejects derived-score keys inside data at any depth (raw data only), with a clear message', async () => {
+      const s = createStorage();
+      const bad = [
+        { score: 80 }, { activityScore: 1 }, { elementScore: 1 }, { indicatorScore: 1 },
+        { units: [{ tags: ['HIT'], elementScore: 3 }] }, { a: { b: { c: [{ score: 1 }] } } },
+        { activity_score: 1 }, { ActivityScore: 1 }, { 'indicator-score': 1 },
+      ];
+      for (const data of bad) {
+        const error = await s.saveRecord(rec({ data })).catch((e) => e);
+        expect(error, JSON.stringify(data)).toBeInstanceOf(TypeError);
+        expect(error.message).toMatch(/derived scores must not be stored/);
+      }
+      expect(await s.getRecords({})).toEqual([]);
+      // names that merely contain the word, and raw measures, are fine
+      await s.saveRecord(rec({ data: { scoreboard: 1, rt_ms: 500, tags: ['HIT'], units: [{ tag: 'FA', measures: { rt_ms: 400 } }] } }));
+      expect(await s.getRecords({})).toHaveLength(1);
+    });
+
+    it('deleteRecord removes one record by id and says whether it existed', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec({ id: 'a' }));
+      await s.saveRecord(rec({ id: 'b' }));
+      expect(await s.deleteRecord('a')).toBe(true);
+      expect((await s.getRecords({})).map((r) => r.id)).toEqual(['b']);
+      expect((await s.listRecords({})).map((r) => r.id)).toEqual(['b']);
+      expect(await s.getRecords({ ids: ['a'] })).toEqual([]);
+      expect(await s.getRecords({ userId: 'test-user-1', activityId: 'song_word' })).toHaveLength(1);
+    });
+
+    it('deleting a missing id (or the same id twice) is not an error and returns false', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec({ id: 'a' }));
+      expect(await s.deleteRecord('nope')).toBe(false);
+      expect(await s.deleteRecord('a')).toBe(true);
+      expect(await s.deleteRecord('a')).toBe(false);
+      expect(await s.getRecords({})).toEqual([]);
+    });
+
+    it('deleteRecord rejects a bad id with TypeError and deletes nothing', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec({ id: 'a' }));
+      for (const bad of ['', 5, null, undefined, {}, ['a']]) await expect(s.deleteRecord(bad), String(bad)).rejects.toThrow(TypeError);
+      expect(await s.getRecords({})).toHaveLength(1);
+    });
+
+    it('a deleted id can be saved again, and goes after the records saved meanwhile', async () => {
+      const s = createStorage();
+      await s.saveRecord(rec({ id: 'a' }));
+      await s.saveRecord(rec({ id: 'b' }));
+      await s.deleteRecord('a');
+      await s.saveRecord(rec({ id: 'a', data: { tag: 'NEW' } }));
+      expect((await s.getRecords({})).map((r) => r.id)).toEqual(['b', 'a']); // equal recordedAt: save order
     });
 
     it('storages created separately do not share records', async () => {

@@ -50,7 +50,7 @@ describe('schema (version 1)', () => {
     await s.saveRecord(rec({ id: 'r1', sessionId: 'S1', kind: 'session', data: { units: [{ id: 'u1', tags: ['HIT'], measures: { rt_ms: 500 } }] } }));
     const db = await rawOpen(opts.indexedDB);
     const [row] = await rawGetAll(db);
-    expect(Object.keys(row).sort()).toEqual(['_recordedAtMs', '_seq', 'activityId', 'data', 'id', 'kind', 'recordedAt', 'sessionId', 'userId']);
+    expect(Object.keys(row).sort()).toEqual(['_recordedAtMs', '_seq', 'activityId', 'data', 'id', 'kind', 'recordSchemaVersion', 'recordedAt', 'sessionId', 'userId']);
     expect(row._recordedAtMs).toBe(Date.parse('2026-11-18T09:00:00.000Z'));
     db.close();
     await s.close();
@@ -103,7 +103,7 @@ describe('persistence across re-opened connections', () => {
     await a.saveRecord(rec({ id: 'keep-1', data: { tag: 'OMI' } }));
     await a.close();
     const b = createIndexedDbStorage(opts);
-    expect(await b.getRecords({})).toEqual([{ ...rec({ id: 'keep-1', data: { tag: 'OMI' } }) }]);
+    expect(await b.getRecords({})).toEqual([{ ...rec({ id: 'keep-1', data: { tag: 'OMI' } }), recordSchemaVersion: 1 }]);
     await b.close();
   });
 

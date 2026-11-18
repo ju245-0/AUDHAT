@@ -1,6 +1,9 @@
 // The single entry point for saving and reading records. Import from here, never from a backend file.
 // App code should call createStorage() and use only saveRecord / getRecords / listRecords; it must not know which backend runs.
-export { STORAGE_METHODS, assertJsonSafe, assertStorage, validateRecord } from './interface.js';
+export {
+  DEFAULT_RECORD_SCHEMA_VERSION, DERIVED_SCORE_KEYS, MAX_USER_ID_LENGTH, STORAGE_METHODS,
+  assertJsonSafe, assertRawOnly, assertStorage, normalizeRecord, validateId, validateRecord,
+} from './interface.js';
 export { createMemoryStorage } from './memoryStorage.js';
 export { createIndexedDbStorage } from './indexedDbStorage.js';
 export { BACKENDS, createStorage, defaultBackend } from './factory.js';

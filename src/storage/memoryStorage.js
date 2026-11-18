@@ -1,6 +1,6 @@
 // In-memory implementation of the storage interface (see interface.js). Used by tests.
 // Nothing is persisted: data lives only as long as the returned object. Each call creates an independent store.
-import { validateRecord } from './interface.js';
+import { normalizeRecord, validateId } from './interface.js';
 import { compareEntries, matchesQuery, validateQuery } from './query.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -21,13 +21,17 @@ export function createMemoryStorage() {
 
   return {
     async saveRecord(record) {
-      validateRecord(record);
-      const stored = clone(record);
+      const stored = normalizeRecord(record);
       if (stored.id === undefined) stored.id = `mem-${++idCounter}`;
       const existing = records.get(stored.id);
       // Replacing keeps the original position among records with the same recordedAt.
       records.set(stored.id, { record: stored, order: existing ? existing.order : ++orderCounter });
       return stored.id;
+    },
+
+    async deleteRecord(id) {
+      validateId(id);
+      return records.delete(id);
     },
 
     async getRecords(query = {}) {
