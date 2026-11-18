@@ -1,9 +1,7 @@
 // App screens and the flow between them. Start screen (participant code + hidden mode code) -> regular: "오늘의 활동";
 // test / demo: settings screen; check: pick ONE activity -> run -> done.
-import voiceSettings from '../stimuli/legacy/voice_reaction.settings.json';
-import budget from '../config/activityTimeBudget.json';
-import { createVoiceReactionActivity } from '../activities/voiceReaction/activity.js';
-import { averageProblemSeconds } from '../activities/voiceReaction/stimulusSeconds.js';
+import { budget } from '../activities/budgetConfig.js';
+import { ACTIVITY_MODULES, hasModule } from '../activities/registry.js';
 import { fitVolume, formatEstimate } from '../activities/timeBudget.js';
 import { createAudioPlayback, runActivity } from '../activities/framework/index.js';
 import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipantCode } from '../modes/modes.js';
@@ -91,11 +89,14 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- test / demo: settings
   async function showSettings() {
     const provider = services.createProvider(state.mode);
-    const material = await provider.voiceReaction();
-    const model = createSettingsModel({
-      activities: readyActivities(), budget,
-      itemStimulusS: { voice_reaction: averageProblemSeconds(material) }, capacities: { voice_reaction: material.scriptIds.length },
-    });
+    const itemStimulusS = {}; const capacities = {};
+    for (const a of readyActivities()) {
+      const mod = ACTIVITY_MODULES[a.id];
+      const m = await mod.load(provider);
+      itemStimulusS[a.id] = mod.itemStimulusS(m);
+      capacities[a.id] = mod.capacity(m);
+    }
+    const model = createSettingsModel({ activities: readyActivities(), budget, itemStimulusS, capacities });
     const render = () => {
       const warnings = model.warnings();
       frame(
@@ -139,7 +140,7 @@ export function createApp({ root, services }) {
 
   function runOne(entry, mode, userId) {
     return new Promise((resolve) => {
-      if (entry.activityId !== 'voice_reaction') throw new Error(`activity "${entry.activityId}" is not available yet`);
+      if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
       const name = nameOf(entry.activityId);
       frame(h('h2', {}, name), h('p', {}, '소리가 나오는 활동이에요. 준비되면 시작 버튼을 눌러 주세요.'),
         h('button', { type: 'button', class: 'begin', onclick: () => begin(entry, mode, userId, name).then(resolve) }, '시작'));
@@ -157,9 +158,11 @@ export function createApp({ root, services }) {
       return { aborted: true, failed: true };
     }
     const provider = services.createProvider(mode);
-    const material = await provider.voiceReaction();
+    const mod = ACTIVITY_MODULES[entry.activityId];
+    const material = await mod.load(provider);
+    const settings = mod.settings();
     const volume = entry.volume ?? (() => {
-      const f = fitVolume(budget, entry.activityId, { itemStimulusS: averageProblemSeconds(material), capacity: material.scriptIds.length });
+      const f = fitVolume(budget, entry.activityId, { itemStimulusS: mod.itemStimulusS(material), capacity: mod.capacity(material) });
       return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
     })();
     let ctxHolder = null;
@@ -172,15 +175,15 @@ export function createApp({ root, services }) {
     stage.append(runRoot);
     root.append(stage);
     const screen = createRunScreen(runRoot, { controls, title: name });
-    const activity = createVoiceReactionActivity({
-      material, provider, volume, settings: voiceSettings, keyTarget: services.win, wait: services.wait,
-      ui: { showGuide: screen.showGuide, showStatus: screen.showStatus, waitReference: screen.waitReference },
+    const activity = mod.create({
+      material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
+      ui: { showGuide: screen.showGuide, showStatus: screen.showStatus, waitReference: screen.waitReference, showPracticeFeedback: screen.showPracticeFeedback },
       onJudgment: b.judgmentPanel ? screen.showJudgment : undefined,
     });
     try {
       const result = await runActivity({
         activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: screen.waitForResume }, doc: services.doc, win: services.win },
-        identity: { userId, mode }, settings: voiceSettings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
+        identity: { userId, mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
         getCheckNotes: () => controls.getCheckNotes(), onContext: (c) => { ctxHolder = c; },
         // check mode: let the tester finish the ONE note before the record is saved
         beforeSave: mode === 'check' ? ({ aborted }) => screen.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.') : undefined,

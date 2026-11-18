@@ -11,6 +11,8 @@ import { parseScript } from '../activities/voiceReaction/problemBuilder.js';
 import regularScripts from './legacy/voice_scripts.regular.json';
 import demoScripts from './legacy/voice_scripts.demo.json';
 import voiceSettings from './legacy/voice_reaction.settings.json';
+import excluded from '../config/excludedStimuli.json';
+import { clipTable } from '../activities/common.js';
 
 // activity id (src/activities.js) -> audio folder name under public/audio/. Folders are NOT renamed.
 export const AUDIO_FOLDERS = Object.freeze({
@@ -66,6 +68,31 @@ export function createStimulusProvider({
       const entry = (await manifestOf(activityId)).clips.find((c) => c.id === clipId);
       if (entry && !visible(entry)) throw new RangeError(`Clip "${clipId}" is not available in ${mode} mode.`);
       return loader.loadClip(folderOf(activityId), clipId);
+    },
+
+    /** Clip table of cheongbaek flags: { has, durationMs, sha256, ids }. */
+    async cheongbaekFlags() { return clipTable(await this.listClips('cheongbaek_flags')); },
+    /** Clip table of shape / direction switch. A clip with 0 bytes (missing sound) counts as absent. */
+    async shapeDirectionSwitch() { return clipTable(await this.listClips('shape_direction_switch')); },
+
+    /** Instruction key: the instruction sentences that have audio (dsl -> clip with its clause timing). */
+    async instructionKey() {
+      const clips = (await this.listClips('instruction_key')).filter((c) => c.meta?.dsl && (c.bytes ?? 1) > 0);
+      const table = clipTable(clips);
+      const byDsl = new Map(clips.map((c) => [c.meta.dsl, { id: c.id, clauses: c.meta.clauses ?? [], text: c.meta.text ?? null }]));
+      return { dsls: () => [...byDsl.keys()], clipOfDsl: (dsl) => byDsl.get(dsl) ?? null, durationMs: table.durationMs, sha256: table.sha256 };
+    },
+
+    /** Song word: songs that may be used. Excluded songs (src/config/excludedStimuli.json) are never returned. */
+    async songWord() {
+      const bad = excluded.songWord;
+      const clips = (await this.listClips('song_word')).filter((c) => Array.isArray(c.meta?.target_onsets_ms) && (c.bytes ?? 1) > 0
+        && !bad.packIds.includes(c.id) && !bad.titles.includes(c.meta?.title));
+      const table = clipTable(clips);
+      return {
+        songs: clips.map((c) => ({ id: c.id, clipId: c.id, durationMs: c.duration_ms, targetWord: c.meta.target_word ?? '', targetOnsetsMs: c.meta.target_onsets_ms, title: c.meta.title ?? null })),
+        sha256: table.sha256,
+      };
     },
 
     /**

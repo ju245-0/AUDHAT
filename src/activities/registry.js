@@ -1,0 +1,62 @@
+// Registry of the finished activities: how to load an activity's stimulus material, how big its stimulus pool is, how long one item
+// takes (for the time budget) and how to create it. The screens only use this table; they never know an activity by name.
+import voiceSettings from '../stimuli/legacy/voice_reaction.settings.json';
+import cheongbaekSettings from '../stimuli/legacy/cheongbaek_flags.settings.json';
+import shapeSettings from '../stimuli/legacy/shape_direction_switch.settings.json';
+import instructionSettings from '../stimuli/legacy/instruction_key.settings.json';
+import songSettings from '../stimuli/legacy/song_word.settings.json';
+import { createVoiceReactionActivity } from './voiceReaction/activity.js';
+import { averageProblemSeconds } from './voiceReaction/stimulusSeconds.js';
+import { createCheongbaekActivity } from './cheongbaekFlags/activity.js';
+import { createShapeSwitchActivity } from './shapeDirectionSwitch/activity.js';
+import { createInstructionKeyActivity } from './instructionKey/activity.js';
+import { createSongWordActivity } from './songWord/activity.js';
+import { judgementWindows } from './instructionKey/judgement.js';
+import { isValidItem, parseDsl } from './instructionKey/items.js';
+
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+export const ACTIVITY_MODULES = {
+  voice_reaction: {
+    settings: () => voiceSettings,
+    load: (provider) => provider.voiceReaction(),
+    capacity: (m) => m.scriptIds.length,
+    itemStimulusS: (m) => averageProblemSeconds(m),
+    create: (args) => createVoiceReactionActivity(args),
+  },
+  cheongbaek_flags: {
+    settings: () => cheongbaekSettings,
+    load: (provider) => provider.cheongbaekFlags(),
+    capacity: () => null, // instructions are generated
+    itemStimulusS: () => cheongbaekSettings.level.intervalS, // one instruction every interval
+    create: (args) => createCheongbaekActivity(args),
+  },
+  shape_direction_switch: {
+    settings: () => shapeSettings,
+    load: (provider) => provider.shapeDirectionSwitch(),
+    capacity: () => null, // trials are generated
+    // one trial = response window + gap, plus the cue (voice + prep time) shared by 4 trials
+    itemStimulusS: (_m, s = shapeSettings) => s.responseWindowMs[1] / 1000 + s.level.itiS + (s.cueDurationMsFallback / 1000 + s.level.prepS) / s.generator.betweenCuesFixed,
+    create: (args) => createShapeSwitchActivity(args),
+  },
+  instruction_key: {
+    settings: () => ({ ...instructionSettings, judgementWindows: judgementWindows() }),
+    load: (provider) => provider.instructionKey(),
+    capacity: (m) => {
+      const skip = new Set(instructionSettings.practiceDsls.map((d) => parseDsl(d).dsl));
+      return m.dsls().filter((d) => { const it = parseDsl(d); return !skip.has(it.dsl) && isValidItem(it); }).length;
+    },
+    // sentence + pause + the legacy minimum response time
+    itemStimulusS: (m) => (m.dsls().length ? mean(m.dsls().map((d) => m.durationMs(m.clipOfDsl(d).id) / 1000)) : 6) + instructionSettings.itiMs / 1000 + instructionSettings.minResponseS, // [ASSUMPTION] 6 s sentence when there is no audio
+    create: (args) => createInstructionKeyActivity(args),
+  },
+  song_word: {
+    settings: () => songSettings,
+    load: (provider) => provider.songWord(),
+    capacity: (m) => m.songs.length,
+    itemStimulusS: (m) => (m.songs.length ? mean(m.songs.map((s) => s.durationMs)) / 1000 : 0) + (songSettings.windows.hitEndMs + songSettings.windows.lateToleranceMs) / 1000 + songSettings.betweenSongsS,
+    create: (args) => createSongWordActivity(args),
+  },
+};
+
+export const hasModule = (id) => Object.hasOwn(ACTIVITY_MODULES, id);

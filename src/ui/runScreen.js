@@ -62,7 +62,7 @@ export function createRunScreen(root, { controls, title }) {
       return clickPromise('확인', 'guide-ok');
     },
     showStatus(phase, info = {}) {
-      status.textContent = phase === 'between' ? `${STATUS_TEXT.between} (${info.seconds}초)` : (STATUS_TEXT[phase] ?? '');
+      status.textContent = info.text ?? (phase === 'between' ? `${STATUS_TEXT.between} (${info.seconds}초)` : (STATUS_TEXT[phase] ?? ''));
       if (phase !== 'reference') area.replaceChildren();
     },
     waitReference({ canReplay }) {
@@ -73,19 +73,24 @@ export function createRunScreen(root, { controls, title }) {
         mount(area, ...buttons);
       });
     },
+    /** Practice answers (shown after practice; practice is never scored). */
+    showPracticeFeedback(lines) {
+      mount(area, h('h3', {}, '연습 정답'), h('ul', { class: 'practice-answers' }, lines.map((l) => h('li', {}, l))));
+      return clickPromise('확인', 'practice-ok');
+    },
     /** check mode: after each problem show tags per unit, key events with times and the window values used. */
     showJudgment({ trialId, units, presses, onsets, windows }) {
       return new Promise((resolve) => {
         showOverlay(
           h('h3', {}, `문제 ${trialId} 판정`),
           h('table', { class: 'judgment' },
-            h('thead', {}, h('tr', {}, ['#', '목소리 바뀜', '정답', '반응', '태그', '반응시간(ms)'].map((t) => h('th', {}, t)))),
+            h('thead', {}, h('tr', {}, ['단위', '태그', '반응시간(ms)', '상세'].map((t) => h('th', {}, t)))),
             h('tbody', {}, units.map((u) => h('tr', {},
-              h('td', {}, u.attrs.utteranceIndex), h('td', {}, u.attrs.isTransition ? '예' : '아니오'), h('td', {}, u.attrs.correctAnswer ?? '-'),
-              h('td', {}, u.attrs.answer ?? '-'), h('td', {}, tagText(u)), h('td', {}, u.measures.rt_ms === null ? '-' : Math.round(u.measures.rt_ms)))))),
+              h('td', {}, u.id), h('td', {}, tagText(u)), h('td', {}, u.measures.rt_ms === null || u.measures.rt_ms === undefined ? '-' : Math.round(u.measures.rt_ms)),
+              h('td', {}, JSON.stringify(u.attrs)))))),
           h('h4', {}, '키 입력(시각, ms)'),
           h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${p.key}  @ ${Math.round(p.timeStamp)}`))),
-          h('h4', {}, '발화 시작 시각(ms)'),
+          h('h4', {}, '소리 시작 시각(ms)'),
           h('p', {}, onsets.map((t) => Math.round(t)).join(', ')),
           h('h4', {}, '사용한 창 값(ms)'),
           h('pre', {}, JSON.stringify(windows, null, 2)),

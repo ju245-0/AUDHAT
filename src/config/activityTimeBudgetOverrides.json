@@ -1,0 +1,17 @@
+{
+  "_comment": "Step 5 part 2: refined time-budget durations for the activities finished in part 2. They are laid OVER src/config/activityTimeBudget.json by src/activities/budgetConfig.js (per activity, key by key). EVERY value is an ASSUMPTION; none can be read from legacy. Replace after the pilot.",
+  "activities": {
+    "cheongbaek_flags": {
+      "_comment": "introS 45: guide text + pad help. practiceS 25: 4 practice instructions at the 4 s interval + 1.5 s lead-in + reading the answers.",
+      "introS": 45, "practiceS": 25
+    },
+    "shape_direction_switch": {
+      "_comment": "introS 50: longer rule explanation. practiceS 80: 12 practice trials (about 5.6 s each incl. cues) + reading the answers.",
+      "introS": 50, "practiceS": 80
+    },
+    "instruction_key": {
+      "_comment": "introS 45: guide text with the Space / Enter rules. practiceS 30 = 2 practice sentences (about 13 s each) + a little time.",
+      "introS": 45, "practiceS": 30
+    }
+  }
+}

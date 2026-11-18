@@ -9,7 +9,7 @@ import { unit } from './helpers.js';
 describe('tag codes', () => {
   it('has the codes from the brief', () => {
     expect([...CORRECT_TAGS]).toEqual(['HIT', 'COR', 'CRJ']);
-    expect([...ERROR_TAGS]).toEqual(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD', 'SHT', 'INS']); // SHT and INS added in step 5
+    expect([...ERROR_TAGS]).toEqual(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD', 'SHT', 'INS', 'RMF']); // SHT and INS added in step 5, RMF in step 5 part 2
     expect([...AUXILIARY_TAGS]).toEqual(['MUL', 'ADI', 'INP', 'CRY']);
   });
 

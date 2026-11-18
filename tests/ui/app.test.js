@@ -9,10 +9,11 @@ import { createMemoryStorage } from '../../src/storage/index.js';
 import { createStimulusProvider } from '../../src/stimuli/provider.js';
 import { fakeAudioContext } from '../activities/fakes.js';
 
-const doc = JSON.parse(readFileSync('public/audio/voice_reaction/manifest.web.json', 'utf-8'));
+const manifests = {};
+const manifestOf = (folder) => (manifests[folder] ??= JSON.parse(readFileSync(`public/audio/${folder}/manifest.web.json`, 'utf-8')));
 const loader = {
-  loadManifest: async () => ({ stimulusSetVersion: 'legacy-v0', provisional: true, clips: doc.clips }),
-  loadClip: async (folder, id) => ({ id, buffer: { duration: doc.clips.find((c) => c.id === id).duration_ms / 1000 } }),
+  loadManifest: async (folder) => manifestOf(folder),
+  loadClip: async (folder, id) => ({ id, buffer: { duration: (manifestOf(folder).clips.find((c) => c.id === id).duration_ms ?? 1000) / 1000 } }),
 };
 
 const until = async (fn, label = 'condition') => {
@@ -24,6 +25,7 @@ const until = async (fn, label = 'condition') => {
   throw new Error(`timed out waiting for ${label}`);
 };
 const q = (sel) => document.querySelector(sel);
+const VR = 'li[data-activity="voice_reaction"]';
 const click = (sel) => q(sel).click();
 
 let root; let storage; let audioContext; let downloads;
@@ -38,7 +40,7 @@ function makeApp(over = {}) {
     services: {
       storage, personalization: createPersonalizationStub({ todaysActivities: ['voice_reaction'] }),
       getAudioContext: () => audioContext, createProvider: (mode) => createStimulusProvider({ loader, mode }),
-      clock: createClock(), win: window, doc: document, activities: ACTIVITIES, wait: async () => {},
+      clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, wait: async () => {}, // constant clock: the instruction-key response loop ends at once
       download: (text) => downloads.push(text), ...over,
     },
   });
@@ -91,7 +93,7 @@ describe('start screen', () => {
     makeApp();
     enterCode('0002');
     await until(() => q('input[name="check-activity"]'), 'picker');
-    expect(document.querySelectorAll('input[name="check-activity"]')).toHaveLength(1);
+    expect([...document.querySelectorAll('input[name="check-activity"]')].map((i) => i.value).sort()).toEqual(['cheongbaek_flags', 'instruction_key', 'shape_direction_switch', 'voice_reaction']);
     expect(q('.run-check').disabled).toBe(true);
   });
   it('the export button downloads a JSON of the stored records', async () => {
@@ -144,6 +146,7 @@ describe('settings screen (test / demo)', () => {
   }
   it('has a checkbox, up/down buttons, blocks (1-20) and items (1-60) inputs and an estimated time per activity', async () => {
     await openSettings();
+    expect(document.querySelectorAll('li[data-activity]')).toHaveLength(4);
     expect(q('.sel')).not.toBeNull();
     expect(q('.up')).not.toBeNull(); expect(q('.down')).not.toBeNull();
     expect(q('.blocks').min).toBe('1'); expect(q('.blocks').max).toBe('20');
@@ -152,19 +155,20 @@ describe('settings screen (test / demo)', () => {
     expect(q('.run-plan').disabled).toBe(true);
     q('.sel').click();
     expect(q('.run-plan').disabled).toBe(false);
+    for (const e of document.querySelectorAll('.estimate')) expect(e.textContent).toMatch(/^예상 약 \d+분 \d+초$/);
   });
   it('shows the legacy-style warning when the pool has fewer problems than requested', async () => {
     await openSettings();
-    q('.sel').click();
-    typeInto('.blocks', '3'); typeInto('.items', '5');
+    q(`${VR} .sel`).click();
+    typeInto(`${VR} .blocks`, '3'); typeInto(`${VR} .items`, '5');
     expect(q('.warnings').textContent).toMatch(/목소리 반응하기: 문제은행에 6개뿐이라 요청한 15문제 중 6문제만 출제됩니다\./);
   });
   it('out-of-range numbers are brought back into range', async () => {
     await openSettings();
-    typeInto('.blocks', '99');
-    expect(q('.blocks').value).toBe('20');
-    typeInto('.items', '0');
-    expect(q('.items').value).toBe('1');
+    typeInto(`${VR} .blocks`, '99');
+    expect(q(`${VR} .blocks`).value).toBe('20');
+    typeInto(`${VR} .items`, '0');
+    expect(q(`${VR} .items`).value).toBe('1');
   });
 });
 
@@ -185,8 +189,8 @@ describe('running an activity', () => {
     makeApp();
     enterCode('0000');
     await until(() => q('.settings'));
-    q('.sel').click();
-    typeInto('.blocks', '1'); typeInto('.items', '2');
+    q(`${VR} .sel`).click();
+    typeInto(`${VR} .blocks`, '1'); typeInto(`${VR} .items`, '2');
     click('.run-plan');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
@@ -203,7 +207,7 @@ describe('running an activity', () => {
     makeApp();
     enterCode('0002');
     await until(() => q('input[name="check-activity"]'));
-    q('input[name="check-activity"]').click();
+    q('input[name="check-activity"][value="voice_reaction"]').click();
     click('.run-check');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
@@ -229,10 +233,51 @@ describe('running an activity', () => {
     audioContext.resume = async () => {};
     enterCode('0000');
     await until(() => q('.settings'));
-    q('.sel').click(); click('.run-plan');
+    q(`${VR} .sel`).click(); click('.run-plan');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.error'), 'error');
     expect(q('.error').textContent).toMatch(/소리를 재생할 수 없어요/);
     expect(await storage.getRecords({})).toEqual([]);
+  });
+});
+
+describe('running the other finished activities through the screens (fake audio, instant waits)', () => {
+  it('cheongbaek flags in test mode: guide -> practice answers -> block -> saved record for TEST', async () => {
+    makeApp();
+    enterCode('0000');
+    await until(() => q('.settings'));
+    q('li[data-activity="cheongbaek_flags"] .sel').click();
+    typeInto('li[data-activity="cheongbaek_flags"] .blocks', '1');
+    typeInto('li[data-activity="cheongbaek_flags"] .items', '3');
+    click('.run-plan');
+    await until(() => q('.begin')); click('.begin');
+    await until(() => q('.guide-ok')); click('.guide-ok');
+    await until(() => q('.practice-ok'), 'practice answers');
+    expect(q('.practice-answers').textContent).toContain('청기 올려');
+    click('.practice-ok');
+    await until(() => q('.home'), 'done');
+    const [rec] = await storage.getRecords({ mode: 'test', activityId: 'cheongbaek_flags' });
+    expect(rec).toMatchObject({ userId: 'TEST', partial: false, completedTrials: 7 });
+    expect(rec.data.units.filter((u) => !u.practice)).toHaveLength(3);
+  });
+
+  it('shape switch and instruction key can be picked in check mode and run to the judgment panel', async () => {
+    for (const id of ['shape_direction_switch', 'instruction_key']) {
+      makeApp();
+      enterCode('0002');
+      await until(() => q('input[name="check-activity"]'));
+      q(`input[name="check-activity"][value="${id}"]`).click();
+      click('.run-check');
+      await until(() => q('.begin')); click('.begin');
+      await until(() => q('.guide-ok')); click('.guide-ok');
+      for (let guard = 0; guard < 6; guard += 1) {
+        const el = await until(() => q('.practice-ok') || q('.judgment-next') || q('.check-done'), 'next');
+        if (el.className === 'practice-ok') click('.practice-ok');
+        else { expect(el.className).toBe('judgment-next'); break; }
+      }
+      expect(q('.judgment')).not.toBeNull();
+      expect(q('.judgment').textContent).toMatch(/COR|OMI|SHT|CRJ/);
+      click('.abort'); // available in check mode
+    }
   });
 });

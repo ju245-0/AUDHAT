@@ -12,7 +12,8 @@
 // Auxiliary tags are extra information; they never decide correct/error.
 export const CORRECT_TAGS = Object.freeze(['HIT', 'COR', 'CRJ']);
 // SHT (fewer presses than required) and INS (more presses than required) were added for the instruction-key judgment (step 5).
-export const ERROR_TAGS = Object.freeze(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD', 'SHT', 'INS']);
+// RMF (rule maintenance failure: pressed a key of the other rule although no switch cue was given) keeps its legacy Python name (step 5 part 2).
+export const ERROR_TAGS = Object.freeze(['OMI', 'WRG', 'COM', 'LAT', 'ANT', 'NRS', 'SWF', 'FLG', 'DIR', 'FLD', 'NEG', 'ORD', 'SHT', 'INS', 'RMF']);
 export const AUXILIARY_TAGS = Object.freeze(['MUL', 'ADI', 'INP', 'CRY']);
 // Only ANT has sub types (ANT:PREP, ANT:POST). A bare ANT is also accepted.
 export const TAG_SUBTYPES = Object.freeze({ ANT: Object.freeze(['PREP', 'POST']) });

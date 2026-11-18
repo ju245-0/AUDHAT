@@ -53,3 +53,19 @@ export function createTextInputCapture(element) {
     },
   };
 }
+
+/**
+ * Capture extra keys by event.code besides (or instead of) the pad, for activities that use Space / Enter.
+ * codes: { Space: 'space', Enter: 'enter' }  ->  onKey({ key: 'space', code, timeStamp }). Auto-repeat ignored; preventDefault on used keys.
+ */
+export function createCodeCapture({ target = globalThis.window, codes, onKey }) {
+  const handler = (event) => {
+    const key = codes[event?.code];
+    if (key === undefined) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    onKey({ key, code: event.code, timeStamp: event.timeStamp });
+  };
+  target.addEventListener('keydown', handler);
+  return { stop: () => target.removeEventListener('keydown', handler) };
+}
