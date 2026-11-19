@@ -8,6 +8,7 @@ import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
+import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
 import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipantCode } from '../modes/modes.js';
@@ -212,14 +213,16 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- test / demo: settings
   async function showSettings() {
     const provider = services.createProvider(state.mode);
-    const itemStimulusS = {}; const capacities = {};
+    const itemStimulusS = {}; const capacities = {}; const clipSecs = {};
+    const flowTable = await provider.flowSounds();
     for (const a of readyActivities()) {
+      clipSecs[a.id] = clipSeconds(flowTable, a.id); // real clip lengths for the time estimate (null = assumed values)
       const mod = ACTIVITY_MODULES[a.id];
       const m = await mod.load(provider);
       itemStimulusS[a.id] = mod.itemStimulusS(m);
       capacities[a.id] = mod.capacity(m);
     }
-    const model = createSettingsModel({ activities: readyActivities(), budget, itemStimulusS, capacities });
+    const model = createSettingsModel({ activities: readyActivities(), budget, itemStimulusS, capacities, clipSeconds: clipSecs });
     const render = () => {
       const warnings = model.warnings();
       frame(
@@ -265,7 +268,15 @@ export function createApp({ root, services }) {
           entryState.unlocking = entryState.audio.unlock().then(() => null, (error) => error);
         });
       },
-      showBlockEnd: (info) => entryState.screen.showBlockEnd(info),
+      // the reward / end phrase is spoken when the screen appears; 계속하기 turns on when the clip has ended (no clip: after the reading time)
+      showBlockEnd: async (info) => {
+        const sounds = entryState.sounds;
+        const table = sounds && info.sound ? await sounds.lookup() : null;
+        const ref = !table ? null : (info.sound.kind === 'end' ? table.end(info.sound.activityId) : table.reward(info.sound.phrase, info.sound.blockNumber));
+        const enableAfterMs = ref?.durationMs ? ref.durationMs + 150 : info.enableAfterMs; // +150 ms: the clip starts about 50 ms late
+        const playing = ref ? sounds.play(ref) : null;
+        try { return await entryState.screen.showBlockEnd({ ...info, enableAfterMs }); } finally { (await playing)?.stop(); }
+      },
       askParticipation: (info) => entryState.screen.askParticipation(info),
       askDailyEvaluation: () => flowScreens.dailyEvaluation(),
       showResultsReady: () => flowScreens.resultsReady(),
@@ -285,11 +296,12 @@ export function createApp({ root, services }) {
       const mod = ACTIVITY_MODULES[entry.activityId];
       const material = await mod.load(provider);
       const itemStimulusS = mod.itemStimulusS(material);
+      const clips = clipSeconds(await provider.flowSounds(), entry.activityId);
       const volume = entry.volume ?? (() => {
-        const f = defaultVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material) });
+        const f = defaultVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material), clips });
         return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
       })();
-      return { provider, mod, material, volume, estimatedSeconds: estimateSeconds(budget, entry.activityId, { ...volume, itemStimulusS }) };
+      return { provider, mod, material, volume, estimatedSeconds: estimateSeconds(budget, entry.activityId, { ...volume, itemStimulusS, clips }) };
     };
     const runEntry = (entry, prepared, hooks) => runOne(entry, prepared, hooks, mode, userId, entryState);
 
@@ -323,6 +335,8 @@ export function createApp({ root, services }) {
       return { aborted: true, failed: true, error: new Error(`소리를 재생할 수 없어요. 브라우저의 소리 허용을 확인한 뒤 다시 시도해 주세요. (${unlockError.message})`) };
     }
     const { provider, mod, material, volume } = prepared;
+    const sounds = createFlowSounds({ provider, audio });
+    entryState.sounds = sounds;
     const settings = mod.settings();
     let ctxHolder = null;
     const controls = createSessionControls({ mode, ctxRef: () => ctxHolder });
@@ -341,7 +355,14 @@ export function createApp({ root, services }) {
     refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
-      ui: { showGuide: runUi.showGuide, showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback },
+      ui: {
+        // the guide is spoken when the guide screen appears and stops when it is left (the 확인 button stays; no auto-start)
+        showGuide: async (text) => {
+          const shown = runUi.showGuide(text);
+          const playing = sounds.lookup().then((table) => sounds.play(table.guide(entry.activityId)));
+          try { return await shown; } finally { (await playing)?.stop(); }
+        },
+        showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback },
       onJudgment: b.judgmentPanel ? (info) => runUi.showJudgment({ ...info, focusLosses: (ctxHolder?.recorder.snapshot().raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) }) : undefined,
     });
     try {

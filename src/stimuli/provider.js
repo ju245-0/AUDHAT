@@ -24,6 +24,7 @@ export const AUDIO_FOLDERS = Object.freeze({
   recall_answer: 'recall_answer',
   listening_in_noise: 'listening_in_noise',
   dictation: 'dictation',
+  flow: 'flow', // not an activity: the sounds of the daily flow (guide, block reward, activity end, song cue)
 });
 
 /**
@@ -68,6 +69,28 @@ export function createStimulusProvider({
       const entry = (await manifestOf(activityId)).clips.find((c) => c.id === clipId);
       if (entry && !visible(entry)) throw new RangeError(`Clip "${clipId}" is not available in ${mode} mode.`);
       return loader.loadClip(folderOf(activityId), clipId);
+    },
+
+    /**
+     * Sounds of the daily flow. Every lookup returns { activityId: 'flow', clipId, durationMs } or null ("not available": the UI then
+     * keeps the text-only behavior). A missing 'flow' manifest or a 0-byte clip simply gives null everywhere.
+     *   guide(activityId)            the spoken guide of an activity
+     *   reward(phrase, blockNumber)  block reward phrase 1..5 with the block number 1..5 read as an ordinal
+     *   end(activityId)              "{활동 이름} 활동을 마쳤습니다. 수고하셨습니다."
+     *   songCue(songId)              "제시어는 {단어}입니다."
+     */
+    async flowSounds() {
+      let clips = [];
+      try { clips = await this.listClips('flow'); } catch { clips = []; }
+      const byId = new Map(clips.filter((c) => (c.bytes ?? 1) > 0).map((c) => [c.id, c]));
+      const ref = (id) => (byId.has(id) ? { activityId: 'flow', clipId: id, durationMs: byId.get(id).duration_ms ?? null } : null);
+      return {
+        guide: (activityId) => ref(`guide_${activityId}`),
+        reward: (phrase, blockNumber) => ref(`reward_${phrase}_${blockNumber}`),
+        end: (activityId) => ref(`end_${activityId}`),
+        songCue: (songId) => ref(`song_cue_${songId}`),
+        ids: () => [...byId.keys()],
+      };
     },
 
     /** Clip table of cheongbaek flags: { has, durationMs, sha256, ids }. */

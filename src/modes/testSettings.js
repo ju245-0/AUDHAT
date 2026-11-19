@@ -26,9 +26,9 @@ const clampInt = (value, range) => {
  * @param {object} [options.itemStimulusS]         { activityId: seconds } real stimulus time per item when known
  * @param {object} [options.capacities]            { activityId: number|null } how many problems the pool has
  */
-export function createSettingsModel({ activities, budget, itemStimulusS = {}, capacities = {} }) {
+export function createSettingsModel({ activities, budget, itemStimulusS = {}, capacities = {}, clipSeconds = {} }) {
   const rows = activities.map((a) => {
-    const fit = defaultVolume(budget, a.id, { itemStimulusS: itemStimulusS[a.id], capacity: capacities[a.id] ?? null });
+    const fit = defaultVolume(budget, a.id, { itemStimulusS: itemStimulusS[a.id], capacity: capacities[a.id] ?? null, clips: clipSeconds[a.id] ?? null });
     return { id: a.id, name: a.name, selected: false, blocks: fit.blocks, itemsPerBlock: fit.itemsPerBlock };
   });
   const find = (id) => {
@@ -53,7 +53,7 @@ export function createSettingsModel({ activities, budget, itemStimulusS = {}, ca
       const capacity = capacities[id] ?? null;
       const requested = r.blocks * r.itemsPerBlock;
       return {
-        estimatedSeconds: estimateSeconds(budget, id, { blocks: r.blocks, itemsPerBlock: r.itemsPerBlock, itemStimulusS: itemStimulusS[id] }),
+        estimatedSeconds: estimateSeconds(budget, id, { blocks: r.blocks, itemsPerBlock: r.itemsPerBlock, itemStimulusS: itemStimulusS[id], clips: clipSeconds[id] ?? null }),
         capacity,
         warning: shortfallMessage(r.name, requested, capacity),
       };

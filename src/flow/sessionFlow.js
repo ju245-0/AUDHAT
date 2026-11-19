@@ -64,9 +64,11 @@ export async function runSession({
   const save = async () => { await storage.saveRecord({ ...flow, recordedAt: flow.recordedAt }); };
   const wait = (p) => raceAbort(p, signal);
   // the message and how long it takes to read (the 계속하기 button turns on after that; with a clip it would be the clip length)
-  const blockMessage = (info, name) => {
+  // `sound` names the clip of this message (the screen looks it up; no clip = text only, the button then waits the reading time)
+  const blockMessage = (info, name, activityId) => {
     const message = info.last ? activityEndMessage(name) : picker.pick(info.completed);
-    return { message, enableAfterMs: readingTimeMs(message) };
+    const sound = info.last ? { kind: 'end', activityId } : { kind: 'reward', phrase: picker.lastPhrase, blockNumber: info.completed };
+    return { message, sound, enableAfterMs: readingTimeMs(message) };
   };
   await save();
 
@@ -86,7 +88,7 @@ export async function runSession({
         signal,
         extraData: { flow: { dailySessionId: flowId, order: i + 1 } },
         blockEnd: behaviors.blockEndScreen
-          ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, ...blockMessage(info, name) }, sig)
+          ? (info, sig) => ui.showBlockEnd({ ...info, activityName: name, activityId: entry.activityId, ...blockMessage(info, name, entry.activityId) }, sig)
           : undefined,
         evaluate: behaviors.participationRating
           ? async ({ aborted }) => {

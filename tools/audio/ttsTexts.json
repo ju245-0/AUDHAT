@@ -1,0 +1,380 @@
+{
+  "provenance": "Built by tools/audio/build_tts_texts.mjs from the app sources (guide texts, src/config/flowTexts.json, src/activities.js, the song manifest, legacy SONG_CUE_TEXT). Do not edit by hand. Clips made from it are PROVISIONAL (legacy-v0).",
+  "items": [
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "guide_instruction_key",
+      "folder": "flow",
+      "file": "guide_instruction_key.mp3",
+      "kind": "guide",
+      "activityId": "instruction_key",
+      "text": "문장을 잘 듣고, 말한 대로 키를 누르세요. 세모는 5번 키, 네모는 2번 키예요. 지시가 끝날 때마다 스페이스바를 한 번 누르세요. \"누르지 마\"라고 하면 그 키는 누르지 말고 스페이스바만 누르세요. 다 눌렀으면 엔터를 누르면 다음으로 넘어가요. 먼저 연습을 해 볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "guide_cheongbaek_flags",
+      "folder": "flow",
+      "file": "guide_cheongbaek_flags.mp3",
+      "kind": "guide",
+      "activityId": "cheongbaek_flags",
+      "text": "지시를 듣고 맞는 깃발 키를 누르세요. \"청기 올려\" 처럼 하라고 하면 그 키를 누르고, \"올리지 마\" 처럼 하지 말라고 하면 누르지 마세요. 두 개를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "guide_shape_direction_switch",
+      "folder": "flow",
+      "file": "guide_shape_direction_switch.mp3",
+      "kind": "guide",
+      "activityId": "shape_direction_switch",
+      "text": "먼저 \"모양\" 또는 \"방향\"이라는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 키를 누르세요. 모양이면 세모는 5번 키, 네모는 2번 키. 방향이면 위는 6번 키, 아래는 3번 키예요. 새 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "guide_voice_reaction",
+      "folder": "flow",
+      "file": "guide_voice_reaction.mp3",
+      "kind": "guide",
+      "activityId": "voice_reaction",
+      "text": "먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 O(5번 키), 다른 목소리로 바뀌면 X(2번 키)를 누르세요. 목소리가 바뀌지 않으면 아무것도 누르지 마세요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "guide_song_word",
+      "folder": "flow",
+      "file": "guide_song_word.mp3",
+      "kind": "guide",
+      "activityId": "song_word",
+      "text": "노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_1_1",
+      "folder": "flow",
+      "file": "reward_1_1.mp3",
+      "kind": "reward",
+      "phrase": 1,
+      "blockNumber": 1,
+      "text": "첫 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_1_2",
+      "folder": "flow",
+      "file": "reward_1_2.mp3",
+      "kind": "reward",
+      "phrase": 1,
+      "blockNumber": 2,
+      "text": "두 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_1_3",
+      "folder": "flow",
+      "file": "reward_1_3.mp3",
+      "kind": "reward",
+      "phrase": 1,
+      "blockNumber": 3,
+      "text": "세 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_1_4",
+      "folder": "flow",
+      "file": "reward_1_4.mp3",
+      "kind": "reward",
+      "phrase": 1,
+      "blockNumber": 4,
+      "text": "네 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_1_5",
+      "folder": "flow",
+      "file": "reward_1_5.mp3",
+      "kind": "reward",
+      "phrase": 1,
+      "blockNumber": 5,
+      "text": "다섯 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_2_1",
+      "folder": "flow",
+      "file": "reward_2_1.mp3",
+      "kind": "reward",
+      "phrase": 2,
+      "blockNumber": 1,
+      "text": "첫 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_2_2",
+      "folder": "flow",
+      "file": "reward_2_2.mp3",
+      "kind": "reward",
+      "phrase": 2,
+      "blockNumber": 2,
+      "text": "두 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_2_3",
+      "folder": "flow",
+      "file": "reward_2_3.mp3",
+      "kind": "reward",
+      "phrase": 2,
+      "blockNumber": 3,
+      "text": "세 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_2_4",
+      "folder": "flow",
+      "file": "reward_2_4.mp3",
+      "kind": "reward",
+      "phrase": 2,
+      "blockNumber": 4,
+      "text": "네 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_2_5",
+      "folder": "flow",
+      "file": "reward_2_5.mp3",
+      "kind": "reward",
+      "phrase": 2,
+      "blockNumber": 5,
+      "text": "다섯 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_3_1",
+      "folder": "flow",
+      "file": "reward_3_1.mp3",
+      "kind": "reward",
+      "phrase": 3,
+      "blockNumber": 1,
+      "text": "좋아요, 첫 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_3_2",
+      "folder": "flow",
+      "file": "reward_3_2.mp3",
+      "kind": "reward",
+      "phrase": 3,
+      "blockNumber": 2,
+      "text": "좋아요, 두 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_3_3",
+      "folder": "flow",
+      "file": "reward_3_3.mp3",
+      "kind": "reward",
+      "phrase": 3,
+      "blockNumber": 3,
+      "text": "좋아요, 세 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_3_4",
+      "folder": "flow",
+      "file": "reward_3_4.mp3",
+      "kind": "reward",
+      "phrase": 3,
+      "blockNumber": 4,
+      "text": "좋아요, 네 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_3_5",
+      "folder": "flow",
+      "file": "reward_3_5.mp3",
+      "kind": "reward",
+      "phrase": 3,
+      "blockNumber": 5,
+      "text": "좋아요, 다섯 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_4_1",
+      "folder": "flow",
+      "file": "reward_4_1.mp3",
+      "kind": "reward",
+      "phrase": 4,
+      "blockNumber": 1,
+      "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_4_2",
+      "folder": "flow",
+      "file": "reward_4_2.mp3",
+      "kind": "reward",
+      "phrase": 4,
+      "blockNumber": 2,
+      "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_4_3",
+      "folder": "flow",
+      "file": "reward_4_3.mp3",
+      "kind": "reward",
+      "phrase": 4,
+      "blockNumber": 3,
+      "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_4_4",
+      "folder": "flow",
+      "file": "reward_4_4.mp3",
+      "kind": "reward",
+      "phrase": 4,
+      "blockNumber": 4,
+      "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_4_5",
+      "folder": "flow",
+      "file": "reward_4_5.mp3",
+      "kind": "reward",
+      "phrase": 4,
+      "blockNumber": 5,
+      "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_5_1",
+      "folder": "flow",
+      "file": "reward_5_1.mp3",
+      "kind": "reward",
+      "phrase": 5,
+      "blockNumber": 1,
+      "text": "수고하셨습니다. 첫 번째 블록이 끝났어요. 다음 블록도 힘내봐요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_5_2",
+      "folder": "flow",
+      "file": "reward_5_2.mp3",
+      "kind": "reward",
+      "phrase": 5,
+      "blockNumber": 2,
+      "text": "수고하셨습니다. 두 번째 블록이 끝났어요. 다음 블록도 힘내봐요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_5_3",
+      "folder": "flow",
+      "file": "reward_5_3.mp3",
+      "kind": "reward",
+      "phrase": 5,
+      "blockNumber": 3,
+      "text": "수고하셨습니다. 세 번째 블록이 끝났어요. 다음 블록도 힘내봐요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_5_4",
+      "folder": "flow",
+      "file": "reward_5_4.mp3",
+      "kind": "reward",
+      "phrase": 5,
+      "blockNumber": 4,
+      "text": "수고하셨습니다. 네 번째 블록이 끝났어요. 다음 블록도 힘내봐요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "reward_5_5",
+      "folder": "flow",
+      "file": "reward_5_5.mp3",
+      "kind": "reward",
+      "phrase": 5,
+      "blockNumber": 5,
+      "text": "수고하셨습니다. 다섯 번째 블록이 끝났어요. 다음 블록도 힘내봐요."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "end_instruction_key",
+      "folder": "flow",
+      "file": "end_instruction_key.mp3",
+      "kind": "end",
+      "activityId": "instruction_key",
+      "text": "지시키 누르기 활동을 마쳤습니다. 수고하셨습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "end_cheongbaek_flags",
+      "folder": "flow",
+      "file": "end_cheongbaek_flags.mp3",
+      "kind": "end",
+      "activityId": "cheongbaek_flags",
+      "text": "청기백기 활동을 마쳤습니다. 수고하셨습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "end_shape_direction_switch",
+      "folder": "flow",
+      "file": "end_shape_direction_switch.mp3",
+      "kind": "end",
+      "activityId": "shape_direction_switch",
+      "text": "모양 방향 바꾸기 활동을 마쳤습니다. 수고하셨습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "end_voice_reaction",
+      "folder": "flow",
+      "file": "end_voice_reaction.mp3",
+      "kind": "end",
+      "activityId": "voice_reaction",
+      "text": "목소리 반응하기 활동을 마쳤습니다. 수고하셨습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "end_song_word",
+      "folder": "flow",
+      "file": "end_song_word.mp3",
+      "kind": "end",
+      "activityId": "song_word",
+      "text": "노래 속 단어 찾기 활동을 마쳤습니다. 수고하셨습니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "song_cue_apple_like",
+      "folder": "flow",
+      "file": "song_cue_apple_like.mp3",
+      "kind": "song_cue",
+      "songId": "apple_like",
+      "text": "제시어는 사과입니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "song_cue_blue_whale",
+      "folder": "flow",
+      "file": "song_cue_blue_whale.mp3",
+      "kind": "song_cue",
+      "songId": "blue_whale",
+      "text": "제시어는 고래입니다."
+    },
+    {
+      "voice": "ko-KR-SunHiNeural",
+      "id": "song_cue_duck_family",
+      "folder": "flow",
+      "file": "song_cue_duck_family.mp3",
+      "kind": "song_cue",
+      "songId": "duck_family",
+      "text": "제시어는 오리입니다."
+    },
+    {
+      "voice": "ko-KR-InJoonNeural",
+      "id": "sds_stim_square_up",
+      "folder": "shape_direction_switch",
+      "file": "sds_stim_square_up.mp3",
+      "kind": "stimulus",
+      "text": "네모 위"
+    }
+  ]
+}

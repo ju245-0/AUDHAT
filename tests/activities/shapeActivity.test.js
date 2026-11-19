@@ -7,10 +7,12 @@ import { CORRECT_TAGS, ERROR_TAGS, AUXILIARY_TAGS } from '../../src/scoring_v3/c
 import { manifestOf, perfOf, runWith } from './harness.js';
 
 const FOLDERS = { shape_direction_switch: manifestOf('shape_direction_switch').clips };
+// the same clips WITHOUT "네모 위": the invalid-trial / beep mechanism for a clip that is still missing is tested with this set
+const MISSING_SQUARE_UP = { shape_direction_switch: FOLDERS.shape_direction_switch.filter((c) => c.id !== 'sds_stim_square_up') };
 
-async function run({ answer, volume = { blocks: 1, itemsPerBlock: 8 }, seed = 5 } = {}) {
+async function run({ answer, volume = { blocks: 1, itemsPerBlock: 8 }, seed = 5, folders = FOLDERS } = {}) {
   return runWith({
-    activityId: 'shape_direction_switch', folders: FOLDERS, loadMaterial: (p) => p.shapeDirectionSwitch(), create: createShapeSwitchActivity, settings, volume, seed,
+    activityId: 'shape_direction_switch', folders, loadMaterial: (p) => p.shapeDirectionSwitch(), create: createShapeSwitchActivity, settings, volume, seed,
     onPlay: ({ sources, call, press, activity }) => {
       if (call !== 1) return; // 0 = practice, 1 = the block
       const trials = activity.blocks()[0];
@@ -26,8 +28,16 @@ async function run({ answer, volume = { blocks: 1, itemsPerBlock: 8 }, seed = 5 
 }
 
 describe('shape / direction switch activity (fake audio, fake keys)', () => {
-  it('a perfect participant: valid trials are COR; trials whose stimulus sound is missing are invalid placeholders', async () => {
-    const { record, material } = await run({ answer: () => ({ at: 900 }), volume: { blocks: 1, itemsPerBlock: 12 } });
+  it('the "네모 위" clip exists now: a perfect participant gets COR on every trial and nothing is a placeholder', async () => {
+    const { record, material } = await run({ answer: () => ({ at: 900 }), volume: { blocks: 1, itemsPerBlock: 40 } });
+    expect(material.has('sds_stim_square_up')).toBe(true);
+    expect(record.data.presented.some((p) => p.placeholder)).toBe(false);
+    expect(record.data.units.some((u) => u.invalid)).toBe(false);
+    for (const u of record.data.units.filter((x) => !x.practice)) expect(u.tags).toEqual(['COR']);
+  });
+
+  it('a clip that is still missing: its trials are invalid placeholders, the others are COR', async () => {
+    const { record, material } = await run({ answer: () => ({ at: 900 }), volume: { blocks: 1, itemsPerBlock: 12 }, folders: MISSING_SQUARE_UP });
     const main = record.data.units.filter((u) => !u.practice);
     expect(main).toHaveLength(12);
     for (const u of main) {
@@ -35,13 +45,13 @@ describe('shape / direction switch activity (fake audio, fake keys)', () => {
       if (u.attrs.placeholderStimulus) expect(u.invalid).toBe(true);
       else expect(u.tags).toEqual(['COR']);
     }
-    expect(material.has('sds_stim_square_up')).toBe(false); // the known missing sound
+    expect(material.has('sds_stim_square_up')).toBe(false); // (removed from this test set)
     expect(record.data.units.filter((u) => u.practice)).toHaveLength(12);
     expect(record).toMatchObject({ activityId: 'shape_direction_switch', mode: 'regular', partial: false, completedTrials: 24 });
   });
 
   it('placeholder trials are recorded: a beep instead of the sound, flagged in presented', async () => {
-    const { record } = await run({ answer: () => ({ at: 900 }), volume: { blocks: 1, itemsPerBlock: 40 } });
+    const { record } = await run({ answer: () => ({ at: 900 }), volume: { blocks: 1, itemsPerBlock: 40 }, folders: MISSING_SQUARE_UP });
     expect(record.data.presented.some((p) => p.placeholder === true && p.clipId === null)).toBe(true);
     expect(record.data.units.some((u) => u.invalid && u.attrs.placeholderStimulus)).toBe(true);
   });

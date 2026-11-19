@@ -48,6 +48,19 @@ export function createSongWordActivity({
 
   async function playSong(ctx, trialId, song, { signal, attempt }) {
     ui.showStatus?.('playing', { text: `찾을 단어: "${song.targetWord}" — 들릴 때마다 스페이스바를 누르세요.` });
+    // legacy: before the song the system voice says "제시어는 {단어}입니다." (clip song_cue_<song id>). No clip = the status text above only.
+    // The cue ends before the song is scheduled, so it cannot change any onset or window.
+    const cue = (await provider.flowSounds?.())?.songCue(song.id);
+    if (cue) {
+      let handle = null;
+      try {
+        const { buffer } = await provider.loadClip('flow', cue.clipId);
+        handle = ctx.audio.playAt(buffer, ctx.audio.now() + 0.05);
+        await wait(Math.round(buffer.duration * 1000) + 300, signal);
+      } catch (error) {
+        if (signal?.aborted) throw error; // an abort / restart goes on; anything else (no sound) falls back to the text
+      } finally { handle?.stop(); }
+    }
     const run = await playScript({
       audio: ctx.audio, clock: ctx.clock, loadBuffer, events: [{ id: 'song', role: 'song', index: 0, clipId: song.clipId, atMs: 0 }],
       endMs: song.durationMs + settings.windows.hitEndMs + settings.windows.lateToleranceMs, keyTarget, padKeys: false, extraCodes: { Space: 'space' }, wait, signal,

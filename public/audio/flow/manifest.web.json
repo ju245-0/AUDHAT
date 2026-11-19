@@ -1,0 +1,605 @@
+{
+  "manifestVersion": 1,
+  "stimulusSetVersion": "legacy-v0",
+  "provisional": true,
+  "activityId": "flow",
+  "clips": [
+    {
+      "id": "end_cheongbaek_flags",
+      "path": "flow/end_cheongbaek_flags.mp3",
+      "sha256": "891968f8d8a23f4bd2ee7f6b10581184b1973fce567d26d4bcda48926a5c2fc1",
+      "bytes": 30096,
+      "duration_ms": 5016,
+      "source": "data",
+      "meta": {
+        "text": "청기백기 활동을 마쳤습니다. 수고하셨습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "end",
+        "activityId": "cheongbaek_flags"
+      }
+    },
+    {
+      "id": "end_instruction_key",
+      "path": "flow/end_instruction_key.mp3",
+      "sha256": "95e57c3c561a4fd26427db97a868ef2fb9115bbc5ae1af05dd4b3cce101f440b",
+      "bytes": 31536,
+      "duration_ms": 5256,
+      "source": "data",
+      "meta": {
+        "text": "지시키 누르기 활동을 마쳤습니다. 수고하셨습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "end",
+        "activityId": "instruction_key"
+      }
+    },
+    {
+      "id": "end_shape_direction_switch",
+      "path": "flow/end_shape_direction_switch.mp3",
+      "sha256": "cde9661a2a2a21a2dd328c2ff9d2f556264a7810a4e0989ad5bce33875a723f2",
+      "bytes": 33120,
+      "duration_ms": 5520,
+      "source": "data",
+      "meta": {
+        "text": "모양 방향 바꾸기 활동을 마쳤습니다. 수고하셨습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "end",
+        "activityId": "shape_direction_switch"
+      }
+    },
+    {
+      "id": "end_song_word",
+      "path": "flow/end_song_word.mp3",
+      "sha256": "73fbb30e0c84f2c0dfd3b5663e2dfa921630b38c6a7f171cee8e9856a8083025",
+      "bytes": 33120,
+      "duration_ms": 5520,
+      "source": "data",
+      "meta": {
+        "text": "노래 속 단어 찾기 활동을 마쳤습니다. 수고하셨습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "end",
+        "activityId": "song_word"
+      }
+    },
+    {
+      "id": "end_voice_reaction",
+      "path": "flow/end_voice_reaction.mp3",
+      "sha256": "70568301bc5250c7107c427da12ef67789624c20f5c31ebe8a801ad001a71dae",
+      "bytes": 32688,
+      "duration_ms": 5448,
+      "source": "data",
+      "meta": {
+        "text": "목소리 반응하기 활동을 마쳤습니다. 수고하셨습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "end",
+        "activityId": "voice_reaction"
+      }
+    },
+    {
+      "id": "guide_cheongbaek_flags",
+      "path": "flow/guide_cheongbaek_flags.mp3",
+      "sha256": "f6b409457a1ac5d5fe1ca41cad7e36b969e7db3d3066f4f3bb6a20b018bcc4c9",
+      "bytes": 97920,
+      "duration_ms": 16320,
+      "source": "data",
+      "meta": {
+        "text": "지시를 듣고 맞는 깃발 키를 누르세요. \"청기 올려\" 처럼 하라고 하면 그 키를 누르고, \"올리지 마\" 처럼 하지 말라고 하면 누르지 마세요. 두 개를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "guide",
+        "activityId": "cheongbaek_flags"
+      }
+    },
+    {
+      "id": "guide_instruction_key",
+      "path": "flow/guide_instruction_key.mp3",
+      "sha256": "43d89639e13ee5b5f6330833732989dfe67bd87ee328ec457481a3ebb1a12f1a",
+      "bytes": 141840,
+      "duration_ms": 23640,
+      "source": "data",
+      "meta": {
+        "text": "문장을 잘 듣고, 말한 대로 키를 누르세요. 세모는 5번 키, 네모는 2번 키예요. 지시가 끝날 때마다 스페이스바를 한 번 누르세요. \"누르지 마\"라고 하면 그 키는 누르지 말고 스페이스바만 누르세요. 다 눌렀으면 엔터를 누르면 다음으로 넘어가요. 먼저 연습을 해 볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "guide",
+        "activityId": "instruction_key"
+      }
+    },
+    {
+      "id": "guide_shape_direction_switch",
+      "path": "flow/guide_shape_direction_switch.mp3",
+      "sha256": "e503d8ff193d4f116e1579c8ad1f2d1156ab2327256009e2447eb2fdb4d17d25",
+      "bytes": 138528,
+      "duration_ms": 23088,
+      "source": "data",
+      "meta": {
+        "text": "먼저 \"모양\" 또는 \"방향\"이라는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 키를 누르세요. 모양이면 세모는 5번 키, 네모는 2번 키. 방향이면 위는 6번 키, 아래는 3번 키예요. 새 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "guide",
+        "activityId": "shape_direction_switch"
+      }
+    },
+    {
+      "id": "guide_song_word",
+      "path": "flow/guide_song_word.mp3",
+      "sha256": "68ed598273858890c032cfe5680c67bc56b03f4b0499b1e9fc607b75714716af",
+      "bytes": 62064,
+      "duration_ms": 10344,
+      "source": "data",
+      "meta": {
+        "text": "노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "guide",
+        "activityId": "song_word"
+      }
+    },
+    {
+      "id": "guide_voice_reaction",
+      "path": "flow/guide_voice_reaction.mp3",
+      "sha256": "13b35d45a86947bef2433210e71bb4317422d0465a79b415e1d14153386daae2",
+      "bytes": 106128,
+      "duration_ms": 17688,
+      "source": "data",
+      "meta": {
+        "text": "먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 O(5번 키), 다른 목소리로 바뀌면 X(2번 키)를 누르세요. 목소리가 바뀌지 않으면 아무것도 누르지 마세요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "guide",
+        "activityId": "voice_reaction"
+      }
+    },
+    {
+      "id": "reward_1_1",
+      "path": "flow/reward_1_1.mp3",
+      "sha256": "1456926b442c603b2d2f137da38e84c971b0f430787304c7e5fb859f7daf98ca",
+      "bytes": 46368,
+      "duration_ms": 7728,
+      "source": "data",
+      "meta": {
+        "text": "첫 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 1,
+        "blockNumber": 1
+      }
+    },
+    {
+      "id": "reward_1_2",
+      "path": "flow/reward_1_2.mp3",
+      "sha256": "70d3c90a01b1ab77e62f63bb153036e0ff08681b5beecfa3c9cb967b3c925633",
+      "bytes": 46224,
+      "duration_ms": 7704,
+      "source": "data",
+      "meta": {
+        "text": "두 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 1,
+        "blockNumber": 2
+      }
+    },
+    {
+      "id": "reward_1_3",
+      "path": "flow/reward_1_3.mp3",
+      "sha256": "b151c6d039b83e6864128d952055342943e84795bf9c6e6f9a6d429d1323210b",
+      "bytes": 46368,
+      "duration_ms": 7728,
+      "source": "data",
+      "meta": {
+        "text": "세 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 1,
+        "blockNumber": 3
+      }
+    },
+    {
+      "id": "reward_1_4",
+      "path": "flow/reward_1_4.mp3",
+      "sha256": "e43170fef4f508a3653ceb2574b412efc09e560043b06cad71847e73876076b0",
+      "bytes": 46368,
+      "duration_ms": 7728,
+      "source": "data",
+      "meta": {
+        "text": "네 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 1,
+        "blockNumber": 4
+      }
+    },
+    {
+      "id": "reward_1_5",
+      "path": "flow/reward_1_5.mp3",
+      "sha256": "4647ca22c67f8dd13c240c2a9237004ecb0f5fc461899e65dbd76ec9286adb1e",
+      "bytes": 46944,
+      "duration_ms": 7824,
+      "source": "data",
+      "meta": {
+        "text": "다섯 번째 블록을 마쳤습니다. 수고하셨어요. 다음 블록으로 넘어가겠습니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 1,
+        "blockNumber": 5
+      }
+    },
+    {
+      "id": "reward_2_1",
+      "path": "flow/reward_2_1.mp3",
+      "sha256": "a1bd7260fccda456f92fcd5cc29a1bcbcd0c8da75dc2f62ed55aa17634f53f52",
+      "bytes": 42624,
+      "duration_ms": 7104,
+      "source": "data",
+      "meta": {
+        "text": "첫 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 2,
+        "blockNumber": 1
+      }
+    },
+    {
+      "id": "reward_2_2",
+      "path": "flow/reward_2_2.mp3",
+      "sha256": "2c301af37c06e816b51f414b90d0d2f1eba51aa41366096703f576325c2a7810",
+      "bytes": 42192,
+      "duration_ms": 7032,
+      "source": "data",
+      "meta": {
+        "text": "두 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 2,
+        "blockNumber": 2
+      }
+    },
+    {
+      "id": "reward_2_3",
+      "path": "flow/reward_2_3.mp3",
+      "sha256": "db1671d2359c9b04ea17fc0401d31768e49b4957a77aae34177d760fcdf7d3c9",
+      "bytes": 42768,
+      "duration_ms": 7128,
+      "source": "data",
+      "meta": {
+        "text": "세 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 2,
+        "blockNumber": 3
+      }
+    },
+    {
+      "id": "reward_2_4",
+      "path": "flow/reward_2_4.mp3",
+      "sha256": "e6174ea137f5a69dde744350af8fb2645e3e9aadee3a4321c85bf51ce16f5f0d",
+      "bytes": 42336,
+      "duration_ms": 7056,
+      "source": "data",
+      "meta": {
+        "text": "네 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 2,
+        "blockNumber": 4
+      }
+    },
+    {
+      "id": "reward_2_5",
+      "path": "flow/reward_2_5.mp3",
+      "sha256": "c160ded07addfc53b69d92f66e403145890ab43cddd7f910828c2c14d739db36",
+      "bytes": 42912,
+      "duration_ms": 7152,
+      "source": "data",
+      "meta": {
+        "text": "다섯 번째 블록 완료! 잘하고 있어요. 다음 블록으로 가볼게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 2,
+        "blockNumber": 5
+      }
+    },
+    {
+      "id": "reward_3_1",
+      "path": "flow/reward_3_1.mp3",
+      "sha256": "b4179c026fec13138174b38f6693fddaa4e04956ccdd13390070a8d7841f4e7d",
+      "bytes": 40896,
+      "duration_ms": 6816,
+      "source": "data",
+      "meta": {
+        "text": "좋아요, 첫 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 3,
+        "blockNumber": 1
+      }
+    },
+    {
+      "id": "reward_3_2",
+      "path": "flow/reward_3_2.mp3",
+      "sha256": "fc6477e5f5810da5fbf4ceaea0d1e88998d6c4e9817285b153649acaedeec061",
+      "bytes": 41040,
+      "duration_ms": 6840,
+      "source": "data",
+      "meta": {
+        "text": "좋아요, 두 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 3,
+        "blockNumber": 2
+      }
+    },
+    {
+      "id": "reward_3_3",
+      "path": "flow/reward_3_3.mp3",
+      "sha256": "c1ca36a56dd98da2c588a26bb23b8c25346fab9b9e17013a82c5ef33d784e246",
+      "bytes": 40896,
+      "duration_ms": 6816,
+      "source": "data",
+      "meta": {
+        "text": "좋아요, 세 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 3,
+        "blockNumber": 3
+      }
+    },
+    {
+      "id": "reward_3_4",
+      "path": "flow/reward_3_4.mp3",
+      "sha256": "7bb0f1713c920392835e765bf7c7594acd3c356e8edc073134849bb2fdb40c9b",
+      "bytes": 41040,
+      "duration_ms": 6840,
+      "source": "data",
+      "meta": {
+        "text": "좋아요, 네 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 3,
+        "blockNumber": 4
+      }
+    },
+    {
+      "id": "reward_3_5",
+      "path": "flow/reward_3_5.mp3",
+      "sha256": "705b57883a11bb6d28274dc4e0dcd551bed4352b49e8292773440f74277a612c",
+      "bytes": 41616,
+      "duration_ms": 6936,
+      "source": "data",
+      "meta": {
+        "text": "좋아요, 다섯 번째 블록을 끝냈어요. 이어서 다음 블록을 시작할게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 3,
+        "blockNumber": 5
+      }
+    },
+    {
+      "id": "reward_4_1",
+      "path": "flow/reward_4_1.mp3",
+      "sha256": "7464820ee845d31edc24c9abc474a1f61678f0fbdee37b6b3f817d5556a30181",
+      "bytes": 47520,
+      "duration_ms": 7920,
+      "source": "data",
+      "meta": {
+        "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 4,
+        "blockNumber": 1
+      }
+    },
+    {
+      "id": "reward_4_2",
+      "path": "flow/reward_4_2.mp3",
+      "sha256": "203391d70e69c419e64efef3db94166d970a71d0c0047997ee617368066f9220",
+      "bytes": 47088,
+      "duration_ms": 7848,
+      "source": "data",
+      "meta": {
+        "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 4,
+        "blockNumber": 2
+      }
+    },
+    {
+      "id": "reward_4_3",
+      "path": "flow/reward_4_3.mp3",
+      "sha256": "a79aa60481b8af330b6732a2dce945103f38fd73db46b1b072c0eaefa9d37a75",
+      "bytes": 47664,
+      "duration_ms": 7944,
+      "source": "data",
+      "meta": {
+        "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 4,
+        "blockNumber": 3
+      }
+    },
+    {
+      "id": "reward_4_4",
+      "path": "flow/reward_4_4.mp3",
+      "sha256": "89fbd3286865aed7de38a4696bd288efe2ca188fdd48f41441f903a4a2ab2e88",
+      "bytes": 47808,
+      "duration_ms": 7968,
+      "source": "data",
+      "meta": {
+        "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 4,
+        "blockNumber": 4
+      }
+    },
+    {
+      "id": "reward_4_5",
+      "path": "flow/reward_4_5.mp3",
+      "sha256": "f68ea58b3bdee2de4862bf1644d4f2a6f114ca83234da0212eabc4c500d508fc",
+      "bytes": 47808,
+      "duration_ms": 7968,
+      "source": "data",
+      "meta": {
+        "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 4,
+        "blockNumber": 5
+      }
+    },
+    {
+      "id": "reward_5_1",
+      "path": "flow/reward_5_1.mp3",
+      "sha256": "a4c8936fc346a2324072a083a841cd1baf1c4c4e1930c36b2a152405f39f2125",
+      "bytes": 45072,
+      "duration_ms": 7512,
+      "source": "data",
+      "meta": {
+        "text": "수고하셨습니다. 첫 번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 5,
+        "blockNumber": 1
+      }
+    },
+    {
+      "id": "reward_5_2",
+      "path": "flow/reward_5_2.mp3",
+      "sha256": "54e6a9314e5c44c76a65c466518f4b780f7953cfa644e259ac923c6e965ca444",
+      "bytes": 44784,
+      "duration_ms": 7464,
+      "source": "data",
+      "meta": {
+        "text": "수고하셨습니다. 두 번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 5,
+        "blockNumber": 2
+      }
+    },
+    {
+      "id": "reward_5_3",
+      "path": "flow/reward_5_3.mp3",
+      "sha256": "dad661ea1261c4f8025c94157abd7546d5b70326752957a70ad4808f6b722300",
+      "bytes": 45216,
+      "duration_ms": 7536,
+      "source": "data",
+      "meta": {
+        "text": "수고하셨습니다. 세 번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 5,
+        "blockNumber": 3
+      }
+    },
+    {
+      "id": "reward_5_4",
+      "path": "flow/reward_5_4.mp3",
+      "sha256": "4c21ff66bdf023dbff614f4dd9b78e1c6749a15adf75c15df12b6b243dce65f3",
+      "bytes": 45360,
+      "duration_ms": 7560,
+      "source": "data",
+      "meta": {
+        "text": "수고하셨습니다. 네 번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 5,
+        "blockNumber": 4
+      }
+    },
+    {
+      "id": "reward_5_5",
+      "path": "flow/reward_5_5.mp3",
+      "sha256": "4d788ae18250b6626cac99d9c2a6d6207e00f1467800bcc02f9a47291a554020",
+      "bytes": 45792,
+      "duration_ms": 7632,
+      "source": "data",
+      "meta": {
+        "text": "수고하셨습니다. 다섯 번째 블록이 끝났어요. 다음 블록도 힘내봐요.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "reward",
+        "phrase": 5,
+        "blockNumber": 5
+      }
+    },
+    {
+      "id": "song_cue_apple_like",
+      "path": "flow/song_cue_apple_like.mp3",
+      "sha256": "c48f0c4a530562499b79636bbbfd2af17b246324f6db74d952e6769dfd9720e6",
+      "bytes": 14832,
+      "duration_ms": 2472,
+      "source": "data",
+      "meta": {
+        "text": "제시어는 사과입니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "song_cue",
+        "songId": "apple_like"
+      }
+    },
+    {
+      "id": "song_cue_blue_whale",
+      "path": "flow/song_cue_blue_whale.mp3",
+      "sha256": "65eb19ae6d6ad06a7575262bf0735a68948e61e875d94111be8f9655714c0614",
+      "bytes": 14976,
+      "duration_ms": 2496,
+      "source": "data",
+      "meta": {
+        "text": "제시어는 고래입니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "song_cue",
+        "songId": "blue_whale"
+      }
+    },
+    {
+      "id": "song_cue_duck_family",
+      "path": "flow/song_cue_duck_family.mp3",
+      "sha256": "ae2c340ba8ff14475a6d98ca07b0a8bf5959dea698d8a67b866f005cd5a6d923",
+      "bytes": 14544,
+      "duration_ms": 2424,
+      "source": "data",
+      "meta": {
+        "text": "제시어는 오리입니다.",
+        "voice": "ko-KR-SunHiNeural",
+        "generated": "edge-tts",
+        "kind": "song_cue",
+        "songId": "duck_family"
+      }
+    }
+  ],
+  "collisions": [],
+  "unlisted_duplicates": []
+}

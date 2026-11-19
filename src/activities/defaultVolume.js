@@ -3,9 +3,9 @@
 import volumes from '../config/defaultVolumes.json';
 import { fitVolume } from './timeBudget.js';
 
-export function defaultVolume(budget, activityId, { itemStimulusS, capacity = null } = {}) {
+export function defaultVolume(budget, activityId, { itemStimulusS, capacity = null, clips = null } = {}) {
   const v = volumes[activityId];
-  if (!v) { const f = fitVolume(budget, activityId, { itemStimulusS, capacity }); return { blocks: f.blocks, itemsPerBlock: f.itemsPerBlock }; }
+  if (!v) { const f = fitVolume(budget, activityId, { itemStimulusS, capacity, clips }); return { blocks: f.blocks, itemsPerBlock: f.itemsPerBlock }; }
   let { blocks, itemsPerBlock } = v;
   if (capacity !== null) {
     itemsPerBlock = Math.max(1, Math.min(itemsPerBlock, capacity));

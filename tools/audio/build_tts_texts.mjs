@@ -1,0 +1,76 @@
+// Builds tools/audio/ttsTexts.json: every text that must be spoken by edge-tts, taken from the app's own sources (never typed twice by hand):
+//   guide_<activity>      the guide text each activity shows (GUIDE_TEXT in src/activities/<...>/activity.js)
+//   reward_<k>_<M>        the 5 block reward phrases of src/config/flowTexts.json, block number M = 1..5 read as a Korean ordinal ("첫 번째")  [ASSUMPTION: M 1..5]
+//   end_<activity>        "{활동 이름} 활동을 마쳤습니다. 수고하셨습니다." (src/config/flowTexts.json + the names in src/activities.js)
+//   song_cue_<songId>     "제시어는 {단어}입니다." (legacy SONG_CUE_TEXT, read only) for each usable song of public/audio/song_word/manifest.web.json
+//   sds_stim_square_up    "네모 위" (the clip that was a 0-byte file in the legacy data), in the voice of its sibling clips
+// Only fixed app texts are listed: no participant data ever goes to the TTS service.
+//   node tools/audio/build_tts_texts.mjs
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf-8'));
+const readText = (p) => readFileSync(join(ROOT, p), 'utf-8');
+
+export const SYSTEM_VOICE = 'ko-KR-SunHiNeural'; // legacy TTS_VOICES["system"]
+const GUIDE_FILES = {
+  instruction_key: 'src/activities/instructionKey/activity.js',
+  cheongbaek_flags: 'src/activities/cheongbaekFlags/activity.js',
+  shape_direction_switch: 'src/activities/shapeDirectionSwitch/activity.js',
+  voice_reaction: 'src/activities/voiceReaction/activity.js',
+  song_word: 'src/activities/songWord/activity.js',
+};
+
+const NATIVE_ORDINAL = { 1: '첫', 2: '두', 3: '세', 4: '네', 5: '다섯' }; // legacy korean.native_ordinal_prefix
+export const spokenBlockNumber = (text, m) => text.replace('{M}번째', `${NATIVE_ORDINAL[m]} 번째`);
+
+function guideText(file) {
+  const m = /export const GUIDE_TEXT = '((?:[^'\\]|\\.)*)'/.exec(readText(file));
+  if (!m) throw new Error(`GUIDE_TEXT not found in ${file}`);
+  return m[1].replace(/\\(.)/g, '$1');
+}
+
+export function buildTtsTexts() {
+  const activities = [...readText('src/activities.js').matchAll(/id: '([a-z_]+)', name: '([^']+)'[^}]*status: '([a-z_]+)'/g)]
+    .map((m) => ({ id: m[1], name: m[2], status: m[3] })).filter((a) => a.status === 'ready');
+  const flow = readJson('src/config/flowTexts.json');
+  const excluded = readJson('src/config/excludedStimuli.json').songWord;
+  const items = [];
+  const add = (i) => items.push({ voice: SYSTEM_VOICE, ...i });
+
+  for (const a of activities) {
+    if (!GUIDE_FILES[a.id]) throw new Error(`no guide file listed for ${a.id}`);
+    add({ id: `guide_${a.id}`, folder: 'flow', file: `guide_${a.id}.mp3`, kind: 'guide', activityId: a.id, text: guideText(GUIDE_FILES[a.id]) });
+  }
+  flow.blockEnd.rewardMessages.forEach((phrase, k) => {
+    for (let m = 1; m <= 5; m += 1) {
+      add({ id: `reward_${k + 1}_${m}`, folder: 'flow', file: `reward_${k + 1}_${m}.mp3`, kind: 'reward', phrase: k + 1, blockNumber: m, text: spokenBlockNumber(phrase, m) });
+    }
+  });
+  for (const a of activities) {
+    add({ id: `end_${a.id}`, folder: 'flow', file: `end_${a.id}.mp3`, kind: 'end', activityId: a.id, text: flow.blockEnd.activityEnd.replace('{A}', a.name) });
+  }
+  const cueTemplate = /SONG_CUE_TEXT = "([^"]+)"/.exec(readText('legacy_python/core/integration/config.py'))[1]; // read only
+  const songs = readJson('public/audio/song_word/manifest.web.json').clips
+    .filter((c) => !excluded.packIds.includes(c.id) && !excluded.titles.includes(c.meta?.title) && c.meta?.target_word);
+  for (const s of songs) {
+    add({ id: `song_cue_${s.id}`, folder: 'flow', file: `song_cue_${s.id}.mp3`, kind: 'song_cue', songId: s.id, text: cueTemplate.replace('{word}', s.meta.target_word) });
+  }
+  // "네모 위": same voice as the sibling stimulus clips (legacy clips.json), same file name as the 0-byte legacy file
+  const siblings = readJson('legacy_python/data/shape_direction_switch/audio/clips.json');
+  add({ id: 'sds_stim_square_up', folder: 'shape_direction_switch', file: 'sds_stim_square_up.mp3', kind: 'stimulus', voice: siblings.sds_stim_square_down.voice, text: '네모 위' });
+  return items;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const items = buildTtsTexts();
+  const doc = {
+    provenance: 'Built by tools/audio/build_tts_texts.mjs from the app sources (guide texts, src/config/flowTexts.json, src/activities.js, the song manifest, legacy SONG_CUE_TEXT). Do not edit by hand. Clips made from it are PROVISIONAL (legacy-v0).',
+    items,
+  };
+  writeFileSync(join(ROOT, 'tools', 'audio', 'ttsTexts.json'), `${JSON.stringify(doc, null, 2)}\n`, 'utf-8');
+  console.log(`ttsTexts.json: ${items.length} texts (${[...new Set(items.map((i) => i.kind))].map((k) => `${k} ${items.filter((i) => i.kind === k).length}`).join(', ')})`);
+  if (!existsSync(join(ROOT, 'tools', 'audio', 'ttsTexts.json'))) process.exit(1);
+}

@@ -21,7 +21,7 @@ const audioFiles = walk(AUDIO_ROOT).filter((f) => AUDIO_EXT.test(f));
 
 describe('web audio assets', () => {
   it('there is a manifest for every activity and it names its activity', () => {
-    expect(MANIFEST_ACTIVITIES).toEqual(['cheongbaek_flags', 'cheonggi_baekgi', 'dictation', 'listening_in_noise', 'recall_answer', 'shape_direction_switch', 'song_word', 'voice_reaction']);
+    expect(MANIFEST_ACTIVITIES).toEqual(['cheongbaek_flags', 'cheonggi_baekgi', 'dictation', 'flow', 'listening_in_noise', 'recall_answer', 'shape_direction_switch', 'song_word', 'voice_reaction']);
     for (const [activity, m] of Object.entries(manifests)) {
       expect(m.activityId).toBe(activity);
       expect(m.manifestVersion).toBe(1);

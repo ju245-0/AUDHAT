@@ -102,3 +102,28 @@ describe('song word activity (synthetic song, fake audio, fake keys)', () => {
     await expect(run({ volume: { blocks: 1, itemsPerBlock: 5 } })).rejects.toThrow(RangeError);
   });
 });
+
+describe('song cue: "제시어는 {단어}입니다." before the song (clip song_cue_<song id>)', () => {
+  const cueClip = (id) => ({ id: `song_cue_${id}`, path: `flow/song_cue_${id}.mp3`, sha256: 'b'.repeat(64), bytes: 10, duration_ms: 1500, source: 'data', meta: { kind: 'song_cue' } });
+  async function runWithCue(folders) {
+    return runWith({
+      activityId: 'song_word', folders, loadMaterial: (p) => p.songWord(), create: createSongWordActivity, settings, volume: { blocks: 1, itemsPerBlock: 1 },
+      onPlay: ({ sources, press }) => { const song = sources[sources.length - 1]; press('space', perfOf(song.when) + 3200); },
+    });
+  }
+  it('with a cue clip: the cue is scheduled BEFORE the song and does not change the judgment', async () => {
+    const withCue = await runWithCue({ song_word: [synthetic('s_one')], flow: [cueClip('s_one')] });
+    const without = await runWithCue({ song_word: [synthetic('s_one')] });
+    expect(withCue.audioContext.started).toHaveLength(2);
+    expect(without.audioContext.started).toHaveLength(1);
+    const [cue, song] = withCue.audioContext.started;
+    expect(cue.when).toBeLessThan(song.when);
+    expect(cue.stopped).toBe(true); // stopped when the cue step ends
+    expect(withCue.record.data.units.map((u) => u.tags.join('+'))).toEqual(without.record.data.units.map((u) => u.tags.join('+')));
+    expect(withCue.record.data.presented.map((p) => p.role)).toEqual(['song']); // the cue is not a stimulus of the task
+  });
+  it('without a cue clip (no flow manifest at all) the activity runs with the text only', async () => {
+    const { record } = await runWithCue({ song_word: [synthetic('s_one')] });
+    expect(record.partial).toBe(false);
+  });
+});

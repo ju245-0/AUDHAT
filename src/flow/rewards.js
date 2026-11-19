@@ -7,6 +7,8 @@ export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, r
   if (messages.length < 2) throw new RangeError('at least two reward messages are needed to avoid immediate repeats');
   let last = null;
   return {
+    /** 1-based number of the phrase picked last (it names the reward clip) */
+    get lastPhrase() { return last === null ? null : last + 1; },
     pick(completedBlocks) {
       const choices = messages.map((_, i) => i).filter((i) => i !== last);
       last = choices[Math.min(choices.length - 1, Math.floor(rng() * choices.length))];
