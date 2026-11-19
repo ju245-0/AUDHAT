@@ -16,7 +16,7 @@ export function participationNodes(name, onSubmit) {
     type: 'button', class: 'face', 'data-value': f.value, 'aria-pressed': 'false',
     onclick: (e) => {
       chosen = f.value;
-      for (const b of faces) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+      for (const b of faces) { const on = b === e.currentTarget; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('selected', on); } // the chosen one is highlighted
       next.disabled = false;
     },
   }, h('span', { class: 'mood', 'aria-hidden': 'true' }, f.mood), h('span', { class: 'face-name' }, f.name)));

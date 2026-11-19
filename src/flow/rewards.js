@@ -2,6 +2,7 @@
 // RewardPicker picks at random but never the same message twice in a row. rng() must return a number in [0, 1).
 import timing from '../config/blockEndTiming.json';
 import texts from '../config/flowTexts.json';
+import { withOrdinals } from '../ui/ordinal.js';
 
 export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, rng = Math.random } = {}) {
   if (messages.length < 2) throw new RangeError('at least two reward messages are needed to avoid immediate repeats');
@@ -12,7 +13,7 @@ export function createRewardPicker({ messages = texts.blockEnd.rewardMessages, r
     pick(completedBlocks) {
       const choices = messages.map((_, i) => i).filter((i) => i !== last);
       last = choices[Math.min(choices.length - 1, Math.floor(rng() * choices.length))];
-      return messages[last].replace('{M}', String(completedBlocks));
+      return withOrdinals(messages[last], completedBlocks); // "{M}번째" -> "첫 번째", "두 번째" ...
     },
   };
 }

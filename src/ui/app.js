@@ -357,12 +357,12 @@ export function createApp({ root, services }) {
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
       ui: {
         // the guide is spoken when the guide screen appears and stops when it is left (the 확인 button stays; no auto-start)
-        showGuide: async (text) => {
-          const shown = runUi.showGuide(text);
+        showGuide: async (text, opts) => {
+          const shown = runUi.showGuide(text, opts);
           const playing = sounds.lookup().then((table) => sounds.play(table.guide(entry.activityId)));
           try { return await shown; } finally { (await playing)?.stop(); }
         },
-        showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback },
+        showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback, showPracticeDone: runUi.showPracticeDone },
       onJudgment: b.judgmentPanel ? (info) => runUi.showJudgment({ ...info, focusLosses: (ctxHolder?.recorder.snapshot().raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) }) : undefined,
     });
     try {

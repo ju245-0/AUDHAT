@@ -7,13 +7,16 @@
 import { abortableWait, speechBoundsMs } from '../framework/index.js';
 import { playScript } from '../framework/scriptPlayer.js';
 import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../common.js';
-import { clipIdOf, generate, practiceItems } from './items.js';
+import { tagKind } from '../../scoring_v3/tags.js';
+import { clipIdOf, generate, practiceProblems } from './items.js';
 import { tagInstructions } from './tagging.js';
 
 export const ACTIVITY_ID = 'cheongbaek_flags';
-export const GUIDE_TEXT = '지시를 듣고 맞는 깃발 키를 누르세요. "청기 올려" 처럼 하라고 하면 그 키를 누르고, "올리지 마" 처럼 하지 말라고 하면 누르지 마세요. 두 개를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.';
-const PAD_HELP = '청기 올려 = 4번, 청기 내려 = 1번, 백기 올려 = 6번, 백기 내려 = 3번';
-const NAMES = { bu: '청기 올려', bd: '청기 내려', wu: '백기 올려', wd: '백기 내려' };
+export const GUIDE_TEXT = '지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 하양 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.';
+export const GUIDE_KEYS = ['bu', 'bd', 'wu', 'wd']; // shown as key images under the guide text
+const FLAG_KEYS = new Set(GUIDE_KEYS);
+/** A unit is right when it carries a correct tag and no error tag. */
+const unitRight = (u) => u.tags.some((t) => tagKind(t) === 'correct') && !u.tags.some((t) => tagKind(t) === 'error');
 
 /**
  * @param {object} options
@@ -73,23 +76,27 @@ export function createCheongbaekActivity({
     blocks: () => blockItems,
 
     async load(ctx) {
-      practice = settings.practiceTrials > 0 ? practiceItems(settings.practiceTrials) : [];
+      practice = settings.practiceTrials > 0 ? practiceProblems() : []; // two fixed practice problems (see items.js)
       blockItems = Array.from({ length: volume.blocks }, (_, b) => generate(volume.itemsPerBlock, settings.level.negationRatio, settings.level.compoundRatio, seed + b));
       ctx.recorder.set('sessionSeed', seed);
-      await prepare([...practice, ...blockItems.flat()]);
+      await prepare([...practice.flat(), ...blockItems.flat()]);
     },
 
     async intro(ctx) {
-      await guarded(ui.showGuide?.(`${GUIDE_TEXT}\n(${PAD_HELP})`), ctx.signal);
+      await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal);
     },
 
     async practice(ctx) {
       if (practice.length === 0) return;
-      const result = await ctx.runProblem('practice', (run) => playBlock(ctx, 'practice', practice, true, run));
-      if (settings.practiceShowCorrectAnswer && !result?.skipped) {
-        const lines = practice.map((it) => `${it.text}  →  ${it.expected.map((a) => NAMES[a]).join(' → ') || '누르지 않기'}`);
-        await guarded(ui.showPracticeFeedback?.(lines), ctx.signal);
+      for (let i = 0; i < practice.length; i += 1) {
+        const id = `practice${i + 1}`;
+        const result = await ctx.runProblem(id, (run) => playBlock(ctx, id, practice[i], true, run));
+        if (settings.practiceShowCorrectAnswer && !result?.skipped) {
+          // after EACH practice problem: what was said, what was pressed, what was right (key images + a right / wrong mark)
+          await guarded(ui.showPracticeFeedback?.({ title: `연습 ${i + 1} / ${practice.length}`, items: result.perItem }), ctx.signal);
+        }
       }
+      await guarded(ui.showPracticeDone?.(), ctx.signal);
     },
 
     blockCount: () => volume.blocks,
@@ -117,7 +124,17 @@ export function createCheongbaekActivity({
     units.forEach((u) => ctx.recorder.addUnit(u));
     items.forEach(() => ctx.completeTrial());
     if (onJudgment && !isPractice) await guarded(onJudgment({ trialId, attempt, units, presses: run.presses, onsets: run.events.map((e) => e.onsetMs), windows: { intervalMs, chatterMs: settings.chatterMs } }), signal);
-    return { units };
+    // what each instruction got: the flag keys pressed between its start and the next instruction's start (feedback screen only)
+    const perItem = described.map((d, i) => {
+      const from = run.events[i].onsetMs;
+      const to = i + 1 < described.length ? run.events[i + 1].onsetMs : from + intervalMs;
+      return {
+        label: d.text, expectedNone: '누르지 않기', expected: d.expected,
+        pressed: run.presses.filter((p) => FLAG_KEYS.has(p.key) && p.timeStamp >= from && p.timeStamp < to).map((p) => p.key),
+        correct: unitRight(units[i]),
+      };
+    });
+    return { units, perItem };
   }
 }
 

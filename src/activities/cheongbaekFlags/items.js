@@ -108,6 +108,22 @@ export function practiceItems(count = 4) {
   return base.map(buildItem).slice(0, count);
 }
 
+/**
+ * The TWO practice problems (step 5 part 10). Each problem is a short run of two instructions at the normal pace, so the second
+ * instruction also shows "the next instruction ends the previous one". Together they cover every case type of the activity:
+ *   single ........ "청기 올려" (bu), "청기 내리고 ..." part of a compound, ...
+ *   problem 1 = [ single bu "청기 올려",  compound (bd, wu) "청기 내리고 백기 올려" ]
+ *   problem 2 = [ neg_action (!bu, wd) "청기 올리지 말고 백기 내려",  pure_neg (!wu) "백기 올리지 마" ]
+ * All four keys (blue up / down, white up / down), both flags in a negation, all four instruction kinds (single, compound, neg_action,
+ * pure_neg), a two-key order and a "do not press" instruction occur. (practiceItems above is the legacy list and stays for the parity test.)
+ */
+export function practiceProblems() {
+  return [
+    [[['bu', false]], [['bd', false], ['wu', false]]].map(buildItem),
+    [[['bu', true], ['wd', false]], [['wu', true]]].map(buildItem),
+  ];
+}
+
 export function allItems() {
   const out = [...ACTIONS.map((a) => buildItem([[a, false]])), ...ACTIONS.map((a) => buildItem([[a, true]]))];
   for (const a of ACTIONS) for (const b of ACTIONS) {

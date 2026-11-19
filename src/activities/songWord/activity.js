@@ -33,7 +33,7 @@ export function createSongWordActivity({
       ctx.recorder.set('sessionSeed', seed);
       for (const s of songs) await loadBuffer(s.clipId);
     },
-    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT), ctx.signal); },
+    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: ['space'] }), ctx.signal); },
     blockCount: () => volume.blocks,
     async runBlock(ctx, b) {
       for (let j = 0; j < volume.itemsPerBlock; j += 1) {

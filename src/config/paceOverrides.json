@@ -1,0 +1,11 @@
+{
+  "_comment": "Step 5 part 10 (user feedback): the pace between instructions was too slow. ASSUMPTION: about 40 % shorter. These values are laid OVER the legacy settings (src/stimuli/legacy/*.settings.json) by src/activities/overrides.js; the legacy files stay as they were. PROVISIONAL, like all legacy-v0 values.",
+  "cheongbaek_flags": {
+    "_comment": "Interval between two instructions: 4.0 s -> 2.4 s. The response window of an instruction ends at the next instruction (never later), the chatter filter is unchanged.",
+    "level": { "intervalS": 2.4 }
+  },
+  "shape_direction_switch": {
+    "_comment": "Cue -> stimulus pause (prepS) 1.5 s -> 0.9 s; gap after the response window (itiS) 3.0 s -> 1.8 s. The response window itself ([150, 2000] ms) is unchanged and always fits before the next trial starts.",
+    "level": { "prepS": 0.9, "itiS": 1.8 }
+  }
+}

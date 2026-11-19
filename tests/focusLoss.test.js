@@ -37,6 +37,17 @@ const click = (sel) => q(sel).click();
 const typeInto = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
 const MODE_CODE = { test: '0000', demo: '0001', check: '0002' };
 
+
+/** Practice screens: a result screen after each practice problem, then "연습이 끝났습니다". Stops at the block-end screen (or a rating). */
+const passPractice = async (until, q) => {
+  for (let i = 0; i < 12; i += 1) {
+    const el = await until(() => q('.practice-ok') || q('.practice-done-ok') || q('.block-continue') || q('.face') || q('.judgment-next'), 'practice screens');
+    if (el.classList.contains('block-continue') || el.classList.contains('face') || el.classList.contains('judgment-next')) return;
+    el.click();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+};
+
 let app = null;
 afterEach(() => { app?.dispose(); app = null; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); });
 
@@ -105,10 +116,11 @@ for (const mode of ['regular', 'test', 'demo', 'check']) {
       loseFocus();
       expect(q('.guide-ok')).not.toBeNull(); expect(noInterruptionUi()).toBe(true);
       click('.guide-ok');
-      await until(() => q('.practice-ok'), 'practice answers');
+      await until(() => q('.practice-ok'), 'practice result');
       loseFocus();
       expect(q('.practice-ok')).not.toBeNull(); expect(noInterruptionUi()).toBe(true);
       click('.practice-ok');
+      await passPractice(until, q); // the other practice results and the "연습이 끝났습니다" screen
       for (let guard = 0; guard < 12 && !q('.face'); guard += 1) { // every block ends with a block-end screen (the default volumes have several blocks)
         await until(() => (q('.block-continue') && !q('.block-continue').disabled) || q('.face') || q('.judgment-next'), 'block end');
         if (q('.face')) break;

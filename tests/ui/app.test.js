@@ -192,6 +192,15 @@ const dailyTail = async (text = '오늘 한 활동 메모') => {
   await until(() => q('.start'), 'start screen');
 };
 
+const passPractice = async () => {
+  for (let i = 0; i < 12; i += 1) {
+    const el = await until(() => q('.practice-ok') || q('.practice-done-ok') || q('.block-continue') || q('.face'), 'practice screens');
+    if (el.classList.contains('block-continue') || el.classList.contains('face')) return;
+    el.click();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+};
+
 /** Click through one voice-reaction session. */
 async function playThrough({ problems = 1 } = {}) {
   await until(() => q('.begin'), 'begin'); click('.begin');
@@ -287,9 +296,16 @@ describe('running the other finished activities through the screens (fake audio,
     click('.run-plan');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
-    await until(() => q('.practice-ok'), 'practice answers');
-    expect(q('.practice-answers').textContent).toContain('청기 올려');
+    await until(() => q('.practice-ok'), 'practice result 1');
+    expect(q('.practice-item')).not.toBeNull(); // the sentence, the pressed keys, the right keys, a mark
+    expect(q('.practice-label').textContent).toContain('청기 올려');
+    expect(q('.practice-item .key-image')).not.toBeNull(); // keys are shown as images
+    expect(q('.mark').textContent).toMatch(/맞았어요|틀렸어요/);
     click('.practice-ok');
+    await until(() => q('.practice-ok'), 'practice result 2'); click('.practice-ok');
+    await until(() => q('.practice-done-ok'), 'practice done');
+    expect(q('.practice-done').textContent).toBe('연습이 끝났습니다. 본 문제를 시작합니다.');
+    click('.practice-done-ok');
     await finishTestFlow('3');
     const [rec] = await storage.getRecords({ mode: 'test', activityId: 'cheongbaek_flags' });
     expect(rec).toMatchObject({ userId: 'TEST', partial: false, completedTrials: 7 });
@@ -308,8 +324,9 @@ describe('running the other finished activities through the screens (fake audio,
       await until(() => q('.begin')); click('.begin');
       await until(() => q('.guide-ok')); click('.guide-ok');
       for (let guard = 0; guard < 6; guard += 1) {
-        const el = await until(() => q('.practice-ok') || q('.judgment-next') || q('.check-done'), 'next');
+        const el = await until(() => q('.practice-ok') || q('.practice-done-ok') || q('.judgment-next') || q('.check-done'), 'next');
         if (el.className === 'practice-ok') click('.practice-ok');
+        else if (el.className === 'practice-done-ok') click('.practice-done-ok');
         else { expect(el.className).toBe('judgment-next'); break; }
       }
       expect(q('.judgment')).not.toBeNull();
@@ -333,7 +350,7 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     expect(q('.device').textContent).toContain('6키 패드');
     click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
-    await until(() => q('.practice-ok')); click('.practice-ok');
+    await passPractice();
     for (let block = 1; block <= 3; block += 1) { // default volume: 4 blocks of 12; blocks 1-3 end with a reward message
       await until(() => q('.block-continue') && !q('.block-continue').disabled, `block ${block} end`);
       expect(q('.block-count').textContent).toBe(`${block} / 4`);

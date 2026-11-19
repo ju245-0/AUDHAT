@@ -5,6 +5,7 @@ import behaviorsConfig from '../../src/config/flowBehaviors.json';
 import { runActivity } from '../../src/activities/framework/index.js';
 import { createMemoryStorage } from '../../src/storage/index.js';
 import { FLOW_KIND, dayOf, homeSummary, newFlowRecord, recordsList, recoverAbandoned } from '../../src/flow/flowRecords.js';
+import { ordinal, withOrdinals } from '../../src/ui/ordinal.js';
 import { activityEndMessage, createRewardPicker, readingTimeMs } from '../../src/flow/rewards.js';
 import { createPersonalizationStub } from '../../src/modes/personalization.js';
 import { personalizationStubActivities, dailyActivityCount } from '../../src/modes/modes.js';
@@ -77,9 +78,9 @@ describe('a full regular session: the legacy order of screens', () => {
     const middle = ends.filter((l) => !l[4]);
     expect(middle).toHaveLength(4); // 2 per activity
     const rewards = texts.blockEnd.rewardMessages;
-    for (const l of middle) expect(rewards.map((m) => m.replace('{M}', String(l[2])))).toContain(l[5]);
+    for (const l of middle) expect(rewards.map((m) => withOrdinals(m, l[2]))).toContain(l[5]);
     // the picker is shared by the whole session: consecutive rewards differ even across activities
-    for (let i = 1; i < middle.length; i += 1) expect(middle[i][5].replace(/\d+번째/, '') === middle[i - 1][5].replace(/\d+번째/, '')).toBe(false);
+    for (let i = 1; i < middle.length; i += 1) expect(middle[i][5].replace(/\S+ 번째/, '') === middle[i - 1][5].replace(/\S+ 번째/, '')).toBe(false);
     for (const l of ends.filter((x) => x[4])) expect(l[5]).toBe(`${l[1]} 활동을 마쳤습니다. 수고하셨습니다.`);
     expect(ends.filter((x) => x[4])).toHaveLength(2);
   });
@@ -255,7 +256,7 @@ describe('texts are copied from the legacy app without edits', () => {
     let last = null;
     for (let i = 1; i <= 300; i += 1) {
       const m = picker.pick(i);
-      expect(m).toContain(`${i}`);
+      expect(m).toContain(ordinal(i));
       expect(m).not.toBe(last);
       last = m;
     }

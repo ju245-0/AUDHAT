@@ -13,7 +13,7 @@ export const stubLoader = (clipsByFolder) => ({
 
 /** perf-clock time of an audio-clock time in the fake context (see fakes.js: contextTime 10 <-> performanceTime 5000) */
 export const perfOf = (when) => 5000 + (when - 10) * 1000;
-export const PAD_CODE = { bu: 'Digit4', bd: 'Digit1', t: 'Digit5', s: 'Digit2', wu: 'Digit6', wd: 'Digit3', space: 'Space', enter: 'Enter' };
+export const PAD_CODE = { bu: 'Digit4', bd: 'Digit1', t: 'Digit5', s: 'Digit2', wu: 'Digit6', wd: 'Digit3', space: 'Space', enter: 'Enter', numenter: 'NumpadEnter' };
 
 /**
  * @param {object} o

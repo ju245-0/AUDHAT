@@ -16,7 +16,8 @@ import { buildProblem } from './problemBuilder.js';
 import { tagUtterances } from './tagging.js';
 
 export const ACTIVITY_ID = 'voice_reaction';
-export const GUIDE_TEXT = '먼저 목표 목소리를 들려드려요. 대화를 듣다가 목소리가 바뀔 때, 목표 목소리로 바뀌면 O(5번 키), 다른 목소리로 바뀌면 X(2번 키)를 누르세요. 목소리가 바뀌지 않으면 아무것도 누르지 마세요.';
+export const GUIDE_TEXT = '먼저 목표 목소리를 들려 드려요. 대화를 듣다가 목소리가 바뀌면, 목표 목소리로 바뀌었을 때는 O 버튼을, 다른 목소리로 바뀌었을 때는 X 버튼을 누르세요. 목소리가 바뀌지 않으면 아무것도 누르지 마세요.';
+export const GUIDE_KEYS = ['o', 'x'];
 
 const BEEP_LEAD_S = 0.3; // [ASSUMPTION] silence before the cue beep
 const BEEP_MS = 200;
@@ -70,7 +71,7 @@ export function createVoiceReactionActivity({
     },
 
     async intro(ctx) {
-      await raceAbort(ui.showGuide?.(GUIDE_TEXT), ctx.signal);
+      await raceAbort(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal);
     },
 
     blockCount: () => volume.blocks,
@@ -82,7 +83,7 @@ export function createVoiceReactionActivity({
         const outcome = await ctx.runProblem(problem.trialId, (run) => playProblem(ctx, problem, run));
         if (outcome?.skipped) { ui.showStatus?.('skipped', { trialId: problem.trialId }); }
         if (index < total - 1) {
-          ui.showStatus?.('between', { seconds: settings.betweenProblemsS });
+          ui.showStatus?.('between'); // (no text: the old rest message is gone)
           await wait(settings.betweenProblemsS * 1000, ctx.signal);
         }
       }

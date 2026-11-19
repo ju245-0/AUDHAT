@@ -2,11 +2,12 @@
 // records panel, judgment panel (check mode) and the single check-mode note. Minimal plain UI, Korean text.
 import { blockEndNodes, participationNodes } from '../flow/flowScreens.js';
 import { h, mount } from './dom.js';
+import { keyChip, keyRow } from './keyImages.js';
 
 const STATUS_TEXT = {
   reference: '목표 목소리를 들어 보세요.',
-  playing: '대화를 듣고, 목소리가 바뀌면 O(5번 키) 또는 X(2번 키)를 누르세요.',
-  between: '잠시 쉬어요. 다음 문제를 기다려 주세요.',
+  playing: '대화를 듣고, 목소리가 바뀌면 O 또는 X 버튼을 누르세요.',
+  between: '', // (step 5 part 10) no rest message between problems any more
   skipped: '이 문제를 건너뛰었어요.',
 };
 
@@ -53,19 +54,20 @@ export function createRunScreen(root, { controls, title, wait }) {
       });
     },
     /** activity ui */
-    showGuide(text) {
-      mount(area, h('p', { class: 'guide' }, text));
+    /** keys: [ids] of the buttons the activity uses; they are shown as key images under the text. */
+    showGuide(text, { keys = [] } = {}) {
+      mount(area, h('p', { class: 'guide' }, text), keys.length ? h('div', { class: 'guide-keys' }, keys.map((k) => keyChip(k, { size: 48 }))) : null);
       status.textContent = '';
       return clickPromise('확인', 'guide-ok');
     },
     showStatus(phase, info = {}) {
-      status.textContent = info.text ?? (phase === 'between' ? `${STATUS_TEXT.between} (${info.seconds}초)` : (STATUS_TEXT[phase] ?? ''));
+      status.textContent = info.text ?? (STATUS_TEXT[phase] ?? '');
       if (phase !== 'reference') area.replaceChildren();
     },
     waitReference({ canReplay }) {
       return new Promise((resolve) => {
         const buttons = [];
-        if (canReplay) buttons.push(h('button', { type: 'button', class: 'replay', onclick: () => { area.replaceChildren(); resolve('replay'); } }, '다시 듣기 (1번)'));
+        if (canReplay) buttons.push(h('button', { type: 'button', class: 'replay', onclick: () => { area.replaceChildren(); resolve('replay'); } }, '다시 듣기 (한 번만)'));
         buttons.push(h('button', { type: 'button', class: 'start-problem', 'data-advance': '', onclick: () => { area.replaceChildren(); resolve('start'); } }, '시작'));
         mount(area, ...buttons);
       });
@@ -83,9 +85,25 @@ export function createRunScreen(root, { controls, title, wait }) {
       return new Promise((resolve) => { mount(area, ...participationNodes(name, (value) => { area.replaceChildren(); resolve(value); })); });
     },
     /** Practice answers (shown after practice; practice is never scored). */
-    showPracticeFeedback(lines) {
-      mount(area, h('h3', {}, '연습 정답'), h('ul', { class: 'practice-answers' }, lines.map((l) => h('li', {}, l))));
+    showPracticeFeedback(card) {
+      if (Array.isArray(card)) { // plain text lines (old form)
+        mount(area, h('h3', {}, '연습 정답'), h('ul', { class: 'practice-answers' }, card.map((l) => h('li', {}, l))));
+        return clickPromise('확인', 'practice-ok');
+      }
+      // card = { title, items: [{ label, pressed: [key ids], expected: [key ids], correct: boolean, expectedNone?: text }] }
+      status.textContent = '';
+      mount(area, h('h3', {}, card.title ?? '연습 결과'), ...card.items.map((it) => h('div', { class: `practice-item ${it.correct ? 'right' : 'wrong'}` },
+        h('p', { class: 'practice-label' }, it.label),
+        h('p', {}, h('span', { class: 'row-title' }, '내가 누른 키: '), keyRow(it.pressed, { none: '누르지 않음' })),
+        h('p', {}, h('span', { class: 'row-title' }, '정답 키: '), keyRow(it.expected, { none: it.expectedNone ?? '누르지 않기' })),
+        h('p', { class: `mark ${it.correct ? 'ok' : 'bad'}`, role: 'status' }, it.correct ? '✔ 맞았어요' : '✘ 틀렸어요'))));
       return clickPromise('확인', 'practice-ok');
+    },
+    /** After the last practice problem. */
+    showPracticeDone() {
+      status.textContent = '';
+      mount(area, h('p', { class: 'practice-done' }, '연습이 끝났습니다. 본 문제를 시작합니다.'));
+      return clickPromise('확인', 'practice-done-ok');
     },
     /** check mode: after each problem show tags per unit, key events with times and the window values used. */
     showJudgment({ trialId, units, presses, onsets, windows, focusLosses = [] }) {

@@ -1,9 +1,11 @@
 """Generates the clips listed in tools/audio/ttsTexts.json with edge-tts into public/audio/<folder>/<file>.
 
-  python tools/audio/generate_tts.py            (needs: pip install edge-tts, ffprobe/ffmpeg on PATH, network access to the TTS service)
+  python tools/audio/generate_tts.py [--force-ids id1,id2]   (needs: pip install edge-tts, ffprobe/ffmpeg on PATH, network access to the TTS service)
 
 Rules
-- A non-empty existing file is NEVER overwritten (it is only measured). A 0-byte file is replaced.
+- A non-empty existing file is NEVER overwritten (it is only measured), with two explicit exceptions: its text in ttsTexts.json differs from the
+  text recorded in ttsGenerated.json (the text was rewritten: the clip is regenerated), or its id is listed in --force-ids (comma separated).
+  A 0-byte file is always replaced. Nothing else is ever replaced.
 - Every output is checked before it is moved into place: size > 0, ffprobe can read it, ffmpeg decodes it, duration > 0.
   A failing clip leaves no file (never a 0-byte file) and is reported; the exit code is 1 then.
 - Only the fixed app texts of ttsTexts.json are sent to the TTS service (never participant data).
@@ -52,26 +54,31 @@ def verify(path: Path):
     return True, duration, ""
 
 
-async def synth(text: str, voice: str, dest: Path):
+async def synth(text: str, voice: str, dest: Path, rate: str = "+0%", volume: str = "+0%"):
     import edge_tts
-    await edge_tts.Communicate(text, voice).save(str(dest))
+    await edge_tts.Communicate(text, voice, rate=rate, volume=volume).save(str(dest))
 
 
 def main() -> int:
+    force = set()
+    if "--force-ids" in sys.argv:
+        force = {x for x in sys.argv[sys.argv.index("--force-ids") + 1].split(",") if x}
     items = json.loads(TEXTS.read_text(encoding="utf-8"))["items"]
     sidecar = json.loads(SIDECAR.read_text(encoding="utf-8")) if SIDECAR.exists() else {}
     made, kept, failed = [], [], []
     for item in items:
         dest = PUBLIC_AUDIO / item["folder"] / item["file"]
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists() and dest.stat().st_size > 0:
+        changed = item["id"] in sidecar and sidecar[item["id"]].get("text") != item["text"]
+        regenerate = item["id"] in force or changed  # the old file is replaced only AFTER the new one passed the checks
+        if dest.exists() and dest.stat().st_size > 0 and not regenerate:
             ok, duration, reason = verify(dest)  # never overwrite: only measure
             (kept if ok else failed).append(item["id"] if ok else f'{item["id"]} ({reason})')
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_file = Path(tmp) / item["file"]
                 try:
-                    asyncio.run(synth(item["text"], item["voice"], tmp_file))
+                    asyncio.run(synth(item["text"], item["voice"], tmp_file, item.get("rate", "+0%"), item.get("volume", "+0%")))
                 except Exception as error:  # noqa: BLE001 - network / service problems must not leave a broken file
                     failed.append(f'{item["id"]} (TTS failed: {error})')
                     continue
@@ -79,9 +86,7 @@ def main() -> int:
                 if not ok:
                     failed.append(f'{item["id"]} ({reason})')
                     continue
-                if dest.exists():
-                    dest.unlink()  # only a 0-byte file can be here
-                dest.write_bytes(tmp_file.read_bytes())
+                dest.write_bytes(tmp_file.read_bytes())  # (replaces a 0-byte file, or an old clip whose text changed, only now)
                 made.append(item["id"])
         if dest.exists() and dest.stat().st_size > 0 and duration:
             sidecar[item["id"]] = {

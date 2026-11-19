@@ -188,3 +188,58 @@ describe('instruction key activity (fake audio, fake keys)', () => {
     await expect(run({ volume: { blocks: 40, itemsPerBlock: 10 } })).rejects.toThrow();
   });
 });
+
+describe('ONE Enter is enough (step 5 part 10: the "double Enter" bug)', () => {
+  // Legacy ignored Enter until the end of the whole clip, but every clip has a silent tail of about 1.1-1.2 s after the last word.
+  // An Enter pressed right after the last word was ignored and had to be pressed again. Now Enter counts from the end of the last word.
+  const clipOf = (it) => FOLDERS.cheonggi_baekgi.find((c) => c.meta.dsl === it.dsl);
+  const lastWordEnd = (it) => clipOf(it).meta.clauses[clipOf(it).meta.clauses.length - 1].offset_ms;
+  const answerAll = (it, onset, press) => { // every key of the instruction, one Space after each instruction (as the guide says)
+    const clip = clipOf(it);
+    it.instructions.forEach((ins, i) => {
+      const at = onset + clip.meta.clauses[i].offset_ms + 300;
+      if (!ins.neg) for (let c = 0; c < ins.count; c += 1) press(ins.key === 'F' ? 't' : 's', at + c * 120);
+      press('space', at + 350);
+    });
+  };
+  const trialsOf = (record) => record.data.raw.filter((r) => r.type === 'trial' && !r.practice);
+
+  it('an Enter right after the last word (inside the silent tail) ends the trial at once, with ONE press', async () => {
+    const { record } = await run({ perItem: (it, onset, press) => { answerAll(it, onset, press); press('enter', onset + lastWordEnd(it) + 1000); } });
+    for (const t of trialsOf(record)) {
+      const p = record.data.presented.find((x) => x.trialId === t.trialId && x.role === 'instruction');
+      const onset = p.onsetPerfMs ?? p.scheduledMs;
+      const clip = FOLDERS.cheonggi_baekgi.find((c) => c.meta.dsl === t.dsl);
+      expect(t.endMs, t.dsl).toBeLessThan(onset + clip.duration_ms + 100); // it ended inside / right after the clip, not 5 s later
+      expect(t.endMs, t.dsl).toBeGreaterThan(onset + lastWordEnd({ dsl: t.dsl }));
+    }
+    expect(record.data.raw.filter((r) => r.type === 'press' && r.key === 'enter')).toHaveLength(trialsOf(record).length + 2); // one per trial (+ the 2 practice trials)
+  });
+
+  it('works for negated instructions too (nothing to press for one of the parts)', async () => {
+    const seen = [];
+    const { record } = await run({ volume: { blocks: 1, itemsPerBlock: 6 }, perItem: (it, onset, press) => { seen.push(it.dsl); answerAll(it, onset, press); press('enter', onset + lastWordEnd(it) + 800); } });
+    expect(seen.some((d) => d.includes('~'))).toBe(true);
+    for (const t of trialsOf(record)) {
+      const clip = FOLDERS.cheonggi_baekgi.find((c) => c.meta.dsl === t.dsl);
+      const p = record.data.presented.find((x) => x.trialId === t.trialId && x.role === 'instruction');
+      expect(t.endMs - (p.onsetPerfMs ?? p.scheduledMs), t.dsl).toBeLessThan(clip.duration_ms + 100);
+    }
+  });
+
+  it('the numeric keypad Enter (NumpadEnter) counts as Enter', async () => {
+    const { record } = await run({ perItem: (it, onset, press) => { answerAll(it, onset, press); press('numenter', onset + lastWordEnd(it) + 800); } });
+    expect(record.data.raw.some((r) => r.type === 'press' && r.key === 'enter')).toBe(true);
+    for (const t of trialsOf(record)) {
+      const p = record.data.presented.find((x) => x.trialId === t.trialId && x.role === 'instruction');
+      expect(t.endMs - (p.onsetPerfMs ?? p.scheduledMs), t.dsl).toBeLessThan(FOLDERS.cheonggi_baekgi.find((c) => c.meta.dsl === t.dsl).duration_ms + 100);
+    }
+  });
+
+  it('still ignored: an Enter before the last word has ended, and an Enter before any response key', async () => {
+    const e = (key, t) => ({ key, timeStamp: t });
+    expect(effectiveEnter([e('t', 500), e('enter', 900)], 1000)).toBeNull(); // the sentence is not over yet
+    expect(effectiveEnter([e('enter', 1500)], 1000)).toBeNull(); // nothing pressed yet
+    expect(effectiveEnter([e('t', 500), e('enter', 1000)], 1000)).toBe(1000);
+  });
+});

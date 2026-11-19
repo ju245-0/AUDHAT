@@ -7,14 +7,15 @@
 import { abortableWait, speechBoundsMs } from '../framework/index.js';
 import { playScript } from '../framework/scriptPlayer.js';
 import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../common.js';
-import { DIRECTION_WORD, SHAPE_WORD, generate, keyUnderRule, practiceTrials } from './trials.js';
+import { DIRECTION_WORD, SHAPE_WORD, fixedPracticeTrials, generate, keyUnderRule } from './trials.js';
 import { tagTrials } from './tagging.js';
 
 export const ACTIVITY_ID = 'shape_direction_switch';
-export const GUIDE_TEXT = '먼저 "모양" 또는 "방향"이라는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 키를 누르세요. 모양이면 세모는 5번 키, 네모는 2번 키. 방향이면 위는 6번 키, 아래는 3번 키예요. 새 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.';
+// No quotation marks around 모양 / 방향 and no "이라는" right after them (the old text was read as "방향시라는" by the TTS).
+export const GUIDE_TEXT = '먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 하양 위 버튼과 하양 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.';
+export const GUIDE_KEYS = ['t', 's', 'wu', 'wd'];
 export const cueClipId = (rule) => `sds_cue_${rule}`;
 export const stimClipId = (shape, direction) => `sds_stim_${shape}_${direction}`;
-const NAMES = { square: '네모', triangle: '세모', up: '위', down: '아래' };
 const RULE_NAMES = { shape: '모양', direction: '방향' };
 
 export function createShapeSwitchActivity({
@@ -87,22 +88,30 @@ export function createShapeSwitchActivity({
     blocks: () => blocks,
 
     async load(ctx) {
-      practice = settings.practiceEnabled ? practiceTrials(seed, settings.generator) : [];
+      practice = settings.practiceEnabled ? fixedPracticeTrials() : []; // four fixed practice problems
       blocks = Array.from({ length: volume.blocks }, (_, b) => generate(volume.itemsPerBlock, settings.level.cueInterval, seed + b, settings.generator));
       ctx.recorder.set('sessionSeed', seed);
       const needed = new Set([...practice, ...blocks.flat()].flatMap((t) => [stimClipId(t.shape, t.direction), t.cueRule ? cueClipId(t.cueRule) : null]).filter(Boolean));
       for (const id of needed) if (material.has(id)) await loadBuffer(id);
     },
 
-    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT), ctx.signal); },
+    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal); },
 
     async practice(ctx) {
       if (practice.length === 0) return;
-      const result = await ctx.runProblem('practice', (run) => playBlock(ctx, 'practice', practice, true, run));
-      if (settings.practiceShowCorrectAnswer && !result?.skipped) {
-        const lines = practice.map((t) => `${RULE_NAMES[t.rule]}: ${t.stimulusWord}  →  ${NAMES[t.rule === 'shape' ? t.shape : t.direction]}`);
-        await guarded(ui.showPracticeFeedback?.(lines), ctx.signal);
+      for (let i = 0; i < practice.length; i += 1) {
+        const t = practice[i];
+        const id = `practice${i + 1}`;
+        const result = await ctx.runProblem(id, (run) => playBlock(ctx, id, [t], true, run));
+        if (settings.practiceShowCorrectAnswer && !result?.skipped) {
+          const u = result.units[0];
+          await guarded(ui.showPracticeFeedback?.({
+            title: `연습 ${i + 1} / ${practice.length}`,
+            items: [{ label: `${RULE_NAMES[t.rule]}: ${t.stimulusWord}`, pressed: u.attrs.pressed ? [u.attrs.pressed] : [], expected: [t.correct], correct: u.tags.includes('COR') && !u.tags.some((g) => g !== 'COR' && g !== 'MUL') }],
+          }), ctx.signal);
+        }
       }
+      await guarded(ui.showPracticeDone?.(), ctx.signal);
     },
 
     blockCount: () => volume.blocks,

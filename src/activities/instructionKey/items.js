@@ -29,6 +29,11 @@ export function parseDsl(dsl) {
   };
 }
 
+/** The key sequence a correct answer has: the keys of each instruction, one Space between instructions (a "do not press" instruction has no key). */
+export function expectedKeys(item) {
+  return item.instructions.flatMap((ins, i) => [...(i > 0 ? ['space'] : []), ...(ins.neg ? [] : Array(ins.count).fill(PAD_OF[ins.key]))]);
+}
+
 export function isValidItem(item) {
   const n = item.instructions.length;
   if (!ACTION_COUNTS.includes(n)) return false;

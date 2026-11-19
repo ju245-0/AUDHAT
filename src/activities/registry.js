@@ -13,6 +13,11 @@ import { createInstructionKeyActivity } from './instructionKey/activity.js';
 import { createSongWordActivity } from './songWord/activity.js';
 import { judgementWindows } from './instructionKey/judgement.js';
 import { isValidItem, parseDsl } from './instructionKey/items.js';
+import { withPace, withSongWindows } from './overrides.js';
+
+const cheongbaek = withPace('cheongbaek_flags', cheongbaekSettings);
+const shape = withPace('shape_direction_switch', shapeSettings);
+const song = withSongWindows(songSettings);
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -25,18 +30,18 @@ export const ACTIVITY_MODULES = {
     create: (args) => createVoiceReactionActivity(args),
   },
   cheongbaek_flags: {
-    settings: () => cheongbaekSettings,
+    settings: () => cheongbaek,
     load: (provider) => provider.cheongbaekFlags(),
     capacity: () => null, // instructions are generated
-    itemStimulusS: () => cheongbaekSettings.level.intervalS, // one instruction every interval
+    itemStimulusS: () => cheongbaek.level.intervalS, // one instruction every interval
     create: (args) => createCheongbaekActivity(args),
   },
   shape_direction_switch: {
-    settings: () => shapeSettings,
+    settings: () => shape,
     load: (provider) => provider.shapeDirectionSwitch(),
     capacity: () => null, // trials are generated
     // one trial = response window + gap, plus the cue (voice + prep time) shared by 4 trials
-    itemStimulusS: (_m, s = shapeSettings) => s.responseWindowMs[1] / 1000 + s.level.itiS + (s.cueDurationMsFallback / 1000 + s.level.prepS) / s.generator.betweenCuesFixed,
+    itemStimulusS: (_m, s = shape) => s.responseWindowMs[1] / 1000 + s.level.itiS + (s.cueDurationMsFallback / 1000 + s.level.prepS) / s.generator.betweenCuesFixed,
     create: (args) => createShapeSwitchActivity(args),
   },
   instruction_key: {
@@ -51,10 +56,10 @@ export const ACTIVITY_MODULES = {
     create: (args) => createInstructionKeyActivity(args),
   },
   song_word: {
-    settings: () => songSettings,
+    settings: () => song,
     load: (provider) => provider.songWord(),
     capacity: (m) => m.songs.length,
-    itemStimulusS: (m) => (m.songs.length ? mean(m.songs.map((s) => s.durationMs)) / 1000 : 0) + (songSettings.windows.hitEndMs + songSettings.windows.lateToleranceMs) / 1000 + songSettings.betweenSongsS,
+    itemStimulusS: (m) => (m.songs.length ? mean(m.songs.map((s) => s.durationMs)) / 1000 : 0) + (song.windows.hitEndMs + song.windows.lateToleranceMs) / 1000 + song.betweenSongsS,
     create: (args) => createSongWordActivity(args),
   },
 };

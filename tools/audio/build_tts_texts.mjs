@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withOrdinals } from '../../src/ui/ordinal.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf-8'));
@@ -23,8 +24,7 @@ const GUIDE_FILES = {
   song_word: 'src/activities/songWord/activity.js',
 };
 
-const NATIVE_ORDINAL = { 1: '첫', 2: '두', 3: '세', 4: '네', 5: '다섯' }; // legacy korean.native_ordinal_prefix
-export const spokenBlockNumber = (text, m) => text.replace('{M}번째', `${NATIVE_ORDINAL[m]} 번째`);
+export const spokenBlockNumber = (text, m) => withOrdinals(text, m); // the ONE ordinal helper of the app (src/ui/ordinal.js)
 
 function guideText(file) {
   const m = /export const GUIDE_TEXT = '((?:[^'\\]|\\.)*)'/.exec(readText(file));
@@ -60,7 +60,10 @@ export function buildTtsTexts() {
   }
   // "네모 위": same voice as the sibling stimulus clips (legacy clips.json), same file name as the 0-byte legacy file
   const siblings = readJson('legacy_python/data/shape_direction_switch/audio/clips.json');
-  add({ id: 'sds_stim_square_up', folder: 'shape_direction_switch', file: 'sds_stim_square_up.mp3', kind: 'stimulus', voice: siblings.sds_stim_square_down.voice, text: '네모 위' });
+  add({ id: 'sds_stim_square_up', folder: 'shape_direction_switch', file: 'sds_stim_square_up.mp3', kind: 'stimulus', voice: siblings.sds_stim_square_down.voice, text: '네모 위',
+    // step 5 part 10 (D3): the first version had a few HF clicks inside the vowel of "위" (measured; see the report). Rate +4 % makes them nearly vanish;
+    // volume +19 % brings the peak to about -4.7 dBFS = the level of the sibling clips (-3.5 .. -4.8 dBFS). Both are edge-tts parameters (no re-encoding).
+    rate: '+4%', volume: '+19%' });
   return items;
 }
 

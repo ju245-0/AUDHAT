@@ -78,7 +78,7 @@ async function reach(mode, activityId, state, extra = {}) {
   if (state !== 'guide') {
     // click through the guide / reference / practice screens until the Nth wait is being held
     for (let i = 0; i < 60 && !held.atTarget; i += 1) {
-      const next = q('.guide-ok') || q('.start-problem') || q('.practice-ok') || q('.judgment-next');
+      const next = q('.guide-ok') || q('.start-problem') || q('.practice-ok') || q('.practice-done-ok') || q('.judgment-next');
       if (next) next.click();
       await sleep(0);
     }

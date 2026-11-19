@@ -21,6 +21,17 @@ const until = async (fn, label) => { for (let i = 0; i < 400; i += 1) { const v 
 const q = (sel) => document.querySelector(sel);
 const typeInto = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
 
+
+/** Practice screens: a result screen after each practice problem, then "연습이 끝났습니다". Stops at the block-end screen (or a rating). */
+const passPractice = async () => {
+  for (let i = 0; i < 12; i += 1) {
+    const el = await until(() => q('.practice-ok') || q('.practice-done-ok') || q('.block-continue') || q('.face'), 'practice screens');
+    if (el.classList.contains('block-continue') || el.classList.contains('face')) return;
+    el.click();
+    await new Promise((r) => setTimeout(r, 0));
+  }
+};
+
 let app = null;
 afterEach(() => { app?.dispose(); app = null; });
 
@@ -62,7 +73,7 @@ describe('the spoken guide', () => {
     await sleep(30);
     expect(ctx.started).toHaveLength(0);
     q('.guide-ok').click();
-    await until(() => q('.practice-ok'), 'practice');
+    await passPractice();
   });
 });
 
@@ -71,7 +82,7 @@ describe('block end: 계속하기 turns on after the clip has ended', () => {
   async function toBlockEnd(opts) {
     const o = await open(opts);
     await until(() => q('.guide-ok')); q('.guide-ok').click();
-    await until(() => q('.practice-ok')); q('.practice-ok').click();
+    await passPractice();
     await until(() => q('.block-continue'), 'block end');
     return o;
   }
@@ -84,7 +95,7 @@ describe('block end: 계속하기 turns on after the clip has ended', () => {
     app.dispose();
     const second = await open({ holdMs: waited[0] });
     await until(() => q('.guide-ok')); q('.guide-ok').click();
-    await until(() => q('.practice-ok')); q('.practice-ok').click();
+    await passPractice();
     await until(() => q('.block-continue'));
     await until(() => second.log.release, 'wait started');
     expect(q('.block-continue').disabled).toBe(true); // the clip is still "playing"

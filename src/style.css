@@ -82,3 +82,23 @@ table.judgment { border-collapse: collapse; } table.judgment td, table.judgment 
 .input-dot { position: fixed; left: 50%; bottom: var(--dot-bottom, 36px); transform: translateX(-50%); border-radius: 50%; pointer-events: none; z-index: 45; }
 .input-dot[hidden] { display: none; }
 .has-testbar .input-dot { bottom: calc(var(--dot-bottom, 36px) + 64px); }
+
+/* ---- step 5 part 10: key images, practice results, participation highlight ---- */
+.key-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; margin: 2px 6px 2px 0; }
+.key-caption { font-size: 0.72rem; color: var(--muted); }
+.key-row { display: inline-flex; flex-wrap: wrap; align-items: center; vertical-align: middle; }
+.key-row.none { color: var(--muted); font-style: italic; }
+.guide-keys { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.practice-item { border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.practice-item.right { border-color: #2e9e5b; }
+.practice-item.wrong { border-color: #c0392b; }
+.practice-label { font-weight: 700; margin: 0 0 4px; }
+.row-title { color: var(--muted); font-size: 0.85rem; }
+.mark.ok { color: #2e9e5b; font-weight: 700; }
+.mark.bad { color: #c0392b; font-weight: 700; }
+.practice-done { font-size: 1.15rem; margin: 24px 0; }
+.faces { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.face { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 7em; padding: 10px 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); }
+.face .mood { font-size: 1.8rem; }
+.face .face-name { font-size: 0.8rem; }
+.face.selected, .face[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: 0 0 0 2px var(--accent); font-weight: 700; }

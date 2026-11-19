@@ -89,7 +89,11 @@ describe('the bar is on every screen after the start screen in test and demo mod
       expect(bar()).toEqual(ALL_ON); // guide
       click('.skip'); // skip = advance the guide
       await until(() => q('.practice-ok'));
-      expect(bar()).toEqual(ALL_ON); // practice answers
+      expect(bar()).toEqual(ALL_ON); // practice result
+      click('.skip');
+      await until(() => q('.practice-ok')); click('.skip');
+      await until(() => q('.practice-done-ok'));
+      expect(bar()).toEqual(ALL_ON); // "연습이 끝났습니다"
       click('.skip');
       await until(() => q('.block-continue'));
       expect(bar()).toEqual(ALL_ON); // block end
@@ -119,7 +123,7 @@ describe('the bar is on every screen after the start screen in test and demo mod
     click('.run-plan');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
-    await until(() => q('.practice-ok')); click('.practice-ok');
+    for (let i = 0; i < 12 && !q('.block-continue'); i += 1) { const el = q('.practice-ok') || q('.practice-done-ok'); if (el) el.click(); await new Promise((r) => setTimeout(r, 0)); }
     await until(() => q('.block-continue'));
     click('.records');
     await until(() => q('.records-overlay:not([hidden]) .records-view'), 'records panel');

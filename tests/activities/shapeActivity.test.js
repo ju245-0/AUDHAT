@@ -14,7 +14,7 @@ async function run({ answer, volume = { blocks: 1, itemsPerBlock: 8 }, seed = 5,
   return runWith({
     activityId: 'shape_direction_switch', folders, loadMaterial: (p) => p.shapeDirectionSwitch(), create: createShapeSwitchActivity, settings, volume, seed,
     onPlay: ({ sources, call, press, activity }) => {
-      if (call !== 1) return; // 0 = practice, 1 = the block
+      if (call !== 4) return; // 0-3 = the four practice problems, 4 = the block
       const trials = activity.blocks()[0];
       let k = 0;
       trials.forEach((t, i) => {
@@ -46,8 +46,8 @@ describe('shape / direction switch activity (fake audio, fake keys)', () => {
       else expect(u.tags).toEqual(['COR']);
     }
     expect(material.has('sds_stim_square_up')).toBe(false); // (removed from this test set)
-    expect(record.data.units.filter((u) => u.practice)).toHaveLength(12);
-    expect(record).toMatchObject({ activityId: 'shape_direction_switch', mode: 'regular', partial: false, completedTrials: 24 });
+    expect(record.data.units.filter((u) => u.practice)).toHaveLength(4);
+    expect(record).toMatchObject({ activityId: 'shape_direction_switch', mode: 'regular', partial: false, completedTrials: 16 });
   });
 
   it('placeholder trials are recorded: a beep instead of the sound, flagged in presented', async () => {

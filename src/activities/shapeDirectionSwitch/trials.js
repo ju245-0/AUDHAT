@@ -86,6 +86,21 @@ export function generate(nTrials, cueInterval, seed, s = DEFAULT_GENERATOR_SETTI
   return trials;
 }
 
+/**
+ * The FOUR practice problems (step 5 part 10), in this order: rule "방향" with "세모 위" and "네모 아래", then rule "모양" with
+ * "네모 위" and "세모 아래". Every problem plays its rule cue first, then the stimulus. [ASSUMPTION] the second problem of a rule repeats
+ * the cue so that each problem can be answered (and shown on the result screen) on its own. Flagged practice (left out of every calculation).
+ * (practiceTrials below is the legacy list and stays for the parity test.)
+ */
+export function fixedPracticeTrials() {
+  return [
+    makeTrial(0, 'direction', 'direction', 'initial', 0, 'triangle', 'up', true, 'fixed'),
+    makeTrial(1, 'direction', 'direction', 'repeat', 0, 'square', 'down', true, 'fixed'),
+    makeTrial(2, 'shape', 'shape', 'switch', 0, 'square', 'up', true, 'fixed'),
+    makeTrial(3, 'shape', 'shape', 'repeat', 0, 'triangle', 'down', true, 'fixed'),
+  ];
+}
+
 /** Practice: shape rule only -> direction rule only -> mixed. Flagged practice (left out of every calculation). */
 export function practiceTrials(seed, s = DEFAULT_GENERATOR_SETTINGS) {
   const rng = new PyRandom(seed);

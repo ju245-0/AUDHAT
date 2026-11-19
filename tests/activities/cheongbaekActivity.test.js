@@ -10,8 +10,8 @@ async function run({ answer, volume = { blocks: 1, itemsPerBlock: 6 }, seed = 5 
   return runWith({
     activityId: 'cheongbaek_flags', folders: FOLDERS, loadMaterial: (p) => p.cheongbaekFlags(), create: createCheongbaekActivity, settings, volume, seed,
     onPlay: ({ sources, call, press, activity }) => {
-      // call 0 = practice, call 1 = the block (one source per instruction)
-      if (call !== 1) return;
+      // calls 0 and 1 = the two practice problems, call 2 = the block (one source per instruction)
+      if (call !== 2) return;
       const items = activity.blocks()[0];
       sources.forEach((src, i) => items[i].expected.forEach((a, j) => { const t = answer?.(items[i], i, a, j); if (t !== null && t !== undefined) press(a, perfOf(src.when) + t); }));
     },
