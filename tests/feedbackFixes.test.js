@@ -162,16 +162,16 @@ describe('C2 / D4 / F1: new pace and windows come from override files; the legac
     expect(songLegacy.windows).toMatchObject({ hitEndMs: 800, lateToleranceMs: 700, nextTargetMarginMs: 200 });
     expect(ACTIVITY_MODULES.cheongbaek_flags.settings().level.intervalS).toBe(2.4);
     expect(ACTIVITY_MODULES.cheongbaek_flags.settings().level.negationRatio).toBe(0.15); // other values untouched
-    expect(ACTIVITY_MODULES.shape_direction_switch.settings().level).toMatchObject({ prepS: 0.9, itiS: 1.8, cueInterval: 'fixed4' });
-    expect(ACTIVITY_MODULES.shape_direction_switch.settings().responseWindowMs).toEqual([150, 2000]);
+    expect(ACTIVITY_MODULES.shape_direction_switch.settings().level).toMatchObject({ prepS: 0.9, itiS: 0.3, cueInterval: 'fixed4' }); // step 12: gap 1.8 -> 0.3 s
+    expect(ACTIVITY_MODULES.shape_direction_switch.settings().responseWindowMs).toEqual([150, 3500]); // step 12: window end 2000 -> 3500 ms
     expect(ACTIVITY_MODULES.song_word.settings().windows).toEqual({ hitEndMs: 1600, lateToleranceMs: 1400, nextTargetMarginMs: 200 });
   });
   it('the song window never reaches past the next target minus the margin (a target 1 s later caps both ends at 800 ms; 4 s later: 1600 / 3000)', () => {
     const w = ACTIVITY_MODULES.song_word.settings().windows;
     expect(windowsOf([0, 1000, 5000], w)).toEqual([{ hitEnd: 800, lateEnd: 800 }, { hitEnd: 1600, lateEnd: 3000 }, { hitEnd: 1600, lateEnd: 3000 }]);
   });
-  it('the estimate uses the new values (item time of cheongbaek = 2.4 s)', () => {
-    expect(ACTIVITY_MODULES.cheongbaek_flags.itemStimulusS()).toBe(2.4);
+  it('the estimate uses the new values (item time of cheongbaek = sentence 2.8 s + 1.5 s answer time after it; step 12)', () => {
+    expect(ACTIVITY_MODULES.cheongbaek_flags.itemStimulusS()).toBeCloseTo(4.3, 9);
   });
 });
 
@@ -280,14 +280,17 @@ describe('practice result screens (activities, fake audio / keys)', () => {
 });
 
 describe('pace and windows inside the running activities', () => {
-  it('cheongbaek: instructions are 2.4 s apart (was 4 s) and every window ends at the next instruction', async () => {
+  it('cheongbaek: instructions are at least 2.4 s apart, and each window lasts its sentence length + 1.5 s (step 12: the answer time after the sentence); every window ends at the next instruction', async () => {
     const { audioContext, record } = await runWith({
       activityId: 'cheongbaek_flags', folders: FOLDERS(['cheongbaek_flags']), loadMaterial: (p) => p.cheongbaekFlags(), create: createCheongbaekActivity,
       settings: ACTIVITY_MODULES.cheongbaek_flags.settings(), volume: { blocks: 1, itemsPerBlock: 5 },
     });
     const src = audioContext.started.slice(-5);
-    for (let i = 1; i < 5; i += 1) expect(src[i].when - src[i - 1].when).toBeCloseTo(2.4, 6);
-    expect(record.data.raw.find((r) => r.type === 'block' && !r.practice).intervalMs).toBe(2400);
+    // (the fake clips are 1 s long here: window = max(2.4 s, 1 s + 1.5 s) = 2.5 s)
+    for (let i = 1; i < 5; i += 1) expect(src[i].when - src[i - 1].when).toBeCloseTo(2.5, 6);
+    const block = record.data.raw.find((r) => r.type === 'block' && !r.practice);
+    expect(block.intervalMs).toBe(2400);
+    expect(block.windowLensMs).toEqual([2500, 2500, 2500, 2500, 2500]);
   });
   it('shape: cue -> stimulus 0.9 s (was 1.5 s); each trial window is at least the response window + the 1.8 s gap (it never overlaps the next trial)', async () => {
     const { audioContext, record } = await runWith({
@@ -295,7 +298,7 @@ describe('pace and windows inside the running activities', () => {
       settings: ACTIVITY_MODULES.shape_direction_switch.settings(), volume: { blocks: 1, itemsPerBlock: 4 },
     });
     const block = record.data.raw.find((r) => r.type === 'block' && !r.practice);
-    for (const len of block.windowLensMs) expect(len).toBeGreaterThanOrEqual(2000 + 1800);
+    for (const len of block.windowLensMs) expect(len).toBeGreaterThanOrEqual(3500 + 300); // step 12: 3500 ms window + 0.3 s gap = the same 3.8 s as before
     // practice problem 1 (cue, then the stimulus): the pause is the cue length + 0.9 s
     const [cue, stim] = audioContext.started.slice(0, 2);
     const cueLen = manifestOf('shape_direction_switch').clips.find((c) => c.id === 'sds_cue_direction');
@@ -314,5 +317,30 @@ describe('pace and windows inside the running activities', () => {
     });
     expect(record.data.units.map((u) => u.tags.join('+'))).toEqual(['HIT', 'LAT']);
     expect(seen[0]).toMatchObject({ hitEndMs: 1600, lateToleranceMs: 1400 });
+  });
+});
+
+describe('step 12: cheongbaek answer time after the sentence', () => {
+  it('a long sentence gets a long window: window = max(interval, sentence length + 1.5 s); a press 1.4 s after a 3 s sentence still counts for that instruction', async () => {
+    const clips = FOLDERS(['cheongbaek_flags']).cheongbaek_flags.map((c) => ({ ...c, duration_ms: 3000 }));
+    const { record, audioContext } = await runWith({
+      activityId: 'cheongbaek_flags', folders: { cheongbaek_flags: clips }, loadMaterial: (p) => p.cheongbaekFlags(), create: createCheongbaekActivity,
+      settings: ACTIVITY_MODULES.cheongbaek_flags.settings(), volume: { blocks: 1, itemsPerBlock: 3 },
+    });
+    const block = record.data.raw.find((r) => r.type === 'block' && !r.practice);
+    expect(block.windowLensMs).toEqual([4500, 4500, 4500]);
+    const src = audioContext.started.slice(-3);
+    expect(src[1].when - src[0].when).toBeCloseTo(4.5, 6);
+  });
+  it('re-tagging uses the recorded window lengths (older records without windowLensMs keep using intervalMs)', async () => {
+    const { rescoreUnits } = await import('../src/activities/cheongbaekFlags/activity.js');
+    const { record } = await runWith({
+      activityId: 'cheongbaek_flags', folders: FOLDERS(['cheongbaek_flags']), loadMaterial: (p) => p.cheongbaekFlags(), create: createCheongbaekActivity,
+      settings: ACTIVITY_MODULES.cheongbaek_flags.settings(), volume: { blocks: 1, itemsPerBlock: 3 },
+    });
+    expect(rescoreUnits(record)).toEqual(record.data.units);
+    const old = JSON.parse(JSON.stringify(record));
+    old.data.raw.forEach((r) => { if (r.type === 'block') delete r.windowLensMs; });
+    expect(() => rescoreUnits(old)).not.toThrow();
   });
 });

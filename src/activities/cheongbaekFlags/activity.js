@@ -110,24 +110,29 @@ export function createCheongbaekActivity({
 
   async function playBlock(ctx, trialId, items, isPractice, { signal, attempt }) {
     const described = items.map(describe);
-    const events = described.map((d, i) => ({ id: `i${i}`, role: 'instruction', index: i, clipId: d.clipId, atMs: settings.leadInMs + i * intervalMs, placeholder: { frequency: 523 } }));
+    // Step 12 (user feedback: the answer time was too short): an instruction's window is at least intervalS, and ALWAYS at least the length of its sentence
+    // PLUS responseAfterEndS (the time to answer after the sentence has ended). The next instruction starts when that window ends, so windows never overlap.
+    const afterMs = (settings.level.responseAfterEndS ?? 0) * 1000;
+    const windowLensMs = described.map((d) => Math.max(intervalMs, (d.clipId ? (buffers.get(d.clipId)?.duration ?? 0) * 1000 : 0) + afterMs));
+    const startsMs = windowLensMs.map((_, i) => settings.leadInMs + windowLensMs.slice(0, i).reduce((a, b) => a + b, 0));
+    const events = described.map((d, i) => ({ id: `i${i}`, role: 'instruction', index: i, clipId: d.clipId, atMs: startsMs[i], placeholder: { frequency: 523 } }));
     ui.showStatus?.('playing', { text: '지시를 듣고 키를 누르세요.' });
     const run = await playScript({
-      audio: ctx.audio, clock: ctx.clock, loadBuffer, events, endMs: settings.leadInMs + items.length * intervalMs, keyTarget, wait, signal,
+      audio: ctx.audio, clock: ctx.clock, loadBuffer, events, endMs: settings.leadInMs + windowLensMs.reduce((a, b) => a + b, 0), keyTarget, wait, signal,
     });
     const presented = presentedOf(trialId, run.events, (id) => material.sha256(id));
     const onsetItems = described.map((d, i) => ({ ...d, onsetMs: run.events[i].onsetMs }));
-    const units = tagInstructions(onsetItems, run.presses, { chatterMs: settings.chatterMs, intervalMs }, { trialId, practice: isPractice });
-    ctx.recorder.addRaw({ type: 'block', trialId, practice: isPractice, intervalMs, leadInMs: settings.leadInMs, items: described });
+    const units = tagInstructions(onsetItems, run.presses, { chatterMs: settings.chatterMs, intervalMs, windowLensMs }, { trialId, practice: isPractice });
+    ctx.recorder.addRaw({ type: 'block', trialId, practice: isPractice, intervalMs, windowLensMs, leadInMs: settings.leadInMs, items: described });
     addPressesRaw(ctx, trialId, run.presses);
     presented.forEach((p) => ctx.recorder.addPresented(p));
     units.forEach((u) => ctx.recorder.addUnit(u));
     items.forEach(() => ctx.completeTrial());
-    if (onJudgment && !isPractice) await guarded(onJudgment({ trialId, attempt, units, presses: run.presses, onsets: run.events.map((e) => e.onsetMs), windows: { intervalMs, chatterMs: settings.chatterMs } }), signal);
+    if (onJudgment && !isPractice) await guarded(onJudgment({ trialId, attempt, units, presses: run.presses, onsets: run.events.map((e) => e.onsetMs), windows: { intervalMs, windowLensMs, chatterMs: settings.chatterMs } }), signal);
     // what each instruction got: the flag keys pressed between its start and the next instruction's start (feedback screen only)
     const perItem = described.map((d, i) => {
       const from = run.events[i].onsetMs;
-      const to = i + 1 < described.length ? run.events[i + 1].onsetMs : from + intervalMs;
+      const to = i + 1 < described.length ? run.events[i + 1].onsetMs : from + windowLensMs[i];
       return {
         label: d.text, expectedNone: '누르지 않기', expected: d.expected,
         pressed: run.presses.filter((p) => FLAG_KEYS.has(p.key) && p.timeStamp >= from && p.timeStamp < to).map((p) => p.key),
@@ -144,6 +149,6 @@ export function rescoreUnits(record) {
   return raw.filter((r) => r.type === 'block').flatMap((block) => {
     const onsets = onsetsOf(presented, block.trialId, 'instruction');
     const items = block.items.map((it, i) => ({ ...it, onsetMs: onsets[i] }));
-    return tagInstructions(items, pressesOf(raw, block.trialId), { chatterMs: record.data.settings.chatterMs, intervalMs: block.intervalMs }, { trialId: block.trialId, practice: block.practice });
+    return tagInstructions(items, pressesOf(raw, block.trialId), { chatterMs: record.data.settings.chatterMs, intervalMs: block.intervalMs, windowLensMs: block.windowLensMs }, { trialId: block.trialId, practice: block.practice }); // (older records have no windowLensMs: every window = intervalMs)
   });
 }

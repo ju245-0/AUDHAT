@@ -24,6 +24,7 @@ import { createDictationActivity } from './dictation/activity.js';
 import { createRecallAnswerActivity } from './recallAnswer/activity.js';
 import { createListeningInNoiseActivity } from './listeningInNoise/activity.js';
 
+const voice = withPace('voice_reaction', voiceSettings);
 const cheongbaek = withPace('cheongbaek_flags', cheongbaekSettings);
 const shape = withPace('shape_direction_switch', shapeSettings);
 const song = withSongWindows(songSettings);
@@ -43,7 +44,7 @@ const storySeconds = (m, s) => {
 
 export const ACTIVITY_MODULES = {
   voice_reaction: {
-    settings: () => voiceSettings,
+    settings: () => voice,
     load: (provider) => provider.voiceReaction(),
     capacity: (m) => m.scriptIds.length,
     itemStimulusS: (m) => averageProblemSeconds(m),
@@ -53,7 +54,7 @@ export const ACTIVITY_MODULES = {
     settings: () => cheongbaek,
     load: (provider) => provider.cheongbaekFlags(),
     capacity: () => null, // instructions are generated
-    itemStimulusS: () => cheongbaek.level.intervalS, // one instruction every interval
+    itemStimulusS: () => Math.max(cheongbaek.level.intervalS, 2.8 + (cheongbaek.level.responseAfterEndS ?? 0)), // median sentence 2.8 s + the answer time after it  [ASSUMPTION]
     create: (args) => createCheongbaekActivity(args),
   },
   shape_direction_switch: {

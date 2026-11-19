@@ -10,9 +10,12 @@ import songSettings from '../stimuli/legacy/song_word.settings.json';
 import recallSettings from '../stimuli/legacy/recall_answer.settings.json';
 import linSettings from '../stimuli/legacy/listening_in_noise.settings.json';
 import judgementConfig from '../config/instructionKeyJudgement.json';
-import { withSongWindows } from '../activities/overrides.js';
+import { withPace, withSongWindows } from '../activities/overrides.js';
 
 const song = withSongWindows(songSettings);
+const voice = withPace('voice_reaction', voiceSettings); // the defaults shown are the EFFECTIVE ones (pace overrides laid over the legacy values)
+const shape = withPace('shape_direction_switch', shapeSettings);
+const cheongbaek = withPace('cheongbaek_flags', cheongbaekSettings);
 
 // TWO KINDS of threshold (step 11):
 //   'judgment'  판정 기준 — only CLASSIFIES what was recorded (which tag a press gets). Re-applied to STORED records: every score is derived from the raw
@@ -26,14 +29,14 @@ export const THRESHOLD_CATALOG = Object.freeze([
   { activityId: 'instruction_key', path: 'judgementWindows.lat.startMs', kind: 'judgment', label: 'LAT 창 시작', unit: 'ms', default: judgementConfig.lat.windowStartMs },
   { activityId: 'instruction_key', path: 'judgementWindows.lat.endMs', kind: 'judgment', label: 'LAT 창 끝', unit: 'ms', default: judgementConfig.lat.windowEndMs },
   { activityId: 'instruction_key', path: 'chatterMs', kind: 'judgment', label: '같은 키 중복 입력 무시 시간', unit: 'ms', default: instructionSettings.chatterMs },
-  { activityId: 'cheongbaek_flags', path: 'chatterMs', kind: 'judgment', label: '같은 키 중복 입력 무시 시간', unit: 'ms', default: cheongbaekSettings.chatterMs },
-  { activityId: 'shape_direction_switch', path: 'responseWindowMs.0', kind: 'judgment', label: '반응 창 시작(이보다 빠르면 예기)', unit: 'ms', default: shapeSettings.responseWindowMs[0] },
-  { activityId: 'shape_direction_switch', path: 'responseWindowMs.1', kind: 'progress', label: '반응 창 끝', unit: 'ms', default: shapeSettings.responseWindowMs[1] },
-  { activityId: 'voice_reaction', path: 'windows.hitEndMs', kind: 'judgment', label: 'HIT 창 끝', unit: 'ms', default: voiceSettings.windows.hitEndMs },
-  { activityId: 'voice_reaction', path: 'windows.lateEndMs', kind: 'progress', label: 'LAT 창 끝', unit: 'ms', default: voiceSettings.windows.lateEndMs },
-  { activityId: 'voice_reaction', path: 'windows.nextUtteranceMarginMs', kind: 'judgment', label: '다음 발화 앞 여유', unit: 'ms', default: voiceSettings.windows.nextUtteranceMarginMs },
-  { activityId: 'voice_reaction', path: 'windows.earlySuspectMs', kind: 'judgment', label: '예기 의심 시간', unit: 'ms', default: voiceSettings.windows.earlySuspectMs },
-  { activityId: 'voice_reaction', path: 'windows.duplicatePressMs', kind: 'judgment', label: '중복 입력 간격', unit: 'ms', default: voiceSettings.windows.duplicatePressMs },
+  { activityId: 'cheongbaek_flags', path: 'chatterMs', kind: 'judgment', label: '같은 키 중복 입력 무시 시간', unit: 'ms', default: cheongbaek.chatterMs },
+  { activityId: 'shape_direction_switch', path: 'responseWindowMs.0', kind: 'judgment', label: '반응 창 시작(이보다 빠르면 예기)', unit: 'ms', default: shape.responseWindowMs[0] },
+  { activityId: 'shape_direction_switch', path: 'responseWindowMs.1', kind: 'progress', label: '반응 창 끝', unit: 'ms', default: shape.responseWindowMs[1] },
+  { activityId: 'voice_reaction', path: 'windows.hitEndMs', kind: 'judgment', label: 'HIT 창 끝', unit: 'ms', default: voice.windows.hitEndMs },
+  { activityId: 'voice_reaction', path: 'windows.lateEndMs', kind: 'progress', label: 'LAT 창 끝', unit: 'ms', default: voice.windows.lateEndMs },
+  { activityId: 'voice_reaction', path: 'windows.nextUtteranceMarginMs', kind: 'judgment', label: '다음 발화 앞 여유', unit: 'ms', default: voice.windows.nextUtteranceMarginMs },
+  { activityId: 'voice_reaction', path: 'windows.earlySuspectMs', kind: 'judgment', label: '예기 의심 시간', unit: 'ms', default: voice.windows.earlySuspectMs },
+  { activityId: 'voice_reaction', path: 'windows.duplicatePressMs', kind: 'judgment', label: '중복 입력 간격', unit: 'ms', default: voice.windows.duplicatePressMs },
   { activityId: 'song_word', path: 'windows.hitEndMs', kind: 'judgment', label: 'HIT 창 끝', unit: 'ms', default: song.windows.hitEndMs },
   { activityId: 'song_word', path: 'windows.lateToleranceMs', kind: 'progress', label: 'LAT 허용(HIT 뒤 추가)', unit: 'ms', default: song.windows.lateToleranceMs },
   { activityId: 'song_word', path: 'windows.nextTargetMarginMs', kind: 'judgment', label: '다음 목표 앞 여유', unit: 'ms', default: song.windows.nextTargetMarginMs },

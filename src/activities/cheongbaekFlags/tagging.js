@@ -41,12 +41,12 @@ function mismatchCode(pressed, expected) {
  * @param {Array<{itemId, kind, expected: string[], forbidden: string[], decisionMs: number[]|null, decisionSource?: string, onsetMs: number, parts?: Array}>} items
  *        decisionMs = decision point of every part, relative to the item's onset
  * @param {Array<{key, timeStamp}>} presses
- * @param {{chatterMs:number, intervalMs:number}} settings
+ * @param {{chatterMs:number, intervalMs:number, windowLensMs?:number[]}} settings  windowLensMs = length of each window (the last one ends there); missing = intervalMs
  * @param {{trialId?:string, practice?:boolean}} meta
  */
 export function tagInstructions(items, presses, settings, meta = {}) {
   const answers = removeChatter(presses.filter((p) => ACTION_KEYS.includes(p.key)), settings.chatterMs);
-  const bounds = items.map((it, i) => [it.onsetMs, i + 1 < items.length ? items[i + 1].onsetMs : it.onsetMs + settings.intervalMs]);
+  const bounds = items.map((it, i) => [it.onsetMs, i + 1 < items.length ? items[i + 1].onsetMs : it.onsetMs + (settings.windowLensMs?.[i] ?? settings.intervalMs)]);
   const per = items.map(() => []);
   const extras = [];
   for (const p of answers) {
