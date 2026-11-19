@@ -17,7 +17,14 @@
 // is marked in raw ({type:'interruption', ...}), the UI is asked to wait for a click (services.ui.waitForResume), and the SAME
 // problem runs again from its start. The cancelled attempt's units are never used.
 import { InterruptedError, SessionAbortError, SkipProblemError, raceAbort } from './clock.js';
+import focusConfig from '../../config/focusLossBehavior.json';
 import { buildSessionRecord, collectEnv, createRecorder, newSessionId } from './recorder.js';
+
+/** 'restart' | 'record' | 'ignore': what a focus loss does for this mode while a problem runs (src/config/focusLossBehavior.json). */
+export function focusLossPolicy(mode, running, config = focusConfig) {
+  const value = running ? config.runningActivityProblem?.[mode] : config.otherScreens;
+  return ['restart', 'record', 'ignore'].includes(value) ? value : 'ignore';
+}
 
 /** Calls onInterrupt(reason) when the page is hidden or the window loses focus. Returns { stop() }. */
 export function watchInterruptions({ doc = globalThis.document, win = globalThis.window, onInterrupt }) {
@@ -59,6 +66,7 @@ export async function runActivity({
   const recorder = createRecorder();
   const sessionId = newSessionId();
   let attemptAbort = null;
+  let currentTrialId = null;
   const interruptions = [];
 
   const ctx = {
@@ -75,6 +83,7 @@ export async function runActivity({
     /** Run one problem; if the page gets interrupted it is run again from the start. fn({signal, attempt}).
      *  Returns {skipped:true} when the problem was skipped. */
     async runProblem(trialId, fn) {
+      currentTrialId = trialId;
       for (let attempt = 1; ; attempt += 1) {
         ctx.checkpoint();
         attemptAbort = new AbortController();
@@ -119,9 +128,14 @@ export async function runActivity({
   };
 
   onContext?.(ctx);
+  // The ONE place that reacts to a focus loss (blur / hidden tab), through the policy in src/config/focusLossBehavior.json.
   const watcher = watchInterruptions({
     doc: services.doc, win: services.win,
-    onInterrupt: (reason) => attemptAbort?.abort(new InterruptedError(reason)),
+    onInterrupt: (reason) => {
+      const policy = focusLossPolicy(identity.mode, attemptAbort !== null);
+      if (policy === 'restart') attemptAbort.abort(new InterruptedError(reason));
+      else if (policy === 'record') recorder.addRaw({ type: 'focusLoss', reason, atMs: services.clock.now(), mode: identity.mode, trialId: currentTrialId }); // nothing else changes
+    },
   });
 
   let aborted = false;

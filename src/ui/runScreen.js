@@ -88,7 +88,7 @@ export function createRunScreen(root, { controls, title, wait }) {
       return clickPromise('확인', 'practice-ok');
     },
     /** check mode: after each problem show tags per unit, key events with times and the window values used. */
-    showJudgment({ trialId, units, presses, onsets, windows }) {
+    showJudgment({ trialId, units, presses, onsets, windows, focusLosses = [] }) {
       return new Promise((resolve) => {
         showOverlay(
           h('h3', {}, `문제 ${trialId} 판정`),
@@ -99,6 +99,7 @@ export function createRunScreen(root, { controls, title, wait }) {
               h('td', {}, JSON.stringify(u.attrs)))))),
           h('h4', {}, '키 입력(시각, ms)'),
           h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${p.key}  @ ${Math.round(p.timeStamp)}`))),
+          focusLosses.length ? h('p', { class: 'focus-loss-note' }, `창 포커스를 잃음 ${focusLosses.length}번 (${focusLosses.map((f) => f.reason).join(', ')}) — 진행에는 영향 없음`) : null,
           h('h4', {}, '소리 시작 시각(ms)'),
           h('p', {}, onsets.map((t) => Math.round(t)).join(', ')),
           h('h4', {}, '사용한 창 값(ms)'),

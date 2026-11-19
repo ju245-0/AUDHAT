@@ -342,7 +342,7 @@ export function createApp({ root, services }) {
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
       ui: { showGuide: runUi.showGuide, showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback },
-      onJudgment: b.judgmentPanel ? runUi.showJudgment : undefined,
+      onJudgment: b.judgmentPanel ? (info) => runUi.showJudgment({ ...info, focusLosses: (ctxHolder?.recorder.snapshot().raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) }) : undefined,
     });
     try {
       return await runActivity({
