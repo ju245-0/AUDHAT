@@ -9,6 +9,7 @@ import { playScript } from '../framework/scriptPlayer.js';
 import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../common.js';
 import { DIRECTION_WORD, SHAPE_WORD, fixedPracticeTrials, generate, keyUnderRule } from './trials.js';
 import { tagTrials } from './tagging.js';
+import { ensureSwitches } from './blockRules.js';
 
 export const ACTIVITY_ID = 'shape_direction_switch';
 // No quotation marks around 모양 / 방향 and no "이라는" right after them (the old text was read as "방향시라는" by the TTS).
@@ -89,7 +90,8 @@ export function createShapeSwitchActivity({
 
     async load(ctx) {
       practice = settings.practiceEnabled ? fixedPracticeTrials() : []; // four fixed practice problems
-      blocks = Array.from({ length: volume.blocks }, (_, b) => generate(volume.itemsPerBlock, settings.level.cueInterval, seed + b, settings.generator));
+      // every block gets at least one switch event (blockRules.js; the legacy generator itself is unchanged); practice is not touched
+      blocks = Array.from({ length: volume.blocks }, (_, b) => ensureSwitches(generate(volume.itemsPerBlock, settings.level.cueInterval, seed + b, settings.generator), seed + b).trials);
       ctx.recorder.set('sessionSeed', seed);
       const needed = new Set([...practice, ...blocks.flat()].flatMap((t) => [stimClipId(t.shape, t.direction), t.cueRule ? cueClipId(t.cueRule) : null]).filter(Boolean));
       for (const id of needed) if (material.has(id)) await loadBuffer(id);
