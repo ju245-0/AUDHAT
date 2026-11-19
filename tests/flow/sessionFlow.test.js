@@ -22,7 +22,7 @@ const tinyActivity = (id, blocks, failAtBlock = null) => ({
   },
 });
 
-function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, useProvisional } = {}) {
+function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, useProvisional = false } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
   const log = [];
   const ctxs = [];
   let n = 0;

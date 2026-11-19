@@ -23,8 +23,8 @@
       "banner": "corner"
     },
     "check": {
-      "_comment": "ASSUMPTION: abort is allowed (to end a session early); skip and records panel are off.",
-      "settingsScreen": false, "skipButton": false, "recordsPanel": false, "abortAllowed": true,
+      "_comment": "Step 5 part 7 (user decision): in check mode the skip button and the records panel are ON too (test mode = test, demo and check). Abort is allowed.",
+      "settingsScreen": false, "skipButton": true, "recordsPanel": true, "abortAllowed": true,
       "judgmentPanel": true, "checkNotes": true, "singleActivityPicker": true, "participantCode": false,
       "banner": "none"
     }

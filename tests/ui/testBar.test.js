@@ -143,24 +143,21 @@ describe('the bar is on every screen after the start screen in test and demo mod
   });
 });
 
-describe('check mode: the same bar; buttons switched off by modeBehaviors.json are greyed, not removed', () => {
-  it('skip and 기록 are disabled (flags off), 중단 is on, on every screen', async () => {
+describe('check mode: the same bar as test and demo (step 5 part 7: skip and 기록 are on in check mode too)', () => {
+  it('중단 and 기록 are on on every screen; skip is on where there is something to skip', async () => {
     makeApp();
     enterCode('0002');
     await until(() => q('input[name="check-activity"]'));
-    expect(bar()).toEqual({ skip: 'off', records: 'off', abort: 'on' });
+    expect(bar()).toEqual(NO_SKIP); // picker: nothing to skip
     q('input[name="check-activity"][value="cheongbaek_flags"]').click();
     click('.run-check');
     await until(() => q('.begin'));
-    expect(bar()).toEqual({ skip: 'off', records: 'off', abort: 'on' });
+    expect(bar()).toEqual(ALL_ON);
     click('.begin');
     await until(() => q('.guide-ok'));
-    expect(bar()).toEqual({ skip: 'off', records: 'off', abort: 'on' });
+    expect(bar()).toEqual(ALL_ON);
     click('.abort');
-    await until(() => q('.check-done'), 'check note step'); // check mode: the note step comes before the record is saved
-    expect(bar()).toEqual({ skip: 'off', records: 'off', abort: 'on' });
-    click('.check-done');
-    await until(() => q('.home'));
+    await until(() => q('.home')); // an abort never waits for the note step
   });
 });
 

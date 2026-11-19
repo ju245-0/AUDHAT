@@ -9,7 +9,7 @@ import flowTexts from '../config/flowTexts.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
-import { createAudioPlayback, runActivity } from '../activities/framework/index.js';
+import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
 import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipantCode } from '../modes/modes.js';
 import { itemsForActivity } from '../modes/personalization.js';
 import { createSettingsModel } from '../modes/testSettings.js';
@@ -24,12 +24,15 @@ import { createRunScreen } from './runScreen.js';
  * @param {object} options.services { storage, personalization, getAudioContext(), createProvider(mode), clock, win, doc, activities, download? }
  */
 export function createApp({ root, services }) {
-  const state = { mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false };
+  const state = { token: 0, watchdog: null, mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false };
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
   const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;
+  // timers go through wrappers (never a bare browser function stored in an object)
+  const timers = services.timers ?? { set: (fn, ms) => globalThis.setTimeout(fn, ms), clear: (id) => globalThis.clearTimeout(id) };
+  const WATCHDOG_MS = services.watchdogMs ?? 2000;
 
   // ---------------------------------------------------------------- shell: header (처음으로) + screen + bottom bar (test / demo / check only)
   // The bar buttons never take keyboard focus (tabindex -1, mousedown is cancelled), so the Space / Enter keys of the activities never press them.
@@ -41,8 +44,15 @@ export function createApp({ root, services }) {
   const recordsButton = barButton('records', '기록', () => doRecords());
   const abortButton = barButton('abort', '중단', () => doAbort());
   const bar = h('div', { class: 'testbar', hidden: true, role: 'toolbar', 'aria-label': '테스트 도구' }); // the buttons are put in only in test / demo / check mode (regular mode has none)
+  const debugLine = h('span', { class: 'debug-line', role: 'status' }, ''); // test modes only: says why a click could not act
   const panel = h('div', { class: 'overlay records-overlay', hidden: true });
   mount(root, header, screen, bar, panel);
+
+  // key-press feedback: the gray dot, while an activity is running (not on the guide, block-end, rating or note screens, not while a panel is open)
+  const NAV_SCREEN = '.guide-ok, .block-continue, .participation-next, .check-done, .resume';
+  const dot = services.win?.addEventListener
+    ? createInputDot({ target: services.win, parent: root, timers, isActive: () => Boolean(state.run) && panel.hidden && !screen.querySelector(NAV_SCREEN) })
+    : null;
 
   const advanceButton = () => screen.querySelector('[data-advance]');
   /** Which bar buttons apply right now. Not applicable = shown greyed (disabled), never removed. */
@@ -52,7 +62,7 @@ export function createApp({ root, services }) {
     bar.hidden = !testLike;
     root.classList.toggle('has-testbar', testLike);
     if (!testLike) { bar.replaceChildren(); return; }
-    if (bar.childElementCount === 0) bar.append(skipButton, recordsButton, abortButton);
+    if (bar.childElementCount === 0) bar.append(skipButton, recordsButton, abortButton, debugLine);
     const b = behaviorsFor(state.mode);
     skipButton.disabled = !(b.skipButton && (advanceButton() || state.run));
     recordsButton.disabled = !b.recordsPanel;
@@ -64,7 +74,14 @@ export function createApp({ root, services }) {
   function doSkip() {
     const next = advanceButton();
     if (next) { next.disabled = false; next.click(); return; }
-    if (state.run) state.run.controls.skip();
+    if (state.run) { state.run.controls.skip(); return; }
+    debug('건너뛰기 클릭: 지금은 건너뛸 수 있는 단계가 없어요');
+  }
+
+  /** A click that could not act: console.error plus a small line in the bar (test modes only). */
+  function debug(message) {
+    console.error(`[AUDHAT] ${message}`);
+    if (state.mode !== 'regular') debugLine.textContent = message;
   }
 
   function showPanel(title, value) {
@@ -84,7 +101,23 @@ export function createApp({ root, services }) {
   }
   /** 중단: ends the flow (an activity that is running saves its partial record) and goes back; before any flow it just goes back. */
   function doAbort() {
-    if (state.flow) state.flow.abort(); else showStart();
+    if (state.flow) { state.flow.abort(); armWatchdog('중단'); } else showStart();
+  }
+
+  /** If the flow does not stop within WATCHDOG_MS after an abort: save the partial record by force and go back to the start screen. */
+  function armWatchdog(source) {
+    const token = state.token;
+    if (state.watchdog !== null) timers.clear(state.watchdog);
+    state.watchdog = timers.set(() => { forceStop(token, source); }, WATCHDOG_MS);
+  }
+  async function forceStop(token, source) {
+    if (token !== state.token || !state.flow) return; // it stopped by itself
+    state.token += 1; // whatever the stuck flow does later is ignored
+    debug(`${source} 클릭: 활동이 응답하지 않아 강제 종료`);
+    try { await state.run?.forceSave?.(); } catch (error) { console.error('[AUDHAT] forced save failed', error); }
+    state.run = null; state.flow = null; state.returnToStart = false; state.watchdog = null;
+    showStart();
+    if (state.mode === 'regular') debugLine.textContent = '';
   }
   /** 처음으로 (header and browser back): asks first while a flow is running. */
   async function requestStart() {
@@ -92,6 +125,7 @@ export function createApp({ root, services }) {
       if (!(await confirmFn('진행 중인 활동이 있어요. 그만하고 처음으로 돌아갈까요?'))) return;
       state.returnToStart = true;
       state.flow.abort();
+      armWatchdog('처음으로');
       return;
     }
     showStart();
@@ -220,6 +254,7 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- run (the daily flow, src/flow/)
   async function runPlan(entries, mode, userId, preference = null) {
     const behaviors = flowBehaviorsFor(mode);
+    const myToken = state.token; // a forced stop (watchdog) bumps state.token; this run's late screen calls are then ignored
     const entryState = { audio: null, unlocking: null, screen: null };
     const ui = {
       showActivityStart: (info) => {
@@ -240,6 +275,10 @@ export function createApp({ root, services }) {
         return flowScreens.activityError(info);
       },
     };
+    for (const key of Object.keys(ui)) { // after a forced stop a late screen call must not paint over the start screen
+      const original = ui[key];
+      ui[key] = (...args) => (myToken !== state.token ? new Promise(() => {}) : original(...args));
+    }
     const prepare = async (entry) => {
       if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
       const provider = services.createProvider(mode);
@@ -261,10 +300,13 @@ export function createApp({ root, services }) {
       await recoverAbandoned(services.storage, userId, mode);
       outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal });
     } catch (error) {
+      if (myToken !== state.token) return;
       state.flow = null;
       frame(h('h2', {}, '문제가 생겼어요'), h('p', { class: 'error' }, error.message), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
       return;
     }
+    if (myToken !== state.token) return; // forced away by the watchdog: the screen belongs to someone else now
+    if (state.watchdog !== null) { timers.clear(state.watchdog); state.watchdog = null; }
     state.flow = null;
     if (state.returnToStart) { state.returnToStart = false; showStart(); return; }
     if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
@@ -294,7 +336,8 @@ export function createApp({ root, services }) {
     screen.append(stage);
     const runUi = createRunScreen(runRoot, { controls, title: name, wait: services.wait ? (ms) => services.wait(ms) : undefined });
     entryState.screen = runUi;
-    state.run = { controls };
+    const mine = { controls, forceSave: () => ctxHolder?.forceSave?.() };
+    state.run = mine;
     refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
@@ -311,14 +354,15 @@ export function createApp({ root, services }) {
         // the participation rating (if the mode has it), then check mode: the tester finishes the ONE note before the record is saved
         beforeSave: async ({ aborted }) => {
           const evaluation = await hooks.evaluate?.({ aborted });
-          if (mode === 'check') await runUi.waitForNotes(aborted ? '중단했어요.' : '활동이 끝났어요.');
+          // check mode: the tester finishes the note after a normal end. After an abort (중단 / 처음으로) or an error nothing may wait: the note typed so far is saved.
+          if (mode === 'check' && !aborted) await runUi.waitForNotes('활동이 끝났어요.');
           return evaluation;
         },
       });
     } catch (error) {
       return { aborted: true, failed: true, error };
     } finally {
-      state.run = null;
+      if (state.run === mine) state.run = null; // (a later run may own it already after a forced stop)
       refreshChrome();
     }
   }
@@ -338,5 +382,5 @@ export function createApp({ root, services }) {
     flowScreens.records({ list: recordsList(await flowRecordsOf(userId)) }, { onHome: () => showHome(userId) });
   }
 
-  return { start: showStart, state, dispose: () => services.win?.removeEventListener?.('popstate', onPop) };
+  return { start: showStart, state, dispose: () => { services.win?.removeEventListener?.('popstate', onPop); dot?.stop(); } };
 }

@@ -70,3 +70,15 @@ table.judgment { border-collapse: collapse; } table.judgment td, table.judgment 
 .records-overlay { z-index: 30; }
 .records-view, .error-stack-text { white-space: pre-wrap; word-break: break-all; font-size: 0.75rem; }
 .error-stack { margin: 8px 0; font-size: 0.85rem; }
+
+/* ---- step 5 part 7: header and bar stay reachable above every overlay (records panel, judgment panel, resume panel) ---- */
+.app-header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: var(--bg); padding: 6px 16px; max-width: none; margin: 0; }
+.screen { padding-top: 44px; }
+.overlay { padding-top: 56px; }
+.testbar { z-index: 40; }
+.debug-line { flex-basis: 100%; text-align: center; font-size: 0.78rem; color: #b45309; min-height: 1em; }
+
+/* ---- key-press feedback dot (legacy: gray, 28 px, centered, 36 px above the bottom, 200 ms) ---- */
+.input-dot { position: fixed; left: 50%; bottom: var(--dot-bottom, 36px); transform: translateX(-50%); border-radius: 50%; pointer-events: none; z-index: 45; }
+.input-dot[hidden] { display: none; }
+.has-testbar .input-dot { bottom: calc(var(--dot-bottom, 36px) + 64px); }

@@ -102,6 +102,22 @@ export async function runActivity({
     },
   };
 
+  // Watchdog support: when an abort does not finish in time the UI saves the partial record NOW (data.status 'aborted', data.abortForced true)
+  // and walks away; if the activity unwinds later, nothing is saved a second time.
+  let forced = null;
+  ctx.forceSave = async () => {
+    if (forced) return forced;
+    const record = buildSessionRecord({
+      activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
+      env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted: true,
+      checkNotes: getCheckNotes ? getCheckNotes() : undefined, extraData: { ...extraData, abortForced: true },
+    });
+    const mustSave = save && (shouldSave ? shouldSave({ aborted: true, failed: false }) : true);
+    const recordId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
+    forced = { record, aborted: true, recordId, sessionId, failed: false, forced: true };
+    return forced;
+  };
+
   onContext?.(ctx);
   const watcher = watchInterruptions({
     doc: services.doc, win: services.win,
@@ -134,6 +150,7 @@ export async function runActivity({
     try { await activity.dispose?.(ctx); } catch { /* dispose must never hide the result */ }
   }
 
+  if (forced) return forced; // the watchdog already saved the partial record
   const before = await beforeSave?.({ aborted: aborted || Boolean(failure), failed: Boolean(failure) }); // (not cancellable: the session is over)
   const record = buildSessionRecord({
     activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,

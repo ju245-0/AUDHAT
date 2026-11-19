@@ -358,7 +358,9 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     expect(root.textContent).toContain('오늘의 활동을 모두 마쳤어요');
     click('.results-open');
     await until(() => q('.result-next'), 'results');
-    expect(q('.result-card').textContent).toBe('청기백기: 가중치 미설정'); // real weights are all 0
+    const { default: flags } = await import('../../src/config/activityScoreFlags.json');
+    if (flags.useProvisionalActivityScoreWeights) expect(q('.result-card').textContent).toMatch(/^청기백기: \d+점$/); // the user switched the PROVISIONAL demo weights on
+    else expect(q('.result-card').textContent).toBe('청기백기: 가중치 미설정'); // real weights are all 0
     expect(root.querySelectorAll('.result-card')).toHaveLength(1);
     click('.result-next');
     await until(() => q('.today-summary'), 'home');

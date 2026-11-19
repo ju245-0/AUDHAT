@@ -4,6 +4,7 @@ export {
 } from './clock.js';
 export { PAD_DIGITS, PAD_KEYS, createCodeCapture, createKeyCapture, createTextInputCapture, padKeyOf } from './keypad.js';
 export { createAudioPlayback } from './audio.js';
+export { createInputDot } from './inputDot.js';
 export {
   buildSessionRecord, collectEnv, createRecorder, measureTimerResolution, newSessionId,
 } from './recorder.js';
