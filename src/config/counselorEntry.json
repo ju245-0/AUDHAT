@@ -1,0 +1,4 @@
+{
+  "_comment": "Step 6. Code for the small 상담가 화면 button on the start screen. ASSUMPTION '9999'. This is a CONVENIENCE to keep the screen out of the participant's way, NOT security: the code is in the page source and the records are readable in this browser anyway. Real protection comes with the server and the counselor role (later).",
+  "code": "9999"
+}

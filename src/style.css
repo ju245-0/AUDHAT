@@ -102,3 +102,20 @@ table.judgment { border-collapse: collapse; } table.judgment td, table.judgment 
 .face .mood { font-size: 1.8rem; }
 .face .face-name { font-size: 0.8rem; }
 .face.selected, .face[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: 0 0 0 2px var(--accent); font-weight: 700; }
+
+/* ---- step 6: counselor screens ---- */
+.mode-label { color: var(--accent); font-weight: 700; margin: 0 4px; }
+.periods { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.periods .period[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-weight: 700; }
+.day { margin: 18px 0; }
+.wrap { overflow-wrap: anywhere; white-space: pre-wrap; }
+.tag-table, .daily-table, .unit-table { border-collapse: collapse; width: 100%; font-size: 0.85rem; margin: 6px 0 14px; }
+.tag-table td, .tag-table th, .daily-table td, .daily-table th, .unit-table td, .unit-table th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.trial { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+.trial.practice { opacity: 0.75; }
+.trial h4 { margin: 2px 0; }
+.facts { list-style: none; padding: 0; }
+.placeholders em { color: var(--muted); }
+.memo-row { align-items: flex-start; }
+.memo-text { margin: 4px 0 0; }
+.settings dt { font-weight: 700; margin-top: 4px; } .settings dd { margin: 0; }

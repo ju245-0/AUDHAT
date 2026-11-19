@@ -8,6 +8,9 @@ import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
+import counselorEntry from '../config/counselorEntry.json';
+import { createCounselorData } from '../counselor/data.js';
+import { createCounselorScreens } from '../counselor/screens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
@@ -29,6 +32,11 @@ export function createApp({ root, services }) {
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
   const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
+  // counselor screens: read-only, all reading in src/counselor/data.js (through the storage interface)
+  const counselor = createCounselorScreens({
+    frame, data: createCounselorData(services.storage), nameOf, download: (text) => (services.download ?? downloadJson)(text),
+    copyText: services.copyText ?? ((text) => globalThis.navigator.clipboard.writeText(text)), now: () => (services.now ? services.now() : new Date()).toISOString(),
+  });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;
   // timers go through wrappers (never a bare browser function stored in an object)
@@ -163,6 +171,13 @@ export function createApp({ root, services }) {
     const modeInput = h('input', { type: 'password', id: 'mode-code', autocomplete: 'off', placeholder: '코드' });
     const modeBox = h('div', { class: 'mode-box', hidden: true }, modeInput,
       h('button', { type: 'button', class: 'mode-confirm', onclick: () => enterMode(modeInput, modeError) }, '확인'), modeError);
+    const counselorError = h('p', { class: 'error counselor-error', role: 'alert' }, '');
+    const counselorInput = h('input', { type: 'password', id: 'counselor-code', autocomplete: 'off', placeholder: '코드' });
+    const counselorBox = h('div', { class: 'counselor-box', hidden: true }, counselorInput,
+      h('button', { type: 'button', class: 'counselor-confirm', onclick: () => {
+        if (counselorInput.value.trim() !== counselorEntry.code) { counselorError.textContent = '코드가 올바르지 않습니다.'; counselorInput.value = ''; return; }
+        counselor.showList();
+      } }, '확인'), counselorError);
     frame(
       h('h1', {}, 'AUDHAT 웹'),
       h('p', { class: 'note' }, '모든 기록은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.'),
@@ -176,8 +191,9 @@ export function createApp({ root, services }) {
       error,
       h('div', { class: 'small-row' },
         h('button', { type: 'button', class: 'mode-toggle link', onclick: () => { modeBox.hidden = !modeBox.hidden; } }, '테스트 모드'),
+        h('button', { type: 'button', class: 'counselor-toggle link', onclick: () => { counselorBox.hidden = !counselorBox.hidden; } }, '상담가 화면'),
         h('button', { type: 'button', class: 'export link', onclick: exportAll }, '기록 내보내기')),
-      modeBox);
+      modeBox, counselorBox);
   }
 
   async function exportAll() {
