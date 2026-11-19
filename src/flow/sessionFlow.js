@@ -56,7 +56,14 @@ export async function runSession({
   const started = now();
   const flowId = newId(started);
   const prepared = [];
-  for (const entry of entries) prepared.push(await prepare(entry));
+  for (const entry of entries) {
+    // step 9: an activity whose material cannot be prepared (for example a manifest that does not load) must not end the whole day: it is
+    // marked failed below, skipped like any other failing activity, and the flow goes on with the next one.
+    try { prepared.push(await prepare(entry)); } catch (error) {
+      if (error instanceof SessionAbortError) throw error;
+      prepared.push({ prepareError: error, volume: { blocks: 0, itemsPerBlock: 0 }, estimatedSeconds: 0 });
+    }
+  }
   const plan = entries.map((e, i) => ({
     activityId: e.activityId, name: nameOf(e.activityId), plannedBlocks: prepared[i].volume.blocks, plannedItemsPerBlock: prepared[i].volume.itemsPerBlock,
   }));
@@ -78,6 +85,15 @@ export async function runSession({
       const entry = entries[i];
       const row = flow.data.plan[i];
       const name = row.name;
+      if (prepared[i].prepareError) { // see above: nothing was recorded for this activity
+        row.sessionId = null;
+        row.status = 'failed';
+        row.error = String(prepared[i].prepareError?.message ?? 'failed');
+        await save();
+        const stack = errorDisplay.showStack[mode] && typeof prepared[i].prepareError?.stack === 'string' ? prepared[i].prepareError.stack : null;
+        await wait(ui.showActivityError?.({ name, message: row.error, stack }, signal));
+        continue;
+      }
       if (behaviors.activityStartScreen) {
         await wait(ui.showActivityStart({
           index: i, total: entries.length, activityId: entry.activityId, name, blocks: row.plannedBlocks,

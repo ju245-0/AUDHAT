@@ -254,22 +254,43 @@ export function createApp({ root, services }) {
       capacities[a.id] = mod.capacity(m);
     }
     const model = createSettingsModel({ activities: readyActivities(), budget, itemStimulusS, capacities, clipSeconds: clipSecs });
-    const render = () => {
+    // The row elements, the 시작 button and the 처음으로 button are created ONCE and only updated in place. (A full re-draw on every change replaced the
+    // button between the mouse press and release when a number field lost focus, so the first click on 시작 after typing a number was lost: found by
+    // the browser test in step 9.)
+    const rowEls = new Map();
+    const runButton = h('button', { type: 'button', class: 'run-plan', onclick: () => runPlan(model.plan().map((p) => ({ activityId: p.activityId, volume: { blocks: p.blocks, itemsPerBlock: Math.max(1, Math.floor(p.items / p.blocks)) } })), state.mode, userIdFor(state.mode)) }, '시작');
+    const backButton = h('button', { type: 'button', class: 'back link', onclick: showStart }, '처음으로');
+    const picker = inputMethodPicker();
+    const list = h('ul', { class: 'list settings' });
+    const warningsBox = h('div', { class: 'warnings-box' });
+    for (const r of model.rows) {
+      const sel = h('input', { type: 'checkbox', class: 'sel', checked: r.selected, onchange: (e) => { model.setSelected(r.id, e.target.checked); update(); } });
+      const blocks = h('input', { type: 'number', class: 'blocks', min: 1, max: 20, value: r.blocks, onchange: (e) => { model.setBlocks(r.id, e.target.value); update(); } });
+      const items = h('input', { type: 'number', class: 'items', min: 1, max: 60, value: r.itemsPerBlock, onchange: (e) => { model.setItemsPerBlock(r.id, e.target.value); update(); } });
+      const estimate = h('span', { class: 'estimate' }, '');
+      const li = h('li', { class: 'card', 'data-activity': r.id },
+        h('label', {}, sel, ` ${r.name}`),
+        h('span', { class: 'row-controls' },
+          h('button', { type: 'button', class: 'up', 'aria-label': '위로', onclick: () => { model.moveUp(r.id); update(); } }, '▲'),
+          h('button', { type: 'button', class: 'down', 'aria-label': '아래로', onclick: () => { model.moveDown(r.id); update(); } }, '▼'),
+          h('label', {}, '블록 ', blocks), h('label', {}, '블록당 문제 ', items), estimate));
+      rowEls.set(r.id, { li, sel, blocks, items, estimate });
+    }
+    const update = () => {
+      for (const r of model.rows) {
+        const e = rowEls.get(r.id);
+        e.sel.checked = r.selected; e.blocks.value = r.blocks; e.items.value = r.itemsPerBlock; e.estimate.textContent = `예상 ${formatEstimate(r.estimatedSeconds)}`;
+      }
+      // same elements, new order: only touched when the order really changed (detaching a row between mouse press and release also cancels a click)
+      const wanted = model.rows.map((r) => rowEls.get(r.id).li);
+      if (wanted.length !== list.children.length || wanted.some((li, i) => list.children[i] !== li)) list.replaceChildren(...wanted);
       const warnings = model.warnings();
-      frame(
-        h('h2', {}, `${MODE_LABEL_KO[state.mode]} 모드 설정`),
-        h('ul', { class: 'list settings' }, model.rows.map((r) => h('li', { class: 'card', 'data-activity': r.id },
-          h('label', {}, h('input', { type: 'checkbox', class: 'sel', checked: r.selected, onchange: (e) => { model.setSelected(r.id, e.target.checked); render(); } }), ` ${r.name}`),
-          h('span', { class: 'row-controls' },
-            h('button', { type: 'button', class: 'up', 'aria-label': '위로', onclick: () => { model.moveUp(r.id); render(); } }, '▲'),
-            h('button', { type: 'button', class: 'down', 'aria-label': '아래로', onclick: () => { model.moveDown(r.id); render(); } }, '▼'),
-            h('label', {}, '블록 ', h('input', { type: 'number', class: 'blocks', min: 1, max: 20, value: r.blocks, onchange: (e) => { model.setBlocks(r.id, e.target.value); render(); } })),
-            h('label', {}, '블록당 문제 ', h('input', { type: 'number', class: 'items', min: 1, max: 60, value: r.itemsPerBlock, onchange: (e) => { model.setItemsPerBlock(r.id, e.target.value); render(); } })),
-            h('span', { class: 'estimate' }, `예상 ${formatEstimate(r.estimatedSeconds)}`))))),
-        inputMethodPicker(),
-        warnings.length ? h('ul', { class: 'warnings' }, warnings.map((w) => h('li', {}, w))) : null,
-        h('button', { type: 'button', class: 'run-plan', disabled: model.plan().length === 0, onclick: () => runPlan(model.plan().map((p) => ({ activityId: p.activityId, volume: { blocks: p.blocks, itemsPerBlock: Math.max(1, Math.floor(p.items / p.blocks)) } })), state.mode, userIdFor(state.mode)) }, '시작'),
-        h('button', { type: 'button', class: 'back link', onclick: showStart }, '처음으로'));
+      warningsBox.replaceChildren(...(warnings.length ? [h('ul', { class: 'warnings' }, warnings.map((w) => h('li', {}, w)))] : []));
+      runButton.disabled = model.plan().length === 0;
+    };
+    const render = () => {
+      update();
+      frame(h('h2', {}, `${MODE_LABEL_KO[state.mode]} 모드 설정`), list, picker, warningsBox, runButton, backButton);
     };
     render();
   }

@@ -3,6 +3,7 @@
 import { blockEndNodes, participationNodes } from '../flow/flowScreens.js';
 import { h, mount } from './dom.js';
 import { keyChip, keyRow } from './keyImages.js';
+import { attrsText, keyLabel, trialSummary } from './judgmentSummary.js';
 
 const STATUS_TEXT = {
   reference: '목표 목소리를 들어 보세요.',
@@ -133,11 +134,12 @@ export function createRunScreen(root, { controls, title, wait }) {
       return new Promise((resolve) => {
         showOverlay(
           h('h3', {}, `문제 ${trialId} 판정`),
+          h('p', { class: 'judgment-summary judgment-wrap' }, trialSummary({ trialId, units, presses, onsets, answer })), // one plain-Korean line (step 9)
           h('table', { class: 'judgment' },
             h('thead', {}, h('tr', {}, ['단위', '태그', '반응시간(ms)', '상세'].map((t) => h('th', {}, t)))),
             h('tbody', {}, units.map((u) => h('tr', {},
               h('td', {}, u.id), h('td', {}, tagText(u)), h('td', {}, u.measures.rt_ms === null || u.measures.rt_ms === undefined ? '-' : Math.round(u.measures.rt_ms)),
-              h('td', {}, JSON.stringify(u.attrs)))))),
+              h('td', { class: 'judgment-wrap' }, attrsText(u.attrs)))))),
           answer ? h('div', { class: 'judgment-answer' },
             h('h4', {}, '답 (글자만 저장되고, 소리는 저장되지 않아요)'),
             h('p', {}, `입력 방식: ${answer.inputMode === 'speech' ? '음성(기기 안 인식)' : '키보드'}`),
@@ -146,12 +148,12 @@ export function createRunScreen(root, { controls, title, wait }) {
             answer.status ? h('p', {}, `판정: ${answer.status}${answer.errorType ? ` / ${answer.errorType}` : ''}`) : null,
             answer.errors ? h('p', {}, `오류: ${answer.errors.length === 0 ? '없음' : answer.errors.join(', ')}`) : null) : null,
           presses.length > 0 || !answer ? h('h4', {}, '키 입력(시각, ms)') : null,
-          presses.length > 0 || !answer ? h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${p.key}  @ ${Math.round(p.timeStamp)}`))) : null,
+          presses.length > 0 || !answer ? h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${keyLabel(p.key)}  @ ${Math.round(p.timeStamp)}`))) : null,
           focusLosses.length ? h('p', { class: 'focus-loss-note' }, `창 포커스를 잃음 ${focusLosses.length}번 (${focusLosses.map((f) => f.reason).join(', ')}) — 진행에는 영향 없음`) : null,
           h('h4', {}, '소리 시작 시각(ms)'),
           h('p', {}, onsets.map((t) => Math.round(t)).join(', ')),
           h('h4', {}, '사용한 창 값(ms)'),
-          h('pre', {}, JSON.stringify(windows, null, 2)),
+          h('pre', { class: 'judgment-wrap' }, JSON.stringify(windows, null, 2)),
           h('button', { type: 'button', class: 'judgment-next', 'data-advance': '', onclick: () => { hideOverlay(); resolve(); } }, '다음'));
       });
     },

@@ -252,3 +252,22 @@ describe('check mode and demo mode', { timeout: 30000 }, () => {
     expect(rec.data.raw.find((r) => r.type === 'problem').sentence.sentence_id).toMatch(/^DEMO_/);
   });
 });
+
+describe('settings screen keeps its elements (step 9 regression)', () => {
+  it('changing a number or the order does not replace the 시작 button, the row elements or the inputs (a re-drawn button swallowed the first click)', async () => {
+    makeApp({ speechOptions: { available: 'unavailable' } });
+    enterCode('0000');
+    await until(() => q('.settings'));
+    const run = q('.run-plan'); const row = q('li[data-activity="dictation"]'); const blocks = q('li[data-activity="dictation"] .blocks');
+    q('li[data-activity="dictation"] .sel').click();
+    typeInto('li[data-activity="dictation"] .blocks', '2');
+    typeInto('li[data-activity="dictation"] .items', '3');
+    q('li[data-activity="dictation"] .up').click();
+    expect(q('.run-plan')).toBe(run);
+    expect(q('li[data-activity="dictation"]')).toBe(row);
+    expect(q('li[data-activity="dictation"] .blocks')).toBe(blocks);
+    expect(blocks.value).toBe('2');
+    expect(run.disabled).toBe(false);
+    expect([...document.querySelectorAll('li[data-activity]')].map((l) => l.dataset.activity)[6]).toBe('dictation'); // moved up one place (was last, 8th)
+  });
+});

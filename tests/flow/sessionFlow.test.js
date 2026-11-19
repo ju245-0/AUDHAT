@@ -23,7 +23,7 @@ const tinyActivity = (id, blocks, failAtBlock = null) => ({
   },
 });
 
-function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, useProvisional = false } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
+function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, prepareFail = null, useProvisional = false } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
   const log = [];
   const ctxs = [];
   let n = 0;
@@ -41,7 +41,7 @@ function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode
   const run = () => runSession({ useProvisional,
     mode, userId, entries, preference: mode === 'regular' ? { todays: ids, chosen: ids[0] } : null, storage, ui, signal,
     nameOf: (id) => ({ voice_reaction: '목소리 반응하기', instruction_key: '지시키 누르기' }[id] ?? id),
-    prepare: async () => ({ volume: { blocks, itemsPerBlock: 1 }, estimatedSeconds: 250 }),
+    prepare: async (entry) => { if (prepareFail === entry.activityId) throw new Error('manifest 500'); return { volume: { blocks, itemsPerBlock: 1 }, estimatedSeconds: 250 }; },
     rng: () => 0, newId: () => `FLOW${mode === 'regular' ? '' : `-${mode}-`}${(n += 1)}`,
     runEntry: async (entry, prepared, hooks) => {
       if (rejectActivity === entry.activityId) throw new Error('boom');
@@ -325,5 +325,19 @@ describe('the failure screen shows the stack only in test, demo and check mode',
       expect(seen[0].message, mode).toBe('boom');
       expect(typeof seen[0].stack === 'string', mode).toBe(expected);
     }
+  });
+});
+
+describe('an activity whose material cannot be prepared (step 9, found in the browser test)', () => {
+  it('is marked failed and skipped (nothing recorded for it); the next activity still runs and the day is completed', async () => {
+    const h = harness({ prepareFail: 'voice_reaction' });
+    const out = await h.run();
+    expect(out).toMatchObject({ status: 'completed', failed: true });
+    expect(out.plan.map((p) => p.status)).toEqual(['failed', 'completed']);
+    expect(out.plan[0].error).toBe('manifest 500');
+    expect(h.log.map((l) => l[0])).toEqual(['error', 'start', 'blockEnd', 'blockEnd', 'participation', 'daily', 'resultsReady', 'results']);
+    const sessions = await h.storage.getRecords({ kind: 'session' });
+    expect(sessions.map((r) => r.activityId)).toEqual(['instruction_key']);
+    expect(h.log.find((l) => l[0] === 'results')[1][0]).toContain('(오류 발생)');
   });
 });

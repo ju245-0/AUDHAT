@@ -119,3 +119,8 @@ table.judgment { border-collapse: collapse; } table.judgment td, table.judgment 
 .memo-row { align-items: flex-start; }
 .memo-text { margin: 4px 0 0; }
 .settings dt { font-weight: 700; margin-top: 4px; } .settings dd { margin: 0; }
+
+/* step 9: the check-mode judgment panel wraps long text (attrs, windows) instead of running off the screen */
+.judgment-wrap { overflow-wrap: anywhere; white-space: pre-wrap; max-width: 100%; }
+.judgment-summary { font-weight: 600; background: #f3f6fb; padding: 8px 10px; border-radius: 6px; }
+table.judgment { max-width: 100%; table-layout: auto; }
