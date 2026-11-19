@@ -130,15 +130,19 @@ export function createRunScreen(root, { controls, title, wait }) {
       return clickPromise('확인', 'practice-done-ok');
     },
     /** check mode: after each problem show tags per unit, key events with times and the window values used. */
-    showJudgment({ trialId, units, presses, onsets, windows, focusLosses = [], answer = null }) {
+    showJudgment({ trialId, units: recordedUnits, presses, onsets, windows, focusLosses = [], answer = null, retag = null }) {
+      // tags shown = re-derived with the active thresholds (when the recorded data allows it); the ones given at recording are marked when they differ
+      const units = recordedUnits.map((u) => (retag?.byId?.[u.id] ? { ...u, tags: retag.byId[u.id].tags, tagsAtRecording: retag.byId[u.id].tagsAtRecording, changed: retag.byId[u.id].changed } : u));
+      const changedCount = units.filter((u) => u.changed).length;
       return new Promise((resolve) => {
         showOverlay(
           h('h3', {}, `문제 ${trialId} 판정`),
           h('p', { class: 'judgment-summary judgment-wrap' }, trialSummary({ trialId, units, presses, onsets, answer })), // one plain-Korean line (step 9)
+          retag ? h('p', { class: `retag-line${changedCount ? ' judgment-retag' : ''}` }, retag.canRetag ? (changedCount ? `기준값을 적용해 다시 만든 태그가 기록 당시와 다른 단위가 ${changedCount}개 있어요.` : '기준값을 적용해 다시 만든 태그가 기록 당시와 같아요.') : '원자료가 없어서 기록 당시 태그 그대로예요.') : null,
           h('table', { class: 'judgment' },
             h('thead', {}, h('tr', {}, ['단위', '태그', '반응시간(ms)', '상세'].map((t) => h('th', {}, t)))),
             h('tbody', {}, units.map((u) => h('tr', {},
-              h('td', {}, u.id), h('td', {}, tagText(u)), h('td', {}, u.measures.rt_ms === null || u.measures.rt_ms === undefined ? '-' : Math.round(u.measures.rt_ms)),
+              h('td', {}, u.id), h('td', { class: u.changed ? 'judgment-retag' : '' }, tagText(u) + (u.changed ? ` (기록 당시: ${u.tagsAtRecording.join('+')})` : '')), h('td', {}, u.measures.rt_ms === null || u.measures.rt_ms === undefined ? '-' : Math.round(u.measures.rt_ms)),
               h('td', { class: 'judgment-wrap' }, attrsText(u.attrs)))))),
           answer ? h('div', { class: 'judgment-answer' },
             h('h4', {}, '답 (글자만 저장되고, 소리는 저장되지 않아요)'),

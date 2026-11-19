@@ -13,6 +13,7 @@ import counselorEntry from '../config/counselorEntry.json';
 import { DESIGNER_ENTRY } from '../config/modeCodes.js';
 import { createDesignerScreens } from '../designer/screens.js';
 import { setActiveDesigner } from '../designer/active.js';
+import { retagRecord } from '../designer/retag.js';
 import { createCounselorData } from '../counselor/data.js';
 import { createCounselorScreens } from '../counselor/screens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
@@ -443,7 +444,16 @@ export function createApp({ root, services }) {
           try { return await shown; } finally { (await playing)?.stop(); }
         },
         showStatus: runUi.showStatus, openAnswer: runUi.openAnswer, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback, showPracticeDone: runUi.showPracticeDone },
-      onJudgment: b.judgmentPanel ? (info) => runUi.showJudgment({ ...info, focusLosses: (ctxHolder?.recorder.snapshot().raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) }) : undefined,
+      // check mode: the panel shows the tags RE-DERIVED from what is recorded so far with the ACTIVE thresholds, and marks the units whose tags differ from the ones given at recording
+      onJudgment: b.judgmentPanel ? (info) => {
+        const snap = ctxHolder?.recorder.snapshot();
+        let retag = null;
+        if (snap) {
+          const r = retagRecord({ activityId: entry.activityId, data: { units: snap.units, raw: snap.raw, presented: snap.presented, settings } });
+          retag = { canRetag: r.canRetag, byId: Object.fromEntries(r.audit.map((a) => [a.id, a])) };
+        }
+        return runUi.showJudgment({ ...info, retag, focusLosses: (snap?.raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) });
+      } : undefined,
     });
     try {
       return await runActivity({

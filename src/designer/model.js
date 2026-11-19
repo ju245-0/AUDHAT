@@ -16,6 +16,8 @@ import { THRESHOLD_CATALOG, thresholdKey } from './thresholds.js';
 
 export const CELL = Object.freeze({ UNSET: 'unset', ZERO: 'zero', VALUE: 'value' });
 export const CELL_LABEL = Object.freeze({ unset: '미정', zero: '관계 없음', value: '값' });
+/** What a stored 0 means in this table: in the score table an error tag's 0 is the biggest deduction; elsewhere 0 = no relation. */
+export const zeroLabel = (tableId, colId) => (tableId === 'activityScoreWeights' ? (colId === 'correct' ? '0 (점수 계산 불가)' : '0 (감점 최대)') : '0 (관계 없음)');
 export const isCellValue = (v) => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
 export const cellState = (v) => (v === null || v === undefined ? CELL.UNSET : (v === 0 ? CELL.ZERO : CELL.VALUE));
 
@@ -77,7 +79,7 @@ export function getTable(settings, id) {
     };
   }
   if (id === TABLE_THRESHOLDS) {
-    const rows = THRESHOLD_CATALOG.map((t) => ({ id: thresholdKey(t), attr: t.unit, def: t.default, label: `${t.activityId} · ${t.label}` }));
+    const rows = THRESHOLD_CATALOG.map((t) => ({ id: thresholdKey(t), attr: t.unit, def: t.default, kind: t.kind, label: `${t.activityId} · ${t.label}` }));
     return { id, title: '태그 기준값 (비우면 기본값 사용)', rowLabel: '기준값', attrName: '단위', rows, cols: [{ id: 'value', label: '재정의' }], cells: Object.fromEntries(THRESHOLD_CATALOG.map((t) => [thresholdKey(t), { value: settings.tagThresholds?.[t.activityId]?.[t.path] ?? null }])), enabled: () => true, noZeroState: true };
   }
   const [kind, act, part] = id.split('/');
@@ -218,6 +220,6 @@ export const ACTIVITY_SCORE_FORMULA = [
   '활동 점수 = 100 × (최대 − 총 감점) ÷ 최대, 0~100으로 자릅니다.',
   '최대 = (유효 시행 수) × (맞음 가중치).   감점 = 각 시행의 각 오류 태그마다 (맞음 가중치 − 그 태그 가중치)를 모두 더한 값.',
   '한 시행에 오류 태그가 여러 개이면 감점을 모두 더합니다 [잠정]. 보조 태그(MUL, ADI, INP, CRY)는 점수에 영향이 없어요.',
-  '미정(빈칸)인 태그가 시행에 나오면 점수를 계산하지 않고 "가중치 미설정"으로 보여요. 0은 "관계 없음(감점 없이 0점 처리)"이 아니라 "그 태그의 가중치가 0"이라는 값입니다.',
+  '미정(빈칸)인 태그가 시행에 나오면 점수를 계산하지 않고 "가중치 미설정"으로 보여요. 오류 태그 칸에서는 가중치가 클수록 감점이 줄고, 0이면 감점이 가장 커요(맞음 가중치만큼).',
 ];
 export { DIRECTIONS, VALUE_TYPES };

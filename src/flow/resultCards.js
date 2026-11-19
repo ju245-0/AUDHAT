@@ -6,7 +6,8 @@ import flags from '../config/activityScoreFlags.json';
 import demoWeights from '../config/activityScoreWeights.demo.json';
 import cardTexts from '../config/flowResultTexts.json';
 import { defaultTagWeights } from '../scoring_v3/index.js';
-import { scoreActivityUnits } from '../designer/evaluate.js'; // designer settings first, then this file's config fallback
+import { scoreActivityUnits } from '../designer/evaluate.js';
+import { unitsForScoring } from '../designer/retag.js'; // tags re-derived from the raw data with the active thresholds // designer settings first, then this file's config fallback
 
 export function activityScoreWeights({ useProvisional = flags.useProvisionalActivityScoreWeights } = {}) {
   return useProvisional ? { ...defaultTagWeights(), ...demoWeights.tagWeights } : defaultTagWeights();
@@ -30,7 +31,7 @@ export function buildResultCards(plan, recordsBySession, { useProvisional } = {}
     if (row.status === 'failed') { cards.push({ activityId: row.activityId, name: row.name, text: cardTexts.errorMark, failed: true }); continue; }
     if (row.status !== 'completed') continue;
     const record = recordsBySession.get(row.sessionId);
-    const text = record ? scoreText(scoreActivityUnits(record.data.units, row.activityId, { useProvisional })) : cardTexts.notComputable;
+    const text = record ? scoreText(scoreActivityUnits(unitsForScoring(record), row.activityId, { useProvisional })) : cardTexts.notComputable;
     cards.push({ activityId: row.activityId, name: row.name, text, failed: false });
   }
   return cards;

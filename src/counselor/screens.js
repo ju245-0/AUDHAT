@@ -151,9 +151,10 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
       t.answer ? answerBlock(t.answer) : null,
       h('p', { class: 'presses wrap' }, `누른 키: ${t.presses.length ? t.presses.map((p) => `${p.name}${p.atMs === null ? '' : ` ${p.atMs}ms`}`).join(' · ') : '없음'}`),
       t.events.length ? h('p', { class: 'events wrap' }, `기타: ${t.events.map((e) => ({ skipped: '건너뜀', interruption: '다시 시작', focusLoss: '창 포커스 잃음' }[e.type] + (e.reason ? `(${e.reason})` : ''))).join(' · ')}`) : null,
+      t.retagNote ? h('p', { class: 'note retag-note' }, t.retagNote) : null,
       h('table', { class: 'unit-table' },
         h('thead', {}, h('tr', {}, ['단위', '태그', '반응시간(ms)', '상세'].map((x) => h('th', {}, x)))),
-        h('tbody', {}, t.units.map((u) => h('tr', {}, h('td', {}, u.id), h('td', {}, u.tags.join('+') + (u.invalid ? ' (무효)' : '')), h('td', {}, u.rtMs === null ? '-' : Math.round(u.rtMs)), h('td', { class: 'wrap' }, detailText(u.attrs)))))));
+        h('tbody', {}, t.units.map((u) => h('tr', {}, h('td', {}, u.id), h('td', {}, u.tags.join('+') + (u.invalid ? ' (무효)' : '') + (u.changed ? ` (기록 당시: ${u.tagsAtRecording.join('+')})` : '')), h('td', {}, u.rtMs === null ? '-' : Math.round(u.rtMs)), h('td', { class: 'wrap' }, detailText(u.attrs)))))));
   }
   /** Step 7: what was said / typed (TEXT only; no audio exists) and how it was matched. */
   function answerBlock(a) {

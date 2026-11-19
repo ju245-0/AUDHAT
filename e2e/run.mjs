@@ -444,6 +444,53 @@ async function designerScenario(context) {
   await page.close();
 }
 
+
+async function retagScenario(context) {
+  // re-tagging: a stored record (synthetic, with raw data), a judgment threshold changed in designer mode -> the counselor score and tags change without running a session
+  const page = await newPage(context, findings, 'retag');
+  let step = 'setup';
+  try {
+    await page.goto(BASE);
+    await page.evaluate(async () => {
+      const { createStorage } = await import('/src/storage/index.js');
+      await createStorage().saveRecord({
+        userId: 'E2E', activityId: 'song_word', sessionId: 'retag-1', kind: 'session', recordedAt: new Date().toISOString(), mode: 'test', partial: false, completedTrials: 1,
+        data: {
+          status: 'completed', settings: { windows: { hitEndMs: 1600, lateToleranceMs: 1400, nextTargetMarginMs: 200 } },
+          presented: [{ trialId: 's1', role: 'song', index: 0, scheduledMs: 1000, onsetPerfMs: 1000 }],
+          raw: [{ type: 'song', trialId: 's1', packId: 'p', targetWord: 'x', targetOnsetsMs: [3000] }, { type: 'press', trialId: 's1', key: 'space', timeStamp: 5000 }],
+          units: [{ id: 's1:w0', tags: ['HIT'], measures: { rt_ms: 1000 }, attrs: { trialId: 's1', targetIndex: 0, pressCount: 1, strayPresses: 0, packId: 'p' } }],
+        },
+      });
+    });
+    const cell = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
+    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm'); await page.waitForSelector('.banner-designer'); };
+    const counselorRow = async () => {
+      await page.goto(BASE); await page.click('.counselor-toggle'); await page.fill('#counselor-code', '9999'); await page.click('.counselor-confirm');
+      await page.waitForSelector('.toggle-modes'); await page.check('.toggle-modes'); await page.waitForSelector('.participant-open[data-user="E2E"]');
+      await page.click('.participant-open[data-user="E2E"]'); await page.waitForSelector('.session-row');
+      return (await page.locator('.session-row').first().innerText()).replace(/\s+/g, ' ');
+    };
+    step = 'weights'; await designerOpen();
+    for (const [col, v] of [['correct', '1'], ['OMI', '0'], ['LAT', '0.5']]) { await page.fill(cell('song_word', col), v); await page.locator(cell('song_word', col)).dispatchEvent('change'); }
+    await page.fill('.save-note', 'retag e2e weights'); await page.click('.save');
+    await page.waitForFunction(() => /저장했어요/.test(document.querySelector('.save-status')?.textContent ?? ''));
+    step = 'before'; const before = await counselorRow();
+    step = 'threshold'; await designerOpen(); await page.click('.nav-thresholds'); await page.waitForSelector('.group-judgment');
+    const kinds = [await page.locator('.group-judgment h3').innerText(), await page.locator('.group-progress h3').innerText()];
+    const tcell = '.group-judgment input.cell[data-row="song_word/windows.hitEndMs"]';
+    await page.fill(tcell, '100'); await page.locator(tcell).dispatchEvent('change');
+    await page.fill('.save-note', 'retag e2e threshold'); await page.click('.save');
+    await page.waitForFunction(() => /버전 2/.test(document.querySelector('.save-status')?.textContent ?? ''));
+    step = 'after'; const after = await counselorRow();
+    await page.click('.open-record'); await page.waitForSelector('.unit-table');
+    const detail = (await page.locator('.unit-table').first().innerText()).replace(/\s+/g, ' ');
+    record('retag', 'threshold change re-scores a STORED record (no new session)', /100점/.test(before) && /50점/.test(after) && /기록 당시: HIT/.test(detail), `before "${before.slice(0, 80)}"; after "${after.slice(0, 80)}"; detail "${detail.slice(0, 80)}"`);
+    record('retag', 'threshold screen shows the two groups', /판정 기준/.test(kinds[0]) && /진행 설정/.test(kinds[1]), kinds.join(' | '));
+  } catch (e) { record('retag', 'retag', false, `${step}: ${e.message.slice(0, 200)}`); await shot(page, 'FAIL-retag').catch(() => {}); }
+  await page.close();
+}
+
 const server = await ensureServer();
 try {
   for (const vp of [{ name: '1366x768', viewport: { width: 1366, height: 768 } }, { name: '1024x600', viewport: { width: 1024, height: 600 } }]) {
@@ -460,6 +507,7 @@ try {
       if (wants('counselor')) await counselor(context);
       if (wants('reload')) await reloadBack(context);
       if (wants('designer')) await designerScenario(context);
+      if (wants('retag')) await retagScenario(context);
     } else if (wants('test') || wants('layout')) {
       await modeAll(context, '0000', 'test@1024x600', vp.name);
     }

@@ -209,6 +209,7 @@ describe('check mode and demo mode', { timeout: 30000 }, () => {
     expect(q('.judgment-answer').textContent).toContain('키보드');
     expect(q('.judgment-answer').textContent).toContain('택배');
     expect(q('.judgment-answer').textContent).toContain('판정');
+    expect(q('.retag-line').textContent).toMatch(/기록 당시와 같아요|기록 당시 태그 그대로/); // step 11: the panel shows the tags re-derived with the active thresholds
     click('.judgment-next');
     await until(() => q('.answer-input') && q('.answer-input').value === '', 'second answer');
     typeAnswer('x');

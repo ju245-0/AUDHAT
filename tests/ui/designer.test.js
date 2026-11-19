@@ -234,3 +234,66 @@ describe('pages', () => {
     expect(await records.getRecords({})).toEqual([]);
   });
 });
+
+describe('step 11: threshold groups, zero labels, re-tagging preview', () => {
+  const songRecord = () => {
+    const settings = { windows: { hitEndMs: 1600, lateToleranceMs: 1400, nextTargetMarginMs: 200 } };
+    return session({ id: 'song1', activityId: 'song_word', data: {
+      settings, presented: [{ trialId: 's1', role: 'song', index: 0, scheduledMs: 1000, onsetPerfMs: 1000 }],
+      raw: [{ type: 'song', trialId: 's1', packId: 'p', targetWord: 'x', targetOnsetsMs: [3000] }, { type: 'press', trialId: 's1', key: 'space', timeStamp: 5000 }],
+      units: [{ id: 's1:w0', tags: ['HIT'], measures: { rt_ms: 1000 }, attrs: { trialId: 's1', targetIndex: 0, pressCount: 1, strayPresses: 0, packId: 'p' } }],
+    } });
+  };
+  it('태그 기준값: two groups with their explanation (판정 기준 re-applied / 진행 설정 new sessions), every threshold in exactly one', async () => {
+    open(); await enter(); await until(() => q('.nav-thresholds'));
+    q('.nav-thresholds').click(); await until(() => q('.group-judgment'));
+    expect(q('.group-judgment h3').textContent).toContain('판정 기준 (재태깅됨)');
+    expect(q('.group-judgment').textContent).toContain('이미 저장된 기록도');
+    expect(q('.group-progress h3').textContent).toContain('진행 설정 (새 세션부터 적용)');
+    expect(q('.group-progress').textContent).toContain('이미 저장된 기록은 그때 쓴 값 그대로');
+    const j = qa('.group-judgment tbody tr').length; const p = qa('.group-progress tbody tr').length;
+    expect(p).toBe(5); expect(j + p).toBeGreaterThanOrEqual(18);
+    expect(q('.group-progress').textContent).toContain('answerWindowS'.length ? '답변 제한 시간' : '');
+  });
+  it('score table: an error tag cell with 0 says "0 (감점 최대)", the correct cell "0 (점수 계산 불가)", an unset cell "미정"; other tables say "관계 없음"', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'OMI'), '0');
+    expect(q(cell('song_word', 'OMI')).closest('td').querySelector('.cell-label').textContent).toBe('0 (감점 최대)');
+    expect(q(cell('song_word', 'OMI')).title).toContain('가중치가 클수록 감점이 줄어요');
+    typeCell(cell('song_word', 'correct'), '0');
+    expect(q(cell('song_word', 'correct')).closest('td').querySelector('.cell-label').textContent).toBe('0 (점수 계산 불가)');
+    typeCell(cell('song_word', 'OMI'), '');
+    expect(q(cell('song_word', 'OMI')).placeholder).toBe('미정');
+    expect(q('.legend').textContent).toContain('0 = 감점 최대');
+    q('.nav-links').click(); await until(() => q('table[data-table="activityElementLinks"]'));
+    typeCell(cell('song_word', 'selective'), '0');
+    expect(q(cell('song_word', 'selective')).closest('td').querySelector('.cell-label').textContent).toBe('0 (관계 없음)');
+  });
+  it('re-tagging preview of a STORED record: tags at recording / under the active thresholds / under the draft, and the score difference; nothing is written', async () => {
+    const records = open();
+    await records.saveRecord(songRecord());
+    await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); typeCell(cell('song_word', 'OMI'), '0'); typeCell(cell('song_word', 'LAT'), '0.5');
+    q('.save-note').value = 'w'; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent));
+    q('.nav-thresholds').click(); await until(() => q('.group-judgment'));
+    typeCell('.group-judgment input.cell[data-row="song_word/windows.hitEndMs"]', '100');
+    q('.nav-preview').click(); await until(() => q('.preview-run'));
+    q('.preview-source').value = 'records'; q('.preview-run').click();
+    await until(() => q('.unit-preview'), 'unit preview');
+    const row = q('.unit-preview tbody tr');
+    expect([...row.children].map((c) => c.textContent)).toEqual(['s1:w0', 'HIT', 'HIT', 'LAT']);
+    expect(row.className).toBe('changed');
+    const score = [...q('.preview-activity[data-activity="song_word"]').querySelectorAll('tr')].find((tr) => tr.textContent.startsWith('활동 점수'));
+    expect([...score.children].map((c) => c.textContent)).toEqual(['활동 점수', '50', '100']); // draft (late) vs active (hit)
+    expect(await records.getRecords({})).toHaveLength(1);
+  });
+  it('a record without raw data is shown with its stored tags and the reason', async () => {
+    const records = open();
+    await records.saveRecord(session({ id: 'old1', activityId: 'song_word', data: { units: [{ id: 'a', tags: ['HIT'], measures: {}, attrs: {} }] } }));
+    await enter(); await until(() => q('table.designer-table'));
+    q('.nav-preview').click(); await until(() => q('.preview-run'));
+    q('.preview-source').value = 'records'; q('.preview-run').click();
+    await until(() => q('.retag-note'), 'note');
+    expect(q('.retag-note').textContent).toContain('기록 당시 태그 그대로');
+  });
+});

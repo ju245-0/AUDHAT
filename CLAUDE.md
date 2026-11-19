@@ -102,3 +102,6 @@
 - 점수는 항상 원자료에서 그때그때 계산(저장하지 않음). 계산 입구: 사용 중인 설계자 설정 → 설정이 없으면 기존 config(임시 가중치는 플래그가 켜졌을 때만).
 - 저장: `src/storage/designerStore.js`(IndexedDB `audhat-designer`, 버전 추가만 가능, 사용 중 버전 지정 가능). 순수 모델은 `src/designer/`.
 - 형식: JSON = 전체 문서(`schemaVersion`, `settingsVersion`, `savedAt`, `note`, `activityScoreWeights`, `calcValueMaps`, `indicatorMaps`, `elementMaps`, `activityElementLinks`, `tagThresholds`). CSV = 표 하나(첫 칸 = 표 이름, 둘째 칸 = 행 속성, 나머지 = 열), 빈 칸 = 미정, `0` = 관계 없음. 자세한 계획은 `docs/designer-mode-plan.md`.
+- **재태깅(step 11)**: 원칙은 "원자료만 저장, 규칙을 바꾸면 전부 다시 채점". 점수·계산값·지표·요소는 항상 저장된 원자료(키 입력 시각, 소리 시각, 전사 글)에서 **다시 만든 태그**와 사용 중인 기준값으로 계산한다(`src/designer/retag.js`). 기록 당시 태그는 `data.units`에 그대로 남지만 감사용이며 점수에 쓰지 않는다. 원자료가 없는 기록은 기록 당시 태그를 그대로 쓰고 표시한다.
+- **기준값 두 종류**: 판정 기준(저장된 기록에도 다시 적용: 판정 창 시작·끝, HIT 창, 중복 입력 무시 등)과 진행 설정(새 세션부터: 반응 창이 열려 있는 시간, 답변 제한 시간 등). 목록과 이유는 `docs/retagging-plan.md`.
+- 활동 점수 표의 오류 태그 칸에서 0은 "감점 최대"(가중치가 클수록 감점이 줄어듦), 다른 표의 0은 "관계 없음", 빈칸은 항상 "미정".

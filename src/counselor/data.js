@@ -14,6 +14,7 @@ import { KEY_NAMES } from '../ui/keyImages.js';
 import { classifyTrialErrors, sentenceMeaningScore } from '../activities/dictation/classify.js'; // pure functions (no storage): the answer view of step 7
 import { matchResult } from '../activities/qa/tagging.js';
 import { scoreActivityUnits } from '../designer/evaluate.js';
+import { CANNOT_RETAG_TEXT, retagRecord, unitsForScoring } from '../designer/retag.js';
 
 export const KST_OFFSET_MINUTES = DEFAULT_SETTINGS.utcOffsetMinutes; // days are cut in Korea time (UTC+9)
 export const SESSION_KIND = 'session';
@@ -80,7 +81,8 @@ export function flowRows(records, offsetMinutes = KST_OFFSET_MINUTES) {
 
 // ---------------------------------------------------------------- counts (no weights)
 /** Units that count: practice and invalid units are left out (same rule as the scoring). */
-export const countedUnits = (record) => (record.data?.units ?? []).filter((u) => !isExcluded(u));
+// counts and scores use the tags DERIVED from the raw data with the active thresholds (the stored tags are only kept for audit)
+export const countedUnits = (record) => unitsForScoring(record).filter((u) => !isExcluded(u));
 
 /** { tag: number of units that carry it } over the given records, sorted by count. Plain counts: no weights, nothing derived is stored. */
 export function tagCounts(records) {
@@ -122,7 +124,7 @@ export const participationSummary = (records, today) => homeSummary(records.filt
 // ---------------------------------------------------------------- activity score (never stored)
 /** "가중치 미설정" with the real (all 0) weights; "N점" only when the PROVISIONAL demo weights flag is on. */
 export function activityScoreText(record, { useProvisional } = {}) {
-  return scoreText(scoreActivityUnits(record.data?.units ?? [], record.activityId, { useProvisional })); // designer settings first, then the config fallback
+  return scoreText(scoreActivityUnits(unitsForScoring(record), record.activityId, { useProvisional })); // designer settings first, then the config fallback
 }
 
 // ---------------------------------------------------------------- one record in detail
@@ -167,6 +169,8 @@ export function trialDetails(record) {
   const data = record.data ?? {};
   const raw = data.raw ?? [];
   const presented = data.presented ?? [];
+  const retag = retagRecord(record);
+  const auditById = new Map(retag.audit.map((a) => [a.id, a]));
   const ids = [];
   const add = (id) => { if (id !== undefined && id !== null && !ids.includes(id)) ids.push(id); };
   presented.forEach((p) => add(p.trialId));
@@ -178,8 +182,8 @@ export function trialDetails(record) {
     const rel = (ms) => (t0 === null || ms === null || ms === undefined ? null : Math.round(ms - t0));
     const presses = raw.filter((r) => r.type === 'press' && r.trialId === trialId).map((r) => ({ key: r.key, name: keyName(r.key), atMs: rel(r.timeStamp) }));
     const events = raw.filter((r) => r.trialId === trialId && ['skipped', 'interruption', 'focusLoss'].includes(r.type)).map((r) => ({ type: r.type, reason: r.reason ?? null }));
-    const units = (data.units ?? []).filter((u) => (u.attrs?.trialId ?? String(u.id).split(':')[0]) === trialId);
-    return { trialId, answer: answerView(record, trialId), practice: units.some((u) => u.practice) || /^practice/.test(String(trialId)), sounds: sounds.map((s) => ({ ...s, atMs: rel(s.atMs) })), presses, events, units: units.map((u) => ({ id: u.id, tags: u.tags, rtMs: u.measures?.rt_ms ?? null, invalid: Boolean(u.invalid), attrs: u.attrs ?? {} })) };
+    const units = retag.units.filter((u) => (u.attrs?.trialId ?? String(u.id).split(':')[0]) === trialId);
+    return { trialId, answer: answerView(record, trialId), practice: units.some((u) => u.practice) || /^practice/.test(String(trialId)), sounds: sounds.map((s) => ({ ...s, atMs: rel(s.atMs) })), presses, events, units: units.map((u) => ({ id: u.id, tags: u.tags, tagsAtRecording: auditById.get(u.id)?.tagsAtRecording ?? u.tags, changed: Boolean(auditById.get(u.id)?.changed), rtMs: u.measures?.rt_ms ?? null, invalid: Boolean(u.invalid), attrs: u.attrs ?? {} })), canRetag: retag.canRetag, retagNote: retag.canRetag ? null : CANNOT_RETAG_TEXT };
   });
 }
 

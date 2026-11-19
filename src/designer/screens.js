@@ -5,8 +5,10 @@ import { h, mount } from '../ui/dom.js';
 import {
   ACTIVITY_IDS, ACTIVITY_NAMES, ELEMENT_LIST, elementName,
 } from './dictionary.js';
+import { retagRecord, reasonText } from './retag.js';
+import { THRESHOLD_KINDS } from './thresholds.js';
 import {
-  ACTIVITY_SCORE_FORMULA, CELL, CELL_LABEL, MAP_KINDS, TABLE_LINKS, TABLE_SCORE, TABLE_THRESHOLDS, addRow, applyTable, cellState, createEmptySettings, getTable, isAllUnset, removeRow, tableIds, validateSettings,
+  ACTIVITY_SCORE_FORMULA, CELL, CELL_LABEL, zeroLabel, MAP_KINDS, TABLE_LINKS, TABLE_SCORE, TABLE_THRESHOLDS, addRow, applyTable, cellState, createEmptySettings, getTable, isAllUnset, removeRow, tableIds, validateSettings,
 } from './model.js';
 import {
   allTablesCsv, cellToText, diffSettings, importTableCsv, parseSettingsJson, settingsToJson, tableToCsv, textToCell,
@@ -78,8 +80,9 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
   }
 
   // ---------------------------------------------------------------- generic editable table
-  function tableEditor(id) {
+  function tableEditor(id, { filter = null } = {}) {
     const t = getTable(draft, id);
+    if (filter) t.rows = t.rows.filter(filter);
     const inputs = new Map();
     const head = h('tr', {}, h('th', {}, t.rowLabel), t.attrName ? h('th', {}, t.attrName) : null, t.cols.map((c) => h('th', {}, ELEMENT_LIST.some((e) => e.id === c.id) ? elementName(c.id) : (c.label ?? c.id))), t.defaults ? h('th', {}, '기본값') : null, t.id === TABLE_THRESHOLDS ? h('th', {}, '기본값') : null);
     const body = t.rows.map((r) => h('tr', { 'data-row': r.id },
@@ -89,14 +92,16 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
       t.cols.map((c) => {
         if (t.enabled && !t.enabled(r.id, c.id)) return h('td', { class: 'cell-na', title: '이 활동에는 없는 태그' }, '—');
         const v = t.cells[r.id]?.[c.id] ?? null;
-        const input = h('input', { type: 'text', inputmode: 'decimal', class: `cell ${STATE_CLASS[cellState(v)]}`, value: cellToText(v), placeholder: '미정', 'aria-label': `${r.id} ${c.id}`, 'data-row': r.id, 'data-col': c.id, title: `${CELL_LABEL[cellState(v)]} · 빈칸=미정, 0=관계 없음` });
-        input.addEventListener('change', () => onCell(id, r.id, c.id, input));
+        const input = h('input', { type: 'text', inputmode: 'decimal', class: `cell ${STATE_CLASS[cellState(v)]}`, value: cellToText(v), placeholder: '미정', 'aria-label': `${r.id} ${c.id}`, 'data-row': r.id, 'data-col': c.id, title: cellTitle(id, c.id, v) });
+        const label = h('span', { class: 'cell-label' }, v === 0 ? zeroLabel(id, c.id) : '');
+        input.addEventListener('change', () => { onCell(id, r.id, c.id, input); label.textContent = input.value.trim() !== '' && Number(input.value) === 0 ? zeroLabel(id, c.id) : ''; });
         inputs.set(`${r.id}\u0000${c.id}`, input);
-        return h('td', {}, input);
+        return h('td', {}, input, label);
       }),
       id === TABLE_THRESHOLDS ? h('td', { class: 'default-cell' }, r.def === null ? '(미정)' : `${r.def} ${r.attr}`) : null));
     return h('div', { class: 'table-wrap' }, h('table', { class: 'designer-table', 'data-table': id }, h('thead', {}, head), h('tbody', {}, body)));
   }
+  const cellTitle = (id, col, v) => `${cellState(v) === CELL.ZERO ? zeroLabel(id, col) : CELL_LABEL[cellState(v)]} · 빈칸=미정, ${zeroLabel(id, col)}${id === TABLE_SCORE && col !== 'correct' ? ' · 오류 태그 칸은 가중치가 클수록 감점이 줄어요' : ''}`;
   const currentCells = (id) => getTable(draft, id).cells;
 
   function onCell(id, row, col, input) {
@@ -107,7 +112,7 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
     cells[row] = { ...(cells[row] ?? {}), [col]: value };
     draft = applyTable(draft, id, { cells: { [row]: cells[row] } });
     input.className = `cell ${STATE_CLASS[cellState(value)]}`;
-    input.title = `${CELL_LABEL[cellState(value)]} · 빈칸=미정, 0=관계 없음`;
+    input.title = cellTitle(id, col, value);
     refreshChrome(view.tables ?? [id]);
   }
 
@@ -137,12 +142,12 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
   const withFooter = (...nodes) => h('div', {}, ...nodes, footer());
   const activityPicker = () => h('label', { class: 'picker' }, '활동 ', h('select', { class: 'activity-select', onchange: (e) => { view.activity = e.target.value; show(); } },
     ACTIVITY_IDS.map((a) => h('option', { value: a, selected: a === view.activity }, ACTIVITY_NAMES[a]))));
-  const legend = () => h('p', { class: 'legend note' }, h('span', { class: 'chip cell-unset' }, '빈칸 = 미정'), ' ', h('span', { class: 'chip cell-zero' }, '0 = 관계 없음'), ' ', h('span', { class: 'chip cell-value' }, '숫자 = 값'), ' · 미정은 0이 아니에요. 미정이 남으면 그 부분은 계산하지 않고 "가중치 미설정"으로 보여요.');
+  const legend = (scoreTable = false) => h('p', { class: 'legend note' }, h('span', { class: 'chip cell-unset' }, '빈칸 = 미정'), ' ', h('span', { class: 'chip cell-zero' }, scoreTable ? '0 = 감점 최대 (오류 태그 칸)' : '0 = 관계 없음'), ' ', h('span', { class: 'chip cell-value' }, '숫자 = 값'), ' · 미정은 0이 아니에요. 미정이 남으면 그 부분은 계산하지 않고 "가중치 미설정"으로 보여요.');
 
   // ---------------------------------------------------------------- pages
   async function pageScore() {
     view.tables = [TABLE_SCORE];
-    return withFooter(h('h2', {}, '활동 점수 가중치'), h('div', { class: 'formula' }, ACTIVITY_SCORE_FORMULA.map((l) => h('p', {}, l)), h('p', { class: 'note' }, '※ 오류 태그 칸의 0은 "그 태그의 가중치가 0"(= 맞음 가중치만큼 감점)이라는 뜻이에요. 행마다 "맞음(공통)" 한 칸과 그 활동의 오류 태그 칸이 있어요. 겹침 규칙 [잠정]: 감점을 모두 더함.')), legend(), tableEditor(TABLE_SCORE));
+    return withFooter(h('h2', {}, '활동 점수 가중치'), h('div', { class: 'formula' }, ACTIVITY_SCORE_FORMULA.map((l) => h('p', {}, l)), h('p', { class: 'note' }, '※ 오류 태그 칸에서는 가중치가 클수록 감점이 줄어요. 0 = 감점 최대(맞음 가중치만큼 깎임). 행마다 "맞음(공통)" 한 칸과 그 활동의 오류 태그 칸이 있어요. 겹침 규칙 [잠정]: 감점을 모두 더함.')), legend(true), tableEditor(TABLE_SCORE));
   }
 
   const pageMaps = (kind) => async () => {
@@ -165,7 +170,14 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
 
   async function pageThresholds() {
     view.tables = [TABLE_THRESHOLDS];
-    return withFooter(h('h2', {}, '태그 기준값'), h('p', { class: 'note' }, '지금 앱에 들어 있는 모든 기준값과 현재 기본값입니다. 칸을 비워 두면 기본값을 써요. 새로 시작하는 세션부터 적용되고, 이미 저장된 기록은 그때 쓴 값을 그대로 가져요. "(미정)"인 기본값은 아직 정해지지 않은 기준입니다.'), tableEditor(TABLE_THRESHOLDS));
+    return withFooter(h('h2', {}, '태그 기준값'),
+      h('p', { class: 'note' }, '지금 앱에 들어 있는 모든 기준값과 현재 기본값입니다. 칸을 비워 두면 기본값을 써요. "(미정)"인 기본값은 아직 정해지지 않은 기준입니다.'),
+      h('section', { class: 'threshold-group group-judgment' }, h('h3', {}, `판정 기준 (재태깅됨)`),
+        h('p', { class: 'note' }, '기록된 키 입력과 소리 시각을 어떤 태그로 볼지만 정하는 값이에요. 저장하면 이미 저장된 기록도 이 기준으로 태그를 다시 만들어서 점수가 모두 다시 계산돼요(기록 당시 태그는 감사용으로만 남아요). 이미 기록된 입력 범위 안에서만 다시 판정할 수 있어요.'),
+        tableEditor(TABLE_THRESHOLDS, { filter: (r) => r.kind === 'judgment' })),
+      h('section', { class: 'threshold-group group-progress' }, h('h3', {}, '진행 설정 (새 세션부터 적용)'),
+        h('p', { class: 'note' }, '세션이 진행되는 동안 참가자가 겪는 것(반응 창이 열려 있는 시간, 답변 제한 시간 등)을 바꾸는 값이에요. 새로 시작하는 세션부터 적용돼요. 이미 저장된 기록은 그때 쓴 값 그대로예요(그 뒤의 입력은 기록되지 않았기 때문이에요).'),
+        tableEditor(TABLE_THRESHOLDS, { filter: (r) => r.kind === 'progress' })));
   }
 
   async function pageHistory() {
@@ -236,22 +248,38 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
     const out = h('div', { class: 'preview-out' });
     const source = h('select', { class: 'preview-source', 'aria-label': '자료' }, h('option', { value: 'sample' }, '내장 예시 자료 (가짜 시행)'), h('option', { value: 'records' }, '저장된 기록 (이 브라우저)'));
     const compute = async () => {
-      let sets;
-      if (source.value === 'sample') sets = sampleSet();
-      else {
-        sets = {};
+      const rows = []; const unitSections = [];
+      if (source.value === 'sample') {
+        for (const [act, units] of Object.entries(sampleSet())) rows.push({ act, n: units.length, unitsDraft: units, unitsActive: units });
+      } else {
         const recs = recordsStorage ? await recordsStorage.getRecords({ kind: 'session' }) : [];
-        for (const r of recs) if (Array.isArray(r.data?.units)) (sets[r.activityId] ??= []).push(...r.data.units);
+        const groups = {};
+        for (const r of recs) { if (!Array.isArray(r.data?.units)) continue; (groups[r.activityId] ??= []).push(r); }
+        for (const [act, list] of Object.entries(groups)) {
+          const cuts = list.map((r) => ({ r, draft: retagRecord(r, draft), active: retagRecord(r, base) }));
+          rows.push({ act, n: list.length, unitsDraft: cuts.flatMap((c) => c.draft.units), unitsActive: cuts.flatMap((c) => c.active.units), cuts });
+          for (const c of cuts.slice(0, 20)) unitSections.push({ act, ...c });
+        }
       }
-      const rows = Object.entries(sets).map(([act, units]) => {
+      const results = rows.map((r) => {
         let d; let a; let err = null;
-        try { d = evaluateWithSettings(draft, act, units); a = evaluateWithSettings(base, act, units); } catch (e) { err = e.message; }
-        return { act, units, d, a, err };
+        try { d = evaluateWithSettings(draft, r.act, r.unitsDraft); a = evaluateWithSettings(base, r.act, r.unitsActive); } catch (e) { err = e.message; }
+        return { ...r, d, a, err };
       });
-      out.replaceChildren(h('p', { class: 'note' }, `초안(편집 중) ↔ 사용 중(${activeVersion === null ? '없음' : `버전 ${activeVersion}`}). 아무것도 저장하지 않아요.${rows.length === 0 ? ' 저장된 기록이 없어요.' : ''}`),
-        ...rows.map((r) => h('div', { class: 'preview-activity', 'data-activity': r.act }, h('h3', {}, `${ACTIVITY_NAMES[r.act]} (시행 ${r.units.length}개)`),
-          r.err ? h('p', { class: 'msg-error' }, `계산할 수 없어요: ${r.err}`) : previewTable(r))));
+      out.replaceChildren(h('p', { class: 'note' }, `초안(편집 중) ↔ 사용 중(${activeVersion === null ? '없음' : `버전 ${activeVersion}`}). 저장된 기록은 원자료에서 태그를 다시 만들어 계산해요. 아무것도 저장하지 않아요.${results.length === 0 ? ' 자료가 없어요.' : ''}`),
+        ...results.map((r) => h('div', { class: 'preview-activity', 'data-activity': r.act }, h('h3', {}, `${ACTIVITY_NAMES[r.act]} (${source.value === 'sample' ? '시행' : '기록'} ${r.n}${source.value === 'sample' ? '개' : '개'})`),
+          r.err ? h('p', { class: 'msg-error' }, `계산할 수 없어요: ${r.err}`) : previewTable(r))),
+        ...(unitSections.length ? [h('h3', {}, '단위별 태그: 기록 당시 / 사용 중 기준값 / 초안 기준값')] : []),
+        ...unitSections.map((u) => unitTable(u)));
     };
+    const tagsText = (t) => t.join('+');
+    const unitTable = ({ act, r, draft: d, active: a }) => h('div', { class: 'unit-preview', 'data-record': r.id ?? '' },
+      h('h4', {}, `${ACTIVITY_NAMES[act]} · ${r.recordedAt ?? ''} · ${r.mode ?? ''}`),
+      !d.canRetag ? h('p', { class: 'note retag-note' }, `${reasonText(d.reason)} → 기록 당시 태그 그대로 (다시 태깅할 수 없어요)`) : null,
+      h('table', { class: 'preview-table unit-diff' }, h('thead', {}, h('tr', {}, ['단위', '기록 당시', '사용 중 기준값', '초안 기준값'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, d.audit.slice(0, 60).map((x, i) => { const act0 = a.audit[i]; const changed = tagsText(x.tags) !== tagsText(x.tagsAtRecording) || tagsText(x.tags) !== tagsText(act0?.tags ?? x.tags);
+          return h('tr', { class: changed ? 'changed' : '' }, h('td', {}, x.id), h('td', {}, tagsText(x.tagsAtRecording)), h('td', {}, tagsText(act0?.tags ?? x.tagsAtRecording)), h('td', {}, tagsText(x.tags))); }))),
+      d.audit.length > 60 ? h('p', { class: 'note' }, `처음 60개 단위만 보여요 (전체 ${d.audit.length}개).`) : null);
     const previewTable = ({ d, a }) => {
       const lines = [['활동 점수', resultText(d.activityScore), resultText(a.activityScore)]];
       for (const [k, v] of Object.entries(d.values)) if (k !== 'trial_count') lines.push([`② ${k}`, resultText(v), resultText(a.values[k])]);
@@ -260,7 +288,7 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
       return h('table', { class: 'preview-table' }, h('thead', {}, h('tr', {}, ['항목', '초안', '사용 중'].map((t) => h('th', {}, t)))),
         h('tbody', {}, lines.map(([n, x, y]) => h('tr', { class: x !== y ? 'changed' : '' }, h('td', {}, n), h('td', {}, x), h('td', {}, y)))));
     };
-    return h('div', {}, h('h2', {}, '재채점 미리보기'), h('p', { class: 'note' }, '점수는 저장된 원자료(시행 단위)에서 그때그때 계산한 값이에요. 저장하기 전에 효과를 볼 수 있어요.'), h('label', {}, '자료 ', source), h('button', { type: 'button', class: 'preview-run', onclick: compute }, '계산'), out);
+    return h('div', {}, h('h2', {}, '재채점 미리보기'), h('p', { class: 'note' }, '점수는 저장된 원자료에서 태그를 다시 만들고 그때그때 계산한 값이에요. 저장하기 전에 효과를 볼 수 있어요.'), h('label', {}, '자료 ', source), h('button', { type: 'button', class: 'preview-run', onclick: compute }, '계산'), out);
   }
 
   return {

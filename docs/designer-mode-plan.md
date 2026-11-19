@@ -15,5 +15,5 @@
 
 ## Not done / limits
 - ②→지표 / ②→요소 values are shown only in the re-scoring preview (the participant and counselor screens still show the activity score only).
-- Threshold overrides apply to sessions started afterwards; saved records keep the settings they ran with (re-tagging old raw events with new thresholds is not included).
+- Thresholds come in two kinds (step 11): 판정 기준 (re-applied to stored records by re-tagging from raw) and 진행 설정 (new sessions only). See `docs/retagging-plan.md`.
 - No login / roles: the code gate is a convenience.
