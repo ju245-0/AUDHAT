@@ -6,6 +6,7 @@ import { SessionAbortError } from '../activities/framework/clock.js';
 import { defaultVolume } from '../activities/defaultVolume.js';
 import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
+import deviceTextStep7 from '../config/deviceTextStep7.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import counselorEntry from '../config/counselorEntry.json';
@@ -19,6 +20,9 @@ import { itemsForActivity } from '../modes/personalization.js';
 import { createSettingsModel } from '../modes/testSettings.js';
 import { createSessionControls } from '../modes/sessionControls.js';
 import { exportRecords, exportToJson, downloadJson } from '../storage/index.js';
+import inputConfig from '../config/inputMethod.json';
+import { INPUT_METHODS, INPUT_METHOD_LABEL, chooseInput, createSpeechInput } from '../speech/index.js';
+import { createSpeechCheckScreen } from './speechCheckScreen.js';
 import { h, mount } from './dom.js';
 import { createRunScreen } from './runScreen.js';
 
@@ -28,7 +32,7 @@ import { createRunScreen } from './runScreen.js';
  * @param {object} options.services { storage, personalization, getAudioContext(), createProvider(mode), clock, win, doc, activities, download? }
  */
 export function createApp({ root, services }) {
-  const state = { token: 0, watchdog: null, mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false };
+  const state = { token: 0, watchdog: null, mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false, inputMethod: inputConfig.method };
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
   const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
@@ -37,6 +41,16 @@ export function createApp({ root, services }) {
     frame, data: createCounselorData(services.storage), nameOf, download: (text) => (services.download ?? downloadJson)(text),
     copyText: services.copyText ?? ((text) => globalThis.navigator.clipboard.writeText(text)), now: () => (services.now ? services.now() : new Date()).toISOString(),
   });
+  // step 7: on-device speech input (or keyboard); the "음성 인식 점검" screen on the start screen
+  const speechInput = services.speech ?? createSpeechInput({ win: services.win });
+  const speechCheck = createSpeechCheckScreen({ frame, speech: speechInput, onBack: () => showStart() });
+  /** Test / demo / check mode may pick the input method on the settings screen; regular mode always uses src/config/inputMethod.json. */
+  const inputSetting = (mode) => (mode === 'regular' || !inputConfig.keyboardOptionInTestModes ? inputConfig.method : state.inputMethod);
+  const hasTextActivities = () => readyActivities().some((a) => ACTIVITY_MODULES[a.id]?.textInput);
+  const inputMethodPicker = () => (hasTextActivities() && inputConfig.keyboardOptionInTestModes
+    ? h('label', { class: 'input-method' }, '글자·음성 활동의 입력 방식 ', h('select', { class: 'input-method-select', onchange: (e) => { state.inputMethod = e.target.value; } },
+      INPUT_METHODS.map((m) => h('option', { value: m, selected: m === state.inputMethod }, INPUT_METHOD_LABEL[m]))))
+    : null);
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;
   // timers go through wrappers (never a bare browser function stored in an object)
@@ -192,6 +206,7 @@ export function createApp({ root, services }) {
       h('div', { class: 'small-row' },
         h('button', { type: 'button', class: 'mode-toggle link', onclick: () => { modeBox.hidden = !modeBox.hidden; } }, '테스트 모드'),
         h('button', { type: 'button', class: 'counselor-toggle link', onclick: () => { counselorBox.hidden = !counselorBox.hidden; } }, '상담가 화면'),
+        h('button', { type: 'button', class: 'speech-check link', onclick: () => speechCheck.show() }, '음성 인식 점검'),
         h('button', { type: 'button', class: 'export link', onclick: exportAll }, '기록 내보내기')),
       modeBox, counselorBox);
   }
@@ -251,6 +266,7 @@ export function createApp({ root, services }) {
             h('label', {}, '블록 ', h('input', { type: 'number', class: 'blocks', min: 1, max: 20, value: r.blocks, onchange: (e) => { model.setBlocks(r.id, e.target.value); render(); } })),
             h('label', {}, '블록당 문제 ', h('input', { type: 'number', class: 'items', min: 1, max: 60, value: r.itemsPerBlock, onchange: (e) => { model.setItemsPerBlock(r.id, e.target.value); render(); } })),
             h('span', { class: 'estimate' }, `예상 ${formatEstimate(r.estimatedSeconds)}`))))),
+        inputMethodPicker(),
         warnings.length ? h('ul', { class: 'warnings' }, warnings.map((w) => h('li', {}, w))) : null,
         h('button', { type: 'button', class: 'run-plan', disabled: model.plan().length === 0, onclick: () => runPlan(model.plan().map((p) => ({ activityId: p.activityId, volume: { blocks: p.blocks, itemsPerBlock: Math.max(1, Math.floor(p.items / p.blocks)) } })), state.mode, userIdFor(state.mode)) }, '시작'),
         h('button', { type: 'button', class: 'back link', onclick: showStart }, '처음으로'));
@@ -264,6 +280,7 @@ export function createApp({ root, services }) {
     const go = h('button', { type: 'button', class: 'run-check', disabled: true, onclick: () => runPlan([{ activityId: chosen }], 'check', userIdFor('check')) }, '점검 시작');
     frame(
       h('h2', {}, '점검 모드: 활동 하나를 고르세요'),
+      inputMethodPicker(),
       h('ul', { class: 'list' }, readyActivities().map((a) => h('li', { class: 'card' },
         h('label', {}, h('input', { type: 'radio', name: 'check-activity', value: a.id, onchange: () => { chosen = a.id; go.disabled = false; } }), ` ${a.name}`)))),
       go,
@@ -277,7 +294,7 @@ export function createApp({ root, services }) {
     const entryState = { audio: null, unlocking: null, screen: null };
     const ui = {
       showActivityStart: (info) => {
-        const deviceText = flowTexts.deviceText[info.activityId] ?? '';
+        const deviceText = flowTexts.deviceText[info.activityId] ?? deviceTextStep7.deviceText[info.activityId] ?? '';
         return flowScreens.activityStart({ ...info, deviceText }, () => {
           // the audio is unlocked INSIDE the click (browsers allow sound only after a gesture)
           entryState.audio = createAudioPlayback({ audioContext: services.getAudioContext() });
@@ -354,6 +371,14 @@ export function createApp({ root, services }) {
     const sounds = createFlowSounds({ provider, audio });
     entryState.sounds = sounds;
     const settings = mod.settings();
+    // step 7: how the answer is entered (decided once per session; cloud recognition is never an option)
+    let inputArgs = {};
+    if (mod.textInput) {
+      const setting = inputSetting(mode);
+      const availability = setting === 'keyboard' ? null : await speechInput.availability();
+      const choice = chooseInput({ setting, availability });
+      inputArgs = { speech: speechInput, inputMode: choice.mode, inputInfo: { setting, reason: choice.reason, availabilityState: availability?.state ?? null } };
+    }
     let ctxHolder = null;
     const controls = createSessionControls({ mode, ctxRef: () => ctxHolder });
     leaveStartIfNeeded(false);
@@ -370,7 +395,7 @@ export function createApp({ root, services }) {
     state.run = mine;
     refreshChrome();
     const activity = mod.create({
-      material, provider, volume, settings, keyTarget: services.win, wait: services.wait,
+      material, provider, volume, settings, keyTarget: services.win, wait: services.wait, ...inputArgs,
       ui: {
         // the guide is spoken when the guide screen appears and stops when it is left (the 확인 button stays; no auto-start)
         showGuide: async (text, opts) => {
@@ -378,7 +403,7 @@ export function createApp({ root, services }) {
           const playing = sounds.lookup().then((table) => sounds.play(table.guide(entry.activityId)));
           try { return await shown; } finally { (await playing)?.stop(); }
         },
-        showStatus: runUi.showStatus, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback, showPracticeDone: runUi.showPracticeDone },
+        showStatus: runUi.showStatus, openAnswer: runUi.openAnswer, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback, showPracticeDone: runUi.showPracticeDone },
       onJudgment: b.judgmentPanel ? (info) => runUi.showJudgment({ ...info, focusLosses: (ctxHolder?.recorder.snapshot().raw ?? []).filter((r) => r.type === 'focusLoss' && r.trialId === info.trialId) }) : undefined,
     });
     try {

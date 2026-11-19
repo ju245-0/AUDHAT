@@ -59,6 +59,14 @@ export function fakeAudioContext({ state = 'running', resumeTo = 'running' } = {
     return o;
   });
   ctx.createGain = strict(ctx, () => { const g = { gain: { value: 1 } }; g.connect = strict(g, () => {}); return g; });
+  // step 7 (noise mixing): an AudioBuffer made in memory (never from a microphone)
+  ctx.createBuffer = strict(ctx, (channels, length, sampleRate) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(length));
+    const b = { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate };
+    b.getChannelData = strict(b, (i) => data[i]);
+    b.copyToChannel = strict(b, (src, i) => { data[i].set(src); });
+    return b;
+  });
   return ctx;
 }
 

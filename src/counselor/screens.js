@@ -148,11 +148,25 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
     return h('div', { class: `trial${t.practice ? ' practice' : ''}` },
       h('h4', {}, `${t.trialId}${t.practice ? ' (연습)' : ''}`),
       t.sounds.length ? h('p', { class: 'sounds wrap' }, `소리: ${t.sounds.map((s) => `${s.roleKo}${s.index === null ? '' : ` ${s.index + 1}`} ${s.atMs}ms${s.placeholder ? '(대체음)' : ''}`).join(' · ')}`) : null,
+      t.answer ? answerBlock(t.answer) : null,
       h('p', { class: 'presses wrap' }, `누른 키: ${t.presses.length ? t.presses.map((p) => `${p.name}${p.atMs === null ? '' : ` ${p.atMs}ms`}`).join(' · ') : '없음'}`),
       t.events.length ? h('p', { class: 'events wrap' }, `기타: ${t.events.map((e) => ({ skipped: '건너뜀', interruption: '다시 시작', focusLoss: '창 포커스 잃음' }[e.type] + (e.reason ? `(${e.reason})` : ''))).join(' · ')}`) : null,
       h('table', { class: 'unit-table' },
         h('thead', {}, h('tr', {}, ['단위', '태그', '반응시간(ms)', '상세'].map((x) => h('th', {}, x)))),
         h('tbody', {}, t.units.map((u) => h('tr', {}, h('td', {}, u.id), h('td', {}, u.tags.join('+') + (u.invalid ? ' (무효)' : '')), h('td', {}, u.rtMs === null ? '-' : Math.round(u.rtMs)), h('td', { class: 'wrap' }, detailText(u.attrs)))))));
+  }
+  /** Step 7: what was said / typed (TEXT only; no audio exists) and how it was matched. */
+  function answerBlock(a) {
+    const matchText = a.kind === 'dictation'
+      ? `원문: ${a.original} · 단어 일치 ${Math.round(a.wordMatchRate * 100)}% · ${a.errors.length === 0 ? '오류 없음' : a.errors.map((e) => `${{ omission: '빠짐', insertion: '더함', substitution: '바뀜', transposition: '순서 바뀜' }[e.type] ?? e.type}${e.original ? ` ${e.original}` : ''}${e.said ? ` → ${e.said}` : ''}`).join(', ')}`
+      : a.match ? `질문: ${a.questionText} · 정답: ${a.expected.join(', ')} · 판정: ${a.match.status}${a.match.errorType ? ` / ${a.match.errorType}` : ''}${a.match.needsReview ? ' (검토 필요)' : ''}` : `질문: ${a.questionText ?? '-'}`;
+    return h('div', { class: 'answer' },
+      h('p', { class: 'answer-mode wrap' }, `입력 방식: ${a.inputModeKo}${a.engine ? ` · ${a.engine}` : ''}${a.onDevice === true ? ' · 기기 안에서 처리' : ''}${a.submitBy ? ` · 끝낸 방법: ${{ enter: '엔터', button: '버튼', timeout: '시간 초과' }[a.submitBy] ?? a.submitBy}` : ''}`),
+      h('p', { class: 'answer-text wrap' }, `전사(인식된/입력한 글): ${a.text === '' ? '(없음)' : a.text}${a.scoredText !== a.text ? ` → 채점에 쓴 글: ${a.scoredText}` : ''}`),
+      a.alternatives.length > 1 ? h('p', { class: 'answer-alternatives wrap' }, `다른 후보: ${a.alternatives.slice(1).map((x) => `${x.text}${x.confidence === null ? '' : ` (${x.confidence.toFixed(2)})`}`).join(' / ')}`) : null,
+      h('p', { class: 'answer-match wrap' }, matchText),
+      a.timingNote ? h('p', { class: 'note' }, '음성 시각은 인식기 지연이 섞인 대략값이에요(정확한 반응시간이 아니에요).') : null,
+      a.error ? h('p', { class: 'error-fact' }, `음성 인식 오류: ${a.error}`) : null);
   }
   const detailText = (attrs) => Object.entries(attrs).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : (k === 'pressed' || k === 'correctKey' ? keyName(v) : v)}`).join(' · ');
 

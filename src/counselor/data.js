@@ -11,6 +11,8 @@ import { FLOW_KIND, homeSummary } from '../flow/flowRecords.js';
 import { activityScoreWeights, scoreText } from '../flow/resultCards.js';
 import { computeActivityScore } from '../scoring_v3/index.js';
 import { KEY_NAMES } from '../ui/keyImages.js';
+import { classifyTrialErrors, sentenceMeaningScore } from '../activities/dictation/classify.js'; // pure functions (no storage): the answer view of step 7
+import { matchResult } from '../activities/qa/tagging.js';
 
 export const KST_OFFSET_MINUTES = DEFAULT_SETTINGS.utcOffsetMinutes; // days are cut in Korea time (UTC+9)
 export const SESSION_KIND = 'session';
@@ -124,12 +126,43 @@ export function activityScoreText(record, { useProvisional } = {}) {
 }
 
 // ---------------------------------------------------------------- one record in detail
-const ONSET_ROLE_KO = { instruction: '지시 소리', stimulus: '자극 소리', cue: '단서 소리', song: '노래', utterance: '목소리', reference: '기준 목소리' };
+const ONSET_ROLE_KO = { cue_beep: '시작 신호음', sentence: '문장', signal_beep: '말하기 신호음', story_beep: '이야기 신호음', story: '이야기', next_question: '다음 질문 안내', question_beep: '질문 신호음', question: '질문', instruction: '지시 소리', stimulus: '자극 소리', cue: '단서 소리', song: '노래', utterance: '목소리', reference: '기준 목소리' };
 
 /**
  * Readable trial list of one session record: per trial the units (tags, measures), the key events with names and the time from the first sound
  * of the trial, the sound onsets, and focus-loss / skip / interruption events.
  */
+/**
+ * Step 7 (받아 말하기 / 기억하고 답변하기 / 소음 속 듣기): what was said or typed in one trial, TEXT only (no audio exists), and how it was matched.
+ * The matching is re-computed here from the raw answer + the saved stimulus content with the same pure functions the activity used (DERIVED view).
+ */
+export function answerView(record, trialId) {
+  const raw = record.data?.raw ?? [];
+  const a = raw.find((r) => r.type === 'answer' && r.trialId === trialId);
+  if (!a) return null;
+  const p = raw.find((r) => r.type === 'problem' && r.trialId === trialId);
+  const view = {
+    inputMode: a.inputMode, inputModeKo: a.inputMode === 'speech' ? '음성(기기 안 인식)' : '키보드', engine: a.recognizer?.engine ?? null, onDevice: a.recognizer?.onDevice ?? null,
+    lang: a.recognizer?.lang ?? null, text: a.text ?? '', scoredText: a.scoredText ?? a.text ?? '', alternatives: a.alternatives ?? [], submitBy: a.submitBy ?? null,
+    autoSubmitted: Boolean(a.autoSubmitted), timingNote: a.timingNote ?? null, error: a.error?.code ?? null, kind: null,
+  };
+  if (p?.sentence) {
+    view.kind = 'dictation';
+    view.original = p.sentence.text;
+    view.errors = classifyTrialErrors(p.sentence, a.text ?? '').map((e) => ({ type: e.error_type, subType: e.sub_type, original: e.surface_form, said: e.response_form }));
+    view.wordMatchRate = sentenceMeaningScore(p.sentence.words.length, classifyTrialErrors(p.sentence, a.text ?? ''));
+  } else if (p?.snapshot) {
+    view.kind = 'qa';
+    view.questionText = p.snapshot.question.question_text;
+    view.expected = p.snapshot.question.units.map((u) => u.canonical);
+    try {
+      const m = matchResult(record.activityId, p.snapshot, a);
+      view.match = { status: m.status, errorType: m.error_type, matched: m.matched_units, said: m.response_units, needsReview: Boolean(m.needs_review) };
+    } catch { view.match = null; }
+  }
+  return view;
+}
+
 export function trialDetails(record) {
   const data = record.data ?? {};
   const raw = data.raw ?? [];
@@ -146,7 +179,7 @@ export function trialDetails(record) {
     const presses = raw.filter((r) => r.type === 'press' && r.trialId === trialId).map((r) => ({ key: r.key, name: keyName(r.key), atMs: rel(r.timeStamp) }));
     const events = raw.filter((r) => r.trialId === trialId && ['skipped', 'interruption', 'focusLoss'].includes(r.type)).map((r) => ({ type: r.type, reason: r.reason ?? null }));
     const units = (data.units ?? []).filter((u) => (u.attrs?.trialId ?? String(u.id).split(':')[0]) === trialId);
-    return { trialId, practice: units.some((u) => u.practice) || /^practice/.test(String(trialId)), sounds: sounds.map((s) => ({ ...s, atMs: rel(s.atMs) })), presses, events, units: units.map((u) => ({ id: u.id, tags: u.tags, rtMs: u.measures?.rt_ms ?? null, invalid: Boolean(u.invalid), attrs: u.attrs ?? {} })) };
+    return { trialId, answer: answerView(record, trialId), practice: units.some((u) => u.practice) || /^practice/.test(String(trialId)), sounds: sounds.map((s) => ({ ...s, atMs: rel(s.atMs) })), presses, events, units: units.map((u) => ({ id: u.id, tags: u.tags, rtMs: u.measures?.rt_ms ?? null, invalid: Boolean(u.invalid), attrs: u.attrs ?? {} })) };
   });
 }
 

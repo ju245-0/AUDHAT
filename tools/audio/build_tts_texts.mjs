@@ -3,9 +3,12 @@
 //   reward_<k>_<M>        the 5 block reward phrases of src/config/flowTexts.json, block number M = 1..5 read as a Korean ordinal ("첫 번째")  [ASSUMPTION: M 1..5]
 //   end_<activity>        "{활동 이름} 활동을 마쳤습니다. 수고하셨습니다." (src/config/flowTexts.json + the names in src/activities.js)
 //   song_cue_<songId>     "제시어는 {단어}입니다." (legacy SONG_CUE_TEXT, read only) for each usable song of public/audio/song_word/manifest.web.json
+//   <stimulus clips of step 7>  the regular-mode sentences (dictation), stories + questions (recall_answer), passages + questions (listening_in_noise) that have no sound yet,
+//                         in the legacy stimulus voice ko-KR-InJoonNeural; ids = the ids the stimulus banks use (src/stimuli/legacy/*.json)
 //   sds_stim_square_up    "네모 위" (the clip that was a 0-byte file in the legacy data), in the voice of its sibling clips
 // Only fixed app texts are listed: no participant data ever goes to the TTS service.
 //   node tools/audio/build_tts_texts.mjs
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +25,9 @@ const GUIDE_FILES = {
   shape_direction_switch: 'src/activities/shapeDirectionSwitch/activity.js',
   voice_reaction: 'src/activities/voiceReaction/activity.js',
   song_word: 'src/activities/songWord/activity.js',
+  dictation: 'src/activities/dictation/activity.js',
+  recall_answer: 'src/activities/recallAnswer/activity.js',
+  listening_in_noise: 'src/activities/listeningInNoise/activity.js',
 };
 
 export const spokenBlockNumber = (text, m) => withOrdinals(text, m); // the ONE ordinal helper of the app (src/ui/ordinal.js)
@@ -64,8 +70,26 @@ export function buildTtsTexts() {
     // step 5 part 10 (D3): the first version had a few HF clicks inside the vowel of "위" (measured; see the report). Rate +4 % makes them nearly vanish;
     // volume +19 % brings the peak to about -4.7 dBFS = the level of the sibling clips (-3.5 .. -4.8 dBFS). Both are edge-tts parameters (no re-encoding).
     rate: '+4%', volume: '+19%' });
+  addStep7Stimuli(add);
   return items;
 }
+
+export const STIMULUS_VOICE = 'ko-KR-InJoonNeural'; // legacy voice of the demo dictation / recall clips (their manifest meta) and of PASSAGE_VOICE
+
+/** Step 7: stimulus clips of the three text / speech activities. File name = clip id (the bank ids); the LIN passage id is the legacy sha1-based id. */
+function addStep7Stimuli(add) {
+  const stim = (folder, id, text, extra = {}) => add({ id: `stim_${folder}_${id}`, folder, file: `${id}.mp3`, kind: 'stimulus', voice: STIMULUS_VOICE, text, ...extra });
+  for (const s of readJson('src/stimuli/legacy/dictation.sentences.json').regular) stim('dictation', s.sentence_id, s.text);
+  const recall = readJson('src/stimuli/legacy/recall_answer.bank.json').regular;
+  for (const s of recall.stories) stim('recall_answer', s.story_id, s.text);
+  for (const q of recall.questions) stim('recall_answer', q.question_id, q.question_text);
+  const lin = readJson('src/stimuli/legacy/listening_in_noise.bank.json');
+  for (const s of lin.stories) stim('listening_in_noise', passageClipId(s.difficulty_metadata?.tts_text ?? s.text), s.difficulty_metadata?.tts_text ?? s.text);
+  for (const q of lin.questions) stim('listening_in_noise', q.question_id, q.question_text);
+}
+
+/** legacy passage_clip_id: "pass_" + the first 12 hex characters of sha1(text) */
+export const passageClipId = (text) => `pass_${createHash('sha1').update(text, 'utf8').digest('hex').slice(0, 12)}`;
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const items = buildTtsTexts();

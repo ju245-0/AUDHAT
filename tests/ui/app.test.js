@@ -94,7 +94,7 @@ describe('start screen', () => {
     makeApp();
     enterCode('0002');
     await until(() => q('input[name="check-activity"]'), 'picker');
-    expect([...document.querySelectorAll('input[name="check-activity"]')].map((i) => i.value).sort()).toEqual(['cheongbaek_flags', 'instruction_key', 'shape_direction_switch', 'song_word', 'voice_reaction']);
+    expect([...document.querySelectorAll('input[name="check-activity"]')].map((i) => i.value).sort()).toEqual(['cheongbaek_flags', 'dictation', 'instruction_key', 'listening_in_noise', 'recall_answer', 'shape_direction_switch', 'song_word', 'voice_reaction']);
     expect(q('.run-check').disabled).toBe(true);
   });
   it('the export button downloads a JSON of the stored records', async () => {
@@ -147,7 +147,7 @@ describe('settings screen (test / demo)', () => {
   }
   it('has a checkbox, up/down buttons, blocks (1-20) and items (1-60) inputs and an estimated time per activity', async () => {
     await openSettings();
-    expect(document.querySelectorAll('li[data-activity]')).toHaveLength(5);
+    expect(document.querySelectorAll('li[data-activity]')).toHaveLength(8);
     expect(q('.sel')).not.toBeNull();
     expect(q('.up')).not.toBeNull(); expect(q('.down')).not.toBeNull();
     expect(q('.blocks').min).toBe('1'); expect(q('.blocks').max).toBe('20');

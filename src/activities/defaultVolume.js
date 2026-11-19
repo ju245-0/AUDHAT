@@ -1,7 +1,12 @@
 // Default blocks x items per block: the configured value (src/config/defaultVolumes.json) when there is one, otherwise the time-budget fit.
 // Cut to the stimulus pool (capacity) the same way the settings screen does: a 1-item block stays, blocks are reduced first.
-import volumes from '../config/defaultVolumes.json';
+import base from '../config/defaultVolumes.json';
+import step7 from '../config/defaultVolumesStep7.json';
 import { fitVolume } from './timeBudget.js';
+
+const { _comment: _a, ...baseVolumes } = base; // eslint-disable-line no-unused-vars
+const { _comment: _b, ...step7Volumes } = step7; // eslint-disable-line no-unused-vars
+const volumes = { ...baseVolumes, ...step7Volumes }; // step 7 file laid over the earlier one (the earlier file is not edited)
 
 export function defaultVolume(budget, activityId, { itemStimulusS, capacity = null, clips = null } = {}) {
   const v = volumes[activityId];

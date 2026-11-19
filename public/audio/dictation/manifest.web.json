@@ -5,6 +5,286 @@
   "activityId": "dictation",
   "clips": [
     {
+      "id": "S001",
+      "path": "dictation/S001.mp3",
+      "sha256": "ef88a8a8697c053f2601b7562e52e9181c8f07a5e5a0640f0959700fd8195760",
+      "bytes": 18576,
+      "duration_ms": 3096,
+      "source": "data",
+      "meta": {
+        "text": "노란 나비가 날아간다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S002",
+      "path": "dictation/S002.mp3",
+      "sha256": "231dee1d0680204894a50a54edab57fe249fb49d007b700c1d214e45156de508",
+      "bytes": 20736,
+      "duration_ms": 3456,
+      "source": "data",
+      "meta": {
+        "text": "작은 강아지가 크게 짖는다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S003",
+      "path": "dictation/S003.mp3",
+      "sha256": "d9e7dcc9c0a882d0dc5694a362f5a0b955db4648edfb8983e6624cb79112cd60",
+      "bytes": 20304,
+      "duration_ms": 3384,
+      "source": "data",
+      "meta": {
+        "text": "빨간 사과를 맛있게 먹었다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S004",
+      "path": "dictation/S004.mp3",
+      "sha256": "32d46c493379996e5089e09dd18e0730e2fb79850e09045c1d733386335e5d07",
+      "bytes": 18720,
+      "duration_ms": 3120,
+      "source": "data",
+      "meta": {
+        "text": "하얀 눈이 조용히 내린다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S005",
+      "path": "dictation/S005.mp3",
+      "sha256": "dfb5f354668617b8aea9eec18297d864f1fc39365fb307f2b3285598e1102976",
+      "bytes": 16992,
+      "duration_ms": 2832,
+      "source": "data",
+      "meta": {
+        "text": "아이가 크게 웃었다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S006",
+      "path": "dictation/S006.mp3",
+      "sha256": "d98d43221fa5ccdb14303592ca74e6d804e3960b694ad4227ce6fc98224a5e6d",
+      "bytes": 19152,
+      "duration_ms": 3192,
+      "source": "data",
+      "meta": {
+        "text": "예쁜 꽃이 활짝 피었다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S007",
+      "path": "dictation/S007.mp3",
+      "sha256": "39041bc53eb33eb99b4142b5175eefd5b5cdbe099bc7aa963a3606cca9bfc03f",
+      "bytes": 17568,
+      "duration_ms": 2928,
+      "source": "data",
+      "meta": {
+        "text": "동생이 우유를 마셨다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S008",
+      "path": "dictation/S008.mp3",
+      "sha256": "ce9e1ddae08e8f5a8ec08d302cb2cda443b384d01e1fedd9d7f4c7d3103c03f4",
+      "bytes": 21744,
+      "duration_ms": 3624,
+      "source": "data",
+      "meta": {
+        "text": "노란 모자를 쓴 아이가 뛰어간다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S009",
+      "path": "dictation/S009.mp3",
+      "sha256": "247d6056d9dd7ae514346f4802efd81530f403480c2edb24bca04b8ab6eafafc",
+      "bytes": 24480,
+      "duration_ms": 4080,
+      "source": "data",
+      "meta": {
+        "text": "커다란 강아지가 공원에서 신나게 뛰었다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S010",
+      "path": "dictation/S010.mp3",
+      "sha256": "f6f66dd9cf4f8064ec21ca8117a8cecbd113a66a0608800cc4170f059d51e8f4",
+      "bytes": 24048,
+      "duration_ms": 4008,
+      "source": "data",
+      "meta": {
+        "text": "작은 새 한 마리가 나뭇가지에 앉았다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S011",
+      "path": "dictation/S011.mp3",
+      "sha256": "ccd7b854eaa5ef67f5d666a83d0e8323707284b734f475c15c1afc416dcb9855",
+      "bytes": 23904,
+      "duration_ms": 3984,
+      "source": "data",
+      "meta": {
+        "text": "엄마가 따뜻한 수프를 맛있게 끓였다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S012",
+      "path": "dictation/S012.mp3",
+      "sha256": "114d3dbe69b05bc9bd83f575f098e5cfd3477b312de99ccac1489b4e8851e58e",
+      "bytes": 22896,
+      "duration_ms": 3816,
+      "source": "data",
+      "meta": {
+        "text": "파란 하늘 위로 하얀 구름이 흘러간다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S013",
+      "path": "dictation/S013.mp3",
+      "sha256": "d2b3d4e5542c1afc1ba45fc83b7713af1e75f413c9d5f701c9a1fa24076fa0b8",
+      "bytes": 25776,
+      "duration_ms": 4296,
+      "source": "data",
+      "meta": {
+        "text": "아이들이 운동장에서 즐겁게 축구를 했다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S014",
+      "path": "dictation/S014.mp3",
+      "sha256": "d69c5bf00fa25784e6ea5b7513bc0ab431e68fb38d2ceebb766ca65aee45f27f",
+      "bytes": 25200,
+      "duration_ms": 4200,
+      "source": "data",
+      "meta": {
+        "text": "할머니가 오래된 사진첩을 천천히 넘겼다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S015",
+      "path": "dictation/S015.mp3",
+      "sha256": "434908cee107e52e819deeb8bde9046dcfa03321a6c35aad4a5b62211f78fb97",
+      "bytes": 30816,
+      "duration_ms": 5136,
+      "source": "data",
+      "meta": {
+        "text": "노란 우산을 든 소녀가 비 오는 거리를 천천히 걸어갔다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S016",
+      "path": "dictation/S016.mp3",
+      "sha256": "e5e93eb48e5a6cd6d35fd42fe9e4998bd320de8788aedc85e5ad9a3f34e13c82",
+      "bytes": 33984,
+      "duration_ms": 5664,
+      "source": "data",
+      "meta": {
+        "text": "커다란 배낭을 멘 등산객이 가파른 산길을 조심스럽게 올라갔다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S017",
+      "path": "dictation/S017.mp3",
+      "sha256": "d7773053937e939fabf20be23ebf14f02749f306d1c94f8369a0e3514180061d",
+      "bytes": 32832,
+      "duration_ms": 5472,
+      "source": "data",
+      "meta": {
+        "text": "작은 마을에 살던 소년이 처음으로 기차를 타고 도시로 떠났다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S018",
+      "path": "dictation/S018.mp3",
+      "sha256": "43e81c228ab34cdbcaffe00f3ea2988a1baad80beb535a89709f4074c65e1297",
+      "bytes": 32400,
+      "duration_ms": 5400,
+      "source": "data",
+      "meta": {
+        "text": "따뜻한 봄바람이 불자 아이들이 공원으로 나와 신나게 뛰어놀았다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S019",
+      "path": "dictation/S019.mp3",
+      "sha256": "8b3098c29052a091114ab282c1ddaf15b6c8efff2b5b1d7023c4c5cbd4cdc47a",
+      "bytes": 29952,
+      "duration_ms": 4992,
+      "source": "data",
+      "meta": {
+        "text": "늙은 어부가 낡은 배를 타고 이른 아침 바다로 나갔다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "S020",
+      "path": "dictation/S020.mp3",
+      "sha256": "688114abffb86dd0c5daca1727c0a8aea588b18530e808724eef909bae06aa98",
+      "bytes": 31248,
+      "duration_ms": 5208,
+      "source": "data",
+      "meta": {
+        "text": "빨간 지붕 아래 살던 가족이 새로운 집으로 이사를 갔다.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
       "id": "DEMO_S001",
       "path": "demo/dictation/DEMO_S001.mp3",
       "sha256": "78e328c6bdb72d23c4d0ec5f8223cd744168e3cd57c350999adae312bff864e3",

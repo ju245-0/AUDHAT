@@ -5,6 +5,160 @@
   "activityId": "listening_in_noise",
   "clips": [
     {
+      "id": "LIN_S01Q1",
+      "path": "listening_in_noise/LIN_S01Q1.mp3",
+      "sha256": "5a930e8fb60a421b8902d089a6250777c87ccfffa72f84081be5a4d9c786fa93",
+      "bytes": 18576,
+      "duration_ms": 3096,
+      "source": "data",
+      "meta": {
+        "text": "전화한 곳은 어디인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S01Q2",
+      "path": "listening_in_noise/LIN_S01Q2.mp3",
+      "sha256": "ac98db27e042511e924f47c550f5e9d70bdf0a2ad8470e9b48d3375d7172889d",
+      "bytes": 21312,
+      "duration_ms": 3552,
+      "source": "data",
+      "meta": {
+        "text": "배송되는 물건은 무엇인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S01Q3",
+      "path": "listening_in_noise/LIN_S01Q3.mp3",
+      "sha256": "0fd71ce808b383b06414cf390542e6fd7026eb4831141e8969fe20f2fa9d8308",
+      "bytes": 20736,
+      "duration_ms": 3456,
+      "source": "data",
+      "meta": {
+        "text": "물건은 몇 시쯤 도착하나요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S01Q4",
+      "path": "listening_in_noise/LIN_S01Q4.mp3",
+      "sha256": "265a1b559d81c72c56c8cdae5af7e9ae81a94c47ee040e8c1b137baf2c34373b",
+      "bytes": 23328,
+      "duration_ms": 3888,
+      "source": "data",
+      "meta": {
+        "text": "집에 아무도 없으면 어디에 맡기나요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S02Q1",
+      "path": "listening_in_noise/LIN_S02Q1.mp3",
+      "sha256": "a37f0c2ff2b51db884bf24a9886dca236282c814bc3bd5f6a704be29078e10cb",
+      "bytes": 18576,
+      "duration_ms": 3096,
+      "source": "data",
+      "meta": {
+        "text": "전화한 곳은 어디인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S02Q2",
+      "path": "listening_in_noise/LIN_S02Q2.mp3",
+      "sha256": "81cb62ccc337359883b6179ad2014f56069664480237d2605b5159975e9d779e",
+      "bytes": 18288,
+      "duration_ms": 3048,
+      "source": "data",
+      "meta": {
+        "text": "진료과는 어디인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S02Q3",
+      "path": "listening_in_noise/LIN_S02Q3.mp3",
+      "sha256": "8f3a425b76b9faaabdf6713bd2b2241d0e3c342d04e87ea7fff52cc2eaad28dd",
+      "bytes": 18144,
+      "duration_ms": 3024,
+      "source": "data",
+      "meta": {
+        "text": "진료는 몇 시인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S02Q4",
+      "path": "listening_in_noise/LIN_S02Q4.mp3",
+      "sha256": "66b506225d501a22303e9e23d2d5946e76ed7a4e0123edbe1b0c5579c316345d",
+      "bytes": 20160,
+      "duration_ms": 3360,
+      "source": "data",
+      "meta": {
+        "text": "접수 창구는 몇 층인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S03Q1",
+      "path": "listening_in_noise/LIN_S03Q1.mp3",
+      "sha256": "dc576e85309087c88118071d798f70f09a3924e9168539f5f58f0b58d2366bf5",
+      "bytes": 18432,
+      "duration_ms": 3072,
+      "source": "data",
+      "meta": {
+        "text": "몇 호선으로 갈아타나요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S03Q2",
+      "path": "listening_in_noise/LIN_S03Q2.mp3",
+      "sha256": "d3031529aa8a55ec019a80174e320ea00ff28a19afeb755c198e9d81444b9b05",
+      "bytes": 20016,
+      "duration_ms": 3336,
+      "source": "data",
+      "meta": {
+        "text": "내려야 하는 칸은 몇 번인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
+      "id": "LIN_S03Q3",
+      "path": "listening_in_noise/LIN_S03Q3.mp3",
+      "sha256": "662c2f593bce9ec7c27a020d0f92a5076b25cfafd8f76db7e30e6535cf50ca2f",
+      "bytes": 17424,
+      "duration_ms": 2904,
+      "source": "data",
+      "meta": {
+        "text": "출구는 몇 번인가요?",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
       "id": "bab_HyunsuMultilingual_BAB001",
       "path": "listening_in_noise/bab_HyunsuMultilingual_BAB001.mp3",
       "sha256": "248af263f035bc482964dc39ed96cc3a4bf655e4652f64a7a06ab1412aabc2cf",
@@ -581,15 +735,31 @@
       }
     },
     {
+      "id": "pass_87557b6fe63c",
+      "path": "listening_in_noise/pass_87557b6fe63c.mp3",
+      "sha256": "65982f2221ad2c6bfb20e5f6f83751d59c97a160395f6170510f43482772d6e4",
+      "bytes": 127152,
+      "duration_ms": 21192,
+      "source": "data",
+      "meta": {
+        "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요.",
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
+      }
+    },
+    {
       "id": "pass_d1adda7daed9",
       "path": "listening_in_noise/pass_d1adda7daed9.mp3",
       "sha256": "6aede09ccb7f9beb80a04731e4d05e1baa04708346f2cde59adf7d73be3fbe3d",
       "bytes": 125856,
-      "duration_ms": null,
+      "duration_ms": 20976,
       "source": "data",
       "meta": {
         "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
-        "voice": "ko-KR-InJoonNeural"
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
       }
     },
     {
@@ -597,11 +767,13 @@
       "path": "listening_in_noise/pass_d3ab9d09ef75.mp3",
       "sha256": "3b61081fabda4c658e6f8c2c254e930e6b151ae272666c7601813e84a478c9b6",
       "bytes": 118800,
-      "duration_ms": null,
+      "duration_ms": 19800,
       "source": "data",
       "meta": {
         "text": "여보세요, 한빛택배입니다. 주문하신 운동화가 오늘 오후 2시쯤 도착할 거예요. 집에 아무도 안 계시면 경비실에 맡겨 둘게요. 아, 잠시만요. 물건이 많아서 4시쯤 도착할 것 같아요.",
-        "voice": "ko-KR-InJoonNeural"
+        "voice": "ko-KR-InJoonNeural",
+        "generated": "edge-tts",
+        "kind": "stimulus"
       }
     }
   ],

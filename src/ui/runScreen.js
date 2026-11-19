@@ -72,6 +72,29 @@ export function createRunScreen(root, { controls, title, wait }) {
         mount(area, ...buttons);
       });
     },
+    /**
+     * Step 7: the answer box of the text / speech activities. mode 'keyboard' = a text field; 'speech' = a live text of what the on-device
+     * recognizer hears (no microphone data is ever shown or kept: only text). Enter / the button ends the answer (src/activities/answerCapture.js).
+     * Returns { element, setInterim(text), setStatus(text), onSubmit(cb), close() }.
+     */
+    openAnswer({ mode, prompt }) {
+      status.textContent = '';
+      const keyboard = mode === 'keyboard';
+      const live = h('p', { class: 'answer-interim', 'aria-live': 'polite' }, keyboard ? '' : '듣고 있어요…');
+      const note = h('p', { class: 'answer-status', role: 'status' }, '');
+      const input = keyboard ? h('input', { type: 'text', class: 'answer-input', autocomplete: 'off', lang: 'ko', 'aria-label': '답 입력' }) : null;
+      let submit = () => {};
+      const button = h('button', { type: 'button', class: 'answer-submit', tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick: () => submit() }, keyboard ? '제출 (엔터)' : '다 말했어요 (엔터)');
+      mount(area, prompt ? h('p', { class: 'answer-prompt' }, prompt) : null, keyboard ? input : live, note, button);
+      input?.focus?.();
+      return {
+        element: input,
+        setInterim: (text) => { if (!keyboard) live.textContent = text === '' ? '듣고 있어요…' : text; },
+        setStatus: (text) => { note.textContent = text; },
+        onSubmit: (cb) => { submit = cb; },
+        close: () => { area.replaceChildren(); },
+      };
+    },
     /** Daily flow: the block-end screen (count, reward message, 계속하기). The mode buttons are hidden while it is shown (legacy: only during the activity). */
     showBlockEnd(info) {
       status.textContent = '';
@@ -106,7 +129,7 @@ export function createRunScreen(root, { controls, title, wait }) {
       return clickPromise('확인', 'practice-done-ok');
     },
     /** check mode: after each problem show tags per unit, key events with times and the window values used. */
-    showJudgment({ trialId, units, presses, onsets, windows, focusLosses = [] }) {
+    showJudgment({ trialId, units, presses, onsets, windows, focusLosses = [], answer = null }) {
       return new Promise((resolve) => {
         showOverlay(
           h('h3', {}, `문제 ${trialId} 판정`),
@@ -115,8 +138,15 @@ export function createRunScreen(root, { controls, title, wait }) {
             h('tbody', {}, units.map((u) => h('tr', {},
               h('td', {}, u.id), h('td', {}, tagText(u)), h('td', {}, u.measures.rt_ms === null || u.measures.rt_ms === undefined ? '-' : Math.round(u.measures.rt_ms)),
               h('td', {}, JSON.stringify(u.attrs)))))),
-          h('h4', {}, '키 입력(시각, ms)'),
-          h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${p.key}  @ ${Math.round(p.timeStamp)}`))),
+          answer ? h('div', { class: 'judgment-answer' },
+            h('h4', {}, '답 (글자만 저장되고, 소리는 저장되지 않아요)'),
+            h('p', {}, `입력 방식: ${answer.inputMode === 'speech' ? '음성(기기 안 인식)' : '키보드'}`),
+            h('p', { class: 'answer-text' }, `인식된/입력한 글: ${answer.text === '' ? '(없음)' : answer.text}`),
+            answer.original ? h('p', {}, `원문: ${answer.original}`) : null,
+            answer.status ? h('p', {}, `판정: ${answer.status}${answer.errorType ? ` / ${answer.errorType}` : ''}`) : null,
+            answer.errors ? h('p', {}, `오류: ${answer.errors.length === 0 ? '없음' : answer.errors.join(', ')}`) : null) : null,
+          presses.length > 0 || !answer ? h('h4', {}, '키 입력(시각, ms)') : null,
+          presses.length > 0 || !answer ? h('ul', { class: 'key-events' }, presses.map((p) => h('li', {}, `${p.key}  @ ${Math.round(p.timeStamp)}`))) : null,
           focusLosses.length ? h('p', { class: 'focus-loss-note' }, `창 포커스를 잃음 ${focusLosses.length}번 (${focusLosses.map((f) => f.reason).join(', ')}) — 진행에는 영향 없음`) : null,
           h('h4', {}, '소리 시작 시각(ms)'),
           h('p', {}, onsets.map((t) => Math.round(t)).join(', ')),

@@ -12,10 +12,10 @@ const provider = () => createStimulusProvider({ loader: stubLoader(FOLDERS) });
 
 describe('activity statuses (src/activities.js)', () => {
   const status = Object.fromEntries(ACTIVITIES.map((a) => [a.id, a.status]));
-  it('five activities are ready; the typed-answer / speech ones are left for step 7', () => {
+  it('all eight activities are ready (step 7 added the three typed-answer / speech ones)', () => {
     expect(status).toEqual({
       instruction_key: 'ready', cheongbaek_flags: 'ready', shape_direction_switch: 'ready', voice_reaction: 'ready',
-      song_word: 'ready', recall_answer: 'later', listening_in_noise: 'later', dictation: 'later',
+      song_word: 'ready', recall_answer: 'ready', listening_in_noise: 'ready', dictation: 'ready',
     });
   });
   it('every ready activity is in the registry, and the registry knows no other id', () => {
@@ -57,7 +57,7 @@ describe('time budget overrides are laid over the earlier config without changin
   });
   it('the stub personalization list lists the five finished activities (todaysActivities.json plus the part 3 extra file)', async () => {
     const { personalizationStubActivities } = await import('../../src/modes/modes.js');
-    expect(personalizationStubActivities()).toEqual(['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word']);
+    expect(personalizationStubActivities()).toEqual(['voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'song_word', 'dictation', 'recall_answer', 'listening_in_noise']);
   });
 });
 

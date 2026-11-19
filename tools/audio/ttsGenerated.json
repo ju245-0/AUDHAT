@@ -12,6 +12,19 @@
       "activityId": "cheongbaek_flags"
     }
   },
+  "end_dictation": {
+    "folder": "flow",
+    "file": "end_dictation.mp3",
+    "bytes": 30960,
+    "sha256": "a1678f3569e36142cd1e693efe53d791eb2a568fa901dbeddbb4b7ba755f73de",
+    "duration_ms": 5160,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "받아 말하기 활동을 마쳤습니다. 수고하셨습니다.",
+    "meta": {
+      "kind": "end",
+      "activityId": "dictation"
+    }
+  },
   "end_instruction_key": {
     "folder": "flow",
     "file": "end_instruction_key.mp3",
@@ -23,6 +36,32 @@
     "meta": {
       "kind": "end",
       "activityId": "instruction_key"
+    }
+  },
+  "end_listening_in_noise": {
+    "folder": "flow",
+    "file": "end_listening_in_noise.mp3",
+    "bytes": 32112,
+    "sha256": "7df3d1c97b5713cd38ac0d40ff6b2ba2fa6ea973219709668a9e90a7d1e4c2d2",
+    "duration_ms": 5352,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "소음 속 듣기 활동을 마쳤습니다. 수고하셨습니다.",
+    "meta": {
+      "kind": "end",
+      "activityId": "listening_in_noise"
+    }
+  },
+  "end_recall_answer": {
+    "folder": "flow",
+    "file": "end_recall_answer.mp3",
+    "bytes": 34272,
+    "sha256": "5b988a4f55520fbdbb81d126e0ed0338616dbfb92f970ebdb2e592c28a78ea27",
+    "duration_ms": 5712,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "기억하고 답변하기 활동을 마쳤습니다. 수고하셨습니다.",
+    "meta": {
+      "kind": "end",
+      "activityId": "recall_answer"
     }
   },
   "end_shape_direction_switch": {
@@ -77,6 +116,19 @@
       "activityId": "cheongbaek_flags"
     }
   },
+  "guide_dictation": {
+    "folder": "flow",
+    "file": "guide_dictation.mp3",
+    "bytes": 91872,
+    "sha256": "8f801acc32df3fe26ad87bc1f5cc92edf257851bb82c0716ae47aac344a641ed",
+    "duration_ms": 15312,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요. 말하기가 어려울 때는 키보드로 문장을 입력하고 엔터를 누르세요.",
+    "meta": {
+      "kind": "guide",
+      "activityId": "dictation"
+    }
+  },
   "guide_instruction_key": {
     "folder": "flow",
     "file": "guide_instruction_key.mp3",
@@ -88,6 +140,32 @@
     "meta": {
       "kind": "guide",
       "activityId": "instruction_key"
+    }
+  },
+  "guide_listening_in_noise": {
+    "folder": "flow",
+    "file": "guide_listening_in_noise.mp3",
+    "bytes": 105696,
+    "sha256": "18d1f9dd36613549ad6d729ef1d929c66ab6e352ea7799ee06baff8e2ffdea19",
+    "duration_ms": 17616,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "웅성거리는 소리 속에서 한 사람이 말해요. 그 사람의 말을 잘 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답을 마치면 엔터를 누르세요.",
+    "meta": {
+      "kind": "guide",
+      "activityId": "listening_in_noise"
+    }
+  },
+  "guide_recall_answer": {
+    "folder": "flow",
+    "file": "guide_recall_answer.mp3",
+    "bytes": 100656,
+    "sha256": "9084f44fb50902a96c955cfcd6d951763c388312df96dd228ffc92f29d69087d",
+    "duration_ms": 16776,
+    "voice": "ko-KR-SunHiNeural",
+    "text": "이야기를 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답이 여러 개이면 쉼표로 구분하세요. 답을 마치면 엔터를 누르세요.",
+    "meta": {
+      "kind": "guide",
+      "activityId": "recall_answer"
     }
   },
   "guide_shape_direction_switch": {
@@ -530,6 +608,594 @@
     "meta": {
       "kind": "song_cue",
       "songId": "duck_family"
+    }
+  },
+  "stim_dictation_S001": {
+    "folder": "dictation",
+    "file": "S001.mp3",
+    "bytes": 18576,
+    "sha256": "ef88a8a8697c053f2601b7562e52e9181c8f07a5e5a0640f0959700fd8195760",
+    "duration_ms": 3096,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "노란 나비가 날아간다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S002": {
+    "folder": "dictation",
+    "file": "S002.mp3",
+    "bytes": 20736,
+    "sha256": "231dee1d0680204894a50a54edab57fe249fb49d007b700c1d214e45156de508",
+    "duration_ms": 3456,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "작은 강아지가 크게 짖는다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S003": {
+    "folder": "dictation",
+    "file": "S003.mp3",
+    "bytes": 20304,
+    "sha256": "d9e7dcc9c0a882d0dc5694a362f5a0b955db4648edfb8983e6624cb79112cd60",
+    "duration_ms": 3384,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "빨간 사과를 맛있게 먹었다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S004": {
+    "folder": "dictation",
+    "file": "S004.mp3",
+    "bytes": 18720,
+    "sha256": "32d46c493379996e5089e09dd18e0730e2fb79850e09045c1d733386335e5d07",
+    "duration_ms": 3120,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "하얀 눈이 조용히 내린다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S005": {
+    "folder": "dictation",
+    "file": "S005.mp3",
+    "bytes": 16992,
+    "sha256": "dfb5f354668617b8aea9eec18297d864f1fc39365fb307f2b3285598e1102976",
+    "duration_ms": 2832,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "아이가 크게 웃었다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S006": {
+    "folder": "dictation",
+    "file": "S006.mp3",
+    "bytes": 19152,
+    "sha256": "d98d43221fa5ccdb14303592ca74e6d804e3960b694ad4227ce6fc98224a5e6d",
+    "duration_ms": 3192,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "예쁜 꽃이 활짝 피었다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S007": {
+    "folder": "dictation",
+    "file": "S007.mp3",
+    "bytes": 17568,
+    "sha256": "39041bc53eb33eb99b4142b5175eefd5b5cdbe099bc7aa963a3606cca9bfc03f",
+    "duration_ms": 2928,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "동생이 우유를 마셨다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S008": {
+    "folder": "dictation",
+    "file": "S008.mp3",
+    "bytes": 21744,
+    "sha256": "ce9e1ddae08e8f5a8ec08d302cb2cda443b384d01e1fedd9d7f4c7d3103c03f4",
+    "duration_ms": 3624,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "노란 모자를 쓴 아이가 뛰어간다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S009": {
+    "folder": "dictation",
+    "file": "S009.mp3",
+    "bytes": 24480,
+    "sha256": "247d6056d9dd7ae514346f4802efd81530f403480c2edb24bca04b8ab6eafafc",
+    "duration_ms": 4080,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "커다란 강아지가 공원에서 신나게 뛰었다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S010": {
+    "folder": "dictation",
+    "file": "S010.mp3",
+    "bytes": 24048,
+    "sha256": "f6f66dd9cf4f8064ec21ca8117a8cecbd113a66a0608800cc4170f059d51e8f4",
+    "duration_ms": 4008,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "작은 새 한 마리가 나뭇가지에 앉았다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S011": {
+    "folder": "dictation",
+    "file": "S011.mp3",
+    "bytes": 23904,
+    "sha256": "ccd7b854eaa5ef67f5d666a83d0e8323707284b734f475c15c1afc416dcb9855",
+    "duration_ms": 3984,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "엄마가 따뜻한 수프를 맛있게 끓였다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S012": {
+    "folder": "dictation",
+    "file": "S012.mp3",
+    "bytes": 22896,
+    "sha256": "114d3dbe69b05bc9bd83f575f098e5cfd3477b312de99ccac1489b4e8851e58e",
+    "duration_ms": 3816,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "파란 하늘 위로 하얀 구름이 흘러간다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S013": {
+    "folder": "dictation",
+    "file": "S013.mp3",
+    "bytes": 25776,
+    "sha256": "d2b3d4e5542c1afc1ba45fc83b7713af1e75f413c9d5f701c9a1fa24076fa0b8",
+    "duration_ms": 4296,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "아이들이 운동장에서 즐겁게 축구를 했다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S014": {
+    "folder": "dictation",
+    "file": "S014.mp3",
+    "bytes": 25200,
+    "sha256": "d69c5bf00fa25784e6ea5b7513bc0ab431e68fb38d2ceebb766ca65aee45f27f",
+    "duration_ms": 4200,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "할머니가 오래된 사진첩을 천천히 넘겼다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S015": {
+    "folder": "dictation",
+    "file": "S015.mp3",
+    "bytes": 30816,
+    "sha256": "434908cee107e52e819deeb8bde9046dcfa03321a6c35aad4a5b62211f78fb97",
+    "duration_ms": 5136,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "노란 우산을 든 소녀가 비 오는 거리를 천천히 걸어갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S016": {
+    "folder": "dictation",
+    "file": "S016.mp3",
+    "bytes": 33984,
+    "sha256": "e5e93eb48e5a6cd6d35fd42fe9e4998bd320de8788aedc85e5ad9a3f34e13c82",
+    "duration_ms": 5664,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "커다란 배낭을 멘 등산객이 가파른 산길을 조심스럽게 올라갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S017": {
+    "folder": "dictation",
+    "file": "S017.mp3",
+    "bytes": 32832,
+    "sha256": "d7773053937e939fabf20be23ebf14f02749f306d1c94f8369a0e3514180061d",
+    "duration_ms": 5472,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "작은 마을에 살던 소년이 처음으로 기차를 타고 도시로 떠났다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S018": {
+    "folder": "dictation",
+    "file": "S018.mp3",
+    "bytes": 32400,
+    "sha256": "43e81c228ab34cdbcaffe00f3ea2988a1baad80beb535a89709f4074c65e1297",
+    "duration_ms": 5400,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "따뜻한 봄바람이 불자 아이들이 공원으로 나와 신나게 뛰어놀았다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S019": {
+    "folder": "dictation",
+    "file": "S019.mp3",
+    "bytes": 29952,
+    "sha256": "8b3098c29052a091114ab282c1ddaf15b6c8efff2b5b1d7023c4c5cbd4cdc47a",
+    "duration_ms": 4992,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "늙은 어부가 낡은 배를 타고 이른 아침 바다로 나갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_dictation_S020": {
+    "folder": "dictation",
+    "file": "S020.mp3",
+    "bytes": 31248,
+    "sha256": "688114abffb86dd0c5daca1727c0a8aea588b18530e808724eef909bae06aa98",
+    "duration_ms": 5208,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "빨간 지붕 아래 살던 가족이 새로운 집으로 이사를 갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S01Q1": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S01Q1.mp3",
+    "bytes": 18576,
+    "sha256": "5a930e8fb60a421b8902d089a6250777c87ccfffa72f84081be5a4d9c786fa93",
+    "duration_ms": 3096,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "전화한 곳은 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S01Q2": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S01Q2.mp3",
+    "bytes": 21312,
+    "sha256": "ac98db27e042511e924f47c550f5e9d70bdf0a2ad8470e9b48d3375d7172889d",
+    "duration_ms": 3552,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "배송되는 물건은 무엇인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S01Q3": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S01Q3.mp3",
+    "bytes": 20736,
+    "sha256": "0fd71ce808b383b06414cf390542e6fd7026eb4831141e8969fe20f2fa9d8308",
+    "duration_ms": 3456,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "물건은 몇 시쯤 도착하나요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S01Q4": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S01Q4.mp3",
+    "bytes": 23328,
+    "sha256": "265a1b559d81c72c56c8cdae5af7e9ae81a94c47ee040e8c1b137baf2c34373b",
+    "duration_ms": 3888,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "집에 아무도 없으면 어디에 맡기나요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S02Q1": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S02Q1.mp3",
+    "bytes": 18576,
+    "sha256": "a37f0c2ff2b51db884bf24a9886dca236282c814bc3bd5f6a704be29078e10cb",
+    "duration_ms": 3096,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "전화한 곳은 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S02Q2": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S02Q2.mp3",
+    "bytes": 18288,
+    "sha256": "81cb62ccc337359883b6179ad2014f56069664480237d2605b5159975e9d779e",
+    "duration_ms": 3048,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "진료과는 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S02Q3": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S02Q3.mp3",
+    "bytes": 18144,
+    "sha256": "8f3a425b76b9faaabdf6713bd2b2241d0e3c342d04e87ea7fff52cc2eaad28dd",
+    "duration_ms": 3024,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "진료는 몇 시인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S02Q4": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S02Q4.mp3",
+    "bytes": 20160,
+    "sha256": "66b506225d501a22303e9e23d2d5946e76ed7a4e0123edbe1b0c5579c316345d",
+    "duration_ms": 3360,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "접수 창구는 몇 층인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S03Q1": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S03Q1.mp3",
+    "bytes": 18432,
+    "sha256": "dc576e85309087c88118071d798f70f09a3924e9168539f5f58f0b58d2366bf5",
+    "duration_ms": 3072,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "몇 호선으로 갈아타나요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S03Q2": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S03Q2.mp3",
+    "bytes": 20016,
+    "sha256": "d3031529aa8a55ec019a80174e320ea00ff28a19afeb755c198e9d81444b9b05",
+    "duration_ms": 3336,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "내려야 하는 칸은 몇 번인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_LIN_S03Q3": {
+    "folder": "listening_in_noise",
+    "file": "LIN_S03Q3.mp3",
+    "bytes": 17424,
+    "sha256": "662c2f593bce9ec7c27a020d0f92a5076b25cfafd8f76db7e30e6535cf50ca2f",
+    "duration_ms": 2904,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "출구는 몇 번인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_87557b6fe63c": {
+    "folder": "listening_in_noise",
+    "file": "pass_87557b6fe63c.mp3",
+    "bytes": 127152,
+    "sha256": "65982f2221ad2c6bfb20e5f6f83751d59c97a160395f6170510f43482772d6e4",
+    "duration_ms": 21192,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_d1adda7daed9": {
+    "folder": "listening_in_noise",
+    "file": "pass_d1adda7daed9.mp3",
+    "bytes": 125856,
+    "sha256": "6aede09ccb7f9beb80a04731e4d05e1baa04708346f2cde59adf7d73be3fbe3d",
+    "duration_ms": 20976,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_d3ab9d09ef75": {
+    "folder": "listening_in_noise",
+    "file": "pass_d3ab9d09ef75.mp3",
+    "bytes": 118800,
+    "sha256": "3b61081fabda4c658e6f8c2c254e930e6b151ae272666c7601813e84a478c9b6",
+    "duration_ms": 19800,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "여보세요, 한빛택배입니다. 주문하신 운동화가 오늘 오후 2시쯤 도착할 거예요. 집에 아무도 안 계시면 경비실에 맡겨 둘게요. 아, 잠시만요. 물건이 많아서 4시쯤 도착할 것 같아요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S01": {
+    "folder": "recall_answer",
+    "file": "S01.mp3",
+    "bytes": 102528,
+    "sha256": "05ac2d9b14129a3edba80c200cffa2668dadca90327759f460b28bd416bcc15d",
+    "duration_ms": 17088,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "서진은 토요일 아침에 시장에 갔다. 시장에서 파란색 모자를 쓴 할머니에게 사과를 세 개 샀다. 옆 가게에서는 우유도 한 병 샀다. 집에 돌아온 서진은 사과를 식탁 위에 올려 두었다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S01Q1": {
+    "folder": "recall_answer",
+    "file": "S01Q1.mp3",
+    "bytes": 25776,
+    "sha256": "547d638019c3866f9e34e6874c3667441224b602a761890e404324925fdfafdb",
+    "duration_ms": 4296,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "서진이 식탁 위에 올려 둔 것은 무엇인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S01Q2": {
+    "folder": "recall_answer",
+    "file": "S01Q2.mp3",
+    "bytes": 23184,
+    "sha256": "734cf72b8e54d5876a42de700108dbccecca06f118de184ec53efafa103f4ec8",
+    "duration_ms": 3864,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "할머니가 쓴 모자는 무슨 색인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S02": {
+    "folder": "recall_answer",
+    "file": "S02.mp3",
+    "bytes": 100080,
+    "sha256": "5b25018607197fa393d7b80c3b370ddbdad1ea76dee07463e9f30590c46ef20f",
+    "duration_ms": 16680,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "하은은 금요일 저녁에 도서관에서 지아를 만났다. 둘은 먼저 카페에 가서 따뜻한 차를 마셨다. 그다음에는 영화관에 가서 영화를 봤다. 영화가 끝난 뒤 하은은 버스를 타고 집에 갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S02Q1": {
+    "folder": "recall_answer",
+    "file": "S02Q1.mp3",
+    "bytes": 25056,
+    "sha256": "59dd986c3d315afdc4e549de2e683b3c6aa27380d127e665f2058906d300c8f8",
+    "duration_ms": 4176,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "하은이 도서관에서 만난 사람은 누구인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S02Q2": {
+    "folder": "recall_answer",
+    "file": "S02Q2.mp3",
+    "bytes": 24192,
+    "sha256": "75f17920b6d0eb9824ec3a83c0c5af4a4de6b25d9925870b058d68d4b868abab",
+    "duration_ms": 4032,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "영화관에 가기 전에 간 곳은 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S03": {
+    "folder": "recall_answer",
+    "file": "S03.mp3",
+    "bytes": 98064,
+    "sha256": "251874ced5059bfb19ab3dc21a6347ea4c480c9cb646ab2ef5bc4eba4402c24e",
+    "duration_ms": 16344,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "도현은 일요일 오후에 공원에서 친구 태오를 만났다. 태오는 갈색 강아지와 함께 왔다. 둘은 벤치에 앉아 샌드위치를 나눠 먹었다. 해가 지기 전에 도현은 먼저 집으로 돌아갔다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S03Q1": {
+    "folder": "recall_answer",
+    "file": "S03Q1.mp3",
+    "bytes": 22032,
+    "sha256": "88612cb265ebd306813ff2e9f1470763f71f9c294a2e56cd3178597a84e43f22",
+    "duration_ms": 3672,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "도현은 누구를 어디에서 만났나요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S03Q2": {
+    "folder": "recall_answer",
+    "file": "S03Q2.mp3",
+    "bytes": 19440,
+    "sha256": "b803f3354e26c7674e811f43248e093e27ec87ecb86f5627256b05fc63912f72",
+    "duration_ms": 3240,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "강아지는 무슨 색인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S04": {
+    "folder": "recall_answer",
+    "file": "S04.mp3",
+    "bytes": 84240,
+    "sha256": "b3679acf192ff698e8f2eb4b85042307a8100a69975f190349abba64058fa230",
+    "duration_ms": 14040,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "재민은 월요일 아침에 학교에 가기 전에 가방을 쌌다. 가방에는 공책 두 권과 연필 다섯 자루를 넣었다. 마지막으로 초록색 물병을 챙기고 집을 나섰다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S04Q1": {
+    "folder": "recall_answer",
+    "file": "S04Q1.mp3",
+    "bytes": 19728,
+    "sha256": "454b5cbae06d8af587cbeab4cdc28edf353239d0621bb0f582a430583e5042a0",
+    "duration_ms": 3288,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "공책은 몇 권을 넣었나요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S04Q2": {
+    "folder": "recall_answer",
+    "file": "S04Q2.mp3",
+    "bytes": 19008,
+    "sha256": "f20e10cb17ab659966cbcccff1766fbde544cfc1388c79ec16399a4293e7b4f4",
+    "duration_ms": 3168,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "물병은 무슨 색인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S05": {
+    "folder": "recall_answer",
+    "file": "S05.mp3",
+    "bytes": 95328,
+    "sha256": "dc2c0df9dac7cd50cfe3467f866755fe7cfac066c49ffd727b3d9c968c9233f7",
+    "duration_ms": 15888,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "소율은 수요일 점심에 학교 앞 식당에 갔다. 먼저 따뜻한 국수를 주문했고, 다 먹은 뒤에는 시원한 주스를 마셨다. 계산하고 나오는데 비가 내리기 시작해서 소율은 우산을 펼쳤다.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S05Q1": {
+    "folder": "recall_answer",
+    "file": "S05Q1.mp3",
+    "bytes": 27216,
+    "sha256": "48042d7375a57c419f84c8aead471182a72bcc19d8d52e2c5e7bb7a757714405",
+    "duration_ms": 4536,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "국수를 먹은 뒤에 소율이 마신 것은 무엇인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_recall_answer_S05Q2": {
+    "folder": "recall_answer",
+    "file": "S05Q2.mp3",
+    "bytes": 23040,
+    "sha256": "86a8ae02c9d252d9334f1f8f5be993b79374e54b7f4c14e7abd69455b072d9fc",
+    "duration_ms": 3840,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "소율이 점심에 간 곳은 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
     }
   }
 }

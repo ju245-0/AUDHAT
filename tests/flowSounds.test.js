@@ -10,7 +10,7 @@ import { fakeAudioContext } from './activities/fakes.js';
 import { createAudioPlayback } from '../src/activities/framework/index.js';
 
 const manifest = (folder) => JSON.parse(readFileSync(`public/audio/${folder}/manifest.web.json`, 'utf-8'));
-const ACTIVITIES_READY = ['instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'voice_reaction', 'song_word'];
+const ACTIVITIES_READY = ['instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'voice_reaction', 'song_word', 'dictation', 'recall_answer', 'listening_in_noise']; // step 7 added the last three
 const loaderOf = (docs) => ({
   loadManifest: async (f) => { if (!docs[f]) throw new Error(`no manifest ${f}`); return docs[f]; },
   loadClip: async (f, id) => ({ id, buffer: { duration: (docs[f].clips.find((c) => c.id === id).duration_ms ?? 1000) / 1000 } }),
@@ -18,7 +18,7 @@ const loaderOf = (docs) => ({
 
 describe('generated clips: files and manifests', () => {
   const flow = manifest('flow');
-  it('the flow manifest lists guide 5, reward 25, end 5, song cue 3', () => {
+  it('the flow manifest lists guide 8, reward 25, end 8, song cue 3', () => {
     const ids = flow.clips.map((c) => c.id);
     expect(ids.filter((i) => i.startsWith('guide_')).sort()).toEqual(ACTIVITIES_READY.map((a) => `guide_${a}`).sort());
     expect(ids.filter((i) => i.startsWith('end_')).sort()).toEqual(ACTIVITIES_READY.map((a) => `end_${a}`).sort());
@@ -72,7 +72,7 @@ describe('provider lookups and the text-only fallback', () => {
     for (const a of ACTIVITIES_READY) { expect(t.guide(a)?.clipId, a).toBe(`guide_${a}`); expect(t.end(a)?.durationMs).toBeGreaterThan(500); }
     expect(t.reward(3, 4)).toMatchObject({ activityId: 'flow', clipId: 'reward_3_4' });
     expect(t.songCue('duck_family')?.clipId).toBe('song_cue_duck_family');
-    expect(t.guide('dictation')).toBeNull();
+    expect(t.guide('no_such_activity')).toBeNull();
     expect(t.reward(1, 6)).toBeNull(); // only block numbers 1-5 have a clip (ASSUMPTION); the screen keeps the text
     expect(t.reward(6, 1)).toBeNull();
     expect(t.songCue('dev_rabbit_play')).toBeNull();

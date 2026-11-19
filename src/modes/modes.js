@@ -2,6 +2,7 @@
 import behaviors from '../config/modeBehaviors.json';
 import todays from '../config/todaysActivities.json';
 import todaysExtra from '../config/todaysActivitiesExtra.json';
+import todaysStep7 from '../config/todaysActivitiesStep7.json';
 import daily from '../config/dailyActivities.json';
 import {
   CHECK_MODE_CODE, CHECK_USER_ID, DEMO_MODE_CODE, DEMO_USER_ID, TEST_MODE_CODE, TEST_USER_ID,
@@ -48,4 +49,4 @@ export function behaviorsFor(mode) {
 export const extraTrialsOnPreference = () => behaviors.extraTrialsOnPreference;
 export const instructionKeyExampleFor = (mode) => behaviors.instructionKeyExample[mode] === true;
 export const dailyActivityCount = () => daily.dailyActivityCount;
-export const personalizationStubActivities = () => [...new Set([...todays.stubActivities, ...todaysExtra.add])];
+export const personalizationStubActivities = () => [...new Set([...todays.stubActivities, ...todaysExtra.add, ...todaysStep7.add])];
