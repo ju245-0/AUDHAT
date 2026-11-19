@@ -119,7 +119,7 @@ describe('the whole app with the PRODUCTION defaults (no injected wait / clock) 
     });
     app.start();
     const q = (sel) => document.querySelector(sel);
-    const until = async (fn, label) => { for (let i = 0; i < 600; i += 1) { const v = fn(); if (v) return v; await new Promise((r) => setImmediate(r)); } throw new Error(`timed out waiting for ${label}`); };
+    const until = async (fn, label) => { for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = fn(); if (v) return v; await new Promise((r) => setImmediate(r)); } throw new Error(`timed out waiting for ${label}`); };
     q('.mode-toggle').click();
     q('#mode-code').value = '0000'; q('.mode-confirm').click();
     await until(() => q('.settings'), 'settings');

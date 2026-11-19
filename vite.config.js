@@ -30,5 +30,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.js'],
+    // Step 8: the screen-flow tests poll with a time limit (8 s). The default per-test limit (5 s) could cut them off on a loaded machine
+    // (one flow test failed once that way), so the per-test limit is raised; a test that really hangs still fails.
+    testTimeout: 15000,
   },
 });

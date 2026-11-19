@@ -13,7 +13,7 @@ const PROVISIONAL = flags.useProvisionalActivityScoreWeights; // the user's swit
 const SCORE = PROVISIONAL ? /점수 \d+점/ : /점수 가중치 미설정/;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (fn, label) => { for (let i = 0; i < 300; i += 1) { const v = fn(); if (v) return v; await sleep(0); } throw new Error(`timed out waiting for ${label}`); };
+const until = async (fn, label) => { for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = fn(); if (v) return v; await sleep(0); } throw new Error(`timed out waiting for ${label}`); };
 const q = (sel) => document.querySelector(sel);
 const qa = (sel) => [...document.querySelectorAll(sel)];
 const click = (sel) => q(sel).click();

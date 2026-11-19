@@ -18,7 +18,7 @@ const loader = {
 };
 
 const until = async (fn, label = 'condition') => {
-  for (let i = 0; i < 400; i += 1) {
+  for (const deadline = Date.now() + 8000; Date.now() < deadline;) {
     const v = fn();
     if (v) return v;
     await new Promise((r) => setTimeout(r, 0));

@@ -16,7 +16,7 @@ const loader = {
   loadClip: async (folder, id) => ({ id, buffer: { duration: (manifestOf(folder).clips.find((c) => c.id === id).duration_ms ?? 1000) / 1000 } }),
 };
 const until = async (fn, label = 'condition') => {
-  for (let i = 0; i < 400; i += 1) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
+  for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
   throw new Error(`timed out waiting for ${label}`);
 };
 const q = (sel) => document.querySelector(sel);

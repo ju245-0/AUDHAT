@@ -23,11 +23,11 @@ const loader = {
   },
 };
 const until = async (fn, label = 'condition') => {
-  for (let i = 0; i < 600; i += 1) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
+  for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
   throw new Error(`timed out waiting for ${label}`);
 };
 const untilAsync = async (fn, label = 'condition') => {
-  for (let i = 0; i < 600; i += 1) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
+  for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); }
   throw new Error(`timed out waiting for ${label}`);
 };
 const q = (sel) => document.querySelector(sel);

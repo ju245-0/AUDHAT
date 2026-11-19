@@ -9,7 +9,7 @@ import { createStimulusProvider } from '../../src/stimuli/provider.js';
 import { fakeAudioContext } from '../activities/fakes.js';
 import { session } from '../counselor/data.test.js';
 
-const until = async (fn, label) => { for (let i = 0; i < 300; i += 1) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); } throw new Error(`timed out waiting for ${label}`); };
+const until = async (fn, label) => { for (const deadline = Date.now() + 8000; Date.now() < deadline;) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); } throw new Error(`timed out waiting for ${label}`); };
 const q = (s) => document.querySelector(s);
 let app = null;
 afterEach(() => { app?.dispose(); app = null; });

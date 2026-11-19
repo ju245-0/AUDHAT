@@ -19,8 +19,9 @@ export const AUXILIARY_TAGS = Object.freeze(['MUL', 'ADI', 'INP', 'CRY']);
 export const TAG_SUBTYPES = Object.freeze({ ANT: Object.freeze(['PREP', 'POST']) });
 
 // ---- elements (요소) ---------------------------------------------------------------------------------
-// 5 main elements + 1 auxiliary element, all under 청각적 주의력.
-// NOTE: names follow the 2026-11-18 brief; src/config/constructs.json still has the older longer names (…주의력 / …억제력 / …작업기억력).
+// 5 main elements + 1 auxiliary element (보조 요소), all under 청각적 주의력.
+// NOTE: names follow the 2026-11-18 brief; src/config/constructs.json uses the longer names (…주의력 / …억제력 / …작업기억력) and the tier word
+// "supporting" for what is called "auxiliary" here. Same ids. src/config/elementNames.json maps them (step 8); see undecided.js 'element_names'.
 export const ELEMENTS = Object.freeze([
   Object.freeze({ id: 'selective', name: '청각적 선택적 주의', tier: 'main' }),
   Object.freeze({ id: 'sustained', name: '청각적 지속적 주의', tier: 'main' }),
