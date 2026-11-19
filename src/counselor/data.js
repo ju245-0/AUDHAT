@@ -13,6 +13,7 @@ import { computeActivityScore } from '../scoring_v3/index.js';
 import { KEY_NAMES } from '../ui/keyImages.js';
 import { classifyTrialErrors, sentenceMeaningScore } from '../activities/dictation/classify.js'; // pure functions (no storage): the answer view of step 7
 import { matchResult } from '../activities/qa/tagging.js';
+import { scoreActivityUnits } from '../designer/evaluate.js';
 
 export const KST_OFFSET_MINUTES = DEFAULT_SETTINGS.utcOffsetMinutes; // days are cut in Korea time (UTC+9)
 export const SESSION_KIND = 'session';
@@ -121,8 +122,7 @@ export const participationSummary = (records, today) => homeSummary(records.filt
 // ---------------------------------------------------------------- activity score (never stored)
 /** "가중치 미설정" with the real (all 0) weights; "N점" only when the PROVISIONAL demo weights flag is on. */
 export function activityScoreText(record, { useProvisional } = {}) {
-  const tagWeights = activityScoreWeights({ useProvisional });
-  return scoreText(computeActivityScore(record.data?.units ?? [], { tagWeights }));
+  return scoreText(scoreActivityUnits(record.data?.units ?? [], record.activityId, { useProvisional })); // designer settings first, then the config fallback
 }
 
 // ---------------------------------------------------------------- one record in detail

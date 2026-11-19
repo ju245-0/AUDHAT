@@ -15,7 +15,7 @@ const IDB_API = /\b(indexedDB|IDBFactory|IDBDatabase|IDBKeyRange|IDBObjectStore|
 const OTHER_STORAGE_OR_NETWORK = /\b(localStorage|sessionStorage|XMLHttpRequest|WebSocket|sendBeacon|EventSource|BroadcastChannel)\b|\bfetch\s*\(|\bcaches\s*\.|navigator\s*\.\s*storage/;
 
 // Only these files in src/storage/ may talk to IndexedDB itself.
-const IDB_FILES = ['src/storage/indexedDbStorage.js', 'src/storage/migrations.js'];
+const IDB_FILES = ['src/storage/indexedDbStorage.js', 'src/storage/migrations.js', 'src/storage/designerStore.js']; // designerStore.js: the designer settings database (step 10)
 // Only this file may ask the browser for persistent storage.
 const NAVIGATOR_STORAGE_FILES = ['src/storage/indexedDbStorage.js'];
 

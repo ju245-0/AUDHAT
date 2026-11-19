@@ -10,6 +10,9 @@ import deviceTextStep7 from '../config/deviceTextStep7.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import counselorEntry from '../config/counselorEntry.json';
+import { DESIGNER_ENTRY } from '../config/modeCodes.js';
+import { createDesignerScreens } from '../designer/screens.js';
+import { setActiveDesigner } from '../designer/active.js';
 import { createCounselorData } from '../counselor/data.js';
 import { createCounselorScreens } from '../counselor/screens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
@@ -19,7 +22,7 @@ import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipan
 import { itemsForActivity } from '../modes/personalization.js';
 import { createSettingsModel } from '../modes/testSettings.js';
 import { createSessionControls } from '../modes/sessionControls.js';
-import { exportRecords, exportToJson, downloadJson } from '../storage/index.js';
+import { createDesignerStorage, exportRecords, exportToJson, downloadJson, readTextFile } from '../storage/index.js';
 import inputConfig from '../config/inputMethod.json';
 import { INPUT_METHODS, INPUT_METHOD_LABEL, chooseInput, createSpeechInput } from '../speech/index.js';
 import { createSpeechCheckScreen } from './speechCheckScreen.js';
@@ -51,6 +54,13 @@ export function createApp({ root, services }) {
     ? h('label', { class: 'input-method' }, '글자·음성 활동의 입력 방식 ', h('select', { class: 'input-method-select', onchange: (e) => { state.inputMethod = e.target.value; } },
       INPUT_METHODS.map((m) => h('option', { value: m, selected: m === state.inputMethod }, INPUT_METHOD_LABEL[m]))))
     : null);
+  // designer mode (설계자 모드, step 10): the settings live in src/storage/designerStore.js; the ACTIVE version is loaded now and after every save / activation
+  const designerStore = services.designerStore ?? createDesignerStorage();
+  Promise.resolve().then(() => designerStore.getActiveDesignerSettings()).then((doc) => setActiveDesigner(doc), () => {}); // a storage problem must never stop the app
+  const designer = createDesignerScreens({
+    frame, store: designerStore, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
+    readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
+  });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;
   // timers go through wrappers (never a bare browser function stored in an object)
@@ -192,6 +202,13 @@ export function createApp({ root, services }) {
         if (counselorInput.value.trim() !== counselorEntry.code) { counselorError.textContent = '코드가 올바르지 않습니다.'; counselorInput.value = ''; return; }
         counselor.showList();
       } }, '확인'), counselorError);
+    const designerError = h('p', { class: 'error designer-error', role: 'alert' }, '');
+    const designerInput = h('input', { type: 'password', id: 'designer-code', autocomplete: 'off', placeholder: '코드' });
+    const designerBox = h('div', { class: 'designer-box', hidden: true }, designerInput,
+      h('button', { type: 'button', class: 'designer-confirm', onclick: () => {
+        if (designerInput.value.trim() !== DESIGNER_ENTRY.code) { designerError.textContent = '코드가 올바르지 않습니다.'; designerInput.value = ''; return; }
+        designer.showHome();
+      } }, '확인'), designerError);
     frame(
       h('h1', {}, 'AUDHAT 웹'),
       h('p', { class: 'note' }, '모든 기록은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.'),
@@ -206,9 +223,10 @@ export function createApp({ root, services }) {
       h('div', { class: 'small-row' },
         h('button', { type: 'button', class: 'mode-toggle link', onclick: () => { modeBox.hidden = !modeBox.hidden; } }, '테스트 모드'),
         h('button', { type: 'button', class: 'counselor-toggle link', onclick: () => { counselorBox.hidden = !counselorBox.hidden; } }, '상담가 화면'),
+        h('button', { type: 'button', class: 'designer-toggle link', onclick: () => { designerBox.hidden = !designerBox.hidden; } }, '설계자 모드'),
         h('button', { type: 'button', class: 'speech-check link', onclick: () => speechCheck.show() }, '음성 인식 점검'),
         h('button', { type: 'button', class: 'export link', onclick: exportAll }, '기록 내보내기')),
-      modeBox, counselorBox);
+      modeBox, counselorBox, designerBox);
   }
 
   async function exportAll() {

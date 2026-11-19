@@ -14,6 +14,8 @@ import { createSongWordActivity } from './songWord/activity.js';
 import { judgementWindows } from './instructionKey/judgement.js';
 import { isValidItem, parseDsl } from './instructionKey/items.js';
 import { withPace, withSongWindows } from './overrides.js';
+import { getActiveDesigner } from '../designer/active.js';
+import { applyThresholds } from '../designer/thresholds.js';
 import dictationSettings from '../stimuli/legacy/dictation.settings.json';
 import recallSettings from '../stimuli/legacy/recall_answer.settings.json';
 import linSettings from '../stimuli/legacy/listening_in_noise.settings.json';
@@ -105,5 +107,12 @@ export const ACTIVITY_MODULES = {
     textInput: true, // the answer is spoken (on-device recognition) or typed: the app passes { speech, inputMode, inputInfo }
   },
 };
+
+// Step 10 (designer mode): the designer's tag-threshold overrides are laid over every activity's settings (blank = default; nothing is
+// overridden while the designer settings are empty). They apply to sessions started afterwards; a saved record keeps the settings it ran with.
+for (const [id, mod] of Object.entries(ACTIVITY_MODULES)) {
+  const original = mod.settings;
+  mod.settings = () => applyThresholds(id, original(), getActiveDesigner());
+}
 
 export const hasModule = (id) => Object.hasOwn(ACTIVITY_MODULES, id);

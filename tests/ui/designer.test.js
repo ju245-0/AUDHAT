@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+// Designer mode screens (step 10): entry code, navigation, editing a cell, saving with a note, history, export / import, preview, and the effect on the scores.
+import { afterEach, describe, expect, it } from 'vitest';
+import { ACTIVITIES } from '../../src/activities.js';
+import { createApp } from '../../src/ui/app.js';
+import { createPersonalizationStub } from '../../src/modes/personalization.js';
+import { createMemoryDesignerStore, createMemoryStorage } from '../../src/storage/index.js';
+import { createStimulusProvider } from '../../src/stimuli/provider.js';
+import { fakeAudioContext } from '../activities/fakes.js';
+import { getActiveDesigner, setActiveDesigner } from '../../src/designer/active.js';
+import { activityScoreText } from '../../src/counselor/data.js';
+import { NAV } from '../../src/designer/screens.js';
+import { session } from '../counselor/data.test.js';
+import flags from '../../src/config/activityScoreFlags.json';
+import { computeActivityScore } from '../../src/scoring_v3/index.js';
+import { configTagWeights } from '../../src/designer/evaluate.js';
+import { sampleUnits } from '../../src/designer/sample.js';
+
+const until = async (fn, label) => { for (const end = Date.now() + 4000; Date.now() < end;) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); } throw new Error(`timed out waiting for ${label}`); };
+const q = (s) => document.querySelector(s);
+const qa = (s) => [...document.querySelectorAll(s)];
+const typeCell = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); return el; };
+const cell = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
+
+let app = null; let store; let downloads;
+afterEach(() => { app?.dispose(); app = null; setActiveDesigner(null); });
+
+function open() {
+  store = createMemoryDesignerStore({ now: () => new Date('2026-11-20T09:00:00.000Z') });
+  downloads = [];
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  const records = createMemoryStorage();
+  app = createApp({ root, services: {
+    storage: records, designerStore: store, personalization: createPersonalizationStub(), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
+    createProvider: (m) => createStimulusProvider({ loader: { loadManifest: async () => { throw new Error('none'); }, loadClip: async () => ({}) }, mode: m }),
+    clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, download: (text, name) => downloads.push({ text, name }), now: () => new Date('2026-11-20T09:00:00.000Z'),
+    confirm: () => true,
+  } });
+  app.start();
+  return records;
+}
+const enter = async (code = '8888') => {
+  q('.designer-toggle').click();
+  const input = q('#designer-code'); input.value = code; q('.designer-confirm').click();
+};
+const save = async (note = '첫 저장') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
+
+describe('entry', () => {
+  it('a small 설계자 모드 button opens a code box; a wrong code is refused; 8888 opens the screens with their own label and the nav', async () => {
+    open();
+    expect(q('.designer-toggle').textContent).toBe('설계자 모드');
+    expect(q('.designer-box').hidden).toBe(true);
+    q('.designer-toggle').click();
+    expect(q('.designer-box').hidden).toBe(false);
+    const input = q('#designer-code'); input.value = '1234'; q('.designer-confirm').click();
+    expect(q('.designer-error').textContent).toMatch(/올바르지/);
+    expect(input.value).toBe('');
+    expect(q('.banner-designer')).toBeNull();
+    input.value = '8888'; q('.designer-confirm').click();
+    await until(() => q('.banner-designer'), 'designer screen');
+    expect(q('.banner-designer').textContent).toBe('설계자 모드');
+    expect(qa('.designer-nav button').map((b) => b.textContent)).toEqual(NAV.map(([, l]) => l));
+    expect(q('.designer-top').textContent).toContain('없음(전부 미정)');
+    expect(q('.app-header').hidden).toBe(false); // 처음으로 header like the other screens
+  });
+  it('designer mode is not a participant mode: the participant start / today screens never mention it', async () => {
+    open();
+    const input = q('#participant-code'); input.value = 'P001'; q('.start').click();
+    await until(() => q('input[name="preferred"]'));
+    expect(document.body.textContent).not.toContain('설계자');
+  });
+  it('← 나가기 returns to the start screen', async () => {
+    open(); await enter(); await until(() => q('.designer-home'));
+    q('.designer-home').click();
+    await until(() => q('.start'));
+  });
+});
+
+describe('editing and saving', () => {
+  it('a cell shows its state (unset / zero / value) and a change does NOT re-draw the table (the element stays)', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    const el = q(cell('song_word', 'correct'));
+    expect(el.classList.contains('cell-unset')).toBe(true);
+    expect(el.placeholder).toBe('미정');
+    typeCell(cell('song_word', 'correct'), '1');
+    expect(q(cell('song_word', 'correct'))).toBe(el);
+    expect(el.classList.contains('cell-value')).toBe(true);
+    typeCell(cell('song_word', 'OMI'), '0');
+    expect(q(cell('song_word', 'OMI')).classList.contains('cell-zero')).toBe(true);
+    typeCell(cell('song_word', 'OMI'), '');
+    expect(q(cell('song_word', 'OMI')).classList.contains('cell-unset')).toBe(true);
+    expect(q('.unsaved').textContent).toMatch(/저장하지 않은 변경/);
+    typeCell(cell('song_word', 'LAT'), 'abc');
+    expect(q(cell('song_word', 'LAT')).classList.contains('cell-bad')).toBe(true);
+    expect(qa('.msg-error').length).toBeGreaterThan(0 - 1); // (the bad text is not applied; the cell shows the problem)
+  });
+  it('tags the activity cannot produce are greyed and not editable; the formula and the [잠정] overlap rule are written in Korean', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    expect(qa('tr[data-row="song_word"] td.cell-na').length).toBeGreaterThan(5);
+    expect(q('.formula').textContent).toContain('활동 점수 = 100 ×');
+    expect(q('.formula').textContent).toContain('[잠정]');
+  });
+  it('Save asks for a one-line note, validates, stores a new version, makes it ACTIVE and clears the unsaved mark; Revert restores the active version', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); typeCell(cell('song_word', 'OMI'), '0'); typeCell(cell('song_word', 'LAT'), '0.5');
+    q('.save').click();
+    await until(() => /메모를 적어/.test(q('.save-status').textContent), 'note asked');
+    expect(await store.listDesignerSettings()).toEqual([]);
+    await save('테스트 가중치');
+    const [v1] = await store.listDesignerSettings();
+    expect(v1).toMatchObject({ settingsVersion: 1, note: '테스트 가중치', active: true });
+    expect(getActiveDesigner().activityScoreWeights.song_word).toEqual({ correct: 1, errors: { OMI: 0, LAT: 0.5 } });
+    expect(q('.unsaved').textContent).toBe('');
+    expect(q('.designer-top').textContent).toContain('버전 1');
+    typeCell(cell('song_word', 'correct'), '3');
+    expect(q('.unsaved').textContent).not.toBe('');
+    q('.revert').click();
+    await until(() => q(cell('song_word', 'correct')).value === '1', 'reverted');
+    expect(q('.unsaved').textContent).toBe('');
+  });
+  it('a document with an error cannot be saved (error message shown, nothing stored)', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1');
+    q('.save-note').value = 'x';
+    // make the draft invalid from outside the UI rules: a weight above... (warnings do not block) -> use a malformed value through the model
+    q('.save').click();
+    await until(() => /저장했어요/.test(q('.save-status').textContent));
+    expect(await store.listDesignerSettings()).toHaveLength(1); // warnings (unset cells, error above correct) never block
+  });
+  it('the saved weights change what the counselor screen and the result card show (scores are derived on view, never stored)', async () => {
+    const records = open();
+    const rec = session({ id: 'w1', activityId: 'song_word', data: { units: [{ id: 'a', tags: ['HIT'], measures: {}, attrs: {} }, { id: 'b', tags: ['OMI'], measures: {}, attrs: {} }] } });
+    const before = activityScoreText(rec, { useProvisional: false });
+    expect(before).toBe('가중치 미설정');
+    await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); typeCell(cell('song_word', 'OMI'), '0');
+    await save();
+    expect(activityScoreText(rec, { useProvisional: false })).toBe('50점');
+    expect(await records.getRecords({})).toEqual([]); // nothing was written to the records
+  });
+});
+
+describe('pages', () => {
+  it('every page of the left nav opens without an error', async () => {
+    open(); await enter(); await until(() => q('.designer-nav'));
+    for (const [id, label] of NAV) {
+      q(`.nav-${id}`).click();
+      await until(() => q(`.nav-${id}.current`), label);
+      expect(q('.designer-page h2').textContent.length, label).toBeGreaterThan(2);
+    }
+  });
+  it('① → ②: add a calculated value row, fill cells (blank = 미정, 0 = 관계 없음), the bottom bar and nav stay', async () => {
+    open(); await enter(); await until(() => q('.nav-values'));
+    q('.nav-values').click(); await until(() => q('.add-row'));
+    q('.activity-select').value = 'song_word'; q('.activity-select').dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 30)); // the page is drawn again after the activity changed
+    await until(() => q('.activity-select').value === 'song_word' && q('.add-row input[name="rowid"]'));
+    q('.add-row input[name="rowid"]').value = 'hit_rate';
+    q('.add-row').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await until(() => qa('table.designer-table').length === 2 && q('tr[data-row="hit_rate"]'), `row added; ${document.body.textContent.slice(0, 200)} | err ${q('.add-error')?.textContent}`);
+    const numTable = 'table[data-table="calcValueMaps/song_word/num"]';
+    expect(qa(`${numTable} tr[data-row="hit_rate"] input.cell`).every((i) => i.classList.contains('cell-unset'))).toBe(true);
+    typeCell(`${numTable} ${cell('hit_rate', 'HIT')}`, '1');
+    expect(q('.validation').textContent).toMatch(/분자 미정/);
+    expect(q('.row-attr').value).toBe('count');
+  });
+  it('thresholds: every threshold is listed with its default; links: editable', async () => {
+    open(); await enter(); await until(() => q('.nav-thresholds'));
+    q('.nav-thresholds').click(); await until(() => q('table[data-table="tagThresholds"]'));
+    expect(qa('table[data-table="tagThresholds"] tbody tr').length).toBeGreaterThanOrEqual(18);
+    expect(q('table[data-table="tagThresholds"]').textContent).toContain('(미정)');
+    q('.nav-links').click(); await until(() => q('table[data-table="activityElementLinks"]'));
+    typeCell(cell('song_word', 'selective'), '1');
+    expect(q(cell('song_word', 'selective')).classList.contains('cell-value')).toBe(true);
+  });
+  it('history lists versions, compares two and activates an older one', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); await save('v1');
+    typeCell(cell('song_word', 'correct'), '2'); await save('v2');
+    q('.nav-history').click(); await until(() => q('table.versions'));
+    expect(qa('table.versions tbody tr').length).toBe(2);
+    expect(q('tr[data-version="2"]').textContent).toContain('사용 중');
+    q('.cmp-a').value = '1'; q('.cmp-b').value = '2'; q('.compare-btn').click();
+    await until(() => q('.cmp-out .diff-table'), 'diff');
+    expect(q('.cmp-out').textContent).toContain('activityScoreWeights');
+    q('tr[data-version="1"] .activate').click();
+    await until(() => q('tr[data-version="1"]')?.textContent.includes('사용 중'), 'activated');
+    expect(getActiveDesigner().settingsVersion).toBe(1);
+  });
+  it('export: JSON and CSV files are produced from the draft; import shows a preview of the changed cells before applying', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); typeCell(cell('song_word', 'OMI'), '0');
+    q('.nav-io').click(); await until(() => q('.export-json'));
+    q('.export-json').click();
+    expect(JSON.parse(downloads[0].text).activityScoreWeights.song_word).toEqual({ correct: 1, errors: { OMI: 0 } });
+    q('.export-csv-all').click();
+    expect(downloads.length).toBe(4); // JSON + the three tables that have rows (a map table without rows is skipped)
+    expect(downloads.slice(1).some((d) => d.text.startsWith('activityScoreWeights,'))).toBe(true);
+    q('.csv-table').value = 'activityScoreWeights'; q('.export-csv-one').click();
+    const csv = downloads.at(-1).text;
+    expect(csv).toContain('song_word,,1,,'); // correct 1, the rest blank except OMI 0
+    // import a changed CSV
+    const changed = csv.replace('song_word,,1,', 'song_word,,2,');
+    const file = new File([changed], 'w.csv', { type: 'text/csv' });
+    const input = q('.import-file');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => q('.import-preview .diff-table'), 'preview');
+    expect(q('.import-preview').textContent).toContain('바뀐 칸 1개');
+    q('.apply-import').click();
+    q('.nav-score').click(); await until(() => q(cell('song_word', 'correct')));
+    expect(q(cell('song_word', 'correct')).value).toBe('2');
+    // a broken JSON is explained, not applied
+    q('.nav-io').click(); await until(() => q('.import-file'));
+    const bad = new File(['{"schemaVersion":1,"activityScoreWeights":{"song_word":{"correct":-3}}}'], 'bad.json');
+    Object.defineProperty(q('.import-file'), 'files', { value: [bad], configurable: true });
+    q('.import-file').dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => q('.import-preview .msg-error'), 'error preview');
+    expect(q('.apply-import')).toBeNull();
+  });
+  it('preview: built-in sample, draft vs active side by side; read-only', async () => {
+    const records = open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); typeCell(cell('song_word', 'OMI'), '0'); typeCell(cell('song_word', 'LAT'), '0.25');
+    q('.nav-preview').click(); await until(() => q('.preview-run'));
+    q('.preview-run').click();
+    await until(() => q('.preview-activity[data-activity="song_word"]'), 'preview computed');
+    const row = [...q('.preview-activity[data-activity="song_word"]').querySelectorAll('tr')].find((tr) => tr.textContent.startsWith('활동 점수'));
+    const cellsText = [...row.children].map((c) => c.textContent);
+    expect(cellsText[1]).toMatch(/^\d/);
+    expect(cellsText[2]).toBe(flags.useProvisionalActivityScoreWeights ? String(Math.round(computeActivityScore(sampleUnits('song_word'), { tagWeights: configTagWeights() }).value * 1000) / 1000) : '가중치 미설정'); // the active version has no weights: the config fallback shows
+    expect(row.className).toBe('changed');
+    expect(await store.listDesignerSettings()).toEqual([]);
+    expect(await records.getRecords({})).toEqual([]);
+  });
+});

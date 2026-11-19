@@ -1,0 +1,4 @@
+{
+  "_comment": "Step 10. Code for the small 설계자 모드 button on the start screen (the designer windows: scoring weights, maps, tag thresholds). ASSUMPTION '8888'. A CONVENIENCE to keep the screens out of the participant's way, NOT security: the code is in the page source and the settings are readable in this browser anyway. Login and roles will replace it later. Designer mode is not a participant mode.",
+  "code": "8888"
+}

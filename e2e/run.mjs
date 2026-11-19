@@ -384,6 +384,66 @@ async function reloadBack(context) {
   await page.close();
 }
 
+
+async function designerScenario(context) {
+  // 설계자 모드: enter 8888, set weights, save with a note, reload, confirm they persisted, run one check-mode session, confirm the score appears
+  const page = await newPage(context, findings, 'designer');
+  let step = 'start';
+  try {
+    await page.goto(BASE);
+    await page.click('.designer-toggle');
+    await page.fill('#designer-code', '8888');
+    await page.click('.designer-confirm');
+    await page.waitForSelector('.banner-designer');
+    const bannerOk = (await page.locator('.banner-designer').innerText()) === '설계자 모드';
+    const cell = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
+    for (const [col, v] of [['correct', '1'], ['OMI', '0.2'], ['WRG', '0.1'], ['COM', '0'], ['LAT', '0.3']]) { await page.fill(cell('voice_reaction', col), v); await page.locator(cell('voice_reaction', col)).dispatchEvent('change'); }
+    const unsaved = await page.locator('.unsaved').innerText();
+    await page.fill('.save-note', 'e2e 시험 가중치');
+    await page.click('.save');
+    await page.waitForFunction(() => /저장했어요/.test(document.querySelector('.save-status')?.textContent ?? ''));
+    await shot(page, 'designer-saved');
+    await page.reload();
+    await page.waitForSelector('.designer-toggle');
+    await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm');
+    await page.waitForSelector(cell('voice_reaction', 'correct'));
+    const persisted = [await page.inputValue(cell('voice_reaction', 'correct')), await page.inputValue(cell('voice_reaction', 'OMI')), await page.inputValue(cell('voice_reaction', 'LAT'))];
+    const top = await page.locator('.designer-top').innerText();
+    record('designer', 'enter 8888, set weight, save, reload: persisted', bannerOk && /저장하지 않은/.test(unsaved) && persisted.join() === '1,0.2,0.3' && /버전 1/.test(top), `values ${persisted}; ${top.replace(/\s+/g, ' ')}`);
+    // one check-mode session of song_word; the result card must show the score computed with the designer weights
+    await page.goto(BASE);
+    await page.click('.mode-toggle'); await page.fill('#mode-code', '0002'); await page.click('.mode-confirm');
+    await page.waitForSelector('input[name="check-activity"]');
+    await page.check('input[name="check-activity"][value="voice_reaction"]');
+    await page.click('.run-check');
+    // play until the first problem has been judged, then stop (中단): the partial record holds that problem's units
+    await autopilot(page, { timeoutMs: 100000, done: async () => exists(page, '.judgment-next') });
+    step = 'abort'; await page.click('.testbar .abort', { timeout: 10000 });
+    step = 'after-abort'; await page.waitForFunction(() => document.body.innerText.includes('중단했어요'), null, { timeout: 15000 });
+    await page.click('.go-start'); await page.waitForSelector('.start', { timeout: 10000 });
+    // the counselor screen shows the activity score of that session, derived on view from the designer weights
+    step = 'counselor'; await page.click('.counselor-toggle', { timeout: 10000 }); await page.fill('#counselor-code', '9999'); await page.click('.counselor-confirm');
+    await page.waitForSelector('.toggle-modes'); await page.check('.toggle-modes');
+    await page.waitForSelector('.participant-open');
+    await page.click('.participant-open[data-user="CHECK"]', { timeout: 10000 });
+    await page.waitForSelector('.session-row');
+    const row = await page.locator('.session-row').first().innerText();
+    const data = await page.evaluate(async () => {
+      const open = (name) => new Promise((res, rej) => { const r = indexedDB.open(name); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const all = (db, store) => new Promise((res, rej) => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const recs = (await all(await open('audhat'), 'records')).filter((r) => r.kind === 'session' && r.activityId === 'voice_reaction' && r.mode === 'check');
+      const settings = (await all(await open('audhat-designer'), 'versions')).at(-1);
+      if (!recs.length) return { status: 'no-record' };
+      const { scoreActivityUnits } = await import('/src/designer/evaluate.js');
+      const r = scoreActivityUnits(recs.at(-1).data.units, 'voice_reaction', { designer: settings });
+      return { status: r.status, value: r.value, n: r.n, keys: JSON.stringify(recs.at(-1)).match(/"(score|activityScore|rating)"/g) };
+    });
+    const shown = /점수 (\d+)점/.exec(row)?.[1] ?? /(\d+)점/.exec(row)?.[1];
+    record('designer', 'check-mode session: the score shows up, computed from the designer weights (not stored)', data.status === 'ok' && shown !== undefined && Number(shown) === Math.round(data.value) && !data.keys, `row "${row.replace(/\s+/g, ' ').slice(0, 90)}"; expected ${data.status} ${data.value?.toFixed?.(1)} (n ${data.n}); derived keys in the record: ${data.keys}`);
+  } catch (e) { record('designer', 'designer mode', false, `${step}: ${e.message.slice(0, 200)}`); await shot(page, 'FAIL-designer').catch(() => {}); }
+  await page.close();
+}
+
 const server = await ensureServer();
 try {
   for (const vp of [{ name: '1366x768', viewport: { width: 1366, height: 768 } }, { name: '1024x600', viewport: { width: 1024, height: 600 } }]) {
@@ -399,6 +459,7 @@ try {
       if (wants('errors')) await errorInjection(context);
       if (wants('counselor')) await counselor(context);
       if (wants('reload')) await reloadBack(context);
+      if (wants('designer')) await designerScenario(context);
     } else if (wants('test') || wants('layout')) {
       await modeAll(context, '0000', 'test@1024x600', vp.name);
     }

@@ -94,3 +94,11 @@
 - **입력은 6키 패드**(숫자 4 1 5 2 6 3 = bu bd t s wu wd, 윗줄·숫자 키패드 모두, Num Lock 꺼짐은 안내). 지시키 누르기는 F/J → 세모(5)/네모(2)로 키 정체성을 바꾸는 것을 승인받았다(내부 표기 F/J와 채점은 그대로, 동일성 테스트는 F→t, J→s 매핑 비교). 목소리 반응하기는 O(5)/X(2). 패드 키 처리는 패드 활동 4개의 창에서만 한다(`core/keypad.py`).
 - FINAL CHECK는 `python scripts/final_check.py`(v2 테스트 + v1 해시 + v1 임시 복사본 실행 확인). v1 동일성 테스트는 건너뛰지 않는다.
 - v2 README는 전달받아 교체했다(2026-11-12). 복사해 온 `.venv`는 삭제했다.
+
+## 설계자 모드 (Designer mode, step 10)
+- 시작 화면의 작은 "설계자 모드" 버튼 + 코드(`src/config/designerEntry.json`, 기본 8888, 편의용이며 보안이 아님; 로그인·역할이 생기면 바뀐다). 참가자 모드가 아니다.
+- 설계자가 가중치와 연결표를 입력하는 창: 활동 점수 가중치 / ①→② 계산값 / ②→지표 / ②→요소 / 활동–요소 연결 / 태그 기준값 / 버전 기록 / 내보내기·가져오기 / 재채점 미리보기.
+- **3상태 칸 규칙**: 빈칸(null) = 미정, `0` = 관계 없음, 숫자 = 값. 미정은 0이 아니다. 미정이 남으면 계산하지 않고 "가중치 미설정"으로 보인다. 실제 값은 설계자만 넣고, 코드와 config의 실제 가중치는 계속 전부 비어 있다.
+- 점수는 항상 원자료에서 그때그때 계산(저장하지 않음). 계산 입구: 사용 중인 설계자 설정 → 설정이 없으면 기존 config(임시 가중치는 플래그가 켜졌을 때만).
+- 저장: `src/storage/designerStore.js`(IndexedDB `audhat-designer`, 버전 추가만 가능, 사용 중 버전 지정 가능). 순수 모델은 `src/designer/`.
+- 형식: JSON = 전체 문서(`schemaVersion`, `settingsVersion`, `savedAt`, `note`, `activityScoreWeights`, `calcValueMaps`, `indicatorMaps`, `elementMaps`, `activityElementLinks`, `tagThresholds`). CSV = 표 하나(첫 칸 = 표 이름, 둘째 칸 = 행 속성, 나머지 = 열), 빈 칸 = 미정, `0` = 관계 없음. 자세한 계획은 `docs/designer-mode-plan.md`.

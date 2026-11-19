@@ -120,6 +120,30 @@ table.judgment { border-collapse: collapse; } table.judgment td, table.judgment 
 .memo-text { margin: 4px 0 0; }
 .settings dt { font-weight: 700; margin-top: 4px; } .settings dd { margin: 0; }
 
+/* ---- step 10: designer mode (설계자 모드) ---- */
+.banner-designer { background: #3b2f73; color: #fff; padding: 4px 12px; font-weight: 700; }
+.designer-top { display: flex; gap: 12px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.designer-layout { display: flex; gap: 16px; align-items: flex-start; }
+.designer-nav { display: flex; flex-direction: column; gap: 4px; min-width: 150px; position: sticky; top: 8px; }
+.designer-nav button { text-align: left; }
+.designer-nav button.current { background: #3b2f73; color: #fff; }
+.designer-page { flex: 1; min-width: 0; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+table.designer-table { border-collapse: collapse; }
+table.designer-table th, table.designer-table td { border: 1px solid var(--line, #d0d5dd); padding: 2px 4px; font-size: 0.85rem; white-space: nowrap; }
+table.designer-table input.cell { width: 4.5em; text-align: right; padding: 2px 4px; }
+.cell-unset { background: #fff8e1; } .cell-zero { background: #e8eaf0; color: #555; } .cell-value { background: #e6f4ea; font-weight: 600; }
+.cell-bad { outline: 2px solid #c0392b; } .cell-na { color: #aaa; text-align: center; background: #f2f2f2; }
+.chip { padding: 1px 8px; border-radius: 10px; font-size: 0.8rem; }
+.unsaved { color: #b45309; font-weight: 700; }
+.designer-footer { margin-top: 16px; border-top: 1px solid var(--line, #d0d5dd); padding-top: 8px; }
+.validation { max-height: 11em; overflow: auto; font-size: 0.85rem; } .msg-warn, .msg-warning { color: #8a5a00; } .msg-error { color: #b00020; }
+.save-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .save-row .save-note { flex: 1; min-width: 12em; }
+.designer-box { margin-top: 8px; }
+.preview-table, .versions, .diff-table { border-collapse: collapse; } .preview-table td, .preview-table th, .versions td, .versions th, .diff-table td, .diff-table th { border: 1px solid var(--line, #d0d5dd); padding: 2px 8px; font-size: 0.85rem; }
+tr.changed { background: #fff3cd; }
+@media (max-width: 800px) { .designer-layout { flex-direction: column; } .designer-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+
 /* step 9: the check-mode judgment panel wraps long text (attrs, windows) instead of running off the screen */
 .judgment-wrap { overflow-wrap: anywhere; white-space: pre-wrap; max-width: 100%; }
 .judgment-summary { font-weight: 600; background: #f3f6fb; padding: 8px 10px; border-radius: 6px; }

@@ -10,6 +10,9 @@ export { BACKENDS, createStorage, defaultBackend } from './factory.js';
 export {
   EXPORT_FORMAT, EXPORT_SCHEMA_VERSION, IMPORT_MODES, exportRecords, exportToJson, importRecords, parseExport,
 } from './exportImport.js';
+export {
+  DESIGNER_DB_NAME, createDesignerStorage, createIndexedDbDesignerStore, createMemoryDesignerStore, normalizeDesignerDocument,
+} from './designerStore.js';
 export { downloadJson, exportFilename, readTextFile } from './browserFiles.js';
 export {
   StorageBlockedError, StorageError, StorageFormatError, StorageQuotaError, StorageUnavailableError, StorageVersionError, mapError,
