@@ -62,3 +62,10 @@ exports/
 .vitest/
 
 e2e-artifacts/
+
+# 서버 데이터베이스(기록·계정 포함: 절대 올리지 않는다)
+server/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+dist-server/

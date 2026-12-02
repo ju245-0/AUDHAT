@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "server:build": "vite build --config vite.server.config.js",
+    "server:start": "node dist-server/index.js",
+    "server:create-admin": "node dist-server/createAdmin.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",
@@ -16,5 +19,10 @@
     "playwright": "^1.65.1",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.8"
   }
 }

@@ -1,0 +1,404 @@
+// Domain logic (synchronous, on one SQLite connection). The routes in app.js only parse input and call these.
+// Every function that changes more than one row runs inside tx().
+import { tx } from './db.js';
+import { canonicalJson, checkLoginId, checkPassword, hashPassword, newToken, tokenHash, verifyPassword, DUMMY_HASH } from './security.js';
+import { normalizeRecord, RECORD_MODES } from '../src/storage/interface.js';
+import { parseSettingsJson } from '../src/designer/io.js';
+import { resolveSettings } from '../src/designer/resolveSettings.js';
+import { retagRecord } from '../src/designer/retag.js';
+import { evaluateWithSettings } from '../src/designer/evaluate.js';
+
+export const ROLES = Object.freeze(['admin', 'designer', 'counselor', 'subject']);
+const PREFIX = { admin: 'A', designer: 'D', counselor: 'C', subject: 'S' };
+export const INVITE_MS = 7 * 24 * 3600 * 1000;
+export const SESSION_MS = 12 * 3600 * 1000;
+export const LOCK_MS = 15 * 60 * 1000;
+export const MAX_FAILURES = 5;
+export const REGULAR_MODE = 'regular';
+
+export class HttpError extends Error {
+  constructor(status, code, message) { super(message ?? code); this.status = status; this.code = code; }
+}
+const fail = (status, code, message) => { throw new HttpError(status, code, message); };
+const iso = (d) => d.toISOString();
+
+export function createServices({ db, now = () => new Date() }) {
+  const one = (sql, ...p) => db.prepare(sql).get(...p) ?? null;
+  const all = (sql, ...p) => db.prepare(sql).all(...p);
+  const run = (sql, ...p) => db.prepare(sql).run(...p);
+  const at = () => iso(now());
+
+  // ------------------------------------------------------------ users
+  const rolesOf = (userId) => all('SELECT role FROM user_roles WHERE userId = ? ORDER BY role', userId).map((r) => r.role);
+  const hydrate = (row) => (row ? { ...row, roles: rolesOf(row.id), resultDisclosure: Boolean(row.resultDisclosure) } : null);
+  const userById = (id) => hydrate(one('SELECT * FROM users WHERE id = ?', id));
+  const userByCode = (code) => hydrate(one('SELECT * FROM users WHERE code = ?', code));
+  const codeOf = (id) => one('SELECT code FROM users WHERE id = ?', id)?.code ?? null;
+
+  const audit = (actor, action, target = null) => { run('INSERT INTO audit_log(actor, action, target, at) VALUES (?,?,?,?)', actor ?? 'anonymous', action, target, at()); };
+
+  function nextCode(prefix) {
+    run('INSERT INTO code_counters(prefix, n) VALUES (?, 1) ON CONFLICT(prefix) DO UPDATE SET n = n + 1', prefix);
+    return `${prefix}-${String(one('SELECT n FROM code_counters WHERE prefix = ?', prefix).n).padStart(4, '0')}`;
+  }
+  const primaryPrefix = (roles) => PREFIX[ROLES.find((r) => roles.includes(r))];
+
+  function issueInvite(userId, purpose) {
+    run('UPDATE invites SET usedAt = ? WHERE userId = ? AND usedAt IS NULL', at(), userId); // an older unused code is superseded
+    const token = newToken(24);
+    const expiresAt = iso(new Date(now().getTime() + INVITE_MS));
+    run('INSERT INTO invites(userId, tokenHash, purpose, createdAt, expiresAt) VALUES (?,?,?,?,?)', userId, tokenHash(token), purpose, at(), expiresAt);
+    return { code: token, expiresAt };
+  }
+
+  /** Create an account (invited, no loginId yet). Returns { code, activationCode, expiresAt }. actor = the creating user. */
+  function createUser(actor, { roles, ownerDesignerCode = null }) {
+    if (!Array.isArray(roles) || roles.length === 0 || new Set(roles).size !== roles.length || roles.some((r) => !ROLES.includes(r))) fail(422, 'bad_roles', '역할이 올바르지 않아요');
+    if (roles.includes('admin')) fail(403, 'admin_cli_only', '관리자 계정은 서버 명령(CLI)으로만 만들 수 있어요');
+    if (roles.includes('subject') && roles.length > 1) fail(422, 'subject_single_role', '참가자 계정은 다른 역할과 함께 만들 수 없어요');
+    const isSubject = roles.includes('subject');
+    const isAdmin = actor.roles.includes('admin');
+    if (isSubject ? !(isAdmin || actor.roles.includes('designer')) : !isAdmin) fail(403, 'forbidden', '권한이 없어요');
+    return tx(db, () => {
+      let owner = null;
+      if (isSubject) {
+        if (!isAdmin) owner = actor.id; // a designer's subjects belong to that designer
+        else if (ownerDesignerCode) {
+          const d = userByCode(ownerDesignerCode);
+          if (!d || !d.roles.includes('designer') || d.status === 'disabled') fail(422, 'bad_owner', '담당 설계자를 찾을 수 없어요');
+          owner = d.id;
+        }
+      } else if (ownerDesignerCode) fail(422, 'owner_only_subjects', '담당 설계자는 참가자에게만 정해요');
+      const code = nextCode(primaryPrefix(roles));
+      const info = run('INSERT INTO users(code, status, ownerDesignerId, createdBy, createdAt) VALUES (?,?,?,?,?)', code, 'invited', owner, actor.id, at());
+      const id = Number(info.lastInsertRowid);
+      for (const r of roles) run('INSERT INTO user_roles(userId, role) VALUES (?,?)', id, r);
+      const inv = issueInvite(id, 'activation');
+      audit(actor.code, 'account.create', code);
+      return { code, roles, activationCode: inv.code, expiresAt: inv.expiresAt };
+    });
+  }
+
+  function addRole(actor, code, role) {
+    if (!['designer', 'counselor'].includes(role)) fail(422, 'bad_roles', '더할 수 있는 역할은 설계자·상담가예요');
+    const u = userByCode(code);
+    if (!u) fail(404, 'not_found');
+    if (u.roles.includes('subject')) fail(422, 'subject_single_role', '참가자 계정에는 역할을 더할 수 없어요');
+    run('INSERT OR IGNORE INTO user_roles(userId, role) VALUES (?,?)', u.id, role);
+    audit(actor.code, `account.role.add:${role}`, code);
+    return { code, roles: rolesOf(u.id) };
+  }
+
+  function disableUser(actor, code) {
+    const u = userByCode(code);
+    if (!u) fail(404, 'not_found');
+    if (u.id === actor.id) fail(422, 'cannot_disable_self', '자기 자신은 비활성화할 수 없어요');
+    tx(db, () => {
+      run("UPDATE users SET status = 'disabled' WHERE id = ?", u.id);
+      run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), u.id);
+      run('UPDATE invites SET usedAt = ? WHERE userId = ? AND usedAt IS NULL', at(), u.id);
+      audit(actor.code, 'account.disable', code);
+    });
+    return { code, status: 'disabled' };
+  }
+
+  /** admin: any non-admin account; owner designer: own subjects. A never-activated account gets a new activation code instead. */
+  function issueResetCode(actor, code) {
+    const u = userByCode(code);
+    if (!u) fail(404, 'not_found');
+    const isAdmin = actor.roles.includes('admin');
+    const ownSubject = u.roles.includes('subject') && u.ownerDesignerId === actor.id && actor.roles.includes('designer');
+    if (!(isAdmin || ownSubject)) fail(403, 'forbidden', '권한이 없어요');
+    if (u.roles.includes('admin')) fail(403, 'admin_cli_only', '관리자 비밀번호는 서버 명령(CLI)으로만 바꿔요');
+    if (u.status === 'disabled') fail(409, 'disabled', '비활성화된 계정이에요');
+    return tx(db, () => {
+      const purpose = u.status === 'invited' ? 'activation' : 'reset';
+      const inv = issueInvite(u.id, purpose);
+      audit(actor.code, purpose === 'reset' ? 'password.reset-code' : 'account.activation-code', code);
+      return { code, purpose, resetCode: inv.code, activationCode: purpose === 'activation' ? inv.code : undefined, expiresAt: inv.expiresAt };
+    });
+  }
+
+  function findInvite(token, purpose) {
+    const inv = one('SELECT * FROM invites WHERE tokenHash = ? AND purpose = ?', tokenHash(token), purpose);
+    if (!inv || inv.usedAt || inv.expiresAt <= at()) return null;
+    return inv;
+  }
+
+  function activate({ code, loginId, password }) {
+    return tx(db, () => {
+      const inv = findInvite(code, 'activation');
+      if (!inv) fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
+      const user = userById(inv.userId);
+      if (!user || user.status !== 'invited') fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
+      const id = checkLoginId(loginId);
+      if (!id.ok) fail(422, 'bad_login_id', id.error);
+      const pw = checkPassword(password, id.loginId);
+      if (!pw.ok) fail(422, 'bad_password', pw.error);
+      if (one('SELECT 1 AS x FROM users WHERE loginId = ?', id.loginId)) fail(409, 'login_id_taken', '이미 쓰는 아이디예요. 다른 아이디를 정해 주세요');
+      run("UPDATE users SET loginId = ?, passwordHash = ?, status = 'active', passwordChangedAt = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?", id.loginId, hashPassword(password), at(), user.id);
+      run('UPDATE invites SET usedAt = ? WHERE id = ?', at(), inv.id);
+      audit(user.code, 'account.activate', user.code);
+      return { code: user.code, loginId: id.loginId };
+    });
+  }
+
+  function resetPassword({ code, password }) {
+    return tx(db, () => {
+      const inv = findInvite(code, 'reset');
+      if (!inv) fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
+      const user = userById(inv.userId);
+      if (!user || user.status !== 'active') fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
+      const pw = checkPassword(password, user.loginId);
+      if (!pw.ok) fail(422, 'bad_password', pw.error);
+      run('UPDATE users SET passwordHash = ?, passwordChangedAt = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', hashPassword(password), at(), user.id);
+      run('UPDATE invites SET usedAt = ? WHERE id = ?', at(), inv.id);
+      run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), user.id);
+      audit(user.code, 'password.reset', user.code);
+      return { code: user.code };
+    });
+  }
+
+  // ------------------------------------------------------------ login / sessions
+  const GENERIC = () => fail(401, 'login_failed', '아이디 또는 비밀번호가 맞지 않아요');
+  /** Same error for unknown id / wrong password / locked / disabled / not yet activated. Returns { token, user }. */
+  function login({ loginId, password }) {
+    const id = checkLoginId(loginId);
+    const row = id.ok ? one('SELECT * FROM users WHERE loginId = ?', id.loginId) : null;
+    if (!row) { verifyPassword(String(password ?? ''), DUMMY_HASH); audit(null, 'login.failure', null); GENERIC(); }
+    const locked = row.lockedUntil && row.lockedUntil > at();
+    const okPw = verifyPassword(String(password ?? ''), row.passwordHash);
+    if (row.status !== 'active' || locked) { audit(row.code, 'login.failure', row.code); GENERIC(); }
+    if (!okPw) {
+      const failures = row.failedAttempts + 1;
+      if (failures >= MAX_FAILURES) run('UPDATE users SET failedAttempts = 0, lockedUntil = ? WHERE id = ?', iso(new Date(now().getTime() + LOCK_MS)), row.id);
+      else run('UPDATE users SET failedAttempts = ? WHERE id = ?', failures, row.id);
+      audit(row.code, failures >= MAX_FAILURES ? 'login.locked' : 'login.failure', row.code);
+      GENERIC();
+    }
+    run('UPDATE users SET failedAttempts = 0, lockedUntil = NULL WHERE id = ?', row.id);
+    const token = newToken(32);
+    run('INSERT INTO sessions(userId, tokenHash, createdAt, expiresAt) VALUES (?,?,?,?)', row.id, tokenHash(token), at(), iso(new Date(now().getTime() + SESSION_MS)));
+    audit(row.code, 'login.success', row.code);
+    return { token, user: userById(row.id) };
+  }
+  function userForSession(token) {
+    if (!token) return null;
+    const s = one('SELECT * FROM sessions WHERE tokenHash = ?', tokenHash(token));
+    if (!s || s.revokedAt || s.expiresAt <= at()) return null;
+    const u = userById(s.userId);
+    return u && u.status === 'active' ? { ...u, sessionId: s.id } : null;
+  }
+  function logout(token, user) {
+    run('UPDATE sessions SET revokedAt = ? WHERE tokenHash = ? AND revokedAt IS NULL', at(), tokenHash(token));
+    audit(user.code, 'logout', user.code);
+  }
+
+  // ------------------------------------------------------------ subjects, scope, links
+  const isAdmin = (u) => u.roles.includes('admin');
+  const activeLink = (counselorId, subjectId) => Boolean(one('SELECT 1 AS x FROM counselor_subjects WHERE counselorId = ? AND subjectId = ? AND unlinkedAt IS NULL', counselorId, subjectId));
+  /** Data scope, checked per relationship (never widened by another role of the same account). */
+  const canReadSubject = (u, s) => isAdmin(u) || (u.roles.includes('designer') && s.ownerDesignerId === u.id) || (u.roles.includes('counselor') && activeLink(u.id, s.id));
+  const canManageSubject = (u, s) => isAdmin(u) || (u.roles.includes('designer') && s.ownerDesignerId === u.id);
+  function subjectOrThrow(code) { // unknown code and not-allowed look the same to the caller (no enumeration)
+    const s = userByCode(code);
+    return s && s.roles.includes('subject') ? s : null;
+  }
+  const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null });
+
+  function listSubjects(u) {
+    const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'subject' ORDER BY u.code").map(hydrate);
+    return rows.filter((s) => canReadSubject(u, s)).map(subjectView);
+  }
+
+  function link(actor, counselorCode, subjectCode) {
+    const s = subjectOrThrow(subjectCode); const c = userByCode(counselorCode);
+    if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    if (!c || !c.roles.includes('counselor') || c.status === 'disabled') fail(422, 'bad_counselor', '상담가를 찾을 수 없어요');
+    return tx(db, () => {
+      if (!activeLink(c.id, s.id)) run('INSERT INTO counselor_subjects(counselorId, subjectId, linkedAt) VALUES (?,?,?)', c.id, s.id, at());
+      audit(actor.code, 'link.add', `${c.code}>${s.code}`);
+      return { counselorCode: c.code, subjectCode: s.code, linked: true };
+    });
+  }
+  function unlink(actor, counselorCode, subjectCode) {
+    const s = subjectOrThrow(subjectCode); const c = userByCode(counselorCode);
+    if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    if (!c) fail(404, 'not_found');
+    run('UPDATE counselor_subjects SET unlinkedAt = ? WHERE counselorId = ? AND subjectId = ? AND unlinkedAt IS NULL', at(), c.id, s.id);
+    audit(actor.code, 'link.remove', `${c.code}>${s.code}`);
+    return { counselorCode: c.code, subjectCode: s.code, linked: false };
+  }
+  function setDisclosure(actor, subjectCode, value) {
+    const s = subjectOrThrow(subjectCode);
+    if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    tx(db, () => { run('UPDATE users SET resultDisclosure = ? WHERE id = ?', value ? 1 : 0, s.id); audit(actor.code, `disclosure.${value ? 'on' : 'off'}`, s.code); });
+    return { code: s.code, resultDisclosure: Boolean(value) };
+  }
+
+  // ------------------------------------------------------------ settings versions
+  const ownerKey = (type, id) => `${type}:${id}`;
+  const SYSTEM_OWNER = 0;
+  const versionView = (row, active) => ({ version: row.version, savedAt: row.savedAt, note: row.note, active: row.version === active });
+  const activeVersionOf = (type, id) => one('SELECT version FROM settings_active WHERE ownerKey = ?', ownerKey(type, id))?.version ?? null;
+
+  function createVersion(actor, ownerType, ownerId, { document, note = '' }) {
+    const parsed = parseSettingsJson(JSON.stringify(document ?? null));
+    if (!parsed.settings) fail(422, 'bad_settings', parsed.errors.join(' / '));
+    return tx(db, () => {
+      const version = (one('SELECT MAX(version) AS v FROM settings_versions WHERE ownerType = ? AND ownerId = ?', ownerType, ownerId).v ?? 0) + 1;
+      const savedAt = at();
+      const doc = { ...parsed.settings, settingsVersion: version, savedAt, note };
+      run('INSERT INTO settings_versions(ownerType, ownerId, version, document, savedAt, note) VALUES (?,?,?,?,?,?)', ownerType, ownerId, version, JSON.stringify(doc), savedAt, note);
+      audit(actor.code, 'settings.create', `${ownerType === 'SYSTEM' ? 'SYSTEM' : codeOf(ownerId)}#${version}`);
+      return { version, savedAt, note, warnings: parsed.warnings };
+    });
+  }
+  function activateVersion(actor, ownerType, ownerId, version) {
+    return tx(db, () => {
+      if (!one('SELECT 1 AS x FROM settings_versions WHERE ownerType = ? AND ownerId = ? AND version = ?', ownerType, ownerId, version)) fail(404, 'not_found');
+      run('INSERT INTO settings_active(ownerKey, version) VALUES (?,?) ON CONFLICT(ownerKey) DO UPDATE SET version = excluded.version', ownerKey(ownerType, ownerId), version);
+      audit(actor.code, 'settings.activate', `${ownerType === 'SYSTEM' ? 'SYSTEM' : codeOf(ownerId)}#${version}`);
+      return { version, active: true };
+    });
+  }
+  function listVersions(ownerType, ownerId) {
+    const active = activeVersionOf(ownerType, ownerId);
+    return all('SELECT version, savedAt, note FROM settings_versions WHERE ownerType = ? AND ownerId = ? ORDER BY version', ownerType, ownerId).map((r) => versionView(r, active));
+  }
+  function getVersion(ownerType, ownerId, version) {
+    const row = one('SELECT * FROM settings_versions WHERE ownerType = ? AND ownerId = ? AND version = ?', ownerType, ownerId, version);
+    if (!row) return null;
+    return { ...versionView(row, activeVersionOf(ownerType, ownerId)), document: JSON.parse(row.document) };
+  }
+  const activeDoc = (ownerType, ownerId) => { const v = activeVersionOf(ownerType, ownerId); return v === null ? null : { ownerId: ownerType === 'SYSTEM' ? null : ownerId, version: v, document: getVersion(ownerType, ownerId, v).document }; };
+
+  /** Settings that apply to a subject: owner designer's ACTIVE -> SYSTEM ACTIVE -> built-in config. `requested` = { owner: 'designer'|'system', version }. */
+  function settingsFor(subject, requested = null) {
+    const designerActive = subject.ownerDesignerId ? activeDoc('DESIGNER', subject.ownerDesignerId) : null;
+    const systemActive = activeDoc('SYSTEM', SYSTEM_OWNER);
+    let req = null;
+    if (requested?.version !== undefined && requested.version !== null) {
+      const owner = requested.owner === 'system' ? 'SYSTEM' : 'DESIGNER';
+      const ownerId = owner === 'SYSTEM' ? SYSTEM_OWNER : subject.ownerDesignerId; // only the subject's owner designer or SYSTEM
+      const v = ownerId === null || ownerId === undefined ? null : getVersion(owner, ownerId, requested.version);
+      if (!v) fail(404, 'version_not_found', '그 설정 버전을 볼 수 없어요');
+      req = { ownerType: owner, ownerId: owner === 'SYSTEM' ? null : ownerId, version: v.version, document: v.document, isActive: v.active };
+    }
+    return resolveSettings({ designerActive, systemActive, requested: req });
+  }
+  const publicSettingsUsed = (used) => ({ ...used, ownerId: used.ownerType === 'DESIGNER' ? codeOf(used.ownerId) : null }); // designer CODE, never the internal id
+
+  // ------------------------------------------------------------ records
+  function uploadRecord(user, input) {
+    const raw = input?.record;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) fail(422, 'bad_record', 'record가 필요해요');
+    const mode = raw.mode ?? REGULAR_MODE;
+    if (!RECORD_MODES.includes(mode)) fail(422, 'bad_record', `record.mode must be one of ${RECORD_MODES.join(', ')}`);
+    const subjectRole = user.roles.includes('subject');
+    const staff = isAdmin(user) || user.roles.includes('designer');
+    if (mode === REGULAR_MODE && !subjectRole) fail(403, 'mode_not_allowed', '정규 기록은 참가자 계정만 올릴 수 있어요');
+    if (mode !== REGULAR_MODE && !staff) fail(403, 'mode_not_allowed', '테스트·시연·점검 모드 기록은 로그인한 설계자·관리자만 올릴 수 있어요');
+    if (typeof raw.id !== 'string' || raw.id === '') fail(422, 'bad_record', 'record.id(기기에서 만든 기록 번호)가 필요해요');
+    let record;
+    try { record = normalizeRecord({ ...raw, userId: user.code }); } catch (e) { fail(422, 'bad_record', e.message); }
+    const contentHash = canonicalHash(record);
+    return tx(db, () => {
+      const prev = one('SELECT * FROM records WHERE subjectId = ? AND clientRecordId = ?', user.id, record.id);
+      if (prev) {
+        if (prev.contentHash !== contentHash) fail(409, 'record_conflict', '같은 기록 번호에 다른 내용이 이미 있어요');
+        return { status: 200, body: { stored: false, clientRecordId: record.id, contentHash, uploadedAt: prev.uploadedAt } };
+      }
+      const under = publicSettingsUsed(settingsFor(user).settingsUsed);
+      const uploadedAt = at();
+      run('INSERT INTO records(subjectId, clientRecordId, contentHash, mode, raw, uploadedAt, uploadedUnderSettings) VALUES (?,?,?,?,?,?,?)', user.id, record.id, contentHash, record.mode ?? null, JSON.stringify(record), uploadedAt, JSON.stringify(under));
+      return { status: 201, body: { stored: true, clientRecordId: record.id, contentHash, uploadedAt } };
+    });
+  }
+  const canonicalHash = (record) => tokenHash(canonicalJson(record)); // HMAC of the canonical text
+  function resultsOf(record, document) {
+    try {
+      const units = retagRecord(record, document).units;
+      const r = evaluateWithSettings(document, record.activityId, units);
+      return { activityScore: r.activityScore, values: r.values, indicators: r.indicators, elements: r.elements };
+    } catch { return { error: 'unscorable' }; }
+  }
+  function recordsOf(subject, requested = null) {
+    const { document, settingsUsed } = settingsFor(subject, requested);
+    const rows = all('SELECT * FROM records WHERE subjectId = ? ORDER BY id', subject.id);
+    return {
+      settingsUsed: publicSettingsUsed(settingsUsed),
+      records: rows.map((r) => { const record = JSON.parse(r.raw); return { clientRecordId: r.clientRecordId, mode: r.mode, uploadedAt: r.uploadedAt, uploadedUnderSettings: JSON.parse(r.uploadedUnderSettings), record, results: resultsOf(record, document) }; }),
+    };
+  }
+  function readSubjectRecords(actor, code, requested) {
+    const s = subjectOrThrow(code);
+    if (!s || !canReadSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    audit(actor.code, 'records.read', s.code);
+    return { subject: subjectView(s), ...recordsOf(s, requested) };
+  }
+  function myResults(user) {
+    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    if (!user.resultDisclosure) fail(403, 'results_hidden', '결과는 아직 공개되지 않았어요');
+    return { subject: { code: user.code }, ...recordsOf(user) };
+  }
+
+  // ------------------------------------------------------------ notes (append-only)
+  const noteView = (n) => ({ id: n.id, subjectCode: codeOf(n.subjectId), counselorCode: codeOf(n.counselorId), text: n.text, createdAt: n.createdAt, correctionOf: n.correctionOf });
+  function addNote(actor, code, text, correctionOf = null) {
+    const s = subjectOrThrow(code);
+    if (!s || !actor.roles.includes('counselor') || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
+    return tx(db, () => {
+      const info = run('INSERT INTO counselor_notes(subjectId, counselorId, text, createdAt, correctionOf) VALUES (?,?,?,?,?)', s.id, actor.id, text, at(), correctionOf);
+      audit(actor.code, correctionOf ? 'note.correct' : 'note.add', s.code);
+      return noteView(one('SELECT * FROM counselor_notes WHERE id = ?', Number(info.lastInsertRowid)));
+    });
+  }
+  function correctNote(actor, noteId, text) {
+    const n = one('SELECT * FROM counselor_notes WHERE id = ?', noteId);
+    if (!n || n.counselorId !== actor.id) fail(403, 'forbidden', '권한이 없어요'); // only the author corrects, and only while still linked (addNote checks)
+    return addNote(actor, codeOf(n.subjectId), text, n.id);
+  }
+  function listNotes(actor, code) {
+    const s = subjectOrThrow(code);
+    if (!s) fail(403, 'forbidden', '권한이 없어요');
+    const counselor = actor.roles.includes('counselor') && activeLink(actor.id, s.id);
+    if (!(counselor || isAdmin(actor))) fail(403, 'forbidden', '권한이 없어요');
+    const rows = counselor && !isAdmin(actor) ? all('SELECT * FROM counselor_notes WHERE subjectId = ? AND counselorId = ? ORDER BY id', s.id, actor.id) : all('SELECT * FROM counselor_notes WHERE subjectId = ? ORDER BY id', s.id);
+    audit(actor.code, 'notes.read', s.code);
+    return rows.map(noteView);
+  }
+
+  // ------------------------------------------------------------ admin lists
+  const userView = (u, forAdmin) => ({ code: u.code, roles: u.roles, status: u.status, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, createdAt: u.createdAt, ...(forAdmin ? { loginId: u.loginId } : {}) });
+  const listUsers = () => all('SELECT * FROM users ORDER BY code').map(hydrate).map((u) => userView(u, true));
+  const me = (u) => ({ code: u.code, roles: u.roles, loginId: u.loginId, status: u.status, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, allowedModes: allowedModes(u) });
+  const allowedModes = (u) => [...new Set([...(u.roles.includes('subject') ? ['regular'] : []), ...(isAdmin(u) || u.roles.includes('designer') ? ['test', 'demo', 'check'] : [])])];
+
+  /** CLI: create or reset the first admin. Not reachable through HTTP. */
+  function createAdmin({ loginId, password }) {
+    const id = checkLoginId(loginId); if (!id.ok) throw new Error(id.error);
+    const pw = checkPassword(password, id.loginId); if (!pw.ok) throw new Error(pw.error);
+    return tx(db, () => {
+      const existing = one('SELECT * FROM users WHERE loginId = ?', id.loginId);
+      if (existing) {
+        if (!rolesOf(existing.id).includes('admin')) throw new Error('이미 쓰는 아이디예요');
+        run('UPDATE users SET passwordHash = ?, passwordChangedAt = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', hashPassword(password), at(), existing.id);
+        run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), existing.id);
+        audit(existing.code, 'password.reset-cli', existing.code);
+        return { code: existing.code, created: false };
+      }
+      const code = nextCode('A');
+      const info = run("INSERT INTO users(code, loginId, passwordHash, status, createdAt, passwordChangedAt) VALUES (?,?,?,?,?,?)", code, id.loginId, hashPassword(password), 'active', at(), at());
+      run("INSERT INTO user_roles(userId, role) VALUES (?, 'admin')", Number(info.lastInsertRowid));
+      audit(code, 'account.create-admin-cli', code);
+      return { code, created: true };
+    });
+  }
+
+  return {
+    audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
+    listSubjects, link, unlink, setDisclosure, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
+    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myResults, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
+  };
+}

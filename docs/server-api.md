@@ -1,0 +1,67 @@
+# 서버 API (1단계: 서버·인증·역할·소유권)
+
+스택: Node(내장 `node:sqlite`) + Fastify 5, ESM. 같은 출처만 쓴다(CORS 없음). 운영에서는 빌드된 클라이언트(`dist/`)를 같은 서버가 정적 파일로 내보낸다.
+실행: `npm run server:build` → `AUDHAT_ADMIN_LOGIN_ID=… AUDHAT_ADMIN_PASSWORD=… npm run server:create-admin`(첫 관리자, 비밀번호는 환경변수 또는 입력창, 기본 계정 없음) → `npm run server:start`.
+환경변수: `AUDHAT_DB_PATH`(기본 `server/data/audhat.sqlite`), `AUDHAT_STATIC_DIR`(기본 `dist`), `PORT`, `HOST`, `NODE_ENV=production`(쿠키 Secure), `AUDHAT_ORIGIN`(허용 Origin 목록, 쉼표), `AUDHAT_TRUST_PROXY=1`, `AUDHAT_TOKEN_PEPPER`(토큰 해시 비밀값, 선택).
+
+## 공통 규칙
+- **쓰기 요청(POST/PUT/DELETE)** 은 헤더 `X-Audhat-Csrf: 1`이 있어야 하고, `Origin` 헤더가 있으면 같은 출처여야 한다. 아니면 403 `csrf`.
+- 쿠키 `audhat_sid`(httpOnly, SameSite=Strict, 운영에서 Secure, 12시간). DB에는 해시만 저장한다.
+- 오류 모양: `{ "error": "<코드>", "message": "<한국어 안내>" }`. 서버 내부 경로·메시지는 나가지 않는다.
+- 모든 요청 본문은 스키마로 검사한다(모르는 필드 422). 본문 크기 상한 2 MiB(413).
+- 계정 식별은 **코드**(A-0001 관리자, D-0001 설계자, C-0001 상담가, S-0001 참가자). `loginId`는 기록·내보내기·감사 대상에 절대 들어가지 않고, 본인(`/me`)과 관리자(`GET /users`)만 본다.
+- 권한이 없는 것과 없는 대상은 같은 403으로 답한다(존재 여부를 알려 주지 않는다).
+- 결과(점수)는 저장하지 않고 읽을 때 원자료에서 계산한다. 결과에는 `settingsUsed { ownerType: DESIGNER|SYSTEM|CONFIG, ownerId(설계자 코드), version, isActive }`가 붙는다.
+
+## 인증 (로그인 불필요)
+| 요청 | 본문 | 설명 |
+|---|---|---|
+| POST /auth/login | `{loginId, password}` | 아이디는 공백 제거 후 소문자로 바꿔 비교. 모르는 아이디·틀린 비밀번호·잠김·비활성은 모두 같은 401. 계정당 5회 실패 → 15분 잠금, IP당 10분 30회(429). |
+| POST /auth/logout | — | 세션을 폐기한다(로그인 필요). |
+| POST /auth/activate | `{code, loginId, password}` | 일회용 활성화 코드(7일)로 아이디·비밀번호를 정한다. 아이디 규칙: 소문자로 바꾼 뒤 4~32자, a-z 0-9 . _ - . 이미 있는 아이디는 409(코드는 그대로 남음). 비밀번호: 8자 이상, 대소문자 구분, 아이디와 같으면 안 됨(대소문자 무시), 흔한 비밀번호 목록 제외, 구성 규칙 없음. |
+| POST /auth/reset | `{code, password}` | 일회용 재설정 코드로 새 비밀번호. 기존 세션은 모두 폐기. |
+| GET /me | — | 내 코드·역할·loginId·허용 모드(`allowedModes`). (로그인 필요) |
+
+## 관리자 (admin)
+| 요청 | 설명 |
+|---|---|
+| POST /users `{roles:[designer|counselor] 또는 [subject], ownerDesignerCode?}` | 계정 만들기 → `{code, activationCode, expiresAt}`(코드는 이때 한 번만 보임). 관리자 계정은 CLI로만. 참가자는 다른 역할과 함께 못 만든다. |
+| GET /users | 전체 계정 목록(loginId 포함). |
+| POST /users/:code/disable | 비활성화(세션 폐기). 계정은 지우지 않는다. |
+| POST /users/:code/reset-code | 새 재설정 코드(아직 활성화 전이면 새 활성화 코드). 관리자 계정은 CLI. |
+| POST /users/:code/roles `{role: designer|counselor}` | 역할 더하기(참가자 제외). |
+| PUT /subjects/:code/disclosure `{resultDisclosure}` | 결과 공개 여부(감사 기록). 담당 설계자도 가능. |
+| POST / DELETE /links/counselor-subject `{counselorCode, subjectCode}` | 상담가–참가자 연결/해제(해제는 기록이 남는다). |
+| GET/POST /settings/system/versions, GET …/:v, POST …/:v/activate | SYSTEM 설정 버전 목록/만들기/보기/사용 지정. |
+
+## 설계자 (designer) — 자기 것만
+| 요청 | 설명 |
+|---|---|
+| GET/POST /settings/versions, GET /settings/versions/:v, POST /settings/versions/:v/activate | 자기 설정 버전(설계자 설정 문서 형식, 기존 검증 그대로). 버전 번호는 설계자마다 1부터, 수정·삭제 불가. 사용 중 버전은 하나. |
+| POST /subjects `{ownerDesignerCode?}` | 참가자 만들기(설계자가 만들면 자기 참가자, 관리자는 담당 설계자를 지정할 수 있음). |
+| POST /subjects/:code/reset-code | 자기 참가자의 재설정/활성화 코드. |
+| PUT /subjects/:code/disclosure | 자기 참가자의 결과 공개 여부(감사 기록). |
+| POST / DELETE /subjects/:code/counselors `{counselorCode}` | 자기 참가자에게 상담가 연결/해제. |
+
+## 읽기 (관리자·설계자·상담가, 범위 안에서)
+| 요청 | 설명 |
+|---|---|
+| GET /subjects | 내 범위의 참가자 목록: 설계자 = 자기 참가자, 상담가 = 현재 연결된 참가자, 관리자 = 전체. 역할이 여럿이면 각각의 범위를 합친다(한 역할이 다른 역할의 범위를 넓히지 않는다). |
+| GET /subjects/:code/records `?settingsVersion=N&settingsOwner=designer|system` | 원자료와 그때그때 계산한 결과. `settingsVersion`은 참가자의 담당 설계자 또는 SYSTEM의 버전만 허용(그 밖은 404). 읽을 때마다 감사 기록(`records.read`). |
+| GET /subjects/:code/notes | 상담가(연결된 참가자, 자기가 쓴 메모) 또는 관리자(전부). |
+| POST /subjects/:code/notes `{text}` | 상담가가 메모 추가(연결된 참가자만). |
+| POST /notes/:id/correct `{text}` | 정정: 새 행을 더하고 원본은 그대로(쓴 상담가만, 지금도 연결돼 있을 때만). |
+| GET /settings/resolved | 나에게 적용되는 설정(참가자: 담당 설계자 사용 중 버전 → SYSTEM → 내장 config). |
+
+## 참가자 (subject)
+| 요청 | 설명 |
+|---|---|
+| POST /records `{record}` | 기록 올리기. `record.id`(기기에서 만든 기록 번호) 필수, `userId`는 서버가 계정 코드로 바꾼다. 처음 = 201, 같은 번호+같은 내용 = 200(저장된 기록 돌려줌), 같은 번호+다른 내용 = 409, 형식 오류(기존 기록 검사기 그대로) = 422. 정규(regular) 모드만. 테스트·시연·점검 모드는 로그인한 설계자·관리자만(자기 계정으로 저장). |
+| GET /my/results | 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). |
+
+## 감사 기록(audit_log)
+`actor`(코드) · `action` · `target`(코드) · `at`. 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.
+
+## 표 (SQLite)
+users · user_roles · code_counters · invites · sessions · counselor_subjects · settings_versions · settings_active · records · counselor_notes · audit_log.
+settings_versions·records·counselor_notes·audit_log는 트리거로 수정·삭제가 막혀 있고, users는 삭제가 막혀 있다.
