@@ -13,7 +13,8 @@ const LINKS = {
 // element scores (ratio type): inhibition lowest -> rank 1
 const SCORES = { inhibition: 0.3, selective: 0.4, switching: 0.5, sustained: 0.6, working_memory: 0.7 };
 const defaults = { activitiesPerDay: 3, minutes: () => 5 };
-const run = (settings = {}, over = {}) => allocateDay(settings, over.links ?? LINKS, over.scores ?? SCORES, over.activityScores ?? {}, over.history ?? [], over.date ?? '2026-12-10', { defaults, settingsVersion: 7, pool: over.pool });
+const NO_MIN = Object.fromEntries(ACTIVITY_IDS.map((a) => [a, 0])); // the pure greedy tests switch the minimum-exposure rule off (it has its own tests below)
+const run = (settings = {}, over = {}) => allocateDay({ minExposure: NO_MIN, ...settings }, over.links ?? LINKS, over.scores ?? SCORES, over.activityScores ?? {}, over.history ?? [], over.date ?? '2026-12-10', { defaults, settingsVersion: 7, pool: over.pool });
 
 describe('settings', () => {
   it('unset cells fall back to the defaults (rank ratios 6,5,4,3,3; N and minutes from the config values passed in)', () => {

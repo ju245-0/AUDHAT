@@ -10,7 +10,10 @@
 //   activitiesPerDay      N          activities per day
 //   minutesPerActivity    { act: n } minutes one activity takes (exposure = minutes x link weight)
 //   startupDays           n          days of plain rotation at the start (before data exists)
-//   recomputePolicy       'once'|'weekly'|'daily'   how often the element ranks are recomputed from the data
+//   recomputePolicy       'once'|'weekly'|'daily'   how often the element ranks are recomputed from the data (default 'once': ranked at the first allocation day, kept)
+//   activityScoreWindowDays  n (default 7)   activity scores and the cumulative exposure come only from the last n days before the date
+//   minExposure           { act: n }  (default 1 = at least one appearance within minExposureWindowDays days; 0 = no guarantee)
+//   minExposureWindowDays n (default 7) · minExposureMode 'reserve' (default) | 'end'
 //   constraints           { avoidConsecutiveDays: bool, weeklyCapPerActivity: n|null }   (the same activity is never chosen twice in one day)
 //   activityScoreInfluence λ         0 = off. Gains are multiplied by (1 + λ x (1 - activityScore/100)): among activities that serve the same element the LOWER score wins
 //   tiebreak              [act ids]  order used when two candidates are equal
@@ -28,12 +31,15 @@ export const ALLOCATION_VERSION = 'alloc-1';
 export const MAIN_ELEMENT_IDS = Object.freeze(ELEMENT_IDS.filter((e) => e !== 'processing_speed'));
 export const DEFAULT_RANK_RATIOS = Object.freeze([6, 5, 4, 3, 3]);
 export const RECOMPUTE_POLICIES = Object.freeze(['once', 'weekly', 'daily']);
+export const MIN_EXPOSURE_MODES = Object.freeze(['reserve', 'end']);
+export const MIN_EXPOSURE_LOAD_LIMIT = 0.6;
 export const SCHEDULE_MODES = Object.freeze(['all', 'rotation', 'allocation']);
 export const RATIO_TYPES = Object.freeze(['rate', 'ratio', 'accuracy']);
 /** Built-in fallbacks used only when neither the designer nor the config gives a value. */
-const FALLBACK = Object.freeze({ activitiesPerDay: 3, minutes: 5, startupDays: 0, recomputePolicy: 'daily', lambda: 0 });
+const FALLBACK = Object.freeze({ activitiesPerDay: 3, minutes: 5, startupDays: 0, recomputePolicy: 'once', lambda: 0, windowDays: 7, minExposure: 1 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isInt = (v) => Number.isInteger(v) && v >= 1;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const EPS = 1e-9;
 
@@ -63,6 +69,10 @@ export function resolveAllocationSettings(p = {}, defaults = {}) {
     recomputePolicy: RECOMPUTE_POLICIES.includes(per.recomputePolicy) ? per.recomputePolicy : FALLBACK.recomputePolicy,
     avoidConsecutiveDays: per.constraints?.avoidConsecutiveDays !== false, // soft rule, on unless the designer turns it off
     weeklyCap: isNum(per.constraints?.weeklyCapPerActivity) && per.constraints.weeklyCapPerActivity >= 1 ? Math.floor(per.constraints.weeklyCapPerActivity) : null,
+    activityScoreWindowDays: isNum(per.activityScoreWindowDays) && per.activityScoreWindowDays >= 1 ? Math.floor(per.activityScoreWindowDays) : FALLBACK.windowDays,
+    minExposureWindowDays: isNum(per.minExposureWindowDays) && per.minExposureWindowDays >= 1 ? Math.floor(per.minExposureWindowDays) : FALLBACK.windowDays,
+    minExposureMode: MIN_EXPOSURE_MODES.includes(per.minExposureMode) ? per.minExposureMode : 'reserve',
+    minExposure: (act) => (isNum(per.minExposure?.[act]) ? Math.floor(per.minExposure[act]) : FALLBACK.minExposure),
     lambda: isNum(per.activityScoreInfluence) ? per.activityScoreInfluence : FALLBACK.lambda,
     tiebreak,
     daySchedule: Array.isArray(per.daySchedule) ? per.daySchedule.filter((r) => isObj(r) && Number.isInteger(r.fromDay) && Number.isInteger(r.toDay) && SCHEDULE_MODES.includes(r.mode)) : [],
@@ -83,6 +93,12 @@ export function validatePersonalization(p) {
     if (!Array.isArray(p.elementsInRanking) || p.elementsInRanking.some((e) => !MAIN_ELEMENT_IDS.includes(e))) errors.push('개인화 배정 elementsInRanking: 주요 요소 5개 중에서만 고를 수 있어요(정보처리속도는 제외)');
   }
   for (const k of ['activitiesPerDay', 'startupDays', 'activityScoreInfluence']) cell(p[k], k);
+  for (const k of ['activityScoreWindowDays', 'minExposureWindowDays']) { cell(p[k], k); if (isNum(p[k]) && !isInt(p[k])) errors.push(`개인화 배정 ${k}: 1 이상의 정수여야 해요`); }
+  if (p.minExposureMode !== undefined && p.minExposureMode !== null && !MIN_EXPOSURE_MODES.includes(p.minExposureMode)) errors.push(`개인화 배정 minExposureMode: ${MIN_EXPOSURE_MODES.join(' / ')} 중 하나여야 해요`);
+  if (p.minExposure !== undefined && p.minExposure !== null) {
+    if (!isObj(p.minExposure)) errors.push('개인화 배정 minExposure: 활동별 표여야 해요');
+    else for (const [a, v] of Object.entries(p.minExposure)) { if (!ACTIVITY_IDS.includes(a)) errors.push(`개인화 배정 minExposure: 알 수 없는 활동 ${a}`); cell(v, `minExposure.${a}`); if (isNum(v) && !Number.isInteger(v)) errors.push(`개인화 배정 minExposure.${a}: 정수여야 해요`); }
+  }
   if (isNum(p.activitiesPerDay) && p.activitiesPerDay < 1) errors.push('개인화 배정 activitiesPerDay: 1 이상이어야 해요');
   if (p.minutesPerActivity !== undefined && p.minutesPerActivity !== null) {
     if (!isObj(p.minutesPerActivity)) errors.push('개인화 배정 minutesPerActivity: 활동별 표여야 해요');
@@ -154,12 +170,16 @@ export function dayIndexOf(history, date) {
  * Which scores the element ranks must be computed from (an EXCLUSIVE upper day): records dated before the returned day are used.
  * once -> frozen at the first allocation day; weekly -> same all week; daily -> every day. Returns { beforeDate } (null = use everything before today).
  */
-export function scoresCutoff(policy, history, date, startupDays = 0) {
+export function scoresCutoff(policy, history, date, startupDays = 0, firstDataDate = null) {
   const past = (history ?? []).filter((h) => DATE_RE.test(h?.date ?? '') && h.date < date);
   if (past.length === 0) return date;
   const first = past.reduce((m, h) => (h.date < m ? h.date : m), past[0].date);
   const idx = daysBetween(first, date); // 0-based
-  if (policy === 'once') return addDaysToDate(first, Math.min(idx, startupDays));
+  if (policy === 'once') { // the first allocation day = the first day after the startup days on which some data already exists; the ranking is kept from then on
+    let day = addDaysToDate(first, startupDays);
+    if (firstDataDate && DATE_RE.test(firstDataDate)) { const afterData = addDaysToDate(firstDataDate, 1); if (afterData > day) day = afterData; }
+    return day < date ? day : date;
+  }
   if (policy === 'weekly') return addDaysToDate(first, Math.floor(idx / 7) * 7);
   return date;
 }
@@ -183,6 +203,7 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
   if (!DATE_RE.test(date ?? '')) throw new TypeError('date must be YYYY-MM-DD');
   const eff = resolveAllocationSettings(settings, context.defaults);
   const pool = [...(context.pool ?? ACTIVITY_IDS.filter((a) => activityElementLinks?.[a]))];
+  eff.tiebreak = [...eff.tiebreak, ...pool.filter((a) => !eff.tiebreak.includes(a))]; // activities outside the built-in list (tests) keep a fixed place
   const actScores = normalizeActivityScores(activityScores);
   const scores = normalizeElementScores(elementScores);
   const past = (history ?? []).filter((h) => DATE_RE.test(h?.date ?? '') && h.date < date);
@@ -192,11 +213,11 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
   const minutesOf = (a) => (isNum(row?.minutes) ? row.minutes : eff.minutes(a));
   const base = {
     elementScores: Object.fromEntries(MAIN_ELEMENT_IDS.map((e) => [e, { value: scores[e].value === null ? null : round6(scores[e].value), type: scores[e].type, ranked: scores[e].ranked }])),
-    ranks: {}, targetShares: {}, activityScores: actScores, algorithmVersion: ALLOCATION_VERSION, settingsVersion: context.settingsVersion ?? null, date, dayIndex, relaxed: [],
+    ranks: {}, targetShares: {}, activityScores: actScores, activityScoreWindowDays: eff.activityScoreWindowDays, recomputePolicy: eff.recomputePolicy, minExposure: null, algorithmVersion: ALLOCATION_VERSION, settingsVersion: context.settingsVersion ?? null, date, dayIndex, relaxed: [],
   };
-  const finish = (ids, mode, reason, { gains = {}, ...extra } = {}) => ({
+  const finish = (ids, mode, reason, { gains = {}, rules = {}, ...extra } = {}) => ({
     activities: ids,
-    snapshot: { ...base, ...extra, mode, reason, chosen: ids.map((id) => ({ id, minutes: minutesOf(id), gain: gains[id] ?? null })) },
+    snapshot: { ...base, ...extra, mode, reason, chosen: ids.map((id, i) => ({ id, slot: i + 1, minutes: minutesOf(id), gain: gains[id] ?? null, rule: rules[id] ?? (mode === 'allocation' ? 'allocation' : mode) })) },
   });
   if (pool.length === 0) return finish([], 'rotation', 'empty_pool');
 
@@ -217,26 +238,64 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
   if (!(ratioSum > 0)) return finish(rotationPick(pool, count, dayIndex, eff.tiebreak), 'rotation', 'ratios_zero');
   const target = Object.fromEntries(order.map((e, i) => [e, eff.rankRatios[i] / ratioSum]));
 
-  // 4. exposure so far (minutes x link weight per element, over the whole history) and the greedy choice
+  // 4. exposure over the last activityScoreWindowDays days (minutes x link weight per element)
+  const W = eff.activityScoreWindowDays;
+  const gapOf = (h) => daysBetween(h.date, date);
+  const inWindow = (h, days) => gapOf(h) >= 1 && gapOf(h) <= days;
   const exposureOf = (a, minutes) => Object.fromEntries(elems.map((e) => [e, minutes * (activityElementLinks[a]?.[e] ?? 0)]));
   const cum = Object.fromEntries(elems.map((e) => [e, 0]));
-  for (const h of past) for (const entry of h.activities ?? []) {
+  for (const h of past.filter((x) => inWindow(x, W))) for (const entry of h.activities ?? []) {
     const a = idOfEntry(entry); if (!a || !activityElementLinks[a]) continue;
     const ex = exposureOf(a, minutesOfEntry(entry, eff.minutes(a)));
     for (const e of elems) cum[e] += ex[e];
   }
   const doneOn = (d) => new Set(past.filter((h) => h.date === d).flatMap((h) => (h.activities ?? []).map(idOfEntry)));
   const yesterday = doneOn(addDaysToDate(date, -1));
-  const weekCount = (a) => past.filter((h) => daysBetween(h.date, date) >= 1 && daysBetween(h.date, date) <= 6).reduce((n, h) => n + (h.activities ?? []).filter((x) => idOfEntry(x) === a).length, 0);
+  const weekCount = (a) => past.filter((h) => gapOf(h) >= 1 && gapOf(h) <= 6).reduce((n, h) => n + (h.activities ?? []).filter((x) => idOfEntry(x) === a).length, 0);
   const capped = (a) => eff.weeklyCap !== null && weekCount(a) >= eff.weeklyCap;
+  const allowed = (a) => !(eff.avoidConsecutiveDays && yesterday.has(a)) && !capped(a);
 
-  const chosen = []; const gains = {};
+  const total = Math.min(count, pool.length);
+  const chosen = []; const gains = {}; const rules = {};
   const relaxed = new Set();
-  while (chosen.length < Math.min(count, pool.length)) {
+  const take = (a, rule) => {
+    chosen.push(a); rules[a] = rule;
+    const ex = exposureOf(a, minutesOf(a));
+    for (const e of elems) cum[e] += ex[e];
+  };
+
+  // 4a. minimum exposure: every activity should appear at least minExposure times in minExposureWindowDays days
+  const mw = eff.minExposureWindowDays;
+  const appearances = (a, list) => list.reduce((n, h) => n + (h.activities ?? []).filter((x) => idOfEntry(x) === a).length, 0);
+  const needKey = (a) => [actScores[a] ?? 101, eff.tiebreak.indexOf(a)]; // lowest activity score first; no score = last; then the tie-break order
+  const byNeed = (x, y) => { const [sx, tx] = needKey(x); const [sy, ty] = needKey(y); return (sx - sy) || (tx - ty); };
+  const below = (list) => pool.filter((a) => eff.minExposure(a) > 0 && appearances(a, list) < eff.minExposure(a));
+  const minInfo = { mode: eff.minExposureMode, windowDays: mw, below: [], filledSlots: [] };
+  if (eff.minExposureMode === 'reserve') {
+    const lacking = below(past.filter((h) => inWindow(h, mw)));
+    minInfo.below = lacking.sort(byNeed);
+    const pick = minInfo.below.filter((a) => allowed(a))[0];
+    if (pick) { take(pick, 'min_exposure'); minInfo.filledSlots.push(chosen.length); }
+  } else if (past.length > 0 || pool.length > 0) { // 'end': fixed blocks of mw days (from day 1); nothing is reserved until the days left cannot hold the missing ones
+    const first = past.length ? past.reduce((m, h) => (h.date < m ? h.date : m), past[0].date) : date;
+    const blockStart = Math.floor((dayIndex - 1) / mw) * mw + 1;
+    const inBlock = past.filter((h) => { const k = daysBetween(first, h.date) + 1; return k >= blockStart && k < dayIndex; });
+    const lacking = below(inBlock).sort(byNeed);
+    const daysLeft = mw - ((dayIndex - 1) % mw);
+    minInfo.below = lacking;
+    if (lacking.length > 0 && count * daysLeft <= lacking.length) {
+      const free = lacking.filter((a) => allowed(a));
+      const forced = [...free, ...lacking.filter((a) => !free.includes(a))].slice(0, total);
+      for (const a of forced) { if (!allowed(a)) relaxed.add(capped(a) ? 'weeklyCap' : 'avoidConsecutiveDays'); take(a, 'min_exposure'); minInfo.filledSlots.push(chosen.length); }
+    }
+  }
+
+  // 4b. the rest by the greedy allocation
+  while (chosen.length < total) {
     const left = pool.filter((a) => !chosen.includes(a));
-    const need = Math.min(count, pool.length) - chosen.length;
+    const need = total - chosen.length;
     // constraints: relax the soft one first (consecutive days), then the cap, only when there would not be enough candidates
-    let cands = left.filter((a) => !(eff.avoidConsecutiveDays && yesterday.has(a)) && !capped(a));
+    let cands = left.filter(allowed);
     if (cands.length < need) { cands = left.filter((a) => !capped(a)); if (left.some((a) => yesterday.has(a) && eff.avoidConsecutiveDays)) relaxed.add('avoidConsecutiveDays'); }
     if (cands.length < need) { cands = left; relaxed.add('weeklyCap'); }
     const dNow = l1(shareOf(cum, elems), target, elems);
@@ -248,10 +307,19 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
       const f = actScores[a] === undefined ? 1 : 1 + eff.lambda * (1 - actScores[a] / 100);
       const weighted = gain >= 0 ? gain * f : gain / f;
       const better = best === null || weighted > best.weighted + EPS || (Math.abs(weighted - best.weighted) <= EPS && eff.tiebreak.indexOf(a) < eff.tiebreak.indexOf(best.a));
-      if (better) best = { a, weighted, gain, ex };
+      if (better) best = { a, weighted, gain };
     }
-    chosen.push(best.a); gains[best.a] = round6(best.gain);
-    for (const e of elems) cum[e] += best.ex[e];
+    gains[best.a] = round6(best.gain);
+    take(best.a, 'allocation');
   }
-  return finish(chosen, 'allocation', null, { ranks, targetShares: Object.fromEntries(Object.entries(target).map(([e, v]) => [e, round6(v)])), relaxed: [...relaxed], gains });
+  return finish(chosen, 'allocation', null, { ranks, targetShares: Object.fromEntries(Object.entries(target).map(([e, v]) => [e, round6(v)])), relaxed: [...relaxed], gains, rules, minExposure: minInfo });
+}
+
+/** Load of the minimum-exposure guarantee: sum(minExposure) against the slots of the window (N x minExposureWindowDays). Warns above 60 %. */
+export function minExposureReport(personalization, defaults = {}, pool = ACTIVITY_IDS) {
+  const eff = resolveAllocationSettings(personalization, defaults);
+  const sum = pool.reduce((s, a) => s + eff.minExposure(a), 0);
+  const capacity = eff.activitiesPerDay * eff.minExposureWindowDays;
+  const ratio = capacity > 0 ? sum / capacity : Infinity;
+  return { sum, capacity, ratio: Math.round(ratio * 1000) / 1000, warn: sum > capacity * MIN_EXPOSURE_LOAD_LIMIT };
 }

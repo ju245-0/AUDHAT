@@ -17,7 +17,7 @@ import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
-import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, RECOMPUTE_POLICIES, SCHEDULE_MODES, personalizationOf } from './allocation.js';
+import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, MIN_EXPOSURE_LOAD_LIMIT, MIN_EXPOSURE_MODES, RECOMPUTE_POLICIES, SCHEDULE_MODES, minExposureReport, personalizationOf } from './allocation.js';
 
 export const NAV = Object.freeze([
   ['score', '활동 점수 가중치'], ['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['links', '활동–요소 연결'],
@@ -359,6 +359,7 @@ export function createDesignerScreens({
       draft = clearMark({ ...draft }, PERSONALIZATION_TABLE, field, 'value');
       if (Object.keys(next).length) draft.personalization = next; else delete draft.personalization;
       refreshChrome(['personalization']);
+      drawMinCheck?.();
     };
     const num = (text) => { const t = String(text).trim(); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
     const field = (name, label, control, note = null) => h('div', { class: 'alloc-field', 'data-field': name },
@@ -388,6 +389,16 @@ export function createDesignerScreens({
     const tie = h('input', { type: 'text', class: 'alloc-tiebreak', 'data-input': 'tiebreak', value: (p().tiebreak ?? []).join(', '), placeholder: ACTIVITY_IDS.join(', '), 'aria-label': 'tiebreak' });
     tie.addEventListener('change', () => { const list = tie.value.split(',').map((x) => x.trim()).filter(Boolean); set('tiebreak', list.length ? list : null); tie.closest('.alloc-field')?.querySelector('.example-badge')?.remove(); });
 
+    const minBox = h('div', { class: 'min-exposure-check', role: 'status' });
+    const drawMinCheck = () => {
+      const r = minExposureReport(p(), defaults, ACTIVITY_IDS);
+      minBox.className = `min-exposure-check${r.warn ? ' warn' : ''}`;
+      minBox.textContent = `최소 노출 합계 ${r.sum} ÷ (하루 활동 수 × 기간 일수 = ${r.capacity}) = ${r.ratio}${r.warn ? ` △ ${MIN_EXPOSURE_LOAD_LIMIT} 넘어요: 최소 노출이 너무 많아 배정이 거의 고정돼요` : ''}`;
+    };
+    const minimums = h('span', { class: 'alloc-minexp' }, ACTIVITY_IDS.map((a) => h('label', { class: 'alloc-minute' }, `${ACTIVITY_NAMES[a]} `, numInput(`minExposure.${a}`, () => p().minExposure?.[a] ?? null, (v) => {
+      const o = { ...(p().minExposure ?? {}) }; if (v === null) delete o[a]; else o[a] = v; set('minExposure', Object.keys(o).length ? o : null); drawMinCheck();
+    }, '1'))));
+    const minMode = selectOf('minExposureMode', MIN_EXPOSURE_MODES.map((x) => [x, { reserve: '예약 (매일 한 칸을 모자란 활동에)', end: '끝에 몰아서 (기간 끝에 남은 칸이 모자란 활동 수와 같을 때)' }[x]]), p().minExposureMode ?? '', (v) => set('minExposureMode', v || null));
     const schedule = () => (Array.isArray(p().daySchedule) ? p().daySchedule : []);
     const scheduleBox = h('div', { class: 'alloc-schedule', 'data-field': 'daySchedule' });
     const drawSchedule = () => {
@@ -410,6 +421,7 @@ export function createDesignerScreens({
         } }, '줄 추가'), marked('daySchedule') ? exampleBadge() : null);
     };
     drawSchedule();
+    drawMinCheck();
 
     return withFooter(h('h2', {}, '개인화 배정'),
       h('div', { class: 'formula' },
@@ -421,13 +433,18 @@ export function createDesignerScreens({
       field('activitiesPerDay', '하루 활동 수', numInput('activitiesPerDay', () => p().activitiesPerDay ?? null, (v) => set('activitiesPerDay', v), String(defaults.activitiesPerDay))),
       field('minutesPerActivity', '활동당 분', minutes, '기본 = 활동 시간 예산의 목표 시간'),
       field('startupDays', '시작 기간 (일)', numInput('startupDays', () => p().startupDays ?? null, (v) => set('startupDays', v), '0'), '자료가 쌓이기 전 순환만 하는 날 수'),
-      field('recomputePolicy', '순위 다시 계산', policy, '기본: 매일'),
+      field('recomputePolicy', '순위 다시 계산', policy, '기본: 한 번만(처음 배정하는 날 순위를 정해 계속 써요)'),
       field('avoidConsecutiveDays', '연속된 날 같은 활동', consecutive, '같은 활동을 하루에 두 번은 절대 안 줘요'),
       field('weeklyCapPerActivity', '활동별 주당 상한', numInput('weeklyCapPerActivity', () => p().constraints?.weeklyCapPerActivity ?? null, (v) => {
         const c = { ...(p().constraints ?? {}) }; if (v === null) delete c.weeklyCapPerActivity; else c.weeklyCapPerActivity = v; set('constraints', Object.keys(c).length ? c : null);
       }, '없음'), '비우면 상한 없음'),
       field('activityScoreInfluence', '활동 점수 영향 λ', numInput('activityScoreInfluence', () => p().activityScoreInfluence ?? null, (v) => set('activityScoreInfluence', v), '0'), '0 = 끔. 클수록 같은 요소를 맡은 활동 중 점수가 낮은 활동을 더 선호'),
       field('tiebreak', '동점일 때 순서', tie, '활동 ID를 쉼표로'),
+      field('activityScoreWindowDays', '활동 점수·누적 노출 기간 (일)', numInput('activityScoreWindowDays', () => p().activityScoreWindowDays ?? null, (v) => set('activityScoreWindowDays', v), '7'), '배정 날짜 직전 n일 안의 기록만 써요 (1 이상의 정수)'),
+      field('minExposure', '활동별 최소 노출 (횟수)', minimums, '기본 1 = 기간 안에 한 번은 · 0 = 보장 없음'),
+      field('minExposureWindowDays', '최소 노출 기간 (일)', numInput('minExposureWindowDays', () => p().minExposureWindowDays ?? null, (v) => set('minExposureWindowDays', v), '7'), '활동 점수 기간과는 따로예요'),
+      field('minExposureMode', '최소 노출 방식', minMode, '기본: 예약'),
+      minBox,
       scheduleBox);
   }
 

@@ -99,3 +99,58 @@ describe('data.allocation on the day-session record', () => {
     await expect(storage.saveRecord(rec)).resolves.toBeDefined();
   });
 });
+
+describe('inputs of the allocation', () => {
+  const sessions = () => [
+    sessionOf('song_word', 3, '2026-12-08', 's1'), sessionOf('song_word', 1, '2026-12-09', 's1b'), sessionOf('dictation', 4, '2026-12-08', 's2'), sessionOf('voice_reaction', 2, '2026-12-08', 's3'),
+    sessionOf('recall_answer', 1, '2026-12-08', 's4'), sessionOf('shape_direction_switch', 3, '2026-12-08', 's5'),
+  ];
+  it('the element scores used for the ranking are IDENTICAL to the displayed ones (②→요소 maps + the same aggregation), not a link-weighted average', async () => {
+    const { evaluateWithSettings } = await import('../../src/designer/evaluate.js');
+    const { aggregateOverTime } = await import('../../src/scoring_v3/index.js');
+    const { retagRecord } = await import('../../src/designer/retag.js');
+    const { allocationInputs } = await import('../../src/designer/allocationInputs.js');
+    // unequal link weights: a link-weighted mean would differ from the plain aggregation
+    const designer = designerDoc();
+    designer.activityElementLinks.song_word = { ...designer.activityElementLinks.song_word, sustained: 0.3 };
+    const recs = sessions();
+    const sessionResults = recs.map((r) => ({ activityId: r.activityId, sessionId: r.id, recordedAt: r.recordedAt, result: evaluateWithSettings(designer, r.activityId, retagRecord(r, designer).units) }));
+    const shown = aggregateOverTime(sessionResults, { period: { from: '1970-01-01T00:00:00.000Z', to: '9999-12-31T00:00:00.000Z' } }).elements;
+    const used = allocationInputs({ designer, sessionRecords: recs, beforeDate: '2026-12-10', date: '2026-12-10' }).elementScores;
+    for (const e of ['selective', 'sustained', 'switching', 'inhibition', 'working_memory']) expect(used[e].value, e).toBe(shown[e].value);
+    expect(used.sustained.value).toBeCloseTo(0.5, 5); // (0.75 + 0.25) / 2 sessions
+  });
+  it('ms-type or count-type element results never enter the ranking', async () => {
+    const { allocationInputs } = await import('../../src/designer/allocationInputs.js');
+    const designer = designerDoc();
+    designer.calcValueMaps.song_word.acc.type = 'time_ms';
+    const r = allocationInputs({ designer, sessionRecords: sessions(), beforeDate: '2026-12-10', date: '2026-12-10' });
+    expect(r.elementScores.sustained.status).toBe('unset');
+  });
+  it('activity scores come only from the last activityScoreWindowDays days (day 7 before is in, day 8 before is out); no record -> no score', async () => {
+    const { allocationInputs } = await import('../../src/designer/allocationInputs.js');
+    const designer = designerDoc();
+    const recs = [sessionOf('song_word', 4, '2026-12-03', 'in'), sessionOf('dictation', 4, '2026-12-02', 'out')];
+    const r = allocationInputs({ designer, sessionRecords: recs, beforeDate: '2026-12-10', date: '2026-12-10', windowDays: 7 });
+    expect(Object.keys(r.activityScores)).toEqual(['song_word']);
+    expect(Object.keys(allocationInputs({ designer, sessionRecords: recs, beforeDate: '2026-12-10', date: '2026-12-10', windowDays: 8 }).activityScores).sort()).toEqual(['dictation', 'song_word']);
+    expect(allocationInputs({ designer, sessionRecords: [], beforeDate: '2026-12-10', date: '2026-12-10' }).activityScores).toEqual({});
+  });
+  it('the hook uses the window and the policy "once": the ranking does not change from one day to the next', async () => {
+    const mk = (day) => flow({ id: `F${day}`, data: { day, plan: POOL.map((a, i) => ({ order: i + 1, activityId: a, name: a, status: 'completed' })) } });
+    const designer = designerDoc({ personalization: { activitiesPerDay: 2, minExposure: Object.fromEntries(POOL.map((a) => [a, 0])) } });
+    const mkHook = async (now, extraSessions) => {
+      const storage = createMemoryStorage();
+      for (const r of [mk('2026-12-01'), mk('2026-12-02'), ...sessions(), ...extraSessions]) await storage.saveRecord(r);
+      return createAllocatingPersonalization({ stub: createPersonalizationStub({ todaysActivities: POOL, count: 2 }), storage, getDesigner: () => designer, now, pool: POOL, defaults: { activitiesPerDay: 2, minutes: () => 5 } });
+    };
+    const h1 = await mkHook(() => new Date(2026, 11, 10, 9), []);
+    await h1.getTodaysActivities('P001'); const first = h1.lastAllocation();
+    // later data (worse inhibition scores) arrives AFTER the first allocation day: "once" keeps the ranking
+    const h2 = await mkHook(() => new Date(2026, 11, 14, 9), [sessionOf('recall_answer', 4, '2026-12-11', 'late1'), sessionOf('voice_reaction', 0, '2026-12-12', 'late2')]);
+    await h2.getTodaysActivities('P001'); const later = h2.lastAllocation();
+    expect(first.recomputePolicy).toBe('once'); expect(first.activityScoreWindowDays).toBe(7);
+    expect(later.ranks).toEqual(first.ranks);
+    expect(later.elementScores).toEqual(first.elementScores);
+  });
+});

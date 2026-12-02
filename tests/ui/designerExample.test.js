@@ -168,4 +168,24 @@ describe('개인화 배정 page', () => {
     typeCell('[data-input="activitiesPerDay"]', '5');
     expect(q('[data-field="activitiesPerDay"] .example-badge')).toBeNull();
   });
+  it('최소 노출 / 활동 점수 기간 / 방식 칸: placeholders are the defaults, the load ratio shows and warns above 0.6, values are saved', async () => {
+    open(); await enter(); await nav('allocation');
+    expect(q('[data-input="activityScoreWindowDays"]').placeholder).toBe('7');
+    expect(q('[data-input="minExposureWindowDays"]').placeholder).toBe('7');
+    expect(q('[data-input="minExposure.dictation"]').placeholder).toBe('1');
+    expect(q('[data-input="recomputePolicy"]').closest('.alloc-field').textContent).toContain('한 번만');
+    expect(q('.min-exposure-check').textContent).toContain('= 0.381'); // 8 / (3 x 7)
+    expect(q('.min-exposure-check').classList.contains('warn')).toBe(false);
+    typeCell('[data-input="minExposure.dictation"]', '5'); typeCell('[data-input="minExposure.song_word"]', '5');
+    expect(q('.min-exposure-check').classList.contains('warn')).toBe(true); // 16 > 12.6
+    expect(q('.min-exposure-check').textContent).toContain('0.762');
+    typeCell('[data-input="minExposure.dictation"]', '0'); typeCell('[data-input="minExposure.song_word"]', '');
+    typeCell('[data-input="activityScoreWindowDays"]', '10'); typeCell('[data-input="minExposureWindowDays"]', '14');
+    q('[data-input="minExposureMode"]').value = 'end'; q('[data-input="minExposureMode"]').dispatchEvent(new Event('change', { bubbles: true }));
+    await save('최소 노출');
+    expect(getActiveDesigner().personalization).toMatchObject({ activityScoreWindowDays: 10, minExposureWindowDays: 14, minExposureMode: 'end', minExposure: { dictation: 0 } });
+    typeCell('[data-input="activityScoreWindowDays"]', '2.5');
+    q('.save-note').value = 'x'; q('.save').click();
+    await until(() => /오류가 있어서/.test(q('.save-status').textContent), 'blocked');
+  });
 });

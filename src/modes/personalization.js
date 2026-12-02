@@ -7,7 +7,7 @@
 import { dailyActivityCount, extraTrialsOnPreference, personalizationStubActivities } from './modes.js';
 import { budget } from '../activities/budgetConfig.js';
 import { ALLOCATION_VERSION, allocateDay, linksComplete, personalizationOf, resolveAllocationSettings, scoresCutoff } from '../designer/allocation.js';
-import { allocationInputs } from '../designer/allocationInputs.js';
+import { allocationInputs, dayOfRecord } from '../designer/allocationInputs.js';
 import { hasPersonalizationExample } from '../designer/example.js';
 import { getActiveDesigner } from '../designer/active.js';
 
@@ -58,8 +58,9 @@ export function createAllocatingPersonalization({ stub = createPersonalizationSt
       const [flows, sessions] = await Promise.all([storage.getRecords({ userId, mode: 'regular', kind: 'flow' }), storage.getRecords({ userId, mode: 'regular', kind: 'session' })]);
       const history = flows.filter((r) => r.data?.plan).map((r) => ({ date: r.data.day, activities: r.data.plan.filter((x) => x.status === 'completed').map((x) => x.activityId) })).filter((h) => h.activities.length);
       const eff = resolveAllocationSettings(p, defaults);
-      const beforeDate = scoresCutoff(eff.recomputePolicy, history, date, eff.startupDays);
-      const inputs = allocationInputs({ designer, sessionRecords: sessions, beforeDate });
+      const firstData = sessions.map((r) => dayOfRecord(r.recordedAt)).filter(Boolean).sort()[0] ?? null;
+      const beforeDate = scoresCutoff(eff.recomputePolicy, history, date, eff.startupDays, firstData);
+      const inputs = allocationInputs({ designer, sessionRecords: sessions, beforeDate, date, windowDays: eff.activityScoreWindowDays });
       const result = allocateDay(p, designer.activityElementLinks, inputs.elementScores, inputs.activityScores, history, date, { defaults, settingsVersion: designer.settingsVersion ?? null, pool });
       last = { ...result.snapshot, usesExample: inputs.usesExample || hasPersonalizationExample(designer) };
       return [...result.activities];
