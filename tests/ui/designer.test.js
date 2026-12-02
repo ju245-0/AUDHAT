@@ -32,6 +32,7 @@ function open() {
   document.body.replaceChildren(root);
   const records = createMemoryStorage();
   app = createApp({ root, services: {
+    designerPreset: null,
     storage: records, designerStore: store, personalization: createPersonalizationStub(), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
     createProvider: (m) => createStimulusProvider({ loader: { loadManifest: async () => { throw new Error('none'); }, loadClip: async () => ({}) }, mode: m }),
     clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, download: (text, name) => downloads.push({ text, name }), now: () => new Date('2026-11-20T09:00:00.000Z'),

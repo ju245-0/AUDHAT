@@ -1,6 +1,6 @@
 // Example (starter) values: markers, preset seeding, reset, import / export, parity with an empty preset. NO real weight: every number is a test fixture.
 import { afterEach, describe, expect, it } from 'vitest';
-import preset from '../../src/config/designerPreset.json';
+const preset = { format: 'audhat-designer-settings', schemaVersion: 1, settingsVersion: 0, savedAt: null, note: '', activityScoreWeights: {}, calcValueMaps: {}, indicatorMaps: {}, elementMaps: {}, activityElementLinks: {}, tagThresholds: {}, personalization: {} }; // an EMPTY preset fixture (the shipped one now holds example values, see preset.test.js)
 import { createEmptySettings, applyTable, getTable, linksReport, removeRow, validateSettings } from '../../src/designer/model.js';
 import { clearMark, exampleCount, hasExample } from '../../src/designer/example.js';
 import { applyAllExamples, presetHasContent, resetAllToPreset, resetTableToPreset } from '../../src/designer/preset.js';
@@ -26,7 +26,7 @@ const STARTER = {
 };
 const songUnits = [{ id: 'a', tags: ['HIT'], measures: {}, attrs: {} }, { id: 'b', tags: ['OMI'], measures: {}, attrs: {} }];
 
-describe('the shipped preset is EMPTY and changes nothing', () => {
+describe('an EMPTY preset and changes nothing', () => {
   it('has no number, no marker, no personalization value', () => {
     const { settings, errors } = loadPreset(preset);
     expect(errors).toEqual([]);

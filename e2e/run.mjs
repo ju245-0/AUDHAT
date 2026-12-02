@@ -497,6 +497,14 @@ async function allocationScenario(context) {
   let step = 'start';
   try {
     await page.goto(BASE);
+    // the shipped example preset is seeded as version 1 on the first run; this scenario starts from an EMPTY document (blank placeholders), so lay one in
+    await page.evaluate(async () => {
+      const { createDesignerStorage } = await import('/src/storage/index.js');
+      const { createEmptySettings } = await import('/src/designer/model.js');
+      const store = createDesignerStorage();
+      for (let i = 0; i < 50 && !(await store.getActiveDesignerSettings()); i += 1) await new Promise((r) => setTimeout(r, 100));
+      await store.saveDesignerSettings({ ...createEmptySettings(), note: 'e2e empty' });
+    });
     const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm'); await page.waitForSelector('.banner-designer'); };
     step = 'page'; await designerOpen();
     await page.click('.nav-allocation'); await page.waitForSelector('[data-input="activitiesPerDay"]');

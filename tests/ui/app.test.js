@@ -39,7 +39,7 @@ function makeApp(over = {}) {
   const app = createApp({
     root,
     services: {
-      storage, personalization: createPersonalizationStub({ todaysActivities: ['voice_reaction'] }),
+      storage, designerPreset: null, personalization: createPersonalizationStub({ todaysActivities: ['voice_reaction'] }),
       getAudioContext: () => audioContext, createProvider: (mode) => createStimulusProvider({ loader, mode }),
       clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, wait: async () => {}, // constant clock: the instruction-key response loop ends at once
       download: (text) => downloads.push(text), ...over,

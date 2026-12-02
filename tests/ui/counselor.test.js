@@ -47,6 +47,7 @@ async function open(extra = {}) {
   document.body.replaceChildren(root);
   const downloads = []; const copied = [];
   app = createApp({ root, services: {
+    designerPreset: null,
     storage, personalization: createPersonalizationStub(), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
     createProvider: (m) => createStimulusProvider({ loader: { loadManifest: async () => { throw new Error('none'); }, loadClip: async () => ({}) }, mode: m }),
     clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, confirm: () => true,
