@@ -1,0 +1,16 @@
+{
+  "format": "audhat-designer-settings",
+  "allExamples": true,
+  "schemaVersion": 1,
+  "settingsVersion": 0,
+  "savedAt": null,
+  "note": "예시값 (확정 전)",
+  "_comment": "Starter values of designer mode. EMPTY on purpose: no weight is decided. Same format as a JSON export of the designer settings, so the real example numbers are put here (or imported through the designer's 가져오기) later. allExamples: true marks every number in this file as an example (예시). An empty file seeds nothing (the app then behaves exactly as without it).",
+  "activityScoreWeights": {},
+  "calcValueMaps": {},
+  "indicatorMaps": {},
+  "elementMaps": {},
+  "activityElementLinks": {},
+  "tagThresholds": {},
+  "personalization": {}
+}

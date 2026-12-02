@@ -491,6 +491,55 @@ async function retagScenario(context) {
   await page.close();
 }
 
+async function allocationScenario(context) {
+  // 개인화 배정: the menu page edits + saves personalization settings; with complete links the regular-mode "오늘의 활동" list follows activitiesPerDay (the hook is wired in the real app)
+  const page = await newPage(context, findings, 'allocation');
+  let step = 'start';
+  try {
+    await page.goto(BASE);
+    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm'); await page.waitForSelector('.banner-designer'); };
+    step = 'page'; await designerOpen();
+    await page.click('.nav-allocation'); await page.waitForSelector('[data-input="activitiesPerDay"]');
+    const placeholders = await page.locator('[data-input^="rankRatios."]').evaluateAll((els) => els.map((e) => e.placeholder));
+    await page.fill('[data-input="activitiesPerDay"]', '2'); await page.locator('[data-input="activitiesPerDay"]').dispatchEvent('change');
+    await page.fill('[data-input="rankRatios.1"]', '8'); await page.locator('[data-input="rankRatios.1"]').dispatchEvent('change');
+    await page.fill('.save-note', 'e2e allocation'); await page.click('.save');
+    await page.waitForFunction(() => /저장했어요/.test(document.querySelector('.save-status')?.textContent ?? ''));
+    step = 'links check'; await page.click('.nav-links'); await page.waitForSelector('.links-check');
+    const cellSel = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
+    await page.fill(cellSel('song_word', 'sustained'), '0.6'); await page.locator(cellSel('song_word', 'sustained')).dispatchEvent('change');
+    const sum = await page.locator('tr[data-activity="song_word"] .row-sum').innerText();
+    const warn = await page.locator('.links-warnings').innerText();
+    await shot(page, 'allocation-links');
+    // complete one-hot links for every activity of the stub pool (written through the designer store, like the retag scenario writes records)
+    step = 'links'; await designerOpen();
+    await page.evaluate(async () => {
+      const { createDesignerStorage } = await import('/src/storage/index.js');
+      const { personalizationStubActivities } = await import('/src/modes/modes.js');
+      const store = createDesignerStorage();
+      const doc = await store.getActiveDesignerSettings();
+      const elems = ['selective', 'sustained', 'switching', 'inhibition', 'working_memory'];
+      const links = {};
+      personalizationStubActivities().forEach((a, i) => { links[a] = Object.fromEntries([...elems, 'processing_speed'].map((e) => [e, e === elems[i % 5] ? 1 : 0])); });
+      await store.saveDesignerSettings({ ...doc, activityElementLinks: links, note: 'e2e links' });
+    });
+    step = 'regular'; await page.goto(BASE); await page.fill('#participant-code', 'E2EALLOC'); await page.click('.start');
+    await page.waitForSelector('input[name="preferred"]');
+    const shown = await page.locator('input[name="preferred"]').count();
+    await shot(page, 'allocation-today');
+    record('allocation', '개인화 배정 page edits + saves; links check; today list follows activitiesPerDay', placeholders.join() === '6,5,4,3,3' && sum === '0.6' && /합이 0.6/.test(warn) && shown === 2, `placeholders ${placeholders}; sum ${sum}; "${warn.replace(/\s+/g, ' ').slice(0, 80)}"; today list ${shown}`);
+    // leave the browser state as it was found: a version without personalization / links
+    await page.evaluate(async () => {
+      const { createDesignerStorage } = await import('/src/storage/index.js');
+      const store = createDesignerStorage();
+      const doc = await store.getActiveDesignerSettings();
+      const { personalization, activityElementLinks, ...rest } = doc; // eslint-disable-line no-unused-vars
+      await store.saveDesignerSettings({ ...rest, activityElementLinks: {}, note: 'e2e cleanup' });
+    });
+  } catch (e) { record('allocation', 'allocation', false, `${step}: ${e.message.slice(0, 200)}`); await shot(page, 'FAIL-allocation').catch(() => {}); }
+  await page.close();
+}
+
 const server = await ensureServer();
 try {
   for (const vp of [{ name: '1366x768', viewport: { width: 1366, height: 768 } }, { name: '1024x600', viewport: { width: 1024, height: 600 } }]) {
@@ -508,6 +557,7 @@ try {
       if (wants('reload')) await reloadBack(context);
       if (wants('designer')) await designerScenario(context);
       if (wants('retag')) await retagScenario(context);
+      if (wants('allocation')) await allocationScenario(context);
     } else if (wants('test') || wants('layout')) {
       await modeAll(context, '0000', 'test@1024x600', vp.name);
     }

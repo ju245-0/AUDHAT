@@ -2,7 +2,7 @@ import './style.css';
 import { ACTIVITIES } from './activities.js';
 import { createAudioLoader } from './audio/index.js';
 import { createClock } from './activities/framework/index.js';
-import { createPersonalizationStub } from './modes/personalization.js';
+import { createAllocatingPersonalization } from './modes/personalization.js';
 import { createStorage } from './storage/index.js';
 import { createStimulusProvider } from './stimuli/provider.js';
 import { createApp } from './ui/app.js';
@@ -14,11 +14,12 @@ const getAudioContext = () => {
   return audioContext;
 };
 
+const storage = createStorage();
 const app = createApp({
   root: document.querySelector('#app'),
   services: {
-    storage: createStorage(),
-    personalization: createPersonalizationStub(),
+    storage,
+    personalization: createAllocatingPersonalization({ storage }),
     getAudioContext,
     createProvider: (mode) => createStimulusProvider({ loader: createAudioLoader({ getAudioContext }), mode }),
     clock: createClock(),

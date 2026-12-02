@@ -17,3 +17,10 @@
 - ②→지표 / ②→요소 values are shown only in the re-scoring preview (the participant and counselor screens still show the activity score only).
 - Thresholds come in two kinds (step 11): 판정 기준 (re-applied to stored records by re-tagging from raw) and 진행 설정 (new sessions only). See `docs/retagging-plan.md`.
 - No login / roles: the code gate is a convenience.
+
+## Example values and personalization allocation (added after step 11)
+- `exampleCells` (optional key of the settings document): markers for starter ("예시") values; see `src/designer/example.js`. Editing a cell removes its marker; JSON keeps `exampleCells`, CSV writes `0.5*`. Result cards, counselor lines and the preview say "예시 가중치로 계산됨" when an example value may have contributed.
+- Preset: `src/config/designerPreset.json` (EMPTY today; same format as a JSON export, `allExamples: true` marks every number as an example). With no designer version yet and a non-empty preset it is seeded as version 1 (`src/designer/seed.js`); "예시값으로 되돌리기" (per table, whole document) saves a NEW version (`src/designer/preset.js`), history is never touched.
+- Menu "개인화 배정" edits `personalization` (3-state cells, blank = default): rankRatios, elementsInRanking, activitiesPerDay, minutesPerActivity, startupDays, recomputePolicy, constraints, activityScoreInfluence (λ), tiebreak, daySchedule. Engine: `src/designer/allocation.js` (`allocateDay`, pure). Inputs from stored records: `src/designer/allocationInputs.js`. Hook: `createAllocatingPersonalization` in `src/modes/personalization.js`. Snapshot on the day-session record: `data.allocation`.
+- 활동–요소 연결 checks: `linksReport` in `model.js` (row sum over the 5 main elements, element totals, single-activity elements, no element >= 0.4).
+- Not done: personalization settings have no CSV table (JSON only); element scores for ranking use the link-weighted mean of the activities' element results (rate type only).

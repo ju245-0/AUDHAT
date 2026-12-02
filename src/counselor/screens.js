@@ -4,7 +4,7 @@ import { MODE_LABEL_KO } from '../modes/modes.js';
 import { PERIOD_PRESETS } from '../scoring_v3/index.js';
 import { h } from '../ui/dom.js';
 import {
-  STATUS_KO, activityScoreText, dailyCounts, flowRows, inPeriod, keyName, memoList, memosText, participationSummary, participationText,
+  STATUS_KO, activityScoreExampleNote, activityScoreText, dailyCounts, flowRows, inPeriod, keyName, memoList, memosText, participationSummary, participationText,
   periodRange, sessionRows, settingsLines, tagCounts, tagCountsByActivity, trialDetails,
 } from './data.js';
 
@@ -96,7 +96,7 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
             h('p', { class: 'flow-plan' }, `활동 순서: ${f.plan.map((p) => `${p.name ?? nameOf(p.activityId)}(${STATUS_KO[p.status] ?? p.status})`).join(' → ')} · 하루 세션 ${STATUS_KO[f.status] ?? f.status}`, ' ', modeTag(f.mode)),
             f.dailyEvaluation !== null ? h('p', { class: 'daily-eval' }, `오늘의 활동 평가: ${f.dailyEvaluation || '(빈 평가)'}`) : null)),
           h('ul', { class: 'list' }, daySessions.map((s) => h('li', { class: 'card session-row', 'data-id': s.id },
-            h('span', {}, `${timeOf(s.recordedAt).slice(11)} · ${nameOf(s.activityId)} `, modeTag(s.mode), ` · ${STATUS_KO[s.status] ?? s.status} · 시행 ${s.completedTrials}개 · 참여도 ${participationText(s.participation)} · 점수 ${activityScoreText(byId.get(s.id), { useProvisional })}`),
+            h('span', {}, `${timeOf(s.recordedAt).slice(11)} · ${nameOf(s.activityId)} `, modeTag(s.mode), ` · ${STATUS_KO[s.status] ?? s.status} · 시행 ${s.completedTrials}개 · 참여도 ${participationText(s.participation)} · 점수 ${activityScoreText(byId.get(s.id), { useProvisional })}${activityScoreExampleNote(byId.get(s.id), { useProvisional })}`),
             h('button', { type: 'button', class: 'open-record', onclick: () => showDetail(s.id, () => showOverview(userId)) }, '상세')))));
       }),
       h('h3', {}, '활동별 태그 건수 (유효 시행)'),
@@ -133,7 +133,7 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
         h('li', {}, `음원 세트: ${record.stimulusSetVersion ?? '-'} · 세션 ${record.sessionId ?? '-'}`),
         d.flow ? h('li', {}, `하루 세션 ${d.flow.dailySessionId} 의 ${d.flow.order}번째 활동`) : null,
         h('li', {}, `참여도 평가: ${participationText(d.evaluation?.participation ?? null)}`),
-        h('li', { class: 'score' }, `활동 점수: ${activityScoreText(record, { useProvisional })}`)),
+        h('li', { class: 'score' }, `활동 점수: ${activityScoreText(record, { useProvisional })}${activityScoreExampleNote(record, { useProvisional })}`)),
       h('h3', {}, '태그 건수'), h('p', { class: 'tag-line' }, tagText(counts)),
       d.errorOccurred ? h('details', { class: 'error-box', open: true }, h('summary', {}, '오류 내용'), h('pre', { class: 'wrap' }, String(d.error ?? ''))) : null,
       typeof d.checkNotes === 'string' ? h('div', { class: 'memo' }, h('h3', {}, '점검 모드 메모'), h('p', { class: 'memo-text wrap' }, d.checkNotes.trim() || '(메모 없음)')) : null,

@@ -9,10 +9,14 @@
 //   indicatorMaps:   { act: { indicatorId: { label, direction, num: { valueId: cell }, den: {..} } } },   ② -> indicator
 //   elementMaps:     { act: { elementId: { num: { valueId: cell }, den: {..} } } },                       ② -> element
 //   activityElementLinks: { act: { elementId: cell } },
-//   tagThresholds:   { act: { path: number | null } } }
-// A missing key is UNSET.
+//   tagThresholds:   { act: { path: number | null } },
+//   exampleCells?:   { tableId: { rowId: { colId: true } } }     starter ("예시") values, see example.js
+//   personalization?: { ... }                                    개인화 배정 settings, see allocation.js }
+// A missing key is UNSET (exampleCells / personalization are optional and absent in every older document).
 import { ACTIVITY_IDS, CORRECT_ROW, DIRECTIONS, ELEMENT_IDS, SCHEMA_VERSION, TAG_DICTIONARY, TRIAL_COUNT_COLUMN, VALUE_TYPES, scoreRows, tagsOf } from './dictionary.js';
 import { THRESHOLD_CATALOG, thresholdKey } from './thresholds.js';
+import { MAIN_ELEMENT_IDS, validatePersonalization } from './allocation.js';
+import { marksOf, withTableMarks } from './example.js';
 
 export const CELL = Object.freeze({ UNSET: 'unset', ZERO: 'zero', VALUE: 'value' });
 export const CELL_LABEL = Object.freeze({ unset: '미정', zero: '관계 없음', value: '값' });
@@ -60,7 +64,7 @@ export function tableIds(settings) {
 
 const valueIdsOf = (settings, act) => Object.keys(settings.calcValueMaps?.[act] ?? {});
 
-export function getTable(settings, id) {
+function getTableCore(settings, id) {
   if (id === TABLE_SCORE) {
     const cells = {};
     for (const a of ACTIVITY_IDS) {
@@ -95,8 +99,42 @@ export function getTable(settings, id) {
   return { id, title: `${kind} · ${act} · ${part === 'num' ? '분자' : '분모'}`, rowLabel: kind === 'calcValueMaps' ? '② 계산값' : (kind === 'indicatorMaps' ? '지표' : '요소'), attrName: rowAttr.name, attrOptions: rowAttr.options, rows, cols, cells, enabled: () => true, editableRows: kind !== 'elementMaps' };
 }
 
-/** A new settings document with the table's cells (and row attributes) replaced. Cells of rows / columns that do not exist are ignored. */
-export function applyTable(settings, id, { cells, attrs = {} }) {
+/** The table (see above) plus `marks`: { rowId: { colId: true } } = the cells that hold an example value. */
+export function getTable(settings, id) {
+  const t = getTableCore(settings, id);
+  t.marks = marksOf(settings, id);
+  return t;
+}
+
+/**
+ * A new settings document with the table's cells (and row attributes) replaced. Cells of rows / columns that do not exist are ignored.
+ * Example markers: with `marks` given ({ rowId: { colId: true } }) the rows in `cells` take exactly those markers; without it a marker stays only
+ * while its cell keeps the same number (an edited cell loses it). A marker never stays on a blank cell.
+ */
+export function applyTable(settings, id, { cells, attrs = {}, marks } = {}) {
+  const before = getTableCore(settings, id).cells;
+  const next = applyTableCore(settings, id, { cells, attrs });
+  const after = getTableCore(next, id).cells;
+  const old = marksOf(settings, id);
+  const out = {};
+  const rowIds = new Set([...Object.keys(old), ...Object.keys(marks ?? {})]);
+  for (const r of rowIds) {
+    const touched = Object.prototype.hasOwnProperty.call(cells ?? {}, r);
+    const cols = new Set([...Object.keys(old[r] ?? {}), ...Object.keys(marks?.[r] ?? {})]);
+    for (const c of cols) {
+      const v = after[r]?.[c];
+      if (typeof v !== 'number') continue;
+      let keep;
+      if (!touched) keep = old[r]?.[c] === true;
+      else if (marks) keep = marks[r]?.[c] === true;
+      else keep = old[r]?.[c] === true && before[r]?.[c] === v;
+      if (keep) (out[r] ??= {})[c] = true;
+    }
+  }
+  return withTableMarks(next, id, out);
+}
+
+function applyTableCore(settings, id, { cells, attrs = {} }) {
   const next = clone(settings);
   const check = (v, where) => { if (!isCellValue(v)) throw new TypeError(`${where}: a weight must be blank, 0 or a number >= 0 (got ${v})`); };
   if (id === TABLE_SCORE) {
@@ -131,7 +169,7 @@ export function applyTable(settings, id, { cells, attrs = {} }) {
     return next;
   }
   const [kind, act, part] = id.split('/');
-  getTable(settings, id); // throws for an unknown table
+  getTableCore(settings, id); // throws for an unknown table
   next[kind][act] ??= {};
   const rows = next[kind][act];
   for (const [rid, row] of Object.entries(cells)) {
@@ -161,8 +199,12 @@ export function addRow(settings, kind, act, rowId, extra = {}) {
 }
 
 export function removeRow(settings, kind, act, rowId) {
-  const next = clone(settings);
+  let next = clone(settings);
   if (next[kind]?.[act]) { delete next[kind][act][rowId]; if (Object.keys(next[kind][act]).length === 0) delete next[kind][act]; }
+  for (const part of ['num', 'den']) {
+    const marks = clone(marksOf(next, `${kind}/${act}/${part}`));
+    if (marks[rowId]) { delete marks[rowId]; next = withTableMarks(next, `${kind}/${act}/${part}`, marks); }
+  }
   return next;
 }
 
@@ -210,10 +252,51 @@ export function validateSettings(settings) {
     }
   }
   for (const [a, links] of Object.entries(settings.activityElementLinks ?? {})) checkCells(TABLE_LINKS, a, links);
+  for (const w of linksReport(settings).warnings) put(TABLE_LINKS, 'w', w);
+  if (settings.exampleCells !== undefined) {
+    const ok = settings.exampleCells !== null && typeof settings.exampleCells === 'object' && !Array.isArray(settings.exampleCells)
+      && Object.values(settings.exampleCells).every((rows) => rows && typeof rows === 'object' && !Array.isArray(rows) && Object.values(rows).every((cols) => cols && typeof cols === 'object' && !Array.isArray(cols) && Object.values(cols).every((v) => typeof v === 'boolean')));
+    if (!ok) put('document', 'e', 'exampleCells는 { 표: { 행: { 열: true } } } 모양이어야 해요');
+  }
+  const pv = validatePersonalization(settings.personalization);
+  for (const e of pv.errors) put('personalization', 'e', e);
+  for (const w of pv.warnings) put('personalization', 'w', w);
   for (const [a, o] of Object.entries(settings.tagThresholds ?? {})) for (const [p, v] of Object.entries(o)) if (v !== null && !(typeof v === 'number' && Number.isFinite(v) && v >= 0)) put(TABLE_THRESHOLDS, 'e', `${a}/${p}: 숫자(0 이상) 또는 빈칸`);
   return { errors, warnings, byTable };
 }
 const round = (n) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * Checks of the 활동–요소 연결 table (the MAIN elements; processing_speed is a side element and is not part of the row sum). Informational only, nothing blocks saving.
+ *   rowSums      per activity: sum of its set MAIN-element cells (null when the row has no number yet)
+ *   totals       per MAIN element: sum over the activities (informational)
+ *   warnings     a row whose sum is not 1 · an element linked to only one activity · an activity with no element weight >= 0.4
+ * Nothing is reported while no cell of the table is set.
+ */
+export const LINK_STRONG = 0.4;
+export function linksReport(settings) {
+  const links = settings?.activityElementLinks ?? {};
+  const val = (a, e) => (typeof links[a]?.[e] === 'number' ? links[a][e] : null);
+  const rowSums = {}; const totals = Object.fromEntries(MAIN_ELEMENT_IDS.map((e) => [e, 0])); const warnings = [];
+  for (const a of ACTIVITY_IDS) {
+    const set = MAIN_ELEMENT_IDS.map((e) => val(a, e)).filter((v) => v !== null);
+    rowSums[a] = set.length ? round(set.reduce((x, y) => x + y, 0)) : null;
+    for (const e of MAIN_ELEMENT_IDS) totals[e] += val(a, e) ?? 0;
+  }
+  for (const e of MAIN_ELEMENT_IDS) totals[e] = round(totals[e]);
+  const anySet = ACTIVITY_IDS.some((a) => rowSums[a] !== null);
+  if (!anySet) return { rowSums, totals, warnings, anySet };
+  for (const a of ACTIVITY_IDS) {
+    if (rowSums[a] === null) continue;
+    if (Math.abs(rowSums[a] - 1) > 1e-6) warnings.push(`${a}: 요소 연결 가중치의 합이 ${rowSums[a]}예요 (1이어야 해요)`);
+    if (!MAIN_ELEMENT_IDS.some((e) => (val(a, e) ?? 0) >= LINK_STRONG)) warnings.push(`${a}: ${LINK_STRONG} 이상인 요소가 하나도 없어요`);
+  }
+  for (const e of MAIN_ELEMENT_IDS) {
+    const n = ACTIVITY_IDS.filter((a) => (val(a, e) ?? 0) > 0).length;
+    if (n === 1) warnings.push(`${e}: 활동 하나에만 연결돼 있어요 (그 활동이 빠지면 이 요소는 노출이 없어요)`);
+  }
+  return { rowSums, totals, warnings, anySet };
+}
 
 /** Plain-Korean formula text for the activity score (shown on the weights screen). */
 export const ACTIVITY_SCORE_FORMULA = [

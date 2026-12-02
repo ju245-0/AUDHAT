@@ -13,7 +13,7 @@ import { computeActivityScore } from '../scoring_v3/index.js';
 import { KEY_NAMES } from '../ui/keyImages.js';
 import { classifyTrialErrors, sentenceMeaningScore } from '../activities/dictation/classify.js'; // pure functions (no storage): the answer view of step 7
 import { matchResult } from '../activities/qa/tagging.js';
-import { scoreActivityUnits } from '../designer/evaluate.js';
+import { EXAMPLE_NOTE, scoreActivityUnits, scoreUsesExample } from '../designer/evaluate.js';
 import { CANNOT_RETAG_TEXT, retagRecord, unitsForScoring } from '../designer/retag.js';
 
 export const KST_OFFSET_MINUTES = DEFAULT_SETTINGS.utcOffsetMinutes; // days are cut in Korea time (UTC+9)
@@ -122,6 +122,12 @@ export function dailyCounts(sessionRecords, offsetMinutes = KST_OFFSET_MINUTES) 
 export const participationSummary = (records, today) => homeSummary(records.filter((r) => r.kind === FLOW_KIND), today);
 
 // ---------------------------------------------------------------- activity score (never stored)
+/** ' (예시 가중치로 계산됨)' when an example value contributed to the activity score of this record, else ''. */
+export function activityScoreExampleNote(record, { useProvisional } = {}) {
+  const r = scoreActivityUnits(unitsForScoring(record), record.activityId, { useProvisional });
+  return r.status === 'ok' && scoreUsesExample(record.activityId) ? ` (${EXAMPLE_NOTE})` : '';
+}
+
 /** "가중치 미설정" with the real (all 0) weights; "N점" only when the PROVISIONAL demo weights flag is on. */
 export function activityScoreText(record, { useProvisional } = {}) {
   return scoreText(scoreActivityUnits(unitsForScoring(record), record.activityId, { useProvisional })); // designer settings first, then the config fallback

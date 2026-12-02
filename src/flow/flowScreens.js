@@ -71,7 +71,7 @@ export function createFlowScreens({ frame }) {
     results(cards) {
       return new Promise((resolve) => {
         frame(h('h2', {}, resultTexts.title),
-          h('ul', { class: 'list result-list' }, cards.map((c) => h('li', { class: `card result-card${c.failed ? ' failed' : ''}` }, `${c.name}: ${c.text}`))),
+          h('ul', { class: 'list result-list' }, cards.map((c) => h('li', { class: `card result-card${c.failed ? ' failed' : ''}` }, `${c.name}: ${c.text}`, c.example ? h('small', { class: 'example-note' }, ` (${c.note})`) : null))),
           h('button', { type: 'button', class: 'result-next', onclick: resolve }, texts.results.confirm));
       });
     },

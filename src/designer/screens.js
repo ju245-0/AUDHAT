@@ -8,17 +8,20 @@ import {
 import { retagRecord, reasonText } from './retag.js';
 import { THRESHOLD_KINDS } from './thresholds.js';
 import {
-  ACTIVITY_SCORE_FORMULA, CELL, CELL_LABEL, zeroLabel, MAP_KINDS, TABLE_LINKS, TABLE_SCORE, TABLE_THRESHOLDS, addRow, applyTable, cellState, createEmptySettings, getTable, isAllUnset, removeRow, tableIds, validateSettings,
+  ACTIVITY_SCORE_FORMULA, CELL, CELL_LABEL, zeroLabel, MAP_KINDS, TABLE_LINKS, TABLE_SCORE, TABLE_THRESHOLDS, addRow, linksReport, applyTable, cellState, createEmptySettings, getTable, isAllUnset, removeRow, tableIds, validateSettings,
 } from './model.js';
 import {
   allTablesCsv, cellToText, diffSettings, importTableCsv, parseSettingsJson, settingsToJson, tableToCsv, textToCell,
 } from './io.js';
 import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
+import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
+import { resetAllToPreset, resetTableToPreset } from './preset.js';
+import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, RECOMPUTE_POLICIES, SCHEDULE_MODES, personalizationOf } from './allocation.js';
 
 export const NAV = Object.freeze([
   ['score', '활동 점수 가중치'], ['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['links', '활동–요소 연결'],
-  ['thresholds', '태그 기준값'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
+  ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
 ]);
 const STATE_CLASS = { [CELL.UNSET]: 'cell-unset', [CELL.ZERO]: 'cell-zero', [CELL.VALUE]: 'cell-value' };
 const json = (v) => JSON.stringify(v);
@@ -30,7 +33,13 @@ export const resultText = (r) => {
   return ({ unset: r.reason === 'no_relation' ? '관계 없음' : '가중치 미설정', insufficient: '자료 부족', invalid: '가중치 오류', undecided: '미정' })[r.status] ?? r.status;
 };
 
-export function createDesignerScreens({ frame, store, recordsStorage, download, readFile, now = () => new Date(), onActiveChanged = () => {}, goHome = () => {} }) {
+const EXAMPLE_TIP = '예시값(확정 전 시작값)이에요. 고치면 이 표시가 사라져요.';
+const exampleBadge = () => h('span', { class: 'example-badge', title: EXAMPLE_TIP }, '예시');
+
+export function createDesignerScreens({
+  frame, store, recordsStorage, download, readFile, now = () => new Date(), onActiveChanged = () => {}, goHome = () => {},
+  preset = null, defaults = { activitiesPerDay: 3, minutes: () => 5 },
+}) {
   const view = { page: 'score', activity: ACTIVITY_IDS[0], tab: 'num' };
   let base = createEmptySettings(); // the ACTIVE version (what the app uses); the empty document when nothing was saved
   let draft = createEmptySettings(); // what is being edited
@@ -68,12 +77,13 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
       h('div', { class: 'designer-top' },
         h('button', { type: 'button', class: 'designer-home link', onclick: () => { if (dirty() && !globalThis.confirm?.('저장하지 않은 변경이 있어요. 그래도 나갈까요?')) return; goHome(); } }, '← 나가기'),
         activeLabel, unsavedMark),
+      exampleCount(draft) > 0 ? h('p', { class: 'example-note', role: 'status' }, `예시 가중치로 계산됨 — 이 설정에는 확정 전 예시값 ${exampleCount(draft)}칸이 들어 있어요. 확정된 값이 아니에요.`) : null,
       h('div', { class: 'designer-layout' }, nav, h('section', { class: 'designer-page' }, content)));
   }
   const go = (page) => { view.page = page; show(); };
 
   async function show() {
-    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, history: pageHistory, io: pageIo, preview: pagePreview };
+    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, history: pageHistory, io: pageIo, preview: pagePreview };
     const content = await pages[view.page]();
     shell(content);
     refreshChrome(view.tables ?? null);
@@ -92,17 +102,39 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
       t.cols.map((c) => {
         if (t.enabled && !t.enabled(r.id, c.id)) return h('td', { class: 'cell-na', title: '이 활동에는 없는 태그' }, '—');
         const v = t.cells[r.id]?.[c.id] ?? null;
-        const input = h('input', { type: 'text', inputmode: 'decimal', class: `cell ${STATE_CLASS[cellState(v)]}`, value: cellToText(v), placeholder: '미정', 'aria-label': `${r.id} ${c.id}`, 'data-row': r.id, 'data-col': c.id, title: cellTitle(id, c.id, v) });
+        const marked = typeof v === 'number' && t.marks?.[r.id]?.[c.id] === true;
+        const input = h('input', { type: 'text', inputmode: 'decimal', class: `cell ${STATE_CLASS[cellState(v)]}${marked ? ' cell-example' : ''}`, value: cellToText(v), placeholder: '미정', 'aria-label': `${r.id} ${c.id}`, 'data-row': r.id, 'data-col': c.id, title: cellTitle(id, c.id, v) });
         const label = h('span', { class: 'cell-label' }, v === 0 ? zeroLabel(id, c.id) : '');
         input.addEventListener('change', () => { onCell(id, r.id, c.id, input); label.textContent = input.value.trim() !== '' && Number(input.value) === 0 ? zeroLabel(id, c.id) : ''; });
         inputs.set(`${r.id}\u0000${c.id}`, input);
-        return h('td', {}, input, label);
+        return h('td', {}, input, marked ? exampleBadge() : null, label);
       }),
       id === TABLE_THRESHOLDS ? h('td', { class: 'default-cell' }, r.def === null ? '(미정)' : `${r.def} ${r.attr}`) : null));
-    return h('div', { class: 'table-wrap' }, h('table', { class: 'designer-table', 'data-table': id }, h('thead', {}, head), h('tbody', {}, body)));
+    const table = h('div', { class: 'table-wrap' }, h('table', { class: 'designer-table', 'data-table': id }, h('thead', {}, head), h('tbody', {}, body)));
+    if (!preset || filter) return table;
+    return h('div', { class: 'table-block' }, h('div', { class: 'table-tools' }, h('button', { type: 'button', class: 'reset-example link', 'data-table': id, onclick: () => resetTable(id) }, '예시값으로 되돌리기')), table);
+  }
+
+  /** Save `doc` as a NEW version (history is never touched) and make it the working document. */
+  async function saveAsNewVersion(doc, note) {
+    const saved = await store.saveDesignerSettings({ ...doc, note });
+    base = saved; draft = JSON.parse(JSON.stringify(saved)); activeVersion = saved.settingsVersion; onActiveChanged(saved);
+    await show();
+    return saved;
+  }
+  async function resetTable(id) {
+    const msg = `이 표를 예시값(시작값)으로 되돌릴까요?${dirty() ? ' 저장하지 않은 다른 변경도 함께 새 버전으로 저장돼요.' : ''} 새 버전으로 저장되고, 이전 버전은 버전 기록에 그대로 남아요.`;
+    if (!globalThis.confirm?.(msg)) return;
+    try { await saveAsNewVersion(resetTableToPreset(draft, preset, id), `예시값으로 되돌림: ${id}`); } catch (e) { messages.replaceChildren(h('p', { class: 'msg-error' }, `⚠ 되돌리지 못했어요: ${e.message}`)); }
+  }
+  async function resetAll() {
+    const msg = `설정 전체를 예시값(시작값)으로 되돌릴까요?${dirty() ? ' 저장하지 않은 변경은 사라져요.' : ''} 새 버전으로 저장되고, 이전 버전은 버전 기록에 그대로 남아요.`;
+    if (!globalThis.confirm?.(msg)) return;
+    try { await saveAsNewVersion(resetAllToPreset(draft, preset), '예시값으로 전체 되돌림'); } catch (e) { messages.replaceChildren(h('p', { class: 'msg-error' }, `⚠ 되돌리지 못했어요: ${e.message}`)); }
   }
   const cellTitle = (id, col, v) => `${cellState(v) === CELL.ZERO ? zeroLabel(id, col) : CELL_LABEL[cellState(v)]} · 빈칸=미정, ${zeroLabel(id, col)}${id === TABLE_SCORE && col !== 'correct' ? ' · 오류 태그 칸은 가중치가 클수록 감점이 줄어요' : ''}`;
   const currentCells = (id) => getTable(draft, id).cells;
+  let linksCheckRender = null;
 
   function onCell(id, row, col, input) {
     let value;
@@ -110,8 +142,12 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
     input.classList.remove('cell-bad');
     const cells = currentCells(id);
     cells[row] = { ...(cells[row] ?? {}), [col]: value };
-    draft = applyTable(draft, id, { cells: { [row]: cells[row] } });
+    const marks = JSON.parse(JSON.stringify(marksOf(draft, id)));
+    if (marks[row]) delete marks[row][col]; // editing a cell removes its example marker
+    draft = applyTable(draft, id, { cells: { [row]: cells[row] }, marks });
+    input.parentElement?.querySelector('.example-badge')?.remove();
     input.className = `cell ${STATE_CLASS[cellState(value)]}`;
+    if (id === TABLE_LINKS) linksCheckRender?.();
     input.title = cellTitle(id, col, value);
     refreshChrome(view.tables ?? [id]);
   }
@@ -165,13 +201,29 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
 
   async function pageLinks() {
     view.tables = [TABLE_LINKS];
-    return withFooter(h('h2', {}, '활동–요소 연결'), h('p', { class: 'note' }, '칸의 값 = 그 활동이 그 요소에 기여하는 가중치(기간 집계에서 쓸 값). 0 = 관계 없음, 빈칸 = 아직 정하지 않음(미정).'), legend(), tableEditor(TABLE_LINKS));
+    const box = h('div', { class: 'links-check' });
+    linksCheckRender = () => {
+      const r = linksReport(draft);
+      box.replaceChildren(
+        h('h3', {}, '연결표 점검'),
+        h('p', { class: 'note' }, `행(활동) 합계는 주요 요소 5개의 합이에요(정보처리속도 칸은 보조 요소라 합에 넣지 않아요). 합이 1이 아니면 경고만 하고 저장은 막지 않아요.`),
+        h('table', { class: 'links-sums' }, h('thead', {}, h('tr', {}, [h('th', {}, '활동'), h('th', {}, '합계'), h('th', {}, '')])),
+          h('tbody', {}, [...ACTIVITY_IDS.map((a) => {
+            const sum = r.rowSums[a];
+            const bad = sum !== null && Math.abs(sum - 1) > 1e-6;
+            return h('tr', { class: bad ? 'sum-bad' : '', 'data-activity': a }, h('th', { scope: 'row' }, ACTIVITY_NAMES[a]), h('td', { class: 'row-sum' }, sum === null ? '-' : String(sum)), h('td', {}, bad ? '△ 합이 1이 아니에요' : (sum === null ? '' : 'OK')));
+          }), h('tr', { class: 'totals' }, h('th', { scope: 'row' }, '요소별 합계 (참고)'), h('td', { colspan: 2 }, MAIN_ELEMENT_IDS.map((e) => `${elementName(e)} ${r.totals[e]}`).join(' · ')))])),
+        r.warnings.length ? h('ul', { class: 'links-warnings' }, r.warnings.map((w) => h('li', { class: 'msg-warn' }, `△ ${w}`))) : null);
+    };
+    linksCheckRender();
+    return withFooter(h('h2', {}, '활동–요소 연결'), h('p', { class: 'note' }, '칸의 값 = 그 활동이 그 요소에 기여하는 가중치(기간 집계에서 쓸 값). 0 = 관계 없음, 빈칸 = 아직 정하지 않음(미정).'), legend(), tableEditor(TABLE_LINKS), box);
   }
 
   async function pageThresholds() {
     view.tables = [TABLE_THRESHOLDS];
     return withFooter(h('h2', {}, '태그 기준값'),
       h('p', { class: 'note' }, '지금 앱에 들어 있는 모든 기준값과 현재 기본값입니다. 칸을 비워 두면 기본값을 써요. "(미정)"인 기본값은 아직 정해지지 않은 기준입니다.'),
+      preset ? h('div', { class: 'table-tools' }, h('button', { type: 'button', class: 'reset-example link', 'data-table': TABLE_THRESHOLDS, onclick: () => resetTable(TABLE_THRESHOLDS) }, '예시값으로 되돌리기 (기준값 표 전체)')) : null,
       h('section', { class: 'threshold-group group-judgment' }, h('h3', {}, `판정 기준 (재태깅됨)`),
         h('p', { class: 'note' }, '기록된 키 입력과 소리 시각을 어떤 태그로 볼지만 정하는 값이에요. 저장하면 이미 저장된 기록도 이 기준으로 태그를 다시 만들어서 점수가 모두 다시 계산돼요(기록 당시 태그는 감사용으로만 남아요). 이미 기록된 입력 범위 안에서만 다시 판정할 수 있어요.'),
         tableEditor(TABLE_THRESHOLDS, { filter: (r) => r.kind === 'judgment' })),
@@ -195,6 +247,7 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
             if (dirty() && !globalThis.confirm?.('저장하지 않은 변경은 사라져요. 이 버전을 사용할까요?')) return;
             const doc = await store.activateDesignerSettings(x.settingsVersion); base = doc; draft = JSON.parse(JSON.stringify(doc)); activeVersion = doc.settingsVersion; onActiveChanged(doc); show();
           } }, '이 버전 사용')))))),
+      preset ? h('div', { class: 'reset-all-box' }, h('button', { type: 'button', class: 'reset-example-all', onclick: () => resetAll() }, '전체를 예시값으로 되돌리기'), h('span', { class: 'note' }, ' 새 버전으로 저장돼요. 이전 버전은 지워지지 않아요.')) : null,
       list.length >= 2 ? h('div', { class: 'compare' }, h('h3', {}, '두 버전 비교'), a, ' ↔ ', b, h('button', { type: 'button', class: 'compare-btn', onclick: async () => {
         const [x, y] = await Promise.all([store.getDesignerSettings(Number(a.value)), store.getDesignerSettings(Number(b.value))]);
         out.replaceChildren(diffView(diffSettings(x, y), `버전 ${a.value} → 버전 ${b.value}`));
@@ -268,6 +321,7 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
       });
       out.replaceChildren(h('p', { class: 'note' }, `초안(편집 중) ↔ 사용 중(${activeVersion === null ? '없음' : `버전 ${activeVersion}`}). 저장된 기록은 원자료에서 태그를 다시 만들어 계산해요. 아무것도 저장하지 않아요.${results.length === 0 ? ' 자료가 없어요.' : ''}`),
         ...results.map((r) => h('div', { class: 'preview-activity', 'data-activity': r.act }, h('h3', {}, `${ACTIVITY_NAMES[r.act]} (${source.value === 'sample' ? '시행' : '기록'} ${r.n}${source.value === 'sample' ? '개' : '개'})`),
+          hasExample(draft, r.act) ? h('p', { class: 'example-note' }, '예시 가중치로 계산됨') : null,
           r.err ? h('p', { class: 'msg-error' }, `계산할 수 없어요: ${r.err}`) : previewTable(r))),
         ...(unitSections.length ? [h('h3', {}, '단위별 태그: 기록 당시 / 사용 중 기준값 / 초안 기준값')] : []),
         ...unitSections.map((u) => unitTable(u)));
@@ -289,6 +343,92 @@ export function createDesignerScreens({ frame, store, recordsStorage, download, 
         h('tbody', {}, lines.map(([n, x, y]) => h('tr', { class: x !== y ? 'changed' : '' }, h('td', {}, n), h('td', {}, x), h('td', {}, y)))));
     };
     return h('div', {}, h('h2', {}, '재채점 미리보기'), h('p', { class: 'note' }, '점수는 저장된 원자료에서 태그를 다시 만들고 그때그때 계산한 값이에요. 저장하기 전에 효과를 볼 수 있어요.'), h('label', {}, '자료 ', source), h('button', { type: 'button', class: 'preview-run', onclick: compute }, '계산'), out);
+  }
+
+
+  // ---------------------------------------------------------------- 개인화 배정 (personalization allocation settings)
+  async function pageAllocation() {
+    view.tables = [];
+    view.tables = ['personalization'];
+    const p = () => personalizationOf(draft);
+    const marked = (field) => marksOf(draft, PERSONALIZATION_TABLE)?.[field]?.value === true;
+    const set = (field, value) => {
+      const next = { ...p() };
+      const empty = value === null || value === undefined || (Array.isArray(value) && (value.length === 0 || value.every((x) => x === null)));
+      if (empty) delete next[field]; else next[field] = value;
+      draft = clearMark({ ...draft }, PERSONALIZATION_TABLE, field, 'value');
+      if (Object.keys(next).length) draft.personalization = next; else delete draft.personalization;
+      refreshChrome(['personalization']);
+    };
+    const num = (text) => { const t = String(text).trim(); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+    const field = (name, label, control, note = null) => h('div', { class: 'alloc-field', 'data-field': name },
+      h('label', {}, h('span', { class: 'alloc-label' }, label), control), marked(name) ? exampleBadge() : null, note ? h('small', { class: 'note' }, ` ${note}`) : null);
+    const numInput = (name, getter, setter, placeholder) => {
+      const input = h('input', { type: 'text', inputmode: 'decimal', class: 'cell', 'data-input': name, value: getter() ?? '', placeholder: placeholder ?? '미정', 'aria-label': name });
+      input.addEventListener('change', () => { const v = num(input.value); if (Number.isNaN(v)) { input.classList.add('cell-bad'); return; } input.classList.remove('cell-bad'); setter(v); input.closest('.alloc-field')?.querySelector('.example-badge')?.remove(); });
+      return input;
+    };
+    const ratios = h('span', { class: 'alloc-ratios' }, [0, 1, 2, 3, 4].map((i) => h('label', { class: 'alloc-ratio' }, `순위 ${i + 1} `, numInput(`rankRatios.${i + 1}`, () => p().rankRatios?.[i] ?? null, (v) => {
+      const arr = Array.from({ length: 5 }, (_, k) => p().rankRatios?.[k] ?? null); arr[i] = v; set('rankRatios', arr);
+    }, String(DEFAULT_RANK_RATIOS[i])))));
+    const inRank = (e) => !Array.isArray(p().elementsInRanking) || p().elementsInRanking.includes(e);
+    const elems = h('span', { class: 'alloc-elements' }, MAIN_ELEMENT_IDS.map((e) => h('label', {}, h('input', { type: 'checkbox', 'data-element': e, checked: inRank(e), onchange: () => {
+      const cur = MAIN_ELEMENT_IDS.filter((x) => (x === e ? !inRank(e) : inRank(x)));
+      set('elementsInRanking', cur.length === MAIN_ELEMENT_IDS.length ? null : cur);
+    } }), ` ${elementName(e)} `)));
+    const minutes = h('span', { class: 'alloc-minutes' }, ACTIVITY_IDS.map((a) => h('label', { class: 'alloc-minute' }, `${ACTIVITY_NAMES[a]} `, numInput(`minutes.${a}`, () => p().minutesPerActivity?.[a] ?? null, (v) => {
+      const o = { ...(p().minutesPerActivity ?? {}) }; if (v === null) delete o[a]; else o[a] = v; set('minutesPerActivity', Object.keys(o).length ? o : null);
+    }, String(defaults.minutes(a))))));
+    const selectOf = (name, options, current, onPick) => h('select', { 'data-input': name, 'aria-label': name, onchange: (e) => { onPick(e.target.value); e.target.closest('.alloc-field')?.querySelector('.example-badge')?.remove(); } },
+      [h('option', { value: '', selected: current === '' }, '미정(기본값)'), ...options.map(([v, l]) => h('option', { value: v, selected: v === current }, l))]);
+    const policy = selectOf('recomputePolicy', RECOMPUTE_POLICIES.map((x) => [x, { once: '한 번만 (처음 배정할 때 고정)', weekly: '주 1회', daily: '매일' }[x]]), p().recomputePolicy ?? '', (v) => set('recomputePolicy', v || null));
+    const consecutive = selectOf('avoidConsecutiveDays', [['true', '피함(가능하면)'], ['false', '상관없음']], p().constraints?.avoidConsecutiveDays === undefined || p().constraints?.avoidConsecutiveDays === null ? '' : String(p().constraints.avoidConsecutiveDays), (v) => {
+      const c = { ...(p().constraints ?? {}) }; if (v === '') delete c.avoidConsecutiveDays; else c.avoidConsecutiveDays = v === 'true'; set('constraints', Object.keys(c).length ? c : null);
+    });
+    const tie = h('input', { type: 'text', class: 'alloc-tiebreak', 'data-input': 'tiebreak', value: (p().tiebreak ?? []).join(', '), placeholder: ACTIVITY_IDS.join(', '), 'aria-label': 'tiebreak' });
+    tie.addEventListener('change', () => { const list = tie.value.split(',').map((x) => x.trim()).filter(Boolean); set('tiebreak', list.length ? list : null); tie.closest('.alloc-field')?.querySelector('.example-badge')?.remove(); });
+
+    const schedule = () => (Array.isArray(p().daySchedule) ? p().daySchedule : []);
+    const scheduleBox = h('div', { class: 'alloc-schedule', 'data-field': 'daySchedule' });
+    const drawSchedule = () => {
+      const rows = schedule();
+      const edit = (i, key, parse) => (e) => { const next = schedule().map((r) => ({ ...r })); const v = parse(e.target.value); next[i][key] = v; set('daySchedule', next); };
+      const intOrNull = (t) => { const n = num(t); return Number.isNaN(n) ? null : n; };
+      scheduleBox.replaceChildren(
+        h('p', { class: 'note' }, '날짜별 일정(선택). 비워 두면 쓰지 않아요. 날짜는 참가자의 첫 기록일이 1일이에요. 앞의 줄이 먼저 적용돼요.'),
+        rows.length ? h('table', { class: 'schedule-table' }, h('thead', {}, h('tr', {}, ['시작일', '끝일', '방식', '활동 수', '활동당 분', ''].map((t) => h('th', {}, t)))),
+          h('tbody', {}, rows.map((r, i) => h('tr', { 'data-row': i },
+            h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'fromDay', value: r.fromDay ?? '', onchange: edit(i, 'fromDay', (t) => intOrNull(t)) })),
+            h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'toDay', value: r.toDay ?? '', onchange: edit(i, 'toDay', (t) => intOrNull(t)) })),
+            h('td', {}, h('select', { 'data-input': 'mode', onchange: edit(i, 'mode', (t) => t) }, SCHEDULE_MODES.map((m) => h('option', { value: m, selected: m === r.mode }, { all: '전부', rotation: '순환', allocation: '배정' }[m])))),
+            h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'count', value: r.count ?? '', placeholder: '기본', onchange: edit(i, 'count', (t) => intOrNull(t)) })),
+            h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'minutes', value: r.minutes ?? '', placeholder: '기본', onchange: edit(i, 'minutes', (t) => intOrNull(t)) })),
+            h('td', {}, h('button', { type: 'button', class: 'link remove-schedule', onclick: () => { const next = schedule().filter((_, k) => k !== i); set('daySchedule', next.length ? next : null); drawSchedule(); } }, '지우기')))))) : null,
+        h('button', { type: 'button', class: 'add-schedule', onclick: () => {
+          const last = schedule().reduce((m, r) => Math.max(m, r.toDay ?? 0), 0);
+          set('daySchedule', [...schedule(), { fromDay: last + 1, toDay: last + 1, mode: 'allocation' }]); drawSchedule();
+        } }, '줄 추가'), marked('daySchedule') ? exampleBadge() : null);
+    };
+    drawSchedule();
+
+    return withFooter(h('h2', {}, '개인화 배정'),
+      h('div', { class: 'formula' },
+        h('p', {}, '요소 점수가 낮은 순서(1위 = 가장 낮음)로 5개 요소에 순위를 매기고, 순위별 비율(예: 6:5:4:3:3)을 목표 노출 비율로 삼아요.'),
+        h('p', {}, '활동 노출 = 활동당 분 × 활동–요소 연결 가중치. 누적 노출 비율이 목표 비율에 가장 가까워지도록 그날의 활동을 하나씩 고릅니다.'),
+        h('p', { class: 'note' }, '정확도(비율)형 요소 점수만 순위에 들어가요. 반응시간(ms)형 점수는 순위에 쓰지 않아요. 빈칸 = 기본값을 써요(칸 안의 흐린 숫자). 연결표가 다 채워지지 않았거나 점수가 없으면 순환(로테이션)으로 대신해요.')),
+      field('rankRatios', '순위별 목표 비율', ratios, '순위 1 = 점수가 가장 낮은 요소'),
+      field('elementsInRanking', '순위를 매길 요소', elems, '정보처리속도는 순위에서 제외'),
+      field('activitiesPerDay', '하루 활동 수', numInput('activitiesPerDay', () => p().activitiesPerDay ?? null, (v) => set('activitiesPerDay', v), String(defaults.activitiesPerDay))),
+      field('minutesPerActivity', '활동당 분', minutes, '기본 = 활동 시간 예산의 목표 시간'),
+      field('startupDays', '시작 기간 (일)', numInput('startupDays', () => p().startupDays ?? null, (v) => set('startupDays', v), '0'), '자료가 쌓이기 전 순환만 하는 날 수'),
+      field('recomputePolicy', '순위 다시 계산', policy, '기본: 매일'),
+      field('avoidConsecutiveDays', '연속된 날 같은 활동', consecutive, '같은 활동을 하루에 두 번은 절대 안 줘요'),
+      field('weeklyCapPerActivity', '활동별 주당 상한', numInput('weeklyCapPerActivity', () => p().constraints?.weeklyCapPerActivity ?? null, (v) => {
+        const c = { ...(p().constraints ?? {}) }; if (v === null) delete c.weeklyCapPerActivity; else c.weeklyCapPerActivity = v; set('constraints', Object.keys(c).length ? c : null);
+      }, '없음'), '비우면 상한 없음'),
+      field('activityScoreInfluence', '활동 점수 영향 λ', numInput('activityScoreInfluence', () => p().activityScoreInfluence ?? null, (v) => set('activityScoreInfluence', v), '0'), '0 = 끔. 클수록 같은 요소를 맡은 활동 중 점수가 낮은 활동을 더 선호'),
+      field('tiebreak', '동점일 때 순서', tie, '활동 ID를 쉼표로'),
+      scheduleBox);
   }
 
   return {

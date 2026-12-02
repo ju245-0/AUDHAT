@@ -6,8 +6,13 @@
 import { computeActivityScore, computeValues, defaultTagWeights, evaluateTarget, parseTag, STATUS, tagKind, validUnits } from '../scoring_v3/index.js';
 import { ELEMENT_IDS, CORRECT_ROW, TAG_DICTIONARY, TRIAL_COUNT_COLUMN, tagsOf } from './dictionary.js';
 import { getActiveDesigner } from './active.js';
+import { hasExample } from './example.js';
 import flags from '../config/activityScoreFlags.json';
 import demoWeights from '../config/activityScoreWeights.demo.json';
+
+/** True when an example (starter) value of the designer settings may have contributed to this activity's score. */
+export const scoreUsesExample = (activityId, designer = getActiveDesigner()) => hasExample(designer, activityId, 'score');
+export const EXAMPLE_NOTE = '예시 가중치로 계산됨';
 
 export const configTagWeights = ({ useProvisional = flags.useProvisionalActivityScoreWeights } = {}) => (useProvisional ? { ...defaultTagWeights(), ...demoWeights.tagWeights } : defaultTagWeights());
 

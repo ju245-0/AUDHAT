@@ -7,6 +7,7 @@
 //          startedAt, endedAt, mode, day: 'YYYY-MM-DD',
 //          plan: [{ order, activityId, name, plannedBlocks, plannedItemsPerBlock, status: 'pending' | 'completed' | 'aborted' | 'not_run', sessionId, participation }],
 //          preference: { todays: [...], chosen } | null,        regular mode only
+//          allocation?: { snapshot of the personalization allocation (src/designer/allocation.js) }   only when the allocation chose today's activities (older records do not have it)
 //          dailyEvaluation: { text, answeredAt } | null,         the participant's own free text, raw
 //          resultsViewedAt: string | null }
 export const FLOW_KIND = 'flow';
@@ -16,12 +17,13 @@ export const FLOW_ACTIVITY_ID = 'daily_flow';
 export const dayOf = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export function newFlowRecord({ id, userId, mode, now = new Date(), plan, preference = null }) {
+  const { allocation = null, ...pref } = preference ?? {};
   return {
     id, userId, activityId: FLOW_ACTIVITY_ID, sessionId: id, kind: FLOW_KIND, recordedAt: now.toISOString(), mode,
     data: {
       status: 'in_progress', startedAt: now.toISOString(), endedAt: null, mode, day: dayOf(now),
       plan: plan.map((p, i) => ({ order: i + 1, status: 'pending', sessionId: null, participation: null, ...p })),
-      preference, dailyEvaluation: null, resultsViewedAt: null,
+      preference: preference === null ? null : pref, ...(allocation ? { allocation } : {}), dailyEvaluation: null, resultsViewedAt: null,
     },
   };
 }

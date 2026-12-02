@@ -13,6 +13,8 @@ import counselorEntry from '../config/counselorEntry.json';
 import { DESIGNER_ENTRY } from '../config/modeCodes.js';
 import { createDesignerScreens } from '../designer/screens.js';
 import { setActiveDesigner } from '../designer/active.js';
+import { loadPreset, seedDesignerFromPreset } from '../designer/seed.js';
+import designerPreset from '../config/designerPreset.json';
 import { retagRecord } from '../designer/retag.js';
 import { createCounselorData } from '../counselor/data.js';
 import { createCounselorScreens } from '../counselor/screens.js';
@@ -57,9 +59,12 @@ export function createApp({ root, services }) {
     : null);
   // designer mode (설계자 모드, step 10): the settings live in src/storage/designerStore.js; the ACTIVE version is loaded now and after every save / activation
   const designerStore = services.designerStore ?? createDesignerStorage();
-  Promise.resolve().then(() => designerStore.getActiveDesignerSettings()).then((doc) => setActiveDesigner(doc), () => {}); // a storage problem must never stop the app
+  // First run: with no designer version yet, the preset (src/config/designerPreset.json) becomes version 1 when it holds values (EMPTY today = nothing happens).
+  // A storage problem must never stop the app.
+  Promise.resolve().then(() => (services.designerPreset === null ? null : seedDesignerFromPreset(designerStore, services.designerPreset ?? designerPreset)))
+    .catch(() => {}).then(() => designerStore.getActiveDesignerSettings()).then((doc) => setActiveDesigner(doc), () => {});
   const designer = createDesignerScreens({
-    frame, store: designerStore, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
+    frame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
     readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
   });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
@@ -246,10 +251,11 @@ export function createApp({ root, services }) {
   async function showToday() {
     const userId = userIdFor('regular', state.participantCode);
     const todays = await services.personalization.getTodaysActivities(userId);
+    const allocation = services.personalization.lastAllocation?.() ?? null; // the snapshot of the allocation, saved on the day-session record (data.allocation)
     let chosen = null;
     const start = h('button', { type: 'button', class: 'start-today', disabled: true, onclick: async () => {
       await services.personalization.onPreferenceSelected(userId, chosen);
-      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId, { todays: [...todays], chosen });
+      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
     } }, '시작');
     frame(
       h('h2', {}, '오늘의 활동'),

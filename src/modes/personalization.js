@@ -5,6 +5,11 @@
 //
 // The stub returns a configurable list and remembers nothing.
 import { dailyActivityCount, extraTrialsOnPreference, personalizationStubActivities } from './modes.js';
+import { budget } from '../activities/budgetConfig.js';
+import { ALLOCATION_VERSION, allocateDay, linksComplete, personalizationOf, resolveAllocationSettings, scoresCutoff } from '../designer/allocation.js';
+import { allocationInputs } from '../designer/allocationInputs.js';
+import { hasPersonalizationExample } from '../designer/example.js';
+import { getActiveDesigner } from '../designer/active.js';
 
 export function createPersonalizationStub({ todaysActivities = personalizationStubActivities(), count = dailyActivityCount(), onSelected } = {}) {
   todaysActivities = todaysActivities.slice(0, count); // ASSUMPTION: the first N of the configured list, in that order (src/config/dailyActivities.json)
@@ -27,3 +32,39 @@ export function createPersonalizationStub({ todaysActivities = personalizationSt
 export function itemsForActivity(baseItems, activityId, preferredActivityId, extra = extraTrialsOnPreference()) {
   return activityId === preferredActivityId ? baseItems + extra : baseItems;
 }
+
+/** Defaults the allocation takes from the existing config (never decided weights): activities per day, minutes per activity. */
+export const allocationDefaults = () => ({ activitiesPerDay: dailyActivityCount(), minutes: () => budget.targetSeconds / 60 });
+
+const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const hasAny = (v) => (Array.isArray(v) ? v.some(hasAny) : (v !== null && typeof v === 'object' ? Object.values(v).some(hasAny) : (v !== null && v !== undefined && v !== '' && v !== false)));
+
+/**
+ * The real personalization: today's activities from allocateDay when the designer settings have personalization values AND complete links,
+ * otherwise exactly the stub (nothing changes while the designer has not filled anything in). `storage` is the storage object (records are read only
+ * through getRecords). The snapshot of the last choice is kept for the flow record (data.allocation) and returned by lastAllocation().
+ */
+export function createAllocatingPersonalization({ stub = createPersonalizationStub(), storage, getDesigner = getActiveDesigner, now = () => new Date(), pool = personalizationStubActivities(), defaults = allocationDefaults() } = {}) {
+  let last = null;
+  return {
+    ...stub,
+    lastAllocation: () => last,
+    async getTodaysActivities(userId) {
+      last = null;
+      const designer = getDesigner();
+      const p = personalizationOf(designer);
+      if (!designer || !hasAny(p) || !linksComplete(designer.activityElementLinks, pool)) return stub.getTodaysActivities(userId);
+      const date = localDay(now());
+      const [flows, sessions] = await Promise.all([storage.getRecords({ userId, mode: 'regular', kind: 'flow' }), storage.getRecords({ userId, mode: 'regular', kind: 'session' })]);
+      const history = flows.filter((r) => r.data?.plan).map((r) => ({ date: r.data.day, activities: r.data.plan.filter((x) => x.status === 'completed').map((x) => x.activityId) })).filter((h) => h.activities.length);
+      const eff = resolveAllocationSettings(p, defaults);
+      const beforeDate = scoresCutoff(eff.recomputePolicy, history, date, eff.startupDays);
+      const inputs = allocationInputs({ designer, sessionRecords: sessions, beforeDate });
+      const result = allocateDay(p, designer.activityElementLinks, inputs.elementScores, inputs.activityScores, history, date, { defaults, settingsVersion: designer.settingsVersion ?? null, pool });
+      last = { ...result.snapshot, usesExample: inputs.usesExample || hasPersonalizationExample(designer) };
+      return [...result.activities];
+    },
+  };
+}
+
+export { ALLOCATION_VERSION };
