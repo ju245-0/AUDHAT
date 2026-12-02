@@ -35,5 +35,16 @@ export const ELEMENT_LIST = Object.freeze(ELEMENTS.map(({ id }) => ({ id, name: 
 export const ELEMENT_IDS = Object.freeze(ELEMENT_LIST.map((e) => e.id));
 export const elementName = (id) => ELEMENT_LIST.find((e) => e.id === id)?.name ?? id;
 export const VALUE_TYPES = Object.freeze(['count', 'rate', 'time_ms', 'other']);
+// Row definitions of the ①→② menu besides the weighted map (type count / rate / time_ms / other):
+//   unit_ratio:<mode>  a per-unit ratio (count of units / count of units); the row's tag cells say which tags are in the set (a cell above 0 = in the set), the
+//                      mode is any | none | all. The numerator side and the denominator side each have their own mode (the select of the num / den table).
+//   time:<fn>          a time value (kind time_ms) = mean | median | sd of rt_ms over the valid units; no tag cells.
+export const UNIT_RATIO_MODES = Object.freeze(['any', 'none', 'all']);
+export const TIME_FNS = Object.freeze(['mean', 'median', 'sd']);
+export const DEFINITION_OPTIONS = Object.freeze([...VALUE_TYPES, ...UNIT_RATIO_MODES.map((m) => `unit_ratio:${m}`), ...TIME_FNS.map((f) => `time:${f}`)]);
+/** Activities whose answers can come by speech: their rt_ms (when present) is approximate. */
+export const APPROX_TIME_ACTIVITIES = Object.freeze(['recall_answer', 'listening_in_noise', 'dictation']);
+/** The element that may read time values (and only time values). */
+export const TIME_ELEMENT_ID = 'processing_speed';
 export const DIRECTIONS = Object.freeze(['higher', 'lower']);
 export { ACTIVITY_IDS };

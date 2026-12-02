@@ -4,7 +4,8 @@
 //   - designer has NO set cell for the activity's score weights  -> the config fallback is used (all-UNSET behaves exactly as before)
 //   - correct weight UNSET, or a tag that occurs in the units is UNSET -> status 'unset' (not scorable), never 0
 import { computeActivityScore, computeValues, defaultTagWeights, evaluateTarget, parseTag, STATUS, tagKind, validUnits } from '../scoring_v3/index.js';
-import { ELEMENT_IDS, CORRECT_ROW, TAG_DICTIONARY, TRIAL_COUNT_COLUMN, tagsOf } from './dictionary.js';
+import { ELEMENT_IDS, CORRECT_ROW, TAG_DICTIONARY, TIME_ELEMENT_ID, TRIAL_COUNT_COLUMN, tagsOf } from './dictionary.js';
+import { predicateOf, rowKind } from './model.js';
 import { getActiveDesigner } from './active.js';
 import { hasExample } from './example.js';
 import flags from '../config/activityScoreFlags.json';
@@ -57,6 +58,16 @@ export function evaluateWithSettings(settings, activityId, units, { useProvision
   const refOfTag = (c) => (c === TRIAL_COUNT_COLUMN ? 'value:trial_count' : `tag:${c}`);
   const defs = {}; const unsetValues = {};
   for (const [id, row] of Object.entries(valueRows)) {
+    const kind = rowKind(row);
+    if (kind === 'aggregate') { defs[id] = { kind: 'aggregate', type: 'time_ms', fn: row.fn ?? 'mean', measure: 'rt_ms' }; continue; } // mean / median / sd of rt_ms (code aggregate)
+    if (kind === 'unit_ratio') { // per-unit ratio: the cells are tag sets, not weights
+      const dict = new Set(tagsOf(activityId));
+      const side = (part) => { const p = predicateOf(row, part); return { mode: p.mode, tags: p.tags.filter((t) => dict.has(t)) }; };
+      const numerator = side('num'); const denominator = side('den');
+      if ((numerator.mode !== 'all' && numerator.tags.length === 0) || (denominator.mode !== 'all' && denominator.tags.length === 0)) unsetValues[id] = 'no_tags';
+      else defs[id] = { kind: 'unit_ratio', type: 'rate', numerator, denominator };
+      continue;
+    }
     const num = items(row.num, refOfTag);
     if (!rowComplete(cols, row)) unsetValues[id] = 'cells_unset';
     else if (num.length === 0) unsetValues[id] = 'no_numerator';
@@ -78,10 +89,11 @@ export function evaluateWithSettings(settings, activityId, units, { useProvision
   const elements = {};
   for (const e of ELEMENT_IDS) {
     const link = settings?.activityElementLinks?.[activityId]?.[e];
+    const timeElement = e === TIME_ELEMENT_ID; // processing speed is auxiliary: its link cell is informational, the map row alone decides
     const row = settings?.elementMaps?.[activityId]?.[e];
-    if (typeof link !== 'number') { elements[e] = unsetResult('link_unset'); continue; }
+    if (typeof link !== 'number' && !timeElement) { elements[e] = unsetResult('link_unset'); continue; }
     if (link === 0) { elements[e] = { status: STATUS.UNSET, value: null, reason: 'no_relation' }; continue; }
-    elements[e] = row ? { ...target(row), linkWeight: link } : unsetResult('no_map');
+    elements[e] = row ? { ...target(row), ...(typeof link === 'number' ? { linkWeight: link } : {}) } : unsetResult('no_map');
   }
   return { values, indicators, elements, activityScore: scoreActivityUnits(units, activityId, { designer: settings, useProvisional }) };
 }

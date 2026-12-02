@@ -75,4 +75,48 @@ describe('shipped example preset', () => {
       expect(JSON.stringify(card)).not.toContain('가중치 미설정');
     } finally { setActiveDesigner(null); }
   });
+  it('the full preset: every listed value / indicator / element gives the hand-calculated number on a hand-made record per activity', () => {
+    const s = loaded();
+    const u = (id, tags, rt) => ({ id, tags, measures: rt === undefined ? {} : { rt_ms: rt }, attrs: {} });
+    // [activity, units, values, elements (incl. processing_speed in ms)]
+    const cases = [
+      ['voice_reaction', [u(1, ['HIT'], 400), u(2, ['HIT'], 600), u(3, ['LAT', 'WRG'], 1000), u(4, ['OMI', 'MUL']), u(5, ['CRJ']), u(6, ['CRJ']), u(7, ['COM']), u(8, ['WRG'], 800)],
+        { hit_acc: 2 / 5, no_omit: 4 / 5, crj_acc: 2 / 3, rt_mean_ms: 700 }, { sustained: 0.6 * 0.8 + 0.4 * 0.4, inhibition: 2 / 3, working_memory: 2 / 5, processing_speed: 700 }],
+      ['song_word', [u(1, ['HIT'], 500), u(2, ['HIT'], 700), u(3, ['LAT'], 1200), u(4, ['OMI']), u(5, ['OMI', 'MUL'])],
+        { hit_rate: 2 / 5, no_omit: 3 / 5, rt_mean_ms: 800 }, { sustained: 0.6 * 0.6 + 0.4 * 0.4, processing_speed: 800 }],
+      ['instruction_key', [u(1, ['COR'], 500), u(2, ['CRJ']), u(3, ['CRJ']), u(4, ['COM']), u(5, ['WRG', 'LAT'], 900), u(6, ['SHT', 'INS']), u(7, ['COR'], 700)],
+        { acc: 4 / 7, crj_acc: 2 / 3, rt_mean_ms: 700 }, { inhibition: 2 / 3, working_memory: 4 / 7, processing_speed: 700 }],
+      ['cheongbaek_flags', [u(1, ['COR'], 600), u(2, ['CRJ']), u(3, ['OMI']), u(4, ['COM', 'FLG']), u(5, ['LAT', 'ORD'], 1200), u(6, ['COR'], 800), u(7, ['SHT', 'DIR'])],
+        { acc: 3 / 7, no_omit: 6 / 7, crj_acc: 1 / 2, rt_mean_ms: 2600 / 3 }, { sustained: 6 / 7, inhibition: 1 / 2, working_memory: 3 / 7, processing_speed: 2600 / 3 }],
+      ['shape_direction_switch', [u(1, ['COR'], 500), u(2, ['COR'], 700), u(3, ['SWF', 'LAT'], 1100), u(4, ['RMF']), u(5, ['OMI']), u(6, ['COR'], 600), u(7, ['WRG', 'SWF'], 900), u(8, ['ANT:PREP'])],
+        { acc: 3 / 8, no_omit: 7 / 8, no_swf: 6 / 8, no_rmf: 7 / 8, rt_mean_ms: 760 }, { switching: 0.6 * 0.75 + 0.4 * 0.375, sustained: 7 / 8, working_memory: 7 / 8, processing_speed: 760 }],
+      ['recall_answer', [u(1, ['COR'], 1500), u(2, ['WRG']), u(3, ['COR'], 2500), u(4, ['OMI', 'INP'])],
+        { acc: 0.5, rt_mean_ms: 2000 }, { working_memory: 0.5, processing_speed: 2000 }],
+      ['listening_in_noise', [u(1, ['COR'], 1000), u(2, ['WRG']), u(3, ['NRS']), u(4, ['COR'], 2000), u(5, ['COR'], 3000)],
+        { acc: 3 / 5, rt_mean_ms: 2000 }, { selective: 3 / 5, processing_speed: 2000 }],
+      ['dictation', [u(1, ['COR'], 700), u(2, ['WRG', 'ORD']), u(3, ['OMI']), u(4, ['COR'], 900), u(5, ['COR'], 800)],
+        { acc: 3 / 5, no_omit: 4 / 5, rt_mean_ms: 800 }, { sustained: 4 / 5, working_memory: 3 / 5, processing_speed: 800 }],
+    ];
+    for (const [a, units, values, elements] of cases) {
+      const r = evaluateWithSettings(s, a, units, {});
+      expect(Object.keys(s.calcValueMaps[a]).sort()).toEqual(Object.keys(values).sort());
+      for (const [id, v] of Object.entries(values)) { expect(r.values[id].status, `${a}.${id}`).toBe('ok'); expect(r.values[id].value, `${a}.${id}`).toBeCloseTo(v, 9); expect(r.indicators[id].value, `${a} indicator ${id}`).toBeCloseTo(v, 9); }
+      for (const [e, v] of Object.entries(elements)) { expect(r.elements[e].status, `${a}.${e}`).toBe('ok'); expect(r.elements[e].value, `${a}.${e}`).toBeCloseTo(v, 9); }
+      expect(r.activityScore.status, a).toBe('ok');
+      expect(Object.keys(s.indicatorMaps[a]).sort()).toEqual(Object.keys(values).sort());
+    }
+  });
+  it('indicator names and the calculated-value definitions of the example preset', () => {
+    const s = loaded();
+    const names = { hit_acc: '목표 반응 정확도', no_omit: '누락 없음 비율', crj_acc: '올바른 기각 비율', acc: '정확도', hit_rate: '적중률', no_swf: '전환 실패 없음 비율', no_rmf: '규칙 유지 실패 없음 비율', rt_mean_ms: '평균 반응시간(ms)' };
+    for (const a of ACTIVITY_IDS) {
+      for (const [id, row] of Object.entries(s.indicatorMaps[a])) { expect(row.label).toBe(names[id]); expect(row.num[id]).toBe(1); }
+      expect(s.calcValueMaps[a].rt_mean_ms).toMatchObject({ kind: 'aggregate', fn: 'mean', type: 'time_ms' });
+      expect(s.elementMaps[a].processing_speed.num.rt_mean_ms).toBe(1);
+      for (const e of ['selective', 'sustained', 'switching', 'inhibition', 'working_memory']) for (const [id, w] of Object.entries(s.elementMaps[a][e]?.num ?? {})) if (id === 'rt_mean_ms') expect(w).toBe(0);
+    }
+    expect(s.calcValueMaps.voice_reaction.hit_acc).toMatchObject({ kind: 'unit_ratio', numMode: 'any', denMode: 'any', num: { HIT: 1 }, den: { HIT: 1, OMI: 1, WRG: 1, LAT: 1 } });
+    expect(s.calcValueMaps.cheongbaek_flags.no_omit).toMatchObject({ numMode: 'none', denMode: 'all', num: { OMI: 1 } });
+    expect(Object.values(s.tagThresholds ?? {}).flatMap((o) => Object.values(o)).filter((v) => typeof v === 'number')).toEqual([]); // all 18 UNSET
+  });
 });

@@ -114,3 +114,5 @@
 - 활동–요소 연결 화면은 행 합계(주요 요소 5개 합 ≠ 1이면 경고), 요소별 합계, "활동 하나에만 연결된 요소"·"0.4 이상인 요소가 없는 활동" 경고를 보인다(저장은 막지 않는다).
 - 사실 문서: `docs/activity_specs.md`(활동 8개), `docs/designer_tables_inventory.md`(표·값 목록, 798/744 재집계).
 - **개인화 배정 보완**: `recomputePolicy` 기본은 `once`(순위를 처음 배정하는 날 정해 계속 씀). `activityScoreWindowDays`(기본 7): 활동 점수와 누적 노출은 배정 날짜 직전 n일 기록만 쓴다(n일 전 포함, n+1일 전 제외). 순위용 요소 점수는 다른 곳에 보이는 요소 점수와 같은 코드(`evaluateWithSettings` + `aggregateOverTime`)로 만들고 정확도(rate)형만 쓴다. 최소 노출: `minExposure`(활동별, 기본 1 = 기간 안 한 번, 0 = 보장 없음), `minExposureWindowDays`(기본 7), `minExposureMode` `reserve`(기본: 매일 한 칸을 모자란 활동 중 활동 점수가 가장 낮은 것에) | `end`(고정 블록 끝에 남은 칸 ≤ 모자란 활동 수가 되면 강제). 스냅샷의 `chosen[].rule`과 `minExposure.filledSlots`에 기록된다. 정보처리속도 연결 칸은 참고용이라 행 합계·"연결표 완전" 검사에서 뺀다.
+
+- **시행 단위 비율·시간 값**(①→② 메뉴): `unit_ratio`(분자 조건 ∧ 분모 조건 시행 수 ÷ 분모 조건 시행 수, 조건 all/any/none, 분모 0이면 자료 부족, 분자⊂분모 검증)와 `time:mean|median|sd`(rt_ms)를 계산값 종류로 쓸 수 있다. 기존 가중평균 방식은 그대로다. 시간 값은 정보처리속도 요소에만, 비율과 섞지 않는다. 예시 프리셋(`designerPreset.json`)에 전부 들어 있고 기준값 18개는 미정이다. 자세한 내용은 `docs/designer-mode-plan.md` 끝부분.

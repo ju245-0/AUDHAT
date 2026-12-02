@@ -78,3 +78,29 @@ export function unitMatchesWhere(unit, where = {}) {
   }
   return true;
 }
+
+/**
+ * Predicate over one judgment unit (used by 'unit_ratio' values): { mode: 'all' | 'any' | 'none', tags: [tag...] }.
+ *   all  = every valid unit (tags are ignored)   any = the unit carries at least one listed tag   none = the unit carries none of the listed tags
+ * A unit is tested once, so a unit that carries several listed tags is still counted once.
+ */
+export function unitMatchesPredicate(unit, predicate) {
+  const { mode, tags = [] } = predicate;
+  if (mode === 'all') return true;
+  const hit = tags.some((ref) => unit.tags.some((t) => tagMatches(t, ref)));
+  if (mode === 'any') return hit;
+  if (mode === 'none') return !hit;
+  throw new TypeError(`unknown predicate mode "${mode}"`);
+}
+
+/**
+ * Static check that every unit matching `num` also matches `den` (numerator units are a subset of denominator units), judged from the predicates alone.
+ *   den all -> always.   any(A) in any(B) -> A is a subset of B.   none(A) in none(B) -> B is a subset of A.   everything else -> false (not guaranteed).
+ */
+export function predicateIsSubset(num, den) {
+  if (den.mode === 'all') return true;
+  const a = new Set(num.tags ?? []); const b = new Set(den.tags ?? []);
+  if (num.mode === 'any' && den.mode === 'any') return [...a].every((t) => b.has(t));
+  if (num.mode === 'none' && den.mode === 'none') return [...b].every((t) => a.has(t));
+  return false;
+}

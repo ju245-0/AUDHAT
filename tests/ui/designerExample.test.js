@@ -9,6 +9,7 @@ import { createStimulusProvider } from '../../src/stimuli/provider.js';
 import { fakeAudioContext } from '../activities/fakes.js';
 import { getActiveDesigner, setActiveDesigner } from '../../src/designer/active.js';
 import { NAV } from '../../src/designer/screens.js';
+import shippedPreset from '../../src/config/designerPreset.json';
 
 const until = async (fn, label) => { for (const end = Date.now() + 4000; Date.now() < end;) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); } throw new Error(`timed out waiting for ${label}`); };
 const q = (s) => document.querySelector(s);
@@ -188,5 +189,25 @@ describe('개인화 배정 page', () => {
     typeCell('[data-input="activityScoreWindowDays"]', '2.5');
     q('.save-note').value = 'x'; q('.save').click();
     await until(() => /오류가 있어서/.test(q('.save-status').textContent), 'blocked');
+  });
+});
+
+describe('the shipped example preset in the screens', () => {
+  it('①→② shows unit_ratio / time definitions with example badges; the preview computes them (time values marked approximate for speech activities)', async () => {
+    open(shippedPreset);
+    await until(async () => (await store.listDesignerSettings()).length === 1 && getActiveDesigner(), 'seeded');
+    await enter();
+    await nav('values');
+    const sel = (row) => q(`tr[data-row="${row}"] select.row-attr`);
+    expect(sel('crj_acc').value).toBe('unit_ratio:any');
+    expect([...sel('crj_acc').options].map((o) => o.value)).toContain('time:median');
+    expect(sel('rt_mean_ms').value).toBe('time:mean');
+    expect(qa('.example-badge').length).toBeGreaterThan(0);
+    await nav('preview'); q('.preview-run').click();
+    await until(() => q('.preview-activity'), 'preview');
+    expect(q('.preview-out').textContent).toContain('② crj_acc');
+    expect(q('.preview-out').textContent).toContain('② rt_mean_ms');
+    expect(q('.preview-activity[data-activity="dictation"]').textContent).toContain('음성 입력이면 대략값');
+    expect(q('.preview-activity[data-activity="voice_reaction"]').textContent).not.toContain('음성 입력이면 대략값');
   });
 });

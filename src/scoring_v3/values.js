@@ -8,6 +8,9 @@
 //       mean / median / SD of a measured value over the units that match `where`. DEFINED BY CODE, outside the weight map.
 //   { kind: 'difference', type, minuend: 'value:<id>', subtrahend: 'value:<id>' }
 //       minuend - subtrahend (e.g. a switch cost in ms). DEFINED BY CODE, outside the weight map.
+//   { kind: 'unit_ratio', type: 'rate', numerator: {mode, tags}, denominator: {mode, tags} }
+//       count(units matching numerator AND denominator) / count(units matching denominator), per judgment unit (each unit once). Denominator count 0 -> insufficient.
+//       mode: 'all' (every valid unit) | 'any' (has any listed tag) | 'none' (has none of the listed tags). Designer-defined (kind of the ①→② menu).
 //   { kind: 'stub', type, stub: 'dprime'|'beta'|'pcot'|'switch_cost_accuracy' }
 //       UNDECIDED definitions. Always results in status "undecided".
 // `type` is one of count | rate | time_ms | other. Rates are fractions (0..1), not percent.
@@ -17,7 +20,7 @@ import { fmean, median, stdev } from '../core/scoring/util.js';
 import { combine } from './combine.js';
 import { STATUS, TRIAL_COUNT_ID } from './constants.js';
 import { parseRef } from './refs.js';
-import { countTag, isExcluded, unitMatchesWhere, validateUnit } from './tags.js';
+import { countTag, isExcluded, unitMatchesPredicate, unitMatchesWhere, validateUnit } from './tags.js';
 
 const AGGREGATES = {
   mean: { minCount: 1, run: fmean },
@@ -79,6 +82,12 @@ export function computeValues(valueDefs, units, settings = {}) {
         .filter((v) => typeof v === 'number' && Number.isFinite(v));
       if (series.length < spec.minCount) return make(STATUS.INSUFFICIENT, null, type, 'code');
       return make(STATUS.OK, spec.run(series), type, 'code');
+    }
+    if (def.kind === 'unit_ratio') {
+      const den = valid.filter((u) => unitMatchesPredicate(u, def.denominator));
+      if (den.length === 0) return make(STATUS.INSUFFICIENT, null, type, 'unit_ratio'); // undefined, not 0
+      const num = den.filter((u) => unitMatchesPredicate(u, def.numerator));
+      return make(STATUS.OK, num.length / den.length, type, 'unit_ratio');
     }
     if (def.kind === 'difference') {
       const a = resolve(parseRef(def.minuend).id);

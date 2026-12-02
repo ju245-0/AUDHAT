@@ -7,10 +7,11 @@
 //  - RT-type (time_ms) values are never mixed with other types in one target and stay in raw ms
 //  - direction alignment ('lower') is only allowed on rate values
 import {
-  ACTIVITY_IDS, AGGREGATE_FUNCTIONS, DEFAULT_SETTINGS, ELEMENT_IDS, STUB_IDS, TRIAL_COUNT_ID, VALUE_KINDS, VALUE_TYPES, WM_LABELS,
+  ACTIVITY_IDS, AGGREGATE_FUNCTIONS, DEFAULT_SETTINGS, ELEMENT_IDS, STUB_IDS, TRIAL_COUNT_ID, UNIT_RATIO_MODES, VALUE_KINDS, VALUE_TYPES, WM_LABELS,
 } from './constants.js';
 import { checkTagWeights, defaultTagWeights, resolveCorrectWeight } from './activityScore.js';
 import { parseRef } from './refs.js';
+import { parseTag, predicateIsSubset } from './tags.js';
 
 const ID_PATTERN = /^[A-Za-z0-9_]+$/;
 const weightOk = (w) => w === undefined || w === null || (typeof w === 'number' && Number.isFinite(w) && w >= 0);
@@ -64,6 +65,18 @@ export function validateActivityDefinition(def, settings = DEFAULT_SETTINGS) {
     if (v.kind === 'map') {
       if (!Array.isArray(v.numerator) || v.numerator.length === 0) err(`${where}: numerator needs at least one item`);
       dependsOn[id].push(...checkItems(v.numerator, `${where}.numerator`, ['tag', 'value', 'const']), ...checkItems(v.denominator, `${where}.denominator`, ['tag', 'value', 'const']));
+    } else if (v.kind === 'unit_ratio') {
+      const preds = { numerator: v.numerator, denominator: v.denominator };
+      let okPreds = true;
+      for (const [side, p] of Object.entries(preds)) {
+        if (p === null || typeof p !== 'object' || !UNIT_RATIO_MODES.includes(p.mode)) { err(`${where}.${side}: mode must be one of ${UNIT_RATIO_MODES.join(', ')}`); okPreds = false; continue; }
+        if (!Array.isArray(p.tags ?? [])) { err(`${where}.${side}: tags must be a list`); okPreds = false; continue; }
+        for (const t of p.tags ?? []) { try { parseTag(t); } catch (e) { err(`${where}.${side}: ${e.message}`); okPreds = false; } }
+        if (p.mode === 'all' && (p.tags ?? []).length > 0) err(`${where}.${side}: "all" takes no tags`);
+        if (p.mode !== 'all' && (p.tags ?? []).length === 0) err(`${where}.${side}: "${p.mode}" needs at least one tag`);
+      }
+      if (okPreds && !predicateIsSubset(v.numerator, v.denominator)) err(`${where}: the numerator units must be a subset of the denominator units`);
+      if (v.type !== undefined && v.type !== 'rate') err(`${where}: a unit_ratio value is a rate`);
     } else if (v.kind === 'aggregate') {
       if (!AGGREGATE_FUNCTIONS.includes(v.fn)) err(`${where}: fn must be one of ${AGGREGATE_FUNCTIONS.join(', ')}`);
       if (typeof v.measure !== 'string' || v.measure === '') err(`${where}: measure must be a non-empty string`);

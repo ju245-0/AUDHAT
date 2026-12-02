@@ -13,10 +13,11 @@
 //   exampleCells?:   { tableId: { rowId: { colId: true } } }     starter ("예시") values, see example.js
 //   personalization?: { ... }                                    개인화 배정 settings, see allocation.js }
 // A missing key is UNSET (exampleCells / personalization are optional and absent in every older document).
-import { ACTIVITY_IDS, CORRECT_ROW, DIRECTIONS, ELEMENT_IDS, SCHEMA_VERSION, TAG_DICTIONARY, TRIAL_COUNT_COLUMN, VALUE_TYPES, scoreRows, tagsOf } from './dictionary.js';
+import { ACTIVITY_IDS, CORRECT_ROW, DEFINITION_OPTIONS, DIRECTIONS, TIME_ELEMENT_ID, TIME_FNS, UNIT_RATIO_MODES, ELEMENT_IDS, SCHEMA_VERSION, TAG_DICTIONARY, TRIAL_COUNT_COLUMN, VALUE_TYPES, scoreRows, tagsOf } from './dictionary.js';
 import { THRESHOLD_CATALOG, thresholdKey } from './thresholds.js';
 import { MAIN_ELEMENT_IDS, validatePersonalization } from './allocation.js';
 import { marksOf, withTableMarks } from './example.js';
+import { predicateIsSubset } from '../scoring_v3/tags.js';
 
 export const CELL = Object.freeze({ UNSET: 'unset', ZERO: 'zero', VALUE: 'value' });
 export const CELL_LABEL = Object.freeze({ unset: '미정', zero: '관계 없음', value: '값' });
@@ -41,7 +42,7 @@ export function isAllUnset(settings) {
   if (!settings) return true;
   const cellsSet = (cells) => Object.values(cells ?? {}).some((v) => typeof v === 'number');
   for (const row of Object.values(settings.activityScoreWeights ?? {})) if (typeof row?.correct === 'number' || cellsSet(row?.errors)) return false;
-  for (const kind of MAP_KINDS) for (const rows of Object.values(settings[kind] ?? {})) for (const row of Object.values(rows)) if (cellsSet(row.num) || cellsSet(row.den)) return false;
+  for (const kind of MAP_KINDS) for (const rows of Object.values(settings[kind] ?? {})) for (const row of Object.values(rows)) if (cellsSet(row.num) || cellsSet(row.den) || (row.kind && row.kind !== 'map')) return false;
   for (const links of Object.values(settings.activityElementLinks ?? {})) if (cellsSet(links)) return false;
   for (const o of Object.values(settings.tagThresholds ?? {})) if (cellsSet(o)) return false;
   return true;
@@ -63,6 +64,27 @@ export function tableIds(settings) {
 }
 
 const valueIdsOf = (settings, act) => Object.keys(settings.calcValueMaps?.[act] ?? {});
+
+// ---- row definitions (see dictionary.js): a calcValueMaps row is a weighted map (default), a unit_ratio or a time (aggregate) value
+export const DEF_FIELDS = Object.freeze(['type', 'kind', 'numMode', 'denMode', 'fn']);
+export const rowKind = (row) => (row?.kind === 'unit_ratio' || row?.kind === 'aggregate' ? row.kind : 'map');
+/** The text of the row-definition select for one side ('num' | 'den'). */
+export function definitionText(row, part) {
+  if (rowKind(row) === 'unit_ratio') return `unit_ratio:${(part === 'num' ? row.numMode : row.denMode) ?? (part === 'num' ? 'any' : 'all')}`;
+  if (rowKind(row) === 'aggregate') return `time:${row.fn ?? 'mean'}`;
+  return row?.type ?? 'count';
+}
+/** The tag set of one side of a unit_ratio row: a cell above 0 = in the set. */
+export const tagSetOf = (row, part) => Object.entries(row?.[part] ?? {}).filter(([, v]) => typeof v === 'number' && v > 0).map(([k]) => k);
+/** { mode, tags } of one side of a unit_ratio row. */
+export const predicateOf = (row, part) => ({ mode: (part === 'num' ? row.numMode : row.denMode) ?? (part === 'num' ? 'any' : 'all'), tags: tagSetOf(row, part) });
+function applyDefinition(row, part, text) {
+  if (VALUE_TYPES.includes(text)) { row.type = text; for (const k of ['kind', 'numMode', 'denMode', 'fn']) delete row[k]; return; }
+  const [what, arg] = String(text).split(':');
+  if (what === 'unit_ratio' && UNIT_RATIO_MODES.includes(arg)) { row.kind = 'unit_ratio'; row.type = 'rate'; delete row.fn; row.numMode ??= 'any'; row.denMode ??= 'all'; row[part === 'num' ? 'numMode' : 'denMode'] = arg; return; }
+  if (what === 'time' && TIME_FNS.includes(arg)) { row.kind = 'aggregate'; row.type = 'time_ms'; row.fn = arg; delete row.numMode; delete row.denMode; return; }
+  throw new TypeError(`"${text}": 알 수 없는 계산값 종류예요`);
+}
 
 function getTableCore(settings, id) {
   if (id === TABLE_SCORE) {
@@ -91,7 +113,7 @@ function getTableCore(settings, id) {
   const rowsObj = settings[kind]?.[act] ?? {};
   let cols;
   let rowAttr = {};
-  if (kind === 'calcValueMaps') { cols = [...tagsOf(act), TRIAL_COUNT_COLUMN].map((c) => ({ id: c })); rowAttr = { name: '종류', options: VALUE_TYPES, get: (r) => r.type ?? 'count' }; }
+  if (kind === 'calcValueMaps') { cols = [...tagsOf(act), TRIAL_COUNT_COLUMN].map((c) => ({ id: c })); rowAttr = { name: '종류', options: DEFINITION_OPTIONS, get: (r) => definitionText(r, part) }; }
   else { cols = valueIdsOf(settings, act).map((c) => ({ id: c })); if (kind === 'indicatorMaps') rowAttr = { name: '방향', options: DIRECTIONS, get: (r) => r.direction ?? 'higher' }; }
   const rows = kind === 'elementMaps' ? ELEMENT_IDS.map((e) => ({ id: e })) : Object.keys(rowsObj).map((rid) => ({ id: rid, label: rowsObj[rid].label }));
   if (rowAttr.name) for (const r of rows) r.attr = rowAttr.get(rowsObj[r.id] ?? {});
@@ -179,7 +201,7 @@ function applyTableCore(settings, id, { cells, attrs = {} }) {
     const out = {};
     for (const [c, v] of Object.entries(row)) { check(v, `${rid}.${c}`); if (typeof v === 'number') out[c] = v; }
     rows[rid][part] = out;
-    if (attrs[rid] !== undefined) { if (kind === 'calcValueMaps') rows[rid].type = attrs[rid]; if (kind === 'indicatorMaps') rows[rid].direction = attrs[rid]; }
+    if (attrs[rid] !== undefined) { if (kind === 'calcValueMaps') applyDefinition(rows[rid], part, attrs[rid]); if (kind === 'indicatorMaps') rows[rid].direction = attrs[rid]; }
   }
   for (const k of Object.keys(rows)) if (kind === 'elementMaps' && !Object.keys(rows[k].num ?? {}).length && !Object.keys(rows[k].den ?? {}).length) delete rows[k];
   if (Object.keys(rows).length === 0) delete next[kind][act];
@@ -234,6 +256,7 @@ export function validateSettings(settings) {
         const tid = `${kind}/${a}/num`;
         checkCells(tid, `${rid}.num`, row.num); checkCells(`${kind}/${a}/den`, `${rid}.den`, row.den);
         if (kind === 'calcValueMaps' && !VALUE_TYPES.includes(row.type ?? 'count')) put(tid, 'e', `${rid}: 종류 ${row.type}`);
+        if (kind === 'calcValueMaps' && rowKind(row) !== 'map') { validateDefinitionRow(a, rid, row, put); continue; }
         if (kind === 'indicatorMaps' && !DIRECTIONS.includes(row.direction ?? 'higher')) put(tid, 'e', `${rid}: 방향 ${row.direction}`);
         const denAny = Object.values(row.den ?? {}).some((v) => typeof v === 'number');
         const denActive = Object.values(row.den ?? {}).some((v) => typeof v === 'number' && v > 0);
@@ -251,6 +274,7 @@ export function validateSettings(settings) {
       }
     }
   }
+  checkTimeSeparation(settings, put);
   for (const [a, links] of Object.entries(settings.activityElementLinks ?? {})) checkCells(TABLE_LINKS, a, links);
   for (const w of linksReport(settings).warnings) put(TABLE_LINKS, 'w', w);
   if (settings.exampleCells !== undefined) {
@@ -263,6 +287,46 @@ export function validateSettings(settings) {
   for (const w of pv.warnings) put('personalization', 'w', w);
   for (const [a, o] of Object.entries(settings.tagThresholds ?? {})) for (const [p, v] of Object.entries(o)) if (v !== null && !(typeof v === 'number' && Number.isFinite(v) && v >= 0)) put(TABLE_THRESHOLDS, 'e', `${a}/${p}: 숫자(0 이상) 또는 빈칸`);
   return { errors, warnings, byTable };
+}
+
+// unit_ratio / time rows: the cells are not weights. unit_ratio: the tags of each side (a cell above 0), time: no cells.
+function validateDefinitionRow(a, rid, row, put) {
+  const tid = `calcValueMaps/${a}/num`; const did = `calcValueMaps/${a}/den`;
+  if (rowKind(row) === 'aggregate') {
+    if (!TIME_FNS.includes(row.fn ?? 'mean')) put(tid, 'e', `${rid}: 시간 값의 종류는 ${TIME_FNS.join(' / ')} 중 하나여야 해요`);
+    if (tagSetOf(row, 'num').length || tagSetOf(row, 'den').length) put(tid, 'w', `${rid}: 시간 값에는 태그 칸을 쓰지 않아요(무시해요)`);
+    return;
+  }
+  const dict = new Set(tagsOf(a));
+  for (const part of ['num', 'den']) {
+    const side = part === 'num' ? '분자' : '분모'; const t = part === 'num' ? tid : did;
+    const mode = part === 'num' ? (row.numMode ?? 'any') : (row.denMode ?? 'all');
+    if (!UNIT_RATIO_MODES.includes(mode)) { put(t, 'e', `${rid}: ${side} 조건은 ${UNIT_RATIO_MODES.join(' / ')} 중 하나여야 해요`); continue; }
+    for (const [c, v] of Object.entries(row[part] ?? {})) if (typeof v === 'number' && v > 0) {
+      if (c === TRIAL_COUNT_COLUMN) put(t, 'e', `${rid}: ${side}에 trial_count는 쓸 수 없어요(전체는 조건 "all")`);
+      else if (!dict.has(c)) put(t, 'e', `${rid}: ${side}의 태그 ${c}는 이 활동에 없는 태그예요`);
+    }
+    const n = tagSetOf(row, part).length;
+    if (mode === 'all' && n > 0) put(t, 'e', `${rid}: 조건 "all"에는 태그를 고르지 않아요`);
+    if (mode !== 'all' && n === 0) put(t, 'w', `${rid}: ${side} 조건 "${mode}"에 태그가 하나도 없어요 — 계산하지 않아요`);
+  }
+  const n = predicateOf(row, 'num'); const d = predicateOf(row, 'den');
+  if (UNIT_RATIO_MODES.includes(n.mode) && UNIT_RATIO_MODES.includes(d.mode) && !predicateIsSubset(n, d)) put(tid, 'e', `${rid}: 분자 시행은 분모 시행의 일부여야 해요(분자 조건이 분모 조건을 벗어나요)`);
+}
+
+// time values are never mixed with ratio values, and they feed only the processing-speed element
+function checkTimeSeparation(settings, put) {
+  for (const [a, valueRows] of Object.entries(settings.calcValueMaps ?? {})) {
+    const isTime = (id) => rowKind(valueRows[id]) === 'aggregate' || (valueRows[id]?.type === 'time_ms');
+    for (const kind of ['indicatorMaps', 'elementMaps']) for (const [rid, row] of Object.entries(settings[kind]?.[a] ?? {})) {
+      const refs = [...Object.entries(row.num ?? {}), ...Object.entries(row.den ?? {})].filter(([id, w]) => typeof w === 'number' && w > 0 && id in valueRows).map(([id]) => id);
+      const time = refs.filter(isTime); const other = refs.filter((id) => !isTime(id));
+      const tid = `${kind}/${a}/num`;
+      if (time.length && other.length) put(tid, 'e', `${rid}: 시간(ms) 값과 비율·개수 값을 한 행에 섞을 수 없어요`);
+      if (kind === 'elementMaps' && time.length && rid !== TIME_ELEMENT_ID) put(tid, 'e', `${rid}: 시간(ms) 값은 정보처리속도 요소에만 연결할 수 있어요`);
+      if (kind === 'elementMaps' && rid === TIME_ELEMENT_ID && other.length) put(tid, 'e', `${rid}: 정보처리속도 요소에는 시간(ms) 값만 연결할 수 있어요`);
+    }
+  }
 }
 const round = (n) => Math.round(n * 1e6) / 1e6;
 

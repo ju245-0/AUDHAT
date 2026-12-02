@@ -24,3 +24,10 @@
 - Menu "개인화 배정" edits `personalization` (3-state cells, blank = default): rankRatios, elementsInRanking, activitiesPerDay, minutesPerActivity, startupDays, recomputePolicy, constraints, activityScoreInfluence (λ), tiebreak, daySchedule. Engine: `src/designer/allocation.js` (`allocateDay`, pure). Inputs from stored records: `src/designer/allocationInputs.js`. Hook: `createAllocatingPersonalization` in `src/modes/personalization.js`. Snapshot on the day-session record: `data.allocation`.
 - 활동–요소 연결 checks: `linksReport` in `model.js` (row sum over the 5 main elements, element totals, single-activity elements, no element >= 0.4).
 - Not done: personalization settings have no CSV table (JSON only); element scores for ranking use the link-weighted mean of the activities' element results (rate type only).
+
+## 시행 단위 비율(unit_ratio)과 시간 값 (①→② 메뉴 추가 종류)
+
+- ②계산값 행의 "종류" 선택에서 고른다. 가중치 합 방식(count/rate/time_ms/other, 기존 그대로)과 섞이지 않고 행마다 하나다.
+- **unit_ratio**: 값 = (분자 조건 ∧ 분모 조건을 만족하는 시행 수) ÷ (분모 조건을 만족하는 시행 수). 시행 한 개는 한 번만 센다(태그가 여러 개여도). 조건은 `all`(모든 유효 시행) / `any`(적은 태그가 하나라도 있음) / `none`(하나도 없음). 태그 칸의 1이 조건의 태그 집합이고(0·빈칸 = 집합에 없음), 분자·분모 표가 각각 조건 하나를 가진다. 분모 시행이 0이면 "자료 부족"(0이 아님). 분자 시행은 분모 시행의 일부여야 한다(any⊂any는 부분집합, none⊂none은 포함 방향 반대, 분모 all이면 항상; 그 밖은 오류). 모르는 태그·trial_count·all에 태그는 오류, 태그가 빈 any/none은 경고(계산하지 않음). 정의 칸에는 "예시" 표식을 단 태그 칸(1)이 있고, 분모가 all이면 분모 칸이 비어 표식이 없다.
+- **time:mean / median / sd**: 값 = 유효 시행의 rt_ms 평균 / 중앙값 / 표본 표준편차(코드의 aggregate 그대로). 정의만 있고 숫자 칸이 없어 표식도 없다. 비율·개수 값과 한 지표·요소 행에 섞을 수 없고, 요소는 정보처리속도에만 연결할 수 있다(그 요소에는 시간 값만). 정보처리속도의 연결표 칸은 참고용이라 비어 있어도 요소 행이 있으면 ms로 계산한다. 비율 요소 점수·개인화 순위에는 들어가지 않는다. 받아 말하기·기억하고 답변하기·소음 속 듣기는 음성 입력이면 대략값이라 재채점 미리보기에 표시한다.
+- JSON: 행에 `kind`(`unit_ratio` | `aggregate`), `numMode`/`denMode`, `fn`이 붙는다. CSV: 행 속성 칸(첫 표의 "종류")에 `unit_ratio:any` 등, `time:mean` 등을 쓴다.

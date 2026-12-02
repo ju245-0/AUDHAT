@@ -59,7 +59,7 @@ export const STATUS_LABEL_KO = Object.freeze({
 
 // ---- ② values ----------------------------------------------------------------------------------------
 export const VALUE_TYPES = Object.freeze(['count', 'rate', 'time_ms', 'other']); // rate = fraction 0..1 (not percent)
-export const VALUE_KINDS = Object.freeze(['map', 'aggregate', 'difference', 'stub']);
+export const VALUE_KINDS = Object.freeze(['map', 'aggregate', 'difference', 'stub', 'unit_ratio']);
 export const AGGREGATE_FUNCTIONS = Object.freeze(['mean', 'median', 'sd']); // defined by code, outside the weight map
 export const STUB_IDS = Object.freeze(['dprime', 'beta', 'pcot', 'switch_cost_accuracy']); // UNDECIDED definitions
 export const TRIAL_COUNT_ID = 'trial_count'; // built-in value: number of valid judgment units
@@ -76,3 +76,4 @@ export const DEFAULT_SETTINGS = Object.freeze({
   rtElementId: null, // [UNDECIDED] which element receives RT-type (time_ms) values; null = not decided
   utcOffsetMinutes: 540, // day boundaries for periods: Korea time (UTC+9)
 });
+export const UNIT_RATIO_MODES = Object.freeze(['all', 'any', 'none']); // predicate of a unit_ratio value: every unit | has any listed tag | has none of the listed tags

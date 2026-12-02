@@ -124,6 +124,10 @@ export function diffSettings(a, b) {
     try { ta = getTable(a, id); tb = getTable(b, id); } catch { continue; }
     const rowIds = new Set([...ta.rows.map((r) => r.id), ...tb.rows.map((r) => r.id)]);
     const colIds = new Set([...ta.cols.map((c) => c.id), ...tb.cols.map((c) => c.id)]);
+    for (const r of rowIds) { // row attributes (e.g. the definition of a calculated value)
+      const x = ta.rows.find((q) => q.id === r)?.attr ?? null; const y = tb.rows.find((q) => q.id === r)?.attr ?? null;
+      if (x !== y && (ta.attrName || tb.attrName)) out.push({ table: id, row: r, col: `(${tb.attrName ?? ta.attrName})`, before: x, after: y });
+    }
     for (const r of rowIds) for (const c of colIds) {
       const x = ta.cells[r]?.[c] ?? null; const y = tb.cells[r]?.[c] ?? null;
       if (x !== y) out.push({ table: id, row: r, col: c, before: x, after: y });

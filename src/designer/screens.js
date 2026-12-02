@@ -3,7 +3,7 @@
 // Editing never re-draws a page: a cell change only updates that cell, the "unsaved" mark and the message box (so clicks are never lost).
 import { h, mount } from '../ui/dom.js';
 import {
-  ACTIVITY_IDS, ACTIVITY_NAMES, ELEMENT_LIST, elementName,
+  ACTIVITY_IDS, ACTIVITY_NAMES, APPROX_TIME_ACTIVITIES, ELEMENT_LIST, elementName,
 } from './dictionary.js';
 import { retagRecord, reasonText } from './retag.js';
 import { THRESHOLD_KINDS } from './thresholds.js';
@@ -194,7 +194,7 @@ export function createDesignerScreens({
       h('input', { name: 'rowid', placeholder: kind === 'calcValueMaps' ? '새 계산값 이름(영문)' : '새 지표 이름(영문)', 'aria-label': '새 행 이름' }), h('button', { type: 'submit', class: 'add-row-btn' }, '행 추가'), h('span', { class: 'add-error error' }, ''));
     const remover = kind === 'elementMaps' ? null : h('div', { class: 'remove-rows' }, Object.keys(draft[kind][view.activity] ?? {}).map((rid) => h('button', { type: 'button', class: 'link remove-row', onclick: () => { draft = removeRow(draft, kind, view.activity, rid); show(); } }, `${rid} 지우기`)));
     const note = kind === 'elementMaps' ? '요소는 6개로 정해져 있어요. 열은 ① 표에서 만든 ② 계산값입니다. 먼저 "활동–요소 연결"에서 이 활동이 그 요소로 가는지 정하세요.'
-      : (kind === 'indicatorMaps' ? '열은 ① 표에서 만든 ② 계산값입니다.' : '열은 이 활동의 태그와 trial_count(유효 시행 수)입니다. 분모를 쓰면 비율(분자·분모 가중치 각각 합 1), 안 쓰면 합계(가중치 그대로)예요.');
+      : (kind === 'indicatorMaps' ? '열은 ① 표에서 만든 ② 계산값입니다.' : '열은 이 활동의 태그와 trial_count(유효 시행 수)입니다. 분모를 쓰면 비율(분자·분모 가중치 각각 합 1), 안 쓰면 합계(가중치 그대로)예요. "종류"에서 unit_ratio를 고르면 가중치가 아니라 시행 단위 비율이에요: 분자·분모 표에서 태그 칸에 1을 넣은 태그가 조건이 되고(any = 그 태그가 하나라도 있는 시행, none = 하나도 없는 시행, all = 모든 유효 시행), 값 = 분자 조건과 분모 조건을 모두 만족하는 시행 수 ÷ 분모 조건을 만족하는 시행 수예요(한 시행은 한 번만 세요, 분자 시행은 분모 시행의 일부여야 해요, 분모 시행이 0이면 자료 부족). time:mean / median / sd는 반응시간(rt_ms)의 평균 / 중앙값 / 표준편차(ms)예요: 비율 값과 섞을 수 없고 정보처리속도 요소에만 연결해요(음성 입력 활동은 대략값).');
     return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover,
       h('h3', {}, '분자'), tableEditor(view.tables[0]), h('h3', {}, '분모 (비우면 합계/개수 방식)'), tableEditor(view.tables[1]));
   };
@@ -334,9 +334,10 @@ export function createDesignerScreens({
         h('tbody', {}, d.audit.slice(0, 60).map((x, i) => { const act0 = a.audit[i]; const changed = tagsText(x.tags) !== tagsText(x.tagsAtRecording) || tagsText(x.tags) !== tagsText(act0?.tags ?? x.tags);
           return h('tr', { class: changed ? 'changed' : '' }, h('td', {}, x.id), h('td', {}, tagsText(x.tagsAtRecording)), h('td', {}, tagsText(act0?.tags ?? x.tagsAtRecording)), h('td', {}, tagsText(x.tags))); }))),
       d.audit.length > 60 ? h('p', { class: 'note' }, `처음 60개 단위만 보여요 (전체 ${d.audit.length}개).`) : null);
-    const previewTable = ({ d, a }) => {
+    const previewTable = ({ act, d, a }) => {
+      const approx = (v, text) => (v?.status === 'ok' && v.type === 'time_ms' && APPROX_TIME_ACTIVITIES.includes(act) ? `${text} (음성 입력이면 대략값)` : text);
       const lines = [['활동 점수', resultText(d.activityScore), resultText(a.activityScore)]];
-      for (const [k, v] of Object.entries(d.values)) if (k !== 'trial_count') lines.push([`② ${k}`, resultText(v), resultText(a.values[k])]);
+      for (const [k, v] of Object.entries(d.values)) if (k !== 'trial_count') lines.push([`② ${k}`, approx(v, resultText(v)), approx(a.values[k], resultText(a.values[k]))]);
       for (const [k, v] of Object.entries(d.indicators)) lines.push([`지표 ${k}`, resultText(v), resultText(a.indicators[k])]);
       for (const e of ELEMENT_LIST) lines.push([`요소 ${e.name}`, resultText(d.elements[e.id]), resultText(a.elements[e.id])]);
       return h('table', { class: 'preview-table' }, h('thead', {}, h('tr', {}, ['항목', '초안', '사용 중'].map((t) => h('th', {}, t)))),

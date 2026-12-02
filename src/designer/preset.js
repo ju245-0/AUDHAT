@@ -49,7 +49,7 @@ export function resetTableToPreset(settings, preset, id) {
     for (const rid of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
       if (!mine[rid]) mine[rid] = clone({ ...theirs[rid], num: {}, den: {} });
       mine[rid][part] = clone(theirs[rid]?.[part] ?? {});
-      if (theirs[rid]) { if (kind === 'calcValueMaps' && theirs[rid].type) mine[rid].type = theirs[rid].type; if (kind === 'indicatorMaps') { if (theirs[rid].direction) mine[rid].direction = theirs[rid].direction; if (theirs[rid].label) mine[rid].label = theirs[rid].label; } }
+      if (theirs[rid]) { if (kind === 'calcValueMaps') { for (const k of ['kind', 'numMode', 'denMode', 'fn']) { if (theirs[rid][k] !== undefined) mine[rid][k] = theirs[rid][k]; else delete mine[rid][k]; } if (theirs[rid].type) mine[rid].type = theirs[rid].type; } if (kind === 'indicatorMaps') { if (theirs[rid].direction) mine[rid].direction = theirs[rid].direction; if (theirs[rid].label) mine[rid].label = theirs[rid].label; } }
     }
     if (Object.keys(mine).length) next[kind][act] = mine; else delete next[kind][act];
   }
