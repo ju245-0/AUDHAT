@@ -85,6 +85,11 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
       try { await api.post('/auth/logout', {}, { anonymous: true }); } catch { /* the cookie is cleared by the server when it can be reached; here we just forget the user */ }
       user = null; synced = null; loader = null; serverDesigner = null; apply(null); emit();
     },
+    /** The participant's own records from the server (null when offline / not a subject): merged with the local ones by the results tab, server wins. */
+    async myRecords() {
+      if (!synced) return null;
+      try { const r = await api.get('/my/records'); return r.ok ? (r.body?.records ?? []).map((x) => ({ ...x.record, id: x.clientRecordId })) : null; } catch { return null; }
+    },
     syncStatus: () => (synced ? { ...synced.queue.status(), settings: loader?.current()?.source ?? null } : null),
     retrySync: () => synced?.queue.flush({ force: true }),
     onSyncChange: (l) => { listeners.add(l); return () => listeners.delete(l); },

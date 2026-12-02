@@ -106,7 +106,7 @@ export function parseSettingsJson(text) {
     if (settings[key] === undefined) settings[key] = {};
     else if (settings[key] === null || typeof settings[key] !== 'object' || Array.isArray(settings[key])) return { settings: null, errors: [`${key}는 객체여야 해요`], warnings: [] };
   }
-  for (const key of ['exampleCells', 'personalization']) {
+  for (const key of ['exampleCells', 'personalization', 'resultVisibility', 'report']) {
     if (settings[key] !== undefined && (settings[key] === null || typeof settings[key] !== 'object' || Array.isArray(settings[key]))) return { settings: null, errors: [`${key}는 객체여야 해요`], warnings: [] };
   }
   settings.note = typeof settings.note === 'string' ? settings.note : '';

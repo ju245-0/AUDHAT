@@ -18,6 +18,7 @@ import { THRESHOLD_CATALOG, thresholdKey } from './thresholds.js';
 import { MAIN_ELEMENT_IDS, validatePersonalization } from './allocation.js';
 import { marksOf, withTableMarks } from './example.js';
 import { predicateIsSubset } from '../scoring_v3/tags.js';
+import { validateResultVisibility } from '../results/visibility.js';
 
 export const CELL = Object.freeze({ UNSET: 'unset', ZERO: 'zero', VALUE: 'value' });
 export const CELL_LABEL = Object.freeze({ unset: '미정', zero: '관계 없음', value: '값' });
@@ -282,6 +283,7 @@ export function validateSettings(settings) {
       && Object.values(settings.exampleCells).every((rows) => rows && typeof rows === 'object' && !Array.isArray(rows) && Object.values(rows).every((cols) => cols && typeof cols === 'object' && !Array.isArray(cols) && Object.values(cols).every((v) => typeof v === 'boolean')));
     if (!ok) put('document', 'e', 'exampleCells는 { 표: { 행: { 열: true } } } 모양이어야 해요');
   }
+  for (const e of validateResultVisibility(settings.resultVisibility)) put('document', 'e', e);
   const pv = validatePersonalization(settings.personalization);
   for (const e of pv.errors) put('personalization', 'e', e);
   for (const w of pv.warnings) put('personalization', 'w', w);

@@ -60,7 +60,7 @@
 | POST /records `{record}` | 기록 올리기. `record.id`(기기에서 만든 기록 번호) 필수, `userId`는 서버가 계정 코드로 바꾼다. 처음 = 201, 같은 번호+같은 내용 = 200(저장된 기록 돌려줌), 같은 번호+다른 내용 = 409, 형식 오류(기존 기록 검사기 그대로) = 422. 정규(regular) 모드만. 테스트·시연·점검 모드는 로그인한 설계자·관리자만(자기 계정으로 저장). |
 | GET /my/records | 본인의 원자료 기록(점수 없음). `resultDisclosure`와 상관없이 읽힌다(다른 기기에서 개인화 배정에 쓰려는 용도). 참가자만. |
 | GET /my/settings | 본인에게 적용되는 설정 문서와 `settingsUsed`(`ownerType`, `ownerId`, `version`, `isActive`). 참가자만. |
-| GET /my/results | 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). |
+| GET /my/results | (옛 경로, 클라이언트는 부르지 않음) 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). 참가자가 보는 점수는 이 경로가 아니라, 앱이 `/my/records` 원자료로 그때그때 계산하며 **설계자 설정의 `resultVisibility`와 "그날 활동을 모두 마침"** 으로 공개 범위가 정해진다(R2). `resultDisclosure` 열은 남겨 두되 참가자 본인 점수 보기를 막지 않는다. |
 
 ## 감사 기록(audit_log)
 `actor`(코드) · `action` · `target`(코드) · `at`. 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.

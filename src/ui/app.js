@@ -11,6 +11,9 @@ import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/f
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
+import { completedDays, getVisibleResults, getVisibleTrend, todayUnfinished } from '../results/visibleResults.js';
+import { mergeById } from '../results/mergeRecords.js';
+import { createResultsScreens } from '../results/screens.js';
 import { AREAS } from '../auth/roles.js';
 import { createDesignerScreens } from '../designer/screens.js';
 import { getActiveDesigner, setActiveDesigner } from '../designer/active.js';
@@ -540,7 +543,28 @@ export function createApp({ root, services }) {
     state.mode = 'regular';
     const records = await flowRecordsOf(userId);
     flowScreens.home({ userId, summary: homeSummary(records), hasRecords: records.length > 0 }, {
-      onToday: showToday, onRecords: () => showRecords(userId), onSwitchUser: showStart, onExport: exportAll,
+      onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onSwitchUser: showStart, onExport: exportAll,
+    });
+  }
+
+  // ---------------------------------------------------------------- 결과 tab: scores of COMPLETED days only, as far as the designer setting allows
+  const resultsScreens = createResultsScreens({ frame });
+  /** The participant's own records: this device + the server (server wins on a conflict); offline = this device only. */
+  async function myRecords(userId) {
+    const local = await services.storage.getRecords({ userId });
+    const server = session ? await session.myRecords() : null;
+    return mergeById(local, server ?? []);
+  }
+  async function showResultsTab(userId) {
+    state.mode = 'regular';
+    const records = await myRecords(userId);
+    const settings = getActiveDesigner();
+    const today = new Date((services.now ? services.now() : new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
+    const days = completedDays(records);
+    resultsScreens.showList({
+      days, unfinishedToday: todayUnfinished(records, today), trend: getVisibleTrend({ records, settings }),
+      onDay: (id) => { const dayRecord = records.find((r) => r.id === id); resultsScreens.showDay({ result: getVisibleResults({ dayRecord, records, settings }), back: () => showResultsTab(userId) }); },
+      back: () => showHome(userId),
     });
   }
 

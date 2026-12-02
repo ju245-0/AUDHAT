@@ -130,3 +130,5 @@
 - 네트워크(`fetch`)는 `src/storage/serverApi.js`에만, `localStorage`는 업로드 큐 목록(`uploadQueue.js`)에만 쓴다(`tests/storage/boundary.test.js`).
 - DEV 전용: 주소에 `?legacy-start`를 붙이면 로그인 없는 옛 시작 화면(브라우저 테스트용, 운영 빌드에서는 코드째 빠지고 `checkNoDevEntry`가 검사). 개발자 진입 7777은 로그인 화면의 아이디 칸에 넣으면 같은 메뉴가 뜬다.
 - 브라우저 점검: `node e2e/login.mjs [--skip-flow]`(운영 빌드 + 실제 서버 + 임시 DB로 로그인·계정 만들기·참가자 하루 활동·업로드를 확인).
+
+- **참가자 결과 탭(R2)**: `src/results/`(순수 `visibleResults.js`의 `getVisibleResults`/`getVisibleTrend`가 유일한 공개 판단 함수, 화면 `screens.js`, 차트 `charts.js`). 점수는 하루 활동을 모두 마친 뒤에만, 설계자 설정 `resultVisibility`(기본 활동 점수만, 잠정)로 범위를 정한다. 저장하지 않고 원자료에서 계산하며, 하루 끝 카드도 같은 함수를 쓴다. 서버 `resultDisclosure`는 참가자 본인 점수 보기를 막지 않는다.

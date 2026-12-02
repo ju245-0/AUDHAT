@@ -18,7 +18,8 @@ import { SessionAbortError, raceAbort } from '../activities/framework/clock.js';
 import errorDisplay from '../config/errorDisplay.json';
 import { FLOW_KIND, dayOf, newFlowRecord } from './flowRecords.js';
 import { activityEndMessage, createRewardPicker, readingTimeMs } from './rewards.js';
-import { buildResultCards } from './resultCards.js';
+import { getActiveDesigner } from '../designer/active.js';
+import { getVisibleResults } from '../results/visibleResults.js';
 
 export function flowBehaviorsFor(mode) {
   const b = behaviorsConfig.modes[mode];
@@ -44,11 +45,11 @@ export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(sec
  *        hooks = { blockEnd(info, signal) | undefined, evaluate({aborted}) | undefined, extraData, signal }
  * @param {object} o.ui   the screens (all return promises that settle when the participant clicks):
  *        showActivityStart(info, signal), showBlockEnd(info, signal), askParticipation(info, signal), askDailyEvaluation(signal),
- *        showResultsReady(signal), showResults(cards, signal)
+ *        showResultsReady(signal), showResults(cards, signal, visible)
  * @returns {Promise<{status, flowId, plan, aborted, failed}>}
  */
 export async function runSession({
-  mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal, useProvisional,
+  mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal, useProvisional, getSettings = getActiveDesigner,
   behaviors = flowBehaviorsFor(mode), now = () => new Date(), newId = defaultId, rng = Math.random,
 }) {
   if (!entries.length) throw new RangeError('a session needs at least one activity');
@@ -152,12 +153,15 @@ export async function runSession({
     flow.data.endedAt = now().toISOString();
     await save();
     if (allDone && behaviors.resultsScreen) {
-      await wait(ui.showResultsReady(signal));
-      flow.data.resultsViewedAt = now().toISOString();
-      await save();
+      // ONE gate for what the participant may see (src/results/visibleResults.js): nothing before the day is completed, then only what the designer setting allows
       const sessions = await storage.getRecords({ userId, mode, kind: 'session' });
-      const cards = buildResultCards(flow.data.plan, new Map(sessions.filter((r) => r.data.flow?.dailySessionId === flowId).map((r) => [r.sessionId, r])), { useProvisional });
-      await wait(ui.showResults(cards, signal));
+      const visible = getVisibleResults({ dayRecord: flow, records: sessions, settings: getSettings(), mode, useProvisional });
+      if (visible.complete && visible.hasAny) {
+        await wait(ui.showResultsReady(signal));
+        flow.data.resultsViewedAt = now().toISOString();
+        await save();
+        await wait(ui.showResults(visible.sections.activityScores?.cards ?? [], signal, visible));
+      }
     }
   } catch (error) {
     if (!(error instanceof SessionAbortError)) throw error;

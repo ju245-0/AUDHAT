@@ -4,6 +4,7 @@
 import resultTexts from '../config/flowResultTexts.json';
 import texts from '../config/flowTexts.json';
 import { h } from '../ui/dom.js';
+import { RESULT_TEXTS } from '../results/visibility.js';
 
 const fill = (template, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), template);
 
@@ -68,10 +69,13 @@ export function createFlowScreens({ frame }) {
       });
     },
     /** ONE summary screen: one line per activity run today with its activity score (or 가중치 미설정 / (오류 발생)). No element values. */
-    results(cards) {
+    results(cards, visible = null) {
+      const sec = visible?.sections ?? {};
       return new Promise((resolve) => {
         frame(h('h2', {}, resultTexts.title),
           h('ul', { class: 'list result-list' }, cards.map((c) => h('li', { class: `card result-card${c.failed ? ' failed' : ''}` }, `${c.name}: ${c.text}`, c.example ? h('small', { class: 'example-note' }, ` (${c.note})`) : null))),
+          sec.elementScores ? h('ul', { class: 'list result-list result-elements' }, sec.elementScores.items.map((i) => h('li', { class: 'card result-card' }, `${i.name}: ${i.status === 'ok' ? Math.round(i.value) : '계산할 수 없어요'}`))) : null,
+          sec.processingSpeed ? h('ul', { class: 'list result-list result-speed' }, sec.processingSpeed.activities.map((a) => h('li', { class: 'card result-card' }, `${a.name}: 평균 ${a.mean} ms${a.approx ? ' (근사값)' : ''}`))) : null,
           h('button', { type: 'button', class: 'result-next', onclick: resolve }, texts.results.confirm));
       });
     },
@@ -89,7 +93,7 @@ export function createFlowScreens({ frame }) {
         h('button', { type: 'button', class: 'home', onclick: onHome }, texts.sessionEnd.toStart));
     },
     /** Regular mode home: today, streak, this week, tabs. */
-    home({ userId, summary, hasRecords }, { onToday, onRecords, onSwitchUser, onExport }) {
+    home({ userId, summary, hasRecords }, { onToday, onRecords, onResults, onSwitchUser, onExport }) {
       const t = texts.home;
       frame(
         h('h2', {}, t.title), h('p', { class: 'note' }, userId),
@@ -99,7 +103,8 @@ export function createFlowScreens({ frame }) {
         h('p', { class: 'week' }, summary.week.map((d) => (d.participated ? '●' : '○')).join(' ')),
         h('div', { class: 'tabs' },
           h('button', { type: 'button', class: 'tab-today', onclick: onToday }, t.todayTab),
-          h('button', { type: 'button', class: 'tab-records', disabled: !hasRecords, onclick: onRecords }, t.recordsTab)),
+          h('button', { type: 'button', class: 'tab-records', disabled: !hasRecords, onclick: onRecords }, t.recordsTab),
+          onResults ? h('button', { type: 'button', class: 'tab-results', onclick: onResults }, RESULT_TEXTS.tab) : null),
         h('div', { class: 'small-row' },
           h('button', { type: 'button', class: 'switch-user link', onclick: onSwitchUser }, t.switchUser),
           h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export)));

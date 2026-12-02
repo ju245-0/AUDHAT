@@ -18,3 +18,8 @@
 - Node 최소 버전: 내장 `node:sqlite`가 필요해 `package.json`의 `engines.node`를 `>=22.13.0`으로 둔다(개발 환경은 Node 26).
 - 참가자는 자기 원자료(`/my/records`)를 결과 공개 여부와 상관없이 받는다. 점수는 공개가 켜졌을 때만.
 
+
+## 결과 공개 범위 (R2)
+- 참가자가 자기 점수를 보는 조건은 (1) 그날 활동을 모두 마친 날 기록이 있고 (2) 설계자 설정 `resultVisibility`(activityScores / elementScores / processingSpeedMs / trend)가 켜져 있을 때다. 기본값은 활동 점수만 켬(잠정).
+- 서버의 `resultDisclosure`는 더 이상 참가자 본인 점수 보기를 막지 않는다(열은 유지, `/my/results`는 옛 경로). `/my/records`(원자료)와 상담가 접근은 그대로다.
+- 열린 결정: 홈 화면의 "기록 내보내기"는 원자료(태그·반응 시간)를 하루 중에도 보여 준다. 막을지 정해야 한다.

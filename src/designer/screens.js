@@ -17,11 +17,12 @@ import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
+import { VISIBILITY_KEYS, VISIBILITY_LABELS, VISIBILITY_PROVISIONAL, resultVisibilityOf } from '../results/visibility.js';
 import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, MIN_EXPOSURE_LOAD_LIMIT, MIN_EXPOSURE_MODES, RECOMPUTE_POLICIES, SCHEDULE_MODES, minExposureReport, personalizationOf } from './allocation.js';
 
 export const NAV = Object.freeze([
   ['score', '활동 점수 가중치'], ['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['links', '활동–요소 연결'],
-  ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
+  ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['visibility', '결과 공개 범위'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
 ]);
 const STATE_CLASS = { [CELL.UNSET]: 'cell-unset', [CELL.ZERO]: 'cell-zero', [CELL.VALUE]: 'cell-value' };
 const json = (v) => JSON.stringify(v);
@@ -86,7 +87,7 @@ export function createDesignerScreens({
   const go = (page) => { view.page = page; show(); };
 
   async function show() {
-    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, history: pageHistory, io: pageIo, preview: pagePreview };
+    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, history: pageHistory, io: pageIo, preview: pagePreview };
     const content = await pages[view.page]();
     shell(content);
     refreshChrome(view.tables ?? null);
@@ -351,6 +352,19 @@ export function createDesignerScreens({
 
 
   // ---------------------------------------------------------------- 개인화 배정 (personalization allocation settings)
+  // ---------------------------------------------------------------- 결과 공개 범위 (Phase R2): what a participant sees, after ALL activities of the day are done
+  async function pageVisibility() {
+    view.tables = [];
+    const cur = () => resultVisibilityOf(draft);
+    const set = (key, value) => { draft = { ...draft, resultVisibility: { ...cur(), [key]: value } }; refreshChrome([]); };
+    return h('div', { class: 'visibility-page' }, h('h2', {}, '결과 공개 범위'),
+      h('p', { class: 'note' }, '참가자는 그날의 활동을 모두 마친 뒤에만 결과를 볼 수 있어요. 아래에서 무엇을 보여 줄지 정해요. 저장하면 새 설정 버전이 돼요.'),
+      VISIBILITY_PROVISIONAL ? h('p', { class: 'provisional-note', role: 'note' }, h('span', { class: 'provisional-badge' }, '잠정'), ' 기본값은 활동 점수만 켜져 있어요. 확정 전 값이에요.') : null,
+      ...VISIBILITY_KEYS.map((key) => h('div', { class: 'visibility-field', 'data-field': key }, h('label', {}, h('input', { type: 'checkbox', class: `vis-${key}`, checked: cur()[key], onchange: (e) => set(key, e.target.checked) }), ` ${VISIBILITY_LABELS[key]}`),
+        key === 'processingSpeedMs' ? h('small', { class: 'note' }, ' 점수와 섞이지 않고 따로 보여요.') : null,
+        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null)));
+  }
+
   async function pageAllocation() {
     view.tables = [];
     view.tables = ['personalization'];

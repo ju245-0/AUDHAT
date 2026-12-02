@@ -1055,5 +1055,6 @@
         "minutes": 3
       }
     ]
-  }
+  },
+  "resultVisibility": { "activityScores": true, "elementScores": false, "processingSpeedMs": false, "trend": false }
 }

@@ -38,7 +38,7 @@ export function describeTimes(values, bins = defaults.rtBinsMs) {
 }
 
 // ---------------------------------------------------------------- per-session evaluation
-function evaluateSession(record, settings) {
+export function evaluateSession(record, settings) {
   let retag;
   try { retag = retagRecord(record, settings); } catch { retag = { units: record.data?.units ?? [], canRetag: false, changedCount: 0 }; }
   const units = retag.units ?? [];
@@ -48,7 +48,7 @@ function evaluateSession(record, settings) {
   return { record, units, counted, ev, retag };
 }
 
-function elementResults(settings, s) {
+export function elementResults(settings, s) {
   const out = {};
   for (const e of MAIN_ELEMENT_IDS) {
     const res = s.ev?.elements?.[e];
