@@ -17,7 +17,7 @@ export const dayOfRecord = (recordedAt, offsetMinutes = KST_OFFSET_MINUTES) => {
 };
 
 /** 'rate' when every value the element row reads is a rate, 'time_ms' when any is a time, else 'other'. */
-function elementType(designer, activityId, elementId, values) {
+export function elementType(designer, activityId, elementId, values) {
   const row = designer?.elementMaps?.[activityId]?.[elementId];
   const refs = [...Object.entries(row?.num ?? {}), ...Object.entries(row?.den ?? {})].filter(([, w]) => typeof w === 'number' && w > 0).map(([k]) => values?.[k]?.type);
   if (refs.length === 0) return 'other';

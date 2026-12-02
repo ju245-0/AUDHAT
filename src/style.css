@@ -171,3 +171,11 @@ table.judgment { max-width: 100%; table-layout: auto; }
 table.users, table.subjects { border-collapse: collapse; width: 100%; }
 table.users th, table.users td, table.subjects th, table.subjects td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; }
 .settings-scope { margin: 6px 0; }
+
+/* Report R1 */
+.report-section { margin: 18px 0; }
+.report-notice { font-weight: 600; }
+.report-table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+.report-table th, .report-table td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; }
+.report-table tr.highlight td { font-weight: 700; background: rgba(255, 200, 0, 0.18); }
+.report-range { margin: 8px 0; }

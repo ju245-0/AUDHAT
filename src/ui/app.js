@@ -13,7 +13,7 @@ import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
 import { AREAS } from '../auth/roles.js';
 import { createDesignerScreens } from '../designer/screens.js';
-import { setActiveDesigner } from '../designer/active.js';
+import { getActiveDesigner, setActiveDesigner } from '../designer/active.js';
 import { loadPreset, seedDesignerFromPreset } from '../designer/seed.js';
 import designerPreset from '../config/designerPreset.json';
 import { retagRecord } from '../designer/retag.js';
@@ -48,6 +48,7 @@ export function createApp({ root, services }) {
   const counselor = createCounselorScreens({
     frame, data: createCounselorData(services.storage), nameOf, download: (text) => (services.download ?? downloadJson)(text),
     copyText: services.copyText ?? ((text) => globalThis.navigator.clipboard.writeText(text)), now: () => (services.now ? services.now() : new Date()).toISOString(),
+    getSettings: () => getActiveDesigner(), // the designer settings in force (the report re-scores with them; nothing is stored)
   });
   // step 7: on-device speech input (or keyboard); the "음성 인식 점검" screen on the start screen
   const speechInput = services.speech ?? createSpeechInput({ win: services.win });

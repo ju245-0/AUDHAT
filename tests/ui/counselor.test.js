@@ -182,3 +182,21 @@ describe('overview, detail, memos, export (read-only)', () => {
     for (const word of ['삭제', '수정', '정정', '저장하기']) expect(text).not.toContain(word);
   });
 });
+
+describe('report (Phase R1)', () => {
+  it('the participant overview opens the report: summary, the fixed notice, every section title, read-only, and the custom range re-draws it', async () => {
+    const { writes } = await open();
+    click('.counselor-toggle'); await until(() => q('.participant-open[data-user="P001"]'), 'list'); click('.participant-open[data-user="P001"]');
+    await until(() => q('.open-report'), 'overview'); click('.open-report');
+    await until(() => q('.report-summary'), 'report');
+    expect(document.body.textContent).toContain('이 리포트는 전문가 판단을 돕는 자료이며 진단 자체가 아닙니다.');
+    for (const t of ['한눈에 보기', '시간에 따른 변화', '자료 품질', '반응 시간(처리 속도)', '오류 유형 분포', '활동 배정 기록', '계산 근거', '활동별 특이사항', '짝 활동 비교']) expect(qa('.report-section h3').map((x) => x.textContent)).toContain(t);
+    expect(q('.report-pair, .pair')).not.toBeNull();
+    expect(q('.report-allocation .empty').textContent).toBe('자료 없음');
+    expect(document.body.textContent).not.toMatch(/loginId/);
+    q('.report-from').value = '2026-01-01'; q('.report-to').value = '2026-01-02'; click('.report-apply');
+    await until(() => q('.window-custom'), 'custom window'); expect(q('.window-custom .empty').textContent).toBe('자료 없음');
+    click('.back'); await until(() => q('.open-report'), 'back to overview');
+    expect(writes).toEqual([]);
+  });
+});

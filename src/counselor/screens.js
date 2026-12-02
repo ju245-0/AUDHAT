@@ -7,6 +7,8 @@ import {
   STATUS_KO, activityScoreExampleNote, activityScoreText, dailyCounts, flowRows, inPeriod, keyName, memoList, memosText, participationSummary, participationText,
   periodRange, sessionRows, settingsLines, tagCounts, tagCountsByActivity, trialDetails,
 } from './data.js';
+import { buildReport } from '../report/buildReport.js';
+import { createReportScreens } from '../report/screens.js';
 
 const PERIODS = [['day', '1일', PERIOD_PRESETS.day], ['twoDays', '2일', PERIOD_PRESETS.twoDays], ['week', '1주', PERIOD_PRESETS.week]];
 export const PLACEHOLDER = '가중치 미설정';
@@ -36,7 +38,8 @@ const timeOf = (iso) => (iso ?? '').replace('T', ' ').slice(0, 16);
  * @param {() => string} o.now      ISO time (the anchor of the periods)
  * @param {boolean} [o.useProvisional]
  */
-export function createCounselorScreens({ frame, data, nameOf, download, copyText, now = () => new Date().toISOString(), useProvisional }) {
+export function createCounselorScreens({ frame, data, nameOf, download, copyText, now = () => new Date().toISOString(), useProvisional, getSettings = () => null }) {
+  const reportScreens = createReportScreens({ frame });
   const state = { includeAll: false, period: 'week', custom: { from: '', to: '' } };
   const modes = () => (state.includeAll ? ['regular', 'test', 'demo', 'check'] : ['regular']);
   const modeTag = (mode) => (mode === 'regular' ? null : h('span', { class: 'mode-label' }, `[${MODE_LABEL_KO[mode]}]`));
@@ -86,7 +89,7 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
         h('p', { class: 'summary-sessions' }, `기간 안 세션 ${sessions.length}개 (완료 ${sessions.filter((s) => s.status === 'completed').length}개)`),
         h('p', { class: 'summary-streak' }, `연속 참여 ${summary.streak}일째 · 오늘 완료 활동 ${summary.todayCompleted}개`),
         h('p', { class: 'summary-week', title: '이번 주 참여' }, `최근 7일: ${summary.week.map((d) => (d.participated ? '●' : '○')).join(' ')}`)),
-      h('div', { class: 'small-row' }, h('button', { type: 'button', class: 'export-one', onclick: () => exportNow(userId) }, '이 참가자 기록 내보내기')),
+      h('div', { class: 'small-row' }, h('button', { type: 'button', class: 'open-report', onclick: () => showReport(userId) }, '리포트 보기'), h('button', { type: 'button', class: 'export-one', onclick: () => exportNow(userId) }, '이 참가자 기록 내보내기')),
       days.length === 0 ? h('p', { class: 'empty' }, '이 기간에는 기록이 없어요.') : days.map((day) => {
         const daySessions = sessions.filter((s) => s.day === day);
         const dayFlows = flows.filter((f) => f.day === day);
@@ -105,6 +108,14 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
       dailyTable(dailyCounts(records, data.offsetMinutes), nameOf),
       h('h3', {}, '아직 보여 줄 수 없는 것'),
       h('ul', { class: 'placeholders' }, PLACEHOLDERS.map(([label, text]) => h('li', {}, `${label}: `, h('em', {}, text)))));
+  }
+
+  // ---------------------------------------------------------------- the report (Phase R1): built by src/report/buildReport.js from the raw records + the settings in force
+  async function showReport(userId, picked = null) {
+    const records = await data.recordsOf(userId, ['regular']);
+    const range = picked ? periodRange({ kind: 'custom', from: picked.fromDate, to: picked.toDate }, now(), data.offsetMinutes) : null;
+    const model = buildReport({ records, settings: getSettings(), range: range ? { from: range.from, to: range.to } : null, now: now(), userId });
+    reportScreens.show({ model, range: picked, onRange: (r) => showReport(userId, r), back: () => showOverview(userId) });
   }
 
   const tagTable = (rows, nameOfFn) => (rows.length === 0 ? h('p', { class: 'empty' }, '-') : h('table', { class: 'tag-table' },
@@ -187,5 +198,5 @@ export function createCounselorScreens({ frame, data, nameOf, download, copyText
         h('button', { type: 'button', class: 'open-record', onclick: () => showDetail(m.id, showMemos) }, '상세')))));
   }
 
-  return { showList, showOverview, showDetail, showMemos, state };
+  return { showList, showOverview, showDetail, showMemos, showReport, state };
 }
