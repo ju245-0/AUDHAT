@@ -16,20 +16,43 @@ export function padKeyOf(event) {
 }
 
 /**
+ * Decides whether a keydown is a NEW physical press. A key that was released (keyup seen) and pressed again is always a new press, even if the
+ * browser or keyboard flags that keydown with repeat = true; a held key (no keyup in between) that sends auto-repeat counts once; a key whose
+ * keyup was lost (focus change) and that is pressed again without the repeat flag is a new press. Window blur forgets what is held.
+ * The press time is still event.timeStamp (nothing here touches timing).
+ */
+export function createPressGate(target) {
+  const state = new Map(); // event.code -> 'down' | 'up'
+  const onKeyUp = (event) => { state.set(event.code, 'up'); };
+  const onBlur = () => { state.clear(); };
+  target.addEventListener('keyup', onKeyUp);
+  target.addEventListener('blur', onBlur);
+  return {
+    isNewPress(event) {
+      const before = state.get(event.code);
+      state.set(event.code, 'down');
+      return before === 'up' ? true : !event.repeat;
+    },
+    stop() { target.removeEventListener('keyup', onKeyUp); target.removeEventListener('blur', onBlur); },
+  };
+}
+
+/**
  * Listen for pad keys. Each press calls onKey({ key, code, timeStamp }) with event.timeStamp (same clock as performance.now()).
- * Auto-repeat (event.repeat) is ignored. preventDefault() is called on the six keys only.
- * Returns { stop() }.
+ * Two presses with a release between are two responses; OS auto-repeat of a held key counts once (see createPressGate).
+ * preventDefault() is called on the six keys only. Returns { stop() }.
  */
 export function createKeyCapture({ target = globalThis.window, onKey }) {
+  const gate = createPressGate(target);
   const handler = (event) => {
     const key = padKeyOf(event);
     if (key === null) return;
     event.preventDefault();
-    if (event.repeat) return;
+    if (!gate.isNewPress(event)) return;
     onKey({ key, code: event.code, timeStamp: event.timeStamp });
   };
   target.addEventListener('keydown', handler);
-  return { stop: () => target.removeEventListener('keydown', handler) };
+  return { stop: () => { target.removeEventListener('keydown', handler); gate.stop(); } };
 }
 
 /**
@@ -59,13 +82,14 @@ export function createTextInputCapture(element) {
  * codes: { Space: 'space', Enter: 'enter' }  ->  onKey({ key: 'space', code, timeStamp }). Auto-repeat ignored; preventDefault on used keys.
  */
 export function createCodeCapture({ target = globalThis.window, codes, onKey }) {
+  const gate = createPressGate(target);
   const handler = (event) => {
     const key = codes[event?.code];
     if (key === undefined) return;
     event.preventDefault();
-    if (event.repeat) return;
+    if (!gate.isNewPress(event)) return;
     onKey({ key, code: event.code, timeStamp: event.timeStamp });
   };
   target.addEventListener('keydown', handler);
-  return { stop: () => target.removeEventListener('keydown', handler) };
+  return { stop: () => { target.removeEventListener('keydown', handler); gate.stop(); } };
 }

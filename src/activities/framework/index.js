@@ -2,7 +2,7 @@
 export {
   AudioNotRunningError, InterruptedError, SessionAbortError, SkipProblemError, abortableWait, createClock, raceAbort,
 } from './clock.js';
-export { PAD_DIGITS, PAD_KEYS, createCodeCapture, createKeyCapture, createTextInputCapture, padKeyOf } from './keypad.js';
+export { PAD_DIGITS, PAD_KEYS, createCodeCapture, createKeyCapture, createPressGate, createTextInputCapture, padKeyOf } from './keypad.js';
 export { createAudioPlayback } from './audio.js';
 export { createInputDot } from './inputDot.js';
 export {

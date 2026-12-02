@@ -8,6 +8,8 @@ import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
 import deviceTextStep7 from '../config/deviceTextStep7.json';
 import { installLeaveGuard } from './leaveGuard.js';
+import { createKeyGuide } from './keyGuide.js';
+import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
@@ -109,6 +111,7 @@ export function createApp({ root, services }) {
 
   // closing the tab while an activity or a day is running asks the browser's confirm prompt; a Num Lock that is off (keypad digits) gets a notice
   installLeaveGuard({ win: services.win, isBusy: () => Boolean(state.flow || state.run) });
+  const keyGuide = createKeyGuide(root); // the keys of the running activity (its own GUIDE_KEYS), shown after its guide screen was confirmed
   const numLockBox = h('div', { class: 'numlock-notice', role: 'status', hidden: true });
   root.append(numLockBox);
   let numLockTimer = null;
@@ -180,7 +183,7 @@ export function createApp({ root, services }) {
     state.token += 1; // whatever the stuck flow does later is ignored
     debug(`${source} 클릭: 활동이 응답하지 않아 강제 종료`);
     try { await state.run?.forceSave?.(); } catch (error) { console.error('[AUDHAT] forced save failed', error); }
-    state.run = null; state.flow = null; state.returnToStart = false; state.watchdog = null;
+    state.run = null; keyGuide.hide(); state.flow = null; state.returnToStart = false; state.watchdog = null;
     showStart();
     if (state.mode === 'regular') debugLine.textContent = '';
   }
@@ -353,6 +356,17 @@ export function createApp({ root, services }) {
   }
 
   // ---------------------------------------------------------------- run (the daily flow, src/flow/)
+  const dayLocks = () => services.locks ?? globalThis.navigator?.locks ?? null;
+  const clockMs = () => (services.now ? services.now() : new Date()).getTime();
+  /** Without Web Locks: is an unfinished day of this participant still sending heartbeats (so it runs in another tab)? */
+  async function storedDayIsLive(userId) {
+    const rows = await services.storage.getRecords({ userId, mode: 'regular', kind: FLOW_KIND });
+    return rows.some((r) => r.data.status === 'in_progress' && heartbeatFresh(r, clockMs()));
+  }
+  function showDayBlocked(userId) {
+    frame(h('h2', {}, LIVENESS.blockedMessage), h('p', { class: 'day-blocked note', role: 'status' }, LIVENESS.blockedHelp),
+      h('button', { type: 'button', class: 'back link', onclick: () => showHome(userId) }, '← 홈으로'));
+  }
   async function runPlan(entries, mode, userId, preference = null) {
     const behaviors = flowBehaviorsFor(mode);
     const myToken = state.token; // a forced stop (watchdog) bumps state.token; this run's late screen calls are then ignored
@@ -378,7 +392,7 @@ export function createApp({ root, services }) {
       askParticipation: (info) => entryState.screen.askParticipation(info),
       askDailyEvaluation: () => flowScreens.dailyEvaluation(),
       showResultsReady: () => flowScreens.resultsReady(),
-      showResults: (cards) => flowScreens.results(cards),
+      showResults: (cards, _signal, visible) => flowScreens.results(cards, visible),
       showActivityError: (info) => {
         if (info.stack) console.error(`[AUDHAT] ${info.name} failed:`, info.stack); // test / demo / check only (the flow passes a stack only there)
         return flowScreens.activityError(info);
@@ -404,16 +418,26 @@ export function createApp({ root, services }) {
     const runEntry = (entry, prepared, hooks) => runOne(entry, prepared, hooks, mode, userId, entryState);
 
     let outcome;
+    // two-tab guard (regular mode): one tab at a time runs a participant's day. Web Locks when the browser has them, else the heartbeat of the stored day.
+    state.dayLock?.release(); state.dayLock = null; // a lock left over from a day that was forced to stop in THIS tab
+    if (mode === 'regular') {
+      const lock = await tryAcquireDayLock(dayLocks(), lockNameOf(userId));
+      if (!lock.ok || (!lock.supported && (await storedDayIsLive(userId)))) { lock.release?.(); showDayBlocked(userId); return; }
+      state.dayLock = lock;
+    }
     const flowAbort = new AbortController();
     state.flow = { abort: () => flowAbort.abort(new SessionAbortError('user')) };
     try {
-      await recoverAbandoned(services.storage, userId, mode);
-      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal });
+      // this tab owns the lock, so only a fresh heartbeat (a tab that just crashed) protects another unfinished day from being marked interrupted
+      await recoverAbandoned(services.storage, userId, mode, { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: false }) });
+      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal, heartbeatMs: mode === 'regular' ? LIVENESS.heartbeatIntervalMs : 0 });
     } catch (error) {
       if (myToken !== state.token) return;
       state.flow = null;
       frame(h('h2', {}, '문제가 생겼어요'), h('p', { class: 'error' }, error.message), h('button', { type: 'button', class: 'home', onclick: showStart }, '처음으로'));
       return;
+    } finally {
+      if (state.dayLock && myToken === state.token) { state.dayLock.release(); state.dayLock = null; }
     }
     if (myToken !== state.token) return; // forced away by the watchdog: the screen belongs to someone else now
     if (state.watchdog !== null) { timers.clear(state.watchdog); state.watchdog = null; }
@@ -458,6 +482,7 @@ export function createApp({ root, services }) {
     entryState.screen = runUi;
     const mine = { controls, forceSave: () => ctxHolder?.forceSave?.() };
     state.run = mine;
+    keyGuide.hide();
     numLock.reset();
     refreshChrome();
     const activity = mod.create({
@@ -467,7 +492,7 @@ export function createApp({ root, services }) {
         showGuide: async (text, opts) => {
           const shown = runUi.showGuide(text, opts);
           const playing = sounds.lookup().then((table) => sounds.play(table.guide(entry.activityId)));
-          try { return await shown; } finally { (await playing)?.stop(); }
+          try { return await shown; } finally { (await playing)?.stop(); if (state.run === mine) keyGuide.show(opts?.keys); }
         },
         showStatus: runUi.showStatus, openAnswer: runUi.openAnswer, waitReference: runUi.waitReference, showPracticeFeedback: runUi.showPracticeFeedback, showPracticeDone: runUi.showPracticeDone },
       // check mode: the panel shows the tags RE-DERIVED from what is recorded so far with the ACTIVE thresholds, and marks the units whose tags differ from the ones given at recording
@@ -499,7 +524,7 @@ export function createApp({ root, services }) {
     } catch (error) {
       return { aborted: true, failed: true, error };
     } finally {
-      if (state.run === mine) state.run = null; // (a later run may own it already after a forced stop)
+      if (state.run === mine) { state.run = null; keyGuide.hide(); } // (a later run may own it already after a forced stop)
       refreshChrome();
     }
   }
@@ -558,7 +583,7 @@ export function createApp({ root, services }) {
   const canExportRaw = () => !(session?.user?.roles?.includes('subject') && !session.user.roles.some((r) => ['designer', 'admin', 'counselor'].includes(r)));
   async function showHome(userId = userIdFor('regular', state.participantCode)) {
     state.mode = 'regular';
-    if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular'); } catch (error) { console.error('[AUDHAT] recovery failed', error); } } // a day left open by a closed tab becomes 'interrupted'
+    if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular', { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: await dayLockHeld(dayLocks(), lockNameOf(userId)) }) }); } catch (error) { console.error('[AUDHAT] recovery failed', error); } } // a day left open by a closed tab becomes 'interrupted'
     const records = await flowRecordsOf(userId);
     flowScreens.home({ userId, summary: homeSummary(records), hasRecords: records.length > 0 }, {
       onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onSwitchUser: showStart, onExport: canExportRaw() ? exportAll : null,

@@ -137,6 +137,18 @@ describe('regular mode: 오늘의 활동', () => {
     expect(q('.records')).toBeNull();
     expect(q('.abort')).toBeNull();
   });
+  it('the key guide: hidden on the guide screen, shown with the activity own keys (O / X) once the guide is confirmed, gone when the run ends', async () => {
+    makeApp();
+    typeInto('#participant-code', 'P001'); click('.start');
+    await until(() => q('input[name="preferred"]')); q('input[name="preferred"]').click(); click('.start-today');
+    await until(() => q('.begin')); click('.begin');
+    await until(() => q('.guide-ok'), 'guide');
+    expect(q('.key-guide').hidden).toBe(true);
+    click('.guide-ok');
+    await until(() => !q('.key-guide').hidden, 'key guide');
+    expect([...q('.key-guide').querySelectorAll('svg')].map((s) => s.dataset.key)).toEqual(['o', 'x']);
+    expect(q('.key-pressed, .pressed-key')).toBeNull(); // the pressed-key display is a demo-mode thing
+  });
 });
 
 describe('settings screen (test / demo)', () => {

@@ -51,6 +51,7 @@ export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(sec
 export async function runSession({
   mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal, useProvisional, getSettings = getActiveDesigner,
   behaviors = flowBehaviorsFor(mode), now = () => new Date(), newId = defaultId, rng = Math.random,
+  heartbeatMs = 0, timers = { set: (fn, ms) => globalThis.setInterval(fn, ms), clear: (id) => globalThis.clearInterval(id) }, // heartbeatMs 0 = no heartbeat (src/config/dayLiveness.json)
 }) {
   if (!entries.length) throw new RangeError('a session needs at least one activity');
   const picker = createRewardPicker({ rng });
@@ -79,6 +80,8 @@ export async function runSession({
     return { message, sound, enableAfterMs: readingTimeMs(message) };
   };
   await save();
+  // a running day says it is alive: another tab must not mark it interrupted while this stamp is fresh
+  const beat = heartbeatMs > 0 ? timers.set(() => { if (flow.data.status === 'in_progress') { flow.data.heartbeatAt = now().toISOString(); save().catch(() => {}); } }, heartbeatMs) : null;
 
   let status = 'completed';
   try {
@@ -169,6 +172,8 @@ export async function runSession({
     flow.data.endedAt = now().toISOString();
     await save();
     status = 'interrupted';
+  } finally {
+    if (beat !== null) timers.clear(beat);
   }
   return { status, flowId, plan: flow.data.plan, aborted: status === 'aborted' || status === 'interrupted', failed: flow.data.plan.some((p) => p.status === 'failed'), day: dayOf(started) };
 }

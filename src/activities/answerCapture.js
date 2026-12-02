@@ -11,7 +11,8 @@ import { abortableWait } from './framework/clock.js';
 
 const ENTER_CODES = new Set(['Enter', 'NumpadEnter']);
 
-/** True for an Enter that submits: not while an IME composes (that Enter only confirms the composition). */
+/** True for an Enter that submits: not while an IME composes (that Enter only confirms the composition). Chrome / Firefox flag that keydown isComposing = true;
+ *  Safari ends the composition first and sends keyCode 229 with isComposing false: both are covered. */
 export const isSubmitEnter = (event) => ENTER_CODES.has(event?.code) && !event.isComposing && event.keyCode !== 229 && !event.repeat;
 
 export async function captureAnswer({ ui, speech, mode, prompt, maxMs, keyTarget = globalThis.window, clock, wait = abortableWait, signal }) {

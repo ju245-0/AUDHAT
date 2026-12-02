@@ -23,7 +23,7 @@ const tinyActivity = (id, blocks, failAtBlock = null) => ({
   },
 });
 
-function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, prepareFail = null, useProvisional = false, settings } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
+function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, prepareFail = null, useProvisional = false, settings, heartbeatMs = 0, timers } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
   const log = [];
   const ctxs = [];
   let n = 0;
@@ -38,7 +38,7 @@ function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode
     showActivityError: async (info) => { log.push(['error', info.name]); },
     ...uiOver,
   };
-  const run = () => runSession({ useProvisional, ...(settings !== undefined ? { getSettings: () => settings } : {}),
+  const run = () => runSession({ useProvisional, heartbeatMs, ...(timers ? { timers } : {}), ...(settings !== undefined ? { getSettings: () => settings } : {}),
     mode, userId, entries, preference: mode === 'regular' ? { todays: ids, chosen: ids[0] } : null, storage, ui, signal,
     nameOf: (id) => ({ voice_reaction: '목소리 반응하기', instruction_key: '지시키 누르기' }[id] ?? id),
     prepare: async (entry) => { if (prepareFail === entry.activityId) throw new Error('manifest 500'); return { volume: { blocks, itemsPerBlock: 1 }, estimatedSeconds: 250 }; },

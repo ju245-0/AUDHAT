@@ -21,7 +21,7 @@ export function newFlowRecord({ id, userId, mode, now = new Date(), plan, prefer
   return {
     id, userId, activityId: FLOW_ACTIVITY_ID, sessionId: id, kind: FLOW_KIND, recordedAt: now.toISOString(), mode,
     data: {
-      status: 'in_progress', startedAt: now.toISOString(), endedAt: null, mode, day: dayOf(now),
+      status: 'in_progress', startedAt: now.toISOString(), heartbeatAt: now.toISOString(), endedAt: null, mode, day: dayOf(now),
       plan: plan.map((p, i) => ({ order: i + 1, status: 'pending', sessionId: null, participation: null, ...p })),
       preference: preference === null ? null : pref, ...(allocation ? { allocation } : {}), dailyEvaluation: null, resultsViewedAt: null,
     },
@@ -34,9 +34,10 @@ export const INTERRUPTED_REASON = 'tab_closed_or_crashed';
 /**
  * Mark day-sessions of this user that are still 'in_progress' (and are not the one running now) as 'interrupted' with a reason, and do the same
  * for session checkpoints (data.status 'in_progress', saved while an activity ran). A recovered session keeps every trial that was saved
- * (partial: true); its plan row becomes 'aborted' and points at it. Returns how many day records and session records were recovered.
+ * (partial: true); its plan row becomes 'aborted' and points at it. `isLive(dayRecord)` (src/flow/dayLiveness.js) protects a day that is still running in another tab.
+ * Returns how many day records and session records were recovered.
  */
-export async function recoverAbandoned(storage, userId, mode, { exceptId = null, now = new Date() } = {}) {
+export async function recoverAbandoned(storage, userId, mode, { exceptId = null, now = new Date(), isLive = null } = {}) {
   const at = now.toISOString();
   const rows = await storage.getRecords({ userId, mode, kind: FLOW_KIND });
   const cut = new Map(); // dayId -> [{ order, sessionId }]
@@ -45,12 +46,14 @@ export async function recoverAbandoned(storage, userId, mode, { exceptId = null,
     if (s.data?.status !== 'in_progress') continue;
     const dayId = s.data.flow?.dailySessionId ?? null;
     if (exceptId !== null && dayId === exceptId) continue;
+    if (isLive && dayId && rows.some((r) => r.id === dayId && r.data.status === 'in_progress' && isLive(r))) continue; // its day is alive in another tab
     await storage.saveRecord({ ...s, partial: true, data: { ...s.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, recovered: true } });
     if (dayId) cut.set(dayId, [...(cut.get(dayId) ?? []), { order: s.data.flow.order, sessionId: s.sessionId }]);
     n += 1;
   }
   for (const r of rows) {
     if (r.id === exceptId || r.data.status !== 'in_progress') continue;
+    if (isLive?.(r)) continue; // alive in another tab (fresh heartbeat or the lock is held): never touched
     const links = cut.get(r.id) ?? [];
     const plan = r.data.plan.map((p) => { const l = links.find((x) => x.order === p.order); if (l) return { ...p, status: 'aborted', sessionId: l.sessionId }; return p.status === 'pending' ? { ...p, status: 'not_run' } : p; });
     await storage.saveRecord({ ...r, data: { ...r.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, plan } });
