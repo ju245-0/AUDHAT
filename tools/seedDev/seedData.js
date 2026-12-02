@@ -61,7 +61,7 @@ export function seedDev({ db, now = () => new Date() }) {
     const tags = (hit, bad) => [...Array(hit).fill('COR'), ...Array(bad).fill('OMI'), 'LAT'];
     put(session(`SYN-${back}-1`, new Date(d.getTime() + 5 * 60000), 'cheongbaek_flags', tags(good, 3), { dailySessionId: flowId, order: 1 }));
     put(session(`SYN-${back}-2`, new Date(d.getTime() + 12 * 60000), 'voice_reaction', [...Array(good).fill('HIT'), 'OMI', 'LAT', 'OMI'], { dailySessionId: flowId, order: 2 }));
-    put(session(`SYN-${back}-3`, new Date(d.getTime() + 20 * 60000), 'dictation', tags(good - 1, 2), { dailySessionId: flowId, order: 3 }));
+    put(session(`SYN-${back}-3`, new Date(d.getTime() + 20 * 60000), 'dictation', [...Array(good - 1).fill('COR'), 'OMI', 'WRG', 'ORD'], { dailySessionId: flowId, order: 3 }));
   }
   put(session('SYN-OLD-1', new Date(base.getTime() - 7 * 86400000), 'song_word', ['HIT', 'HIT', 'OMI', 'HIT', 'OMI', 'HIT'], null));
   put(session('SYN-OLD-2', new Date(base.getTime() - 6 * 86400000), 'song_word', ['HIT', 'OMI', 'OMI', 'HIT', 'HIT', 'HIT'], null));
