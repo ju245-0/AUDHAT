@@ -16,6 +16,10 @@ const OTHER_STORAGE_OR_NETWORK = /\b(localStorage|sessionStorage|XMLHttpRequest|
 
 // Only these files in src/storage/ may talk to IndexedDB itself.
 const IDB_FILES = ['src/storage/indexedDbStorage.js', 'src/storage/migrations.js', 'src/storage/designerStore.js']; // designerStore.js: the designer settings database (step 10)
+// B1: the ONE file that talks to the server (fetch), and the ONE file that keeps the small upload-queue list in localStorage.
+const NETWORK_FILE = 'src/storage/serverApi.js';
+const LOCAL_KV_FILE = 'src/storage/uploadQueue.js';
+const withoutAllowed = (file, code) => (file === NETWORK_FILE ? code.replace(/\bfetch\s*\(/g, '') : (file === LOCAL_KV_FILE ? code.replace(/\blocalStorage\b/g, '') : code));
 // Only this file may ask the browser for persistent storage.
 const NAVIGATOR_STORAGE_FILES = ['src/storage/indexedDbStorage.js'];
 
@@ -32,7 +36,7 @@ export function findViolations(path, text) {
   const problems = [];
   const inStorage = file.startsWith('src/storage/');
   if (IDB_API.test(code) && !IDB_FILES.includes(file)) problems.push('uses an IndexedDB API outside the IndexedDB files');
-  if (OTHER_STORAGE_OR_NETWORK.test(code)) {
+  if (OTHER_STORAGE_OR_NETWORK.test(withoutAllowed(file, code))) {
     const onlyNavigatorStorage = /navigator\s*\.\s*storage/.test(code) && !/\b(localStorage|sessionStorage|XMLHttpRequest|WebSocket|sendBeacon|EventSource|BroadcastChannel)\b|\bfetch\s*\(|\bcaches\s*\./.test(code);
     if (!(onlyNavigatorStorage && NAVIGATOR_STORAGE_FILES.includes(file))) problems.push('uses a storage or network API that nobody may use (localStorage, fetch, WebSocket, ...)');
   }
@@ -70,13 +74,13 @@ describe('storage boundary', () => {
     for (const file of sourceFiles.filter((f) => norm(f).startsWith('src/storage/'))) {
       const code = codeOf(readFileSync(file, 'utf-8'));
       if (!IDB_FILES.includes(norm(file))) expect(code, file).not.toMatch(IDB_API);
-      expect(code, file).not.toMatch(/\b(localStorage|sessionStorage|XMLHttpRequest|WebSocket|sendBeacon)\b|\bfetch\s*\(/);
+      expect(withoutAllowed(norm(file), code), file).not.toMatch(/\b(localStorage|sessionStorage|XMLHttpRequest|WebSocket|sendBeacon)\b|\bfetch\s*\(/);
     }
   });
 
-  it('the word "fetch" (the one way to read same-origin audio files) appears only in src/audio/loader.js, outside comments', () => {
+  it('the word "fetch" (the one way to read same-origin audio files) appears only in src/audio/loader.js (same-origin audio) and src/storage/serverApi.js (the server), outside comments', () => {
     const users = sourceFiles.filter((f) => /\bfetch\b/.test(codeOf(readFileSync(f, 'utf-8')))).map(norm);
-    expect(users).toEqual(['src/audio/loader.js']);
+    expect(users).toEqual(['src/audio/loader.js', 'src/storage/serverApi.js']);
   });
 
   it('the audio loader uses no other storage or network API, and builds only relative same-origin urls', () => {

@@ -17,3 +17,9 @@ export { downloadJson, exportFilename, readTextFile } from './browserFiles.js';
 export {
   StorageBlockedError, StorageError, StorageFormatError, StorageQuotaError, StorageUnavailableError, StorageVersionError, mapError,
 } from './errors.js';
+export { ApiNetworkError, createApiClient, messageOf } from './serverApi.js';
+export { STATUS as UPLOAD_STATUS, createLocalKv, createUploadQueue } from './uploadQueue.js';
+export { createSyncedStorage } from './syncedStorage.js';
+export { createSettingsLoader } from './settingsLoader.js';
+export { createServerDesignerStore } from './serverDesignerStore.js';
+export { createSwitchableStorage } from './switchableStorage.js';

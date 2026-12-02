@@ -44,8 +44,6 @@ describe('record detail of the text / speech activities', () => {
     } });
     app.start();
     q('.counselor-toggle').click();
-    const code = q('#counselor-code'); code.value = '9999'; code.dispatchEvent(new Event('input', { bubbles: true }));
-    q('.counselor-confirm').click();
     await until(() => q('.participant-open[data-user="P001"]'), 'list');
     q('.participant-open[data-user="P001"]').click();
     await until(() => q('.session-row[data-id="d1"]'), 'overview');

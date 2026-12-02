@@ -41,24 +41,15 @@ function open() {
   app.start();
   return records;
 }
-const enter = async (code = '8888') => {
-  q('.designer-toggle').click();
-  const input = q('#designer-code'); input.value = code; q('.designer-confirm').click();
-};
+const enter = async () => { q('.designer-toggle').click(); };
 const save = async (note = '첫 저장') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
 
 describe('entry', () => {
-  it('a small 설계자 모드 button opens a code box; a wrong code is refused; 8888 opens the screens with their own label and the nav', async () => {
+  it('a small 설계자 모드 button opens the designer screens directly (no client code since Phase B1); they have their own label and the nav', async () => {
     open();
     expect(q('.designer-toggle').textContent).toBe('설계자 모드');
-    expect(q('.designer-box').hidden).toBe(true);
+    expect(q('#designer-code')).toBeNull();
     q('.designer-toggle').click();
-    expect(q('.designer-box').hidden).toBe(false);
-    const input = q('#designer-code'); input.value = '1234'; q('.designer-confirm').click();
-    expect(q('.designer-error').textContent).toMatch(/올바르지/);
-    expect(input.value).toBe('');
-    expect(q('.banner-designer')).toBeNull();
-    input.value = '8888'; q('.designer-confirm').click();
     await until(() => q('.banner-designer'), 'designer screen');
     expect(q('.banner-designer').textContent).toBe('설계자 모드');
     expect(qa('.designer-nav button').map((b) => b.textContent)).toEqual(NAV.map(([, l]) => l));

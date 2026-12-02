@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 export const ART = 'e2e-artifacts';
-export const BASE = 'http://localhost:5173/';
+export const BASE = 'http://localhost:5173/?legacy-start'; // dev-only flag: the old start screen without a login (see src/main.js)
 mkdirSync(ART, { recursive: true });
 
 export async function ensureServer() {

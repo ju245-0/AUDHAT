@@ -235,3 +235,19 @@ describe('reset codes and disabling', () => {
     expect((await s.client().post('/auth/login', { loginId: 'boss.one', password: 'a-newer-pass-2' })).status).toBe(200);
   });
 });
+
+describe('TRUST_PROXY', () => {
+  it('off by default (X-Forwarded-For ignored); on = the real client address is used for the IP limit', async () => {
+    const { trustProxyOf } = await import('../../server/app.js');
+    expect(trustProxyOf({})).toBe(false); expect(trustProxyOf({ TRUST_PROXY: '1' })).toBe(true); expect(trustProxyOf({ AUDHAT_TRUST_PROXY: 'true' })).toBe(true); expect(trustProxyOf({ TRUST_PROXY: '2' })).toBe(2);
+    s = makeServer({ ipLimit: { max: 2, windowMs: 600000 } }); // off: all requests come from the proxy's address
+    const hit = (xff) => s.app.inject({ method: 'POST', url: '/auth/login', remoteAddress: '10.9.9.9', headers: { 'x-audhat-csrf': '1', 'x-forwarded-for': xff }, payload: { loginId: 'nobody.here', password: 'x' } });
+    await hit('1.1.1.1'); await hit('2.2.2.2');
+    expect((await hit('3.3.3.3')).statusCode).toBe(429);
+    await s.close();
+    s = makeServer({ ipLimit: { max: 2, windowMs: 600000 }, env: { TRUST_PROXY: '1' } }); // on: each forwarded client has its own budget
+    await hit('1.1.1.1'); await hit('1.1.1.1');
+    expect((await hit('1.1.1.1')).statusCode).toBe(429);
+    expect((await hit('2.2.2.2')).statusCode).toBe(401);
+  });
+});

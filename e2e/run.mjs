@@ -341,7 +341,7 @@ async function counselor(context) {
       const wrap = (proto, name) => { const o = proto[name]; proto[name] = function wrapped(...a) { window.__noteWrite(name); return o.apply(this, a); }; };
       wrap(IDBObjectStore.prototype, 'put'); wrap(IDBObjectStore.prototype, 'add'); wrap(IDBObjectStore.prototype, 'delete'); wrap(IDBObjectStore.prototype, 'clear');
     });
-    await page.click('.counselor-toggle'); await page.fill('#counselor-code', '9999'); await page.click('.counselor-confirm');
+    await page.click('.counselor-toggle');
     await page.waitForSelector('.toggle-modes');
     await page.check('.toggle-modes');
     await page.waitForSelector('.participants');
@@ -386,14 +386,12 @@ async function reloadBack(context) {
 
 
 async function designerScenario(context) {
-  // 설계자 모드: enter 8888, set weights, save with a note, reload, confirm they persisted, run one check-mode session, confirm the score appears
+  // 설계자 모드: open the designer screens, set weights, save with a note, reload, confirm they persisted, run one check-mode session, confirm the score appears
   const page = await newPage(context, findings, 'designer');
   let step = 'start';
   try {
     await page.goto(BASE);
     await page.click('.designer-toggle');
-    await page.fill('#designer-code', '8888');
-    await page.click('.designer-confirm');
     await page.waitForSelector('.banner-designer');
     const bannerOk = (await page.locator('.banner-designer').innerText()) === '설계자 모드';
     const cell = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
@@ -405,11 +403,11 @@ async function designerScenario(context) {
     await shot(page, 'designer-saved');
     await page.reload();
     await page.waitForSelector('.designer-toggle');
-    await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm');
+    await page.click('.designer-toggle');
     await page.waitForSelector(cell('voice_reaction', 'correct'));
     const persisted = [await page.inputValue(cell('voice_reaction', 'correct')), await page.inputValue(cell('voice_reaction', 'OMI')), await page.inputValue(cell('voice_reaction', 'LAT'))];
     const top = await page.locator('.designer-top').innerText();
-    record('designer', 'enter 8888, set weight, save, reload: persisted', bannerOk && /저장하지 않은/.test(unsaved) && persisted.join() === '1,0.2,0.3' && /버전 2/.test(top), `values ${persisted}; ${top.replace(/\s+/g, ' ')}`);
+    record('designer', 'open, set weight, save, reload: persisted', bannerOk && /저장하지 않은/.test(unsaved) && persisted.join() === '1,0.2,0.3' && /버전 2/.test(top), `values ${persisted}; ${top.replace(/\s+/g, ' ')}`);
     // one check-mode session of song_word; the result card must show the score computed with the designer weights
     await page.goto(BASE);
     await page.click('.mode-toggle'); await page.fill('#mode-code', '0002'); await page.click('.mode-confirm');
@@ -422,7 +420,7 @@ async function designerScenario(context) {
     step = 'after-abort'; await page.waitForFunction(() => document.body.innerText.includes('중단했어요'), null, { timeout: 15000 });
     await page.click('.go-start'); await page.waitForSelector('.start', { timeout: 10000 });
     // the counselor screen shows the activity score of that session, derived on view from the designer weights
-    step = 'counselor'; await page.click('.counselor-toggle', { timeout: 10000 }); await page.fill('#counselor-code', '9999'); await page.click('.counselor-confirm');
+    step = 'counselor'; await page.click('.counselor-toggle', { timeout: 10000 });
     await page.waitForSelector('.toggle-modes'); await page.check('.toggle-modes');
     await page.waitForSelector('.participant-open');
     await page.click('.participant-open[data-user="CHECK"]', { timeout: 10000 });
@@ -464,9 +462,9 @@ async function retagScenario(context) {
       });
     });
     const cell = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
-    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm'); await page.waitForSelector('.banner-designer'); };
+    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.waitForSelector('.banner-designer'); };
     const counselorRow = async () => {
-      await page.goto(BASE); await page.click('.counselor-toggle'); await page.fill('#counselor-code', '9999'); await page.click('.counselor-confirm');
+      await page.goto(BASE); await page.click('.counselor-toggle');
       await page.waitForSelector('.toggle-modes'); await page.check('.toggle-modes'); await page.waitForSelector('.participant-open[data-user="E2E"]');
       await page.click('.participant-open[data-user="E2E"]'); await page.waitForSelector('.session-row');
       return (await page.locator('.session-row').first().innerText()).replace(/\s+/g, ' ');
@@ -505,7 +503,7 @@ async function allocationScenario(context) {
       for (let i = 0; i < 50 && !(await store.getActiveDesignerSettings()); i += 1) await new Promise((r) => setTimeout(r, 100));
       await store.saveDesignerSettings({ ...createEmptySettings(), note: 'e2e empty' });
     });
-    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.fill('#designer-code', '8888'); await page.click('.designer-confirm'); await page.waitForSelector('.banner-designer'); };
+    const designerOpen = async () => { await page.goto(BASE); await page.click('.designer-toggle'); await page.waitForSelector('.banner-designer'); };
     step = 'page'; await designerOpen();
     await page.click('.nav-allocation'); await page.waitForSelector('[data-input="activitiesPerDay"]');
     const placeholders = await page.locator('[data-input^="rankRatios."]').evaluateAll((els) => els.map((e) => e.placeholder));

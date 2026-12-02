@@ -37,7 +37,7 @@ function open(designerPreset = EMPTY_PRESET) {
   app.start();
 }
 const EMPTY_PRESET = { format: 'audhat-designer-settings', schemaVersion: 1, settingsVersion: 0, savedAt: null, note: '', activityScoreWeights: {}, calcValueMaps: {}, indicatorMaps: {}, elementMaps: {}, activityElementLinks: {}, tagThresholds: {}, personalization: {} };
-const enter = async () => { q('.designer-toggle').click(); q('#designer-code').value = '8888'; q('.designer-confirm').click(); await until(() => q('table.designer-table') || q('.designer-nav'), 'designer'); };
+const enter = async () => { q('.designer-toggle').click(); await until(() => q('table.designer-table') || q('.designer-nav'), 'designer'); };
 const nav = async (id) => { q(`.nav-${id}`).click(); await until(() => q(`.nav-${id}.current`), id); };
 const save = async (note = '메모') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
 globalThis.confirm = () => true; // eslint-disable-line no-undef

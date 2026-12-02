@@ -12,6 +12,4 @@ export const TEST_USER_ID = 'TEST';
 export const DEMO_USER_ID = 'DEMO';
 export const CHECK_USER_ID = 'CHECK';
 
-// Designer mode (설계자 모드, step 10): NOT a participant mode, so modeForCode() never returns it; the start screen opens it through its own box.
-// The code lives in designerEntry.json (convenience only, not security).
-export { default as DESIGNER_ENTRY } from './designerEntry.json';
+// Designer mode and the counselor screens have no code any more (Phase B1): login and roles decide who may open them.

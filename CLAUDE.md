@@ -96,7 +96,7 @@
 - v2 README는 전달받아 교체했다(2026-11-12). 복사해 온 `.venv`는 삭제했다.
 
 ## 설계자 모드 (Designer mode, step 10)
-- 시작 화면의 작은 "설계자 모드" 버튼 + 코드(`src/config/designerEntry.json`, 기본 8888, 편의용이며 보안이 아님; 로그인·역할이 생기면 바뀐다). 참가자 모드가 아니다.
+- 설계자 모드는 로그인한 설계자·관리자만 연다(B1에서 클라이언트 코드 8888/9999는 없앴다. `designerEntry.json`·`counselorEntry.json`은 "퇴역" 표시만 남은 빈 파일). 참가자 모드가 아니다.
 - 설계자가 가중치와 연결표를 입력하는 창: 활동 점수 가중치 / ①→② 계산값 / ②→지표 / ②→요소 / 활동–요소 연결 / 태그 기준값 / 버전 기록 / 내보내기·가져오기 / 재채점 미리보기.
 - **3상태 칸 규칙**: 빈칸(null) = 미정, `0` = 관계 없음, 숫자 = 값. 미정은 0이 아니다. 미정이 남으면 계산하지 않고 "가중치 미설정"으로 보인다. 실제 값은 설계자만 넣고, 코드와 config의 실제 가중치는 계속 전부 비어 있다.
 - 점수는 항상 원자료에서 그때그때 계산(저장하지 않음). 계산 입구: 사용 중인 설계자 설정 → 설정이 없으면 기존 config(임시 가중치는 플래그가 켜졌을 때만).
@@ -123,3 +123,10 @@
 - 버튼은 기존 코드(0000·0001·0002·8888·9999)가 부르는 같은 앱 함수를 부를 뿐이라 동작이 달라지지 않는다. 기록은 이 브라우저 로컬 저장소(IndexedDB)에만 들어가고(일반 모드 userId `DEV`) 어디에도 올리지 않으며, 모든 화면 위에 "개발자 버전 - 서버와 무관, 로컬 저장" 띠와 메뉴로 돌아가는 버튼이 보인다.
 - **운영 빌드에서 뺀다**: `app.js`가 이 모듈을 `if (import.meta.env.DEV)` 안에서만 쓰므로 `npm run build`가 코드·코드 번호·문구를 번들에서 통째로 지운다(숨기는 게 아니라 없앤다). `node tools/checkNoDevEntry.mjs dist`(빌드 뒤)와 `tests/dev/noDevEntryInBuild.test.js`(NODE_ENV=production으로 따로 빌드해 검사)가 흔적이 보이면 실패한다. 참가자가 7777 같은 코드로 개발자 화면에 들어갈 수 없게 하려는 것이다.
 - 2단계(로그인·역할)에서는 이 파일과 `app.js`의 `DEV ENTRY` 표시 세 곳을 지우거나 그대로 둘 수 있고, 활동 코드는 이 모듈을 부르지 않는다. "서버 연결" 스위치 자리(`DEV_SERVER_CONNECT`, 항상 꺼짐, 서버 코드 없음)만 미리 만들어 뒀다.
+
+- **로그인·저장·업로드(Phase B1)**: 앱은 서버 로그인으로 시작한다(`src/auth/sessionManager.js`가 사용자·저장소 전환·설정 저장소를 관리, 화면은 `src/auth/screens.js`, 계정 관리는 `src/accounts/screens.js`). 역할별 진입: 참가자 = 활동, 설계자·관리자 = 관리 화면(+ 테스트/시연/점검 버튼, 0000/0001/0002 코드 입력은 없어졌다), 역할이 여럿이면 선택 화면. 상담가 읽기 화면은 B2.
+- **local-first 업로드**: 기록은 항상 먼저 이 기기(IndexedDB)에 저장하고, 최종 기록만 `POST /records`(안정적인 `clientRecordId` = 기록 id)로 큐에 올린다(`src/storage/uploadQueue.js`, `syncedStorage.js`). 201/200 완료, 409 `conflict`·422/403 `invalid`(이 기기 기록은 그대로, 안내 표시), 네트워크·5xx 백오프 재시도(앱 시작 때도), 401은 로그인할 때까지 멈춤(큐는 유지). 큐에는 id와 상태만 저장(내용·음원 없음). 진행 중 flow 기록(`status: in_progress`)은 올리지 않는다. 로그인하면 `GET /my/records`를 로컬과 합친다(새 기기에서도 개인화 배정이 동작).
+- **설정**: 참가자는 `GET /my/settings`(실패하면 같은 사용자의 마지막 캐시 → 내장 config), 기록에는 실제로 쓴 `settingsUsed`가 붙는다. 설계자·관리자는 서버 설정 버전 API(`src/storage/serverDesignerStore.js`; 설계자 = 자기 버전, 관리자 = SYSTEM 버전)로 저장·목록·사용 지정하고 JSON 가져오기·내보내기는 그대로다.
+- 네트워크(`fetch`)는 `src/storage/serverApi.js`에만, `localStorage`는 업로드 큐 목록(`uploadQueue.js`)에만 쓴다(`tests/storage/boundary.test.js`).
+- DEV 전용: 주소에 `?legacy-start`를 붙이면 로그인 없는 옛 시작 화면(브라우저 테스트용, 운영 빌드에서는 코드째 빠지고 `checkNoDevEntry`가 검사). 개발자 진입 7777은 로그인 화면의 아이디 칸에 넣으면 같은 메뉴가 뜬다.
+- 브라우저 점검: `node e2e/login.mjs [--skip-flow]`(운영 빌드 + 실제 서버 + 임시 DB로 로그인·계정 만들기·참가자 하루 활동·업로드를 확인).

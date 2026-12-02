@@ -56,20 +56,15 @@ async function open(extra = {}) {
   app.start();
   return { writes, downloads, copied };
 }
-const enter = async (code = '9999') => { click('.counselor-toggle'); typeInto('#counselor-code', code); click('.counselor-confirm'); };
+const enter = async () => { click('.counselor-toggle'); };
 
 describe('entry', () => {
-  it('a small 상담가 화면 button opens a code box; a wrong code is refused, the right one opens the list', async () => {
+  it('a small 상담가 화면 button opens the list directly (no client code since Phase B1)', async () => {
     await open();
     expect(q('.counselor-toggle').textContent).toBe('상담가 화면');
-    expect(q('.counselor-box').hidden).toBe(true);
+    expect(q('.counselor-box')).toBeNull();
+    expect(q('#counselor-code')).toBeNull();
     click('.counselor-toggle');
-    expect(q('.counselor-box').hidden).toBe(false);
-    typeInto('#counselor-code', '1234'); click('.counselor-confirm');
-    expect(q('.counselor-error').textContent).toMatch(/올바르지/);
-    expect(q('#counselor-code').value).toBe('');
-    expect(q('.participants')).toBeNull();
-    typeInto('#counselor-code', '9999'); click('.counselor-confirm');
     await until(() => q('.participants'), 'participant list');
     expect(q('h2').textContent).toBe('상담가 화면');
     expect(q('.app-header').hidden).toBe(false); // the header 처음으로 is there

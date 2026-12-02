@@ -157,3 +157,17 @@ table.judgment { max-width: 100%; table-layout: auto; }
 .links-check { margin-top: 1rem; } .links-sums th, .links-sums td { padding: 0.15rem 0.5rem; text-align: left; } .links-sums .sum-bad { color: #8a5a00; background: #fff8e1; } .links-sums .totals { color: #555; }
 .alloc-field { margin: 0.6rem 0; } .alloc-label { display: inline-block; min-width: 11rem; font-weight: 600; } .alloc-ratio, .alloc-minute { margin-right: 0.6rem; display: inline-block; }
 .alloc-ratios .cell, .alloc-minutes .cell { width: 3.2rem; } .alloc-tiebreak { width: 28rem; max-width: 95%; } .schedule-table td { padding: 0.1rem 0.3rem; } .reset-all-box { margin: 0.8rem 0; }
+
+/* Phase B1: login, sync line, management screens */
+.sync-slot { margin-top: 28px; font-size: 0.9rem; }
+.sync-slot .who { margin-right: 6px; }
+.sync-line { margin: 0 0 6px; }
+.sync-warn { font-weight: 600; }
+.field { margin: 10px 0; }
+.field label { display: block; margin-bottom: 4px; }
+.hint { font-size: 0.9rem; margin: 2px 0 8px; }
+.once-code .code-value { font-size: 1.4rem; font-weight: 700; letter-spacing: 0.04em; word-break: break-all; }
+.once-code .warn { font-weight: 600; }
+table.users, table.subjects { border-collapse: collapse; width: 100%; }
+table.users th, table.users td, table.subjects th, table.subjects td { border: 1px solid #bbb; padding: 4px 8px; text-align: left; }
+.settings-scope { margin: 6px 0; }

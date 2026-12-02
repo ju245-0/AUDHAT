@@ -123,3 +123,46 @@ describe('audit and leaks', () => {
     expect(raws).not.toMatch(/"(audio|activityScore|elementScore)"/);
   });
 });
+
+describe('B1 additions: /my/records, /my/settings', () => {
+  it('a subject reads own raw records regardless of disclosure; never another subject\'s; staff cannot use it', async () => {
+    const mine = await w.S1.c.get('/my/records');
+    expect(mine.status).toBe(200);
+    expect(mine.body.records.length).toBeGreaterThan(0);
+    expect(mine.body.records.every((r) => r.record.userId === w.S1.code)).toBe(true);
+    expect(JSON.stringify(mine.body)).not.toMatch(/"results"|activityScore|elements/); // raw only, no scores
+    await w.A.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: false });
+    expect((await w.S1.c.get('/my/results')).status).toBe(403); // disclosure still hides scores
+    expect((await w.S1.c.get('/my/records')).status).toBe(200);
+    const other = (await w.S2.c.get('/my/records')).body.records.map((r) => r.clientRecordId);
+    expect(mine.body.records.map((r) => r.clientRecordId).filter((id) => other.includes(id) && id === 'u2')).toEqual([]);
+    for (const a of [w.A, w.D1, w.C1, w.M, w.anon]) expect((await a.c.get('/my/records')).status).toBe(a === w.anon ? 401 : 403);
+  });
+  it('/my/settings returns the resolved document and settingsUsed (no internal ids); staff are refused', async () => {
+    const r = await w.S1.c.get('/my/settings');
+    expect(r.status).toBe(200);
+    expect(r.body.settingsUsed).toMatchObject({ ownerType: expect.stringMatching(/DESIGNER|SYSTEM|CONFIG/) });
+    if (r.body.settingsUsed.ownerType === 'DESIGNER') expect(r.body.settingsUsed.ownerId).toBe(w.D1.code);
+    expect((await w.D1.c.get('/my/settings')).status).toBe(403);
+    expect((await w.anon.c.get('/my/settings')).status).toBe(401);
+  });
+  it('GET /subjects tells designers and admins which settings each subject uses', async () => {
+    const list = (await w.D1.c.get('/subjects')).body.subjects;
+    expect(list.find((x) => x.code === w.S1.code).settingsSource).toHaveProperty('ownerType');
+  });
+});
+
+describe('B1: enable', () => {
+  it('admin re-enables a disabled account (sessions stay revoked, audited); others cannot; enabled accounts give 409', async () => {
+    const spare = await w.s.account(w.A.c, ['counselor'], 'enable.me');
+    await w.A.c.post(`/users/${spare.code}/disable`, {});
+    expect((await spare.c.get('/me')).status).toBe(401);
+    for (const a of [w.D1, w.C1, w.S1, w.M]) expect((await a.c.post(`/users/${spare.code}/enable`, {})).status).toBe(403);
+    const on = await w.A.c.post(`/users/${spare.code}/enable`, {});
+    expect(on.status).toBe(200); expect(on.body.status).toBe('active');
+    expect((await spare.c.get('/me')).status).toBe(401); // the old session is still revoked
+    expect((await w.s.client().post('/auth/login', { loginId: 'enable.me', password: 'correct-horse-1' })).status).toBe(200);
+    expect((await w.A.c.post(`/users/${spare.code}/enable`, {})).status).toBe(409);
+    expect(w.s.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.enable' AND target = ?").get(spare.code).n).toBe(1);
+  });
+});

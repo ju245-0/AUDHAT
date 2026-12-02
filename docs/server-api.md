@@ -2,7 +2,7 @@
 
 스택: Node(내장 `node:sqlite`) + Fastify 5, ESM. 같은 출처만 쓴다(CORS 없음). 운영에서는 빌드된 클라이언트(`dist/`)를 같은 서버가 정적 파일로 내보낸다.
 실행: `npm run server:build` → `AUDHAT_ADMIN_LOGIN_ID=… AUDHAT_ADMIN_PASSWORD=… npm run server:create-admin`(첫 관리자, 비밀번호는 환경변수 또는 입력창, 기본 계정 없음) → `npm run server:start`.
-환경변수: `AUDHAT_DB_PATH`(기본 `server/data/audhat.sqlite`), `AUDHAT_STATIC_DIR`(기본 `dist`), `PORT`, `HOST`, `NODE_ENV=production`(쿠키 Secure), `AUDHAT_ORIGIN`(허용 Origin 목록, 쉼표), `AUDHAT_TRUST_PROXY=1`, `AUDHAT_TOKEN_PEPPER`(토큰 해시 비밀값, 선택).
+환경변수: `AUDHAT_DB_PATH`(기본 `server/data/audhat.sqlite`), `AUDHAT_STATIC_DIR`(기본 `dist`), `PORT`, `HOST`, `NODE_ENV=production`(쿠키 Secure), `AUDHAT_ORIGIN`(허용 Origin 목록, 쉼표), `TRUST_PROXY`(기본 꺼짐; `1`/`true` = 앞단 프록시를 믿음, 숫자 = 프록시 단 수, 쉼표 목록 = 믿을 주소. 프록시 뒤에서 IP별 로그인 제한이 진짜 접속자 주소를 보려면 켠다. 옛 이름 `AUDHAT_TRUST_PROXY`도 읽는다), `AUDHAT_TOKEN_PEPPER`(토큰 해시 비밀값, 선택).
 
 ## 공통 규칙
 - **쓰기 요청(POST/PUT/DELETE)** 은 헤더 `X-Audhat-Csrf: 1`이 있어야 하고, `Origin` 헤더가 있으면 같은 출처여야 한다. 아니면 403 `csrf`.
@@ -28,6 +28,7 @@
 | POST /users `{roles:[designer|counselor] 또는 [subject], ownerDesignerCode?}` | 계정 만들기 → `{code, activationCode, expiresAt}`(코드는 이때 한 번만 보임). 관리자 계정은 CLI로만. 참가자는 다른 역할과 함께 못 만든다. |
 | GET /users | 전체 계정 목록(loginId 포함). |
 | POST /users/:code/disable | 비활성화(세션 폐기). 계정은 지우지 않는다. |
+| POST /users/:code/enable | 비활성 계정 복구(관리자). 세션은 되살리지 않아 다시 로그인해야 한다. 비밀번호를 정한 적 없는 계정은 `invited`로 돌아가 코드를 다시 발급받는다. 활성 계정이면 409. 감사 기록 `account.enable`. |
 | POST /users/:code/reset-code | 새 재설정 코드(아직 활성화 전이면 새 활성화 코드). 관리자 계정은 CLI. |
 | POST /users/:code/roles `{role: designer|counselor}` | 역할 더하기(참가자 제외). |
 | PUT /subjects/:code/disclosure `{resultDisclosure}` | 결과 공개 여부(감사 기록). 담당 설계자도 가능. |
@@ -57,6 +58,8 @@
 | 요청 | 설명 |
 |---|---|
 | POST /records `{record}` | 기록 올리기. `record.id`(기기에서 만든 기록 번호) 필수, `userId`는 서버가 계정 코드로 바꾼다. 처음 = 201, 같은 번호+같은 내용 = 200(저장된 기록 돌려줌), 같은 번호+다른 내용 = 409, 형식 오류(기존 기록 검사기 그대로) = 422. 정규(regular) 모드만. 테스트·시연·점검 모드는 로그인한 설계자·관리자만(자기 계정으로 저장). |
+| GET /my/records | 본인의 원자료 기록(점수 없음). `resultDisclosure`와 상관없이 읽힌다(다른 기기에서 개인화 배정에 쓰려는 용도). 참가자만. |
+| GET /my/settings | 본인에게 적용되는 설정 문서와 `settingsUsed`(`ownerType`, `ownerId`, `version`, `isActive`). 참가자만. |
 | GET /my/results | 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). |
 
 ## 감사 기록(audit_log)

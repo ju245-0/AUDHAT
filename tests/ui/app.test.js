@@ -65,7 +65,7 @@ describe('start screen', () => {
   });
   it('a wrong mode code shows an error and clears the field', () => {
     makeApp();
-    enterCode('9999');
+    enterCode('1234');
     expect(q('.mode-error').textContent).toMatch(/올바르지/);
     expect(q('#mode-code').value).toBe('');
     expect(q('.banner')).toBeNull();

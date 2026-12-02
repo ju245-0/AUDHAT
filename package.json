@@ -25,5 +25,8 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "fastify": "^5.12.8"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

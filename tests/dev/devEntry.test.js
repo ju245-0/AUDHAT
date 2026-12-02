@@ -11,8 +11,6 @@ import { fakeAudioContext } from '../activities/fakes.js';
 import { setActiveDesigner } from '../../src/designer/active.js';
 import { DEV_BANNER_TEXT, DEV_CODE, DEV_SERVER_CONNECT, DEV_USER_ID, createDevEntry } from '../../src/dev/devEntry.js';
 import { TEST_MODE_CODE, DEMO_MODE_CODE, CHECK_MODE_CODE } from '../../src/config/modeCodes.js';
-import counselorEntry from '../../src/config/counselorEntry.json';
-import designerEntry from '../../src/config/designerEntry.json';
 
 const until = async (fn, label) => { for (const end = Date.now() + 4000; Date.now() < end;) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 0)); } throw new Error(`timeout: ${label}`); };
 const q = (s) => document.querySelector(s);
@@ -64,12 +62,12 @@ describe('developer entry (dev build)', () => {
       expect(q('.dev-banner').hidden).toBe(false);
     }
   });
-  it('상담가 화면 / 설계자 모드 = the old codes', async () => {
-    open(); q('.counselor-toggle').click(); q('#counselor-code').value = counselorEntry.code; q('.counselor-confirm').click();
+  it('상담가 화면 / 설계자 모드 = the same screens as the start screen buttons', async () => {
+    open(); q('.counselor-toggle').click();
     await until(() => q('.toggle-modes'), 'old counselor'); const oldC = screenText();
     open(); typeAndStart(DEV_CODE); await until(() => q('.dev-launcher'), 'l1'); q('.dev-counselor').click(); await until(() => q('.toggle-modes'), 'dev counselor');
     expect(screenText()).toBe(oldC);
-    open(); q('.designer-toggle').click(); q('#designer-code').value = designerEntry.code; q('.designer-confirm').click();
+    open(); q('.designer-toggle').click();
     await until(() => q('.banner-designer'), 'old designer'); const oldD = screenText();
     open(); typeAndStart(DEV_CODE); await until(() => q('.dev-launcher'), 'l2'); q('.dev-designer').click(); await until(() => q('.banner-designer'), 'dev designer');
     expect(screenText()).toBe(oldD);

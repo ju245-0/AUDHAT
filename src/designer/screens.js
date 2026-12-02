@@ -59,11 +59,13 @@ export function createDesignerScreens({
     messages.replaceChildren(...(lines.length ? [h('ul', {}, lines.slice(0, 40).map(([k, t]) => h('li', { class: `msg-${k}` }, `${k === 'error' ? '⚠ 오류' : '△ 경고'}: ${t}`)))] : [h('p', { class: 'ok-msg' }, '검증 메시지가 없어요.')]));
   };
 
+  let scopeText = '';
   async function load() {
     const active = await store.getActiveDesignerSettings();
     activeVersion = active?.settingsVersion ?? null;
     base = active ?? createEmptySettings();
     draft = JSON.parse(JSON.stringify(base));
+    scopeText = await Promise.resolve(store.describe?.()).catch(() => ''); // server store only: which version is in use and who it reaches
   }
 
   // ---------------------------------------------------------------- shell
@@ -77,6 +79,7 @@ export function createDesignerScreens({
       h('div', { class: 'designer-top' },
         h('button', { type: 'button', class: 'designer-home link', onclick: () => { if (dirty() && !globalThis.confirm?.('저장하지 않은 변경이 있어요. 그래도 나갈까요?')) return; goHome(); } }, '← 나가기'),
         activeLabel, unsavedMark),
+      scopeText ? h('p', { class: 'settings-scope', role: 'status' }, scopeText) : null,
       exampleCount(draft) > 0 ? h('p', { class: 'example-note', role: 'status' }, `예시 가중치로 계산됨 — 이 설정에는 확정 전 예시값 ${exampleCount(draft)}칸이 들어 있어요. 확정된 값이 아니에요.`) : null,
       h('div', { class: 'designer-layout' }, nav, h('section', { class: 'designer-page' }, content)));
   }

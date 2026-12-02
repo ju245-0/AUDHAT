@@ -20,14 +20,14 @@ describe('config index', () => {
       for (const r of e.readBy) expect(existsSync(r), `${e.file} read by ${r}`).toBe(true);
     }
   });
-  it('a listed reader really mentions its config file; a file nothing reads is flagged here (elementNames.json only)', () => {
+  it('a listed reader really mentions its config file; a file nothing reads is flagged here (elementNames.json and the two retired entry files)', () => {
     const unread = [];
     for (const e of CONFIG_INDEX) {
       if (e.readBy.length === 0) { unread.push(e.file); continue; }
       const base = e.file.replace(/\.(json|js)$/, '');
       expect(e.readBy.some((r) => readFileSync(r, 'utf-8').includes(base)), e.file).toBe(true);
     }
-    expect(unread).toEqual(['elementNames.json']);
+    expect(unread).toEqual(['counselorEntry.json', 'designerEntry.json', 'elementNames.json']);
   });
   it('an override names a file that exists in the index (or a legacy settings file)', () => {
     for (const e of CONFIG_INDEX.filter((x) => x.overrideOf)) {

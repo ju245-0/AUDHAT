@@ -9,8 +9,9 @@ import flowTexts from '../config/flowTexts.json';
 import deviceTextStep7 from '../config/deviceTextStep7.json';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
-import counselorEntry from '../config/counselorEntry.json';
-import { DESIGNER_ENTRY } from '../config/modeCodes.js';
+import { createAuthScreens } from '../auth/screens.js';
+import { createAccountScreens } from '../accounts/screens.js';
+import { AREAS } from '../auth/roles.js';
 import { createDesignerScreens } from '../designer/screens.js';
 import { setActiveDesigner } from '../designer/active.js';
 import { loadPreset, seedDesignerFromPreset } from '../designer/seed.js';
@@ -59,11 +60,12 @@ export function createApp({ root, services }) {
       INPUT_METHODS.map((m) => h('option', { value: m, selected: m === state.inputMethod }, INPUT_METHOD_LABEL[m]))))
     : null);
   // designer mode (설계자 모드, step 10): the settings live in src/storage/designerStore.js; the ACTIVE version is loaded now and after every save / activation
-  const designerStore = services.designerStore ?? createDesignerStorage();
+  const session = services.session ?? null; // login session (production always has one; tests may run without = the old no-login start screen)
+  const designerStore = session ? session.designerStore : (services.designerStore ?? createDesignerStorage());
   // First run: with no designer version yet, the preset (src/config/designerPreset.json) becomes version 1 when it holds values (EMPTY today = nothing happens).
   // A storage problem must never stop the app.
-  Promise.resolve().then(() => (services.designerPreset === null ? null : seedDesignerFromPreset(designerStore, services.designerPreset ?? designerPreset)))
-    .catch(() => {}).then(() => designerStore.getActiveDesignerSettings()).then((doc) => setActiveDesigner(doc), () => {});
+  Promise.resolve().then(() => (session || services.designerPreset === null ? null : seedDesignerFromPreset(designerStore, services.designerPreset ?? designerPreset)))
+    .catch(() => {}).then(() => (session ? null : designerStore.getActiveDesignerSettings().then((doc) => setActiveDesigner(doc), () => {})));
   const designer = createDesignerScreens({
     frame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
     readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
@@ -90,6 +92,7 @@ export function createApp({ root, services }) {
   const bar = h('div', { class: 'testbar', hidden: true, role: 'toolbar', 'aria-label': '테스트 도구' }); // the buttons are put in only in test / demo / check mode (regular mode has none)
   const debugLine = h('span', { class: 'debug-line', role: 'status' }, ''); // test modes only: says why a click could not act
   const panel = h('div', { class: 'overlay records-overlay', hidden: true });
+  const syncSlot = h('div', { class: 'sync-slot', hidden: true });
   mount(root, ...(dev ? [dev.banner] : []), header, screen, bar, panel);
 
   // key-press feedback: the gray dot, while an activity is running (not on the guide, block-end, rating or note screens, not while a panel is open)
@@ -187,8 +190,9 @@ export function createApp({ root, services }) {
     mount(screen, h('main', { class: 'wrap' },
       b.banner === 'full' ? h('div', { class: 'banner banner-full' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       b.banner === 'corner' ? h('div', { class: 'banner banner-corner' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
-      ...content));
+      ...content, session ? syncSlot : null)); // the sync line + logout sit at the end of every screen (the fixed 처음으로 header would cover them at the top)
     refreshChrome();
+    if (session) syncRefresh();
   }
 
   function leaveStartIfNeeded(isStart) {
@@ -200,26 +204,13 @@ export function createApp({ root, services }) {
   function showStart() {
     state.mode = 'regular';
     state.nextIsStart = true;
+    if (session) { if (session.user) showAreaHome(); else authScreens.showLogin(); return; }
     const error = h('p', { class: 'error', role: 'alert' }, '');
     const codeInput = h('input', { type: 'text', id: 'participant-code', placeholder: '참가자 코드', autocomplete: 'off', value: state.participantCode });
     const modeError = h('p', { class: 'error mode-error', role: 'alert' }, '');
     const modeInput = h('input', { type: 'password', id: 'mode-code', autocomplete: 'off', placeholder: '코드' });
     const modeBox = h('div', { class: 'mode-box', hidden: true }, modeInput,
       h('button', { type: 'button', class: 'mode-confirm', onclick: () => enterMode(modeInput, modeError) }, '확인'), modeError);
-    const counselorError = h('p', { class: 'error counselor-error', role: 'alert' }, '');
-    const counselorInput = h('input', { type: 'password', id: 'counselor-code', autocomplete: 'off', placeholder: '코드' });
-    const counselorBox = h('div', { class: 'counselor-box', hidden: true }, counselorInput,
-      h('button', { type: 'button', class: 'counselor-confirm', onclick: () => {
-        if (counselorInput.value.trim() !== counselorEntry.code) { counselorError.textContent = '코드가 올바르지 않습니다.'; counselorInput.value = ''; return; }
-        counselor.showList();
-      } }, '확인'), counselorError);
-    const designerError = h('p', { class: 'error designer-error', role: 'alert' }, '');
-    const designerInput = h('input', { type: 'password', id: 'designer-code', autocomplete: 'off', placeholder: '코드' });
-    const designerBox = h('div', { class: 'designer-box', hidden: true }, designerInput,
-      h('button', { type: 'button', class: 'designer-confirm', onclick: () => {
-        if (designerInput.value.trim() !== DESIGNER_ENTRY.code) { designerError.textContent = '코드가 올바르지 않습니다.'; designerInput.value = ''; return; }
-        designer.showHome();
-      } }, '확인'), designerError);
     frame(
       h('h1', {}, 'AUDHAT 웹'),
       h('p', { class: 'note' }, '모든 기록은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.'),
@@ -234,11 +225,11 @@ export function createApp({ root, services }) {
       error,
       h('div', { class: 'small-row' },
         h('button', { type: 'button', class: 'mode-toggle link', onclick: () => { modeBox.hidden = !modeBox.hidden; } }, '테스트 모드'),
-        h('button', { type: 'button', class: 'counselor-toggle link', onclick: () => { counselorBox.hidden = !counselorBox.hidden; } }, '상담가 화면'),
-        h('button', { type: 'button', class: 'designer-toggle link', onclick: () => { designerBox.hidden = !designerBox.hidden; } }, '설계자 모드'),
+        h('button', { type: 'button', class: 'counselor-toggle link', onclick: () => counselor.showList() }, '상담가 화면'),
+        h('button', { type: 'button', class: 'designer-toggle link', onclick: () => designer.showHome() }, '설계자 모드'),
         h('button', { type: 'button', class: 'speech-check link', onclick: () => speechCheck.show() }, '음성 인식 점검'),
         h('button', { type: 'button', class: 'export link', onclick: exportAll }, '기록 내보내기')),
-      modeBox, counselorBox, designerBox);
+      modeBox);
   }
 
   async function exportAll() {
@@ -497,6 +488,53 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- regular: home / my records
   const flowRecordsOf = (userId) => services.storage.getRecords({ userId, mode: 'regular', kind: FLOW_KIND });
 
+  // ---------------------------------------------------------------- login session (services.session): login, role routing, management, sync line
+  const copyText = services.copyText ?? ((text) => globalThis.navigator.clipboard.writeText(text));
+  const authScreens = session ? createAuthScreens({
+    frame, session, onLoggedIn: (u) => afterLogin(u), download: (text) => (services.download ?? downloadJson)(text),
+    interceptId: import.meta.env.DEV && dev ? (value) => { if (!dev.isCode(value)) return false; dev.openLauncher(); return true; } : null, // DEV ENTRY
+  }) : null;
+  const accounts = session ? createAccountScreens({ frame, api: session.api, copyText, back: () => showAreaHome() }) : null;
+  function syncRefresh() {
+    const u = session?.user;
+    if (!u) { syncSlot.hidden = true; syncSlot.replaceChildren(); return; }
+    const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null;
+    mount(syncSlot, line, h('span', { class: 'who' }, `${u.code} `), h('button', { type: 'button', class: 'logout link', tabindex: '-1', onclick: () => afterLogin(null) }, '로그아웃'));
+    syncSlot.hidden = Boolean(state.run);
+  }
+  session?.onSyncChange(syncRefresh);
+  async function boot() {
+    frame(h('p', { role: 'status' }, '불러오는 중…'));
+    const r = await session.restore();
+    if (r.user) afterLogin(r.user); else authScreens.showLogin(r.offline ? '서버에 연결할 수 없어요. 연결을 확인한 뒤 다시 열어 주세요.' : '');
+  }
+  async function afterLogin(user) {
+    if (!user) { await session.logout(); syncRefresh(); authScreens.showLogin(); return; }
+    syncRefresh();
+    const route = session.route();
+    if (route.kind === 'area') enterArea(route.area);
+    else if (route.kind === 'chooser') authScreens.showChooser(user, route.areas, enterArea);
+    else authScreens.showLogin('이 계정으로 할 수 있는 일이 없어요. 관리자에게 문의해 주세요.');
+  }
+  function showAreaHome() { const r = session.route(); if (r.kind === 'chooser') authScreens.showChooser(session.user, r.areas, enterArea); else if (r.kind === 'area') enterArea(r.area); else authScreens.showLogin(); }
+  function enterArea(area) {
+    state.mode = 'regular';
+    if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
+    if (area === 'counselor') { frame(h('h2', {}, AREAS.counselor), h('p', {}, '상담가 화면은 다음 단계에서 열려요. 지금은 로그인까지 되어 있어요.'), backToChooser()); return; }
+    showStaffHome(area);
+  }
+  const backToChooser = () => (session.route().kind === 'chooser' ? h('button', { type: 'button', class: 'back link', onclick: () => showAreaHome() }, '← 다른 화면으로') : null);
+  function showStaffHome(area) {
+    session.useDesignerScope(area === 'admin' ? 'system' : 'designer');
+    const btn = (cls, label, fn) => h('li', { class: 'card' }, h('button', { type: 'button', class: cls, onclick: fn }, label));
+    frame(h('h2', {}, AREAS[area]), h('ul', { class: 'list' },
+      area === 'admin' ? btn('go-accounts', '계정 관리', () => accounts.showAdmin()) : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
+      btn('go-designer', area === 'admin' ? '전체 기본 설정(설계자 화면)' : '설계자 모드', () => { session.useDesignerScope(area === 'admin' ? 'system' : 'designer'); designer.showHome(); }),
+      btn('go-test', '테스트 모드', () => startMode('test')), btn('go-demo', '시연 모드', () => startMode('demo')), btn('go-check', '점검 모드', () => startMode('check')),
+      btn('go-backup', '이 기기의 기록 백업', () => authScreens.backup())),
+    backToChooser());
+  }
+
   async function showHome(userId = userIdFor('regular', state.participantCode)) {
     state.mode = 'regular';
     const records = await flowRecordsOf(userId);
@@ -509,5 +547,5 @@ export function createApp({ root, services }) {
     flowScreens.records({ list: recordsList(await flowRecordsOf(userId)) }, { onHome: () => showHome(userId) });
   }
 
-  return { start: showStart, state, dispose: () => { services.win?.removeEventListener?.('popstate', onPop); dot?.stop(); } };
+  return { start: () => (session ? boot() : showStart()), sessionLost: (m) => { state.nextIsStart = true; syncRefresh(); authScreens.showLogin(m); }, state, dispose: () => { services.win?.removeEventListener?.('popstate', onPop); dot?.stop(); } };
 }

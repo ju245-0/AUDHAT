@@ -3,7 +3,8 @@ import { ACTIVITIES } from './activities.js';
 import { createAudioLoader } from './audio/index.js';
 import { createClock } from './activities/framework/index.js';
 import { createAllocatingPersonalization } from './modes/personalization.js';
-import { createStorage } from './storage/index.js';
+import { createDesignerStorage, createStorage } from './storage/index.js';
+import { createSessionManager } from './auth/sessionManager.js';
 import { createStimulusProvider } from './stimuli/provider.js';
 import { createApp } from './ui/app.js';
 
@@ -14,10 +15,17 @@ const getAudioContext = () => {
   return audioContext;
 };
 
-const storage = createStorage();
-const app = createApp({
+// Login session: the app talks to the server only through src/storage (fetch wrapper). Records are saved on this device first, then uploaded.
+let app = null;
+// DEV ONLY (removed from production builds): ?legacy-start opens the old start screen without a login, so the browser test harness (e2e/run.mjs) can keep driving the activities.
+const legacyStart = import.meta.env.DEV && new URLSearchParams(window.location.search).has('legacy-start');
+const local = createStorage();
+const session = legacyStart ? null : createSessionManager({ local, localDesigner: createDesignerStorage(), onSessionLost: (message) => app?.sessionLost(message) });
+const storage = session ? session.storage : local;
+app = createApp({
   root: document.querySelector('#app'),
   services: {
+    ...(session ? { session } : {}),
     storage,
     personalization: createAllocatingPersonalization({ storage }),
     getAudioContext,

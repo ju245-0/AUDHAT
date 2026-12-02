@@ -102,6 +102,19 @@ export function createServices({ db, now = () => new Date() }) {
     return { code, status: 'disabled' };
   }
 
+  /** admin: bring a disabled account back (sessions stay revoked: the user logs in again). A never-activated account goes back to 'invited' (issue a code). */
+  function enableUser(actor, code) {
+    const u = userByCode(code);
+    if (!u) fail(404, 'not_found');
+    if (u.status !== 'disabled') fail(409, 'not_disabled', '비활성화된 계정이 아니에요');
+    return tx(db, () => {
+      const status = u.passwordHash ? 'active' : 'invited';
+      run('UPDATE users SET status = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', status, u.id);
+      audit(actor.code, 'account.enable', code);
+      return { code, status };
+    });
+  }
+
   /** admin: any non-admin account; owner designer: own subjects. A never-activated account gets a new activation code instead. */
   function issueResetCode(actor, code) {
     const u = userByCode(code);
@@ -204,7 +217,13 @@ export function createServices({ db, now = () => new Date() }) {
     const s = userByCode(code);
     return s && s.roles.includes('subject') ? s : null;
   }
-  const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null });
+  const settingsSourceOf = (s) => {
+    const d = s.ownerDesignerId ? activeVersionOf('DESIGNER', s.ownerDesignerId) : null;
+    if (d !== null) return { ownerType: 'DESIGNER', version: d };
+    const sys = activeVersionOf('SYSTEM', SYSTEM_OWNER);
+    return sys !== null ? { ownerType: 'SYSTEM', version: sys } : { ownerType: 'CONFIG', version: null };
+  };
+  const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null, settingsSource: settingsSourceOf(s) });
 
   function listSubjects(u) {
     const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'subject' ORDER BY u.code").map(hydrate);
@@ -337,6 +356,17 @@ export function createServices({ db, now = () => new Date() }) {
     audit(actor.code, 'records.read', s.code);
     return { subject: subjectView(s), ...recordsOf(s, requested) };
   }
+  /** The subject's own raw records (no scores), for local history / allocation. NOT gated by resultDisclosure. */
+  function myRecords(user) {
+    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    return { subject: { code: user.code }, records: all('SELECT clientRecordId, uploadedAt, raw FROM records WHERE subjectId = ? ORDER BY id', user.id).map((r) => ({ clientRecordId: r.clientRecordId, uploadedAt: r.uploadedAt, record: JSON.parse(r.raw) })) };
+  }
+  /** The settings that apply to this subject (document + settingsUsed). */
+  function mySettings(user) {
+    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    const { document, settingsUsed } = settingsFor(user);
+    return { settingsUsed: publicSettingsUsed(settingsUsed), document };
+  }
   function myResults(user) {
     if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
     if (!user.resultDisclosure) fail(403, 'results_hidden', '결과는 아직 공개되지 않았어요');
@@ -399,6 +429,6 @@ export function createServices({ db, now = () => new Date() }) {
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, link, unlink, setDisclosure, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
-    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myResults, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
+    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myResults, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

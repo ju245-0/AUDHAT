@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const FORBIDDEN = Object.freeze(['audhat-dev-entry-v1', '개발자 버전 - 서버와 무관', '개발자 메뉴', 'dev-launcher', 'dev-banner', 'DEV_SERVER_CONNECT']);
+// other dev-only markers (src/main.js): must not be in a production build either
+export const ALSO_FORBIDDEN = Object.freeze(['legacy-start']);
 const TEXT = /\.(js|mjs|css|html|json|map)$/;
 
 function* files(dir) {
@@ -15,7 +17,7 @@ function* files(dir) {
   }
 }
 /** [{ file, found }] for text content (one file or an in-memory chunk). */
-export const scanText = (file, text) => FORBIDDEN.filter((f) => text.includes(f)).map((found) => ({ file, found }));
+export const scanText = (file, text) => [...FORBIDDEN, ...ALSO_FORBIDDEN].filter((f) => text.includes(f)).map((found) => ({ file, found }));
 export function scanDirs(dirs = ['dist']) {
   const out = [];
   for (const d of dirs) { if (!existsSync(d)) throw new Error(`${d} does not exist: run "npm run build" first`); for (const f of files(d)) out.push(...scanText(f, readFileSync(f, 'utf8'))); }

@@ -13,8 +13,16 @@ const params = (properties) => ({ params: { type: 'object', additionalProperties
 
 const CSP = ["default-src 'self'", "connect-src 'self'", "img-src 'self' data: blob:", "media-src 'self' blob:", "style-src 'self' 'unsafe-inline'", "script-src 'self'", "worker-src 'self' blob:", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'none'"].join('; ');
 
+/** TRUST_PROXY (default off): '1' / 'true' = trust the proxy in front (client IP from X-Forwarded-For, needed for the per-IP login limit behind a reverse proxy); a number = that many hops; anything else = a list of trusted addresses / CIDRs. */
+export function trustProxyOf(env) {
+  const v = String(env.TRUST_PROXY ?? env.AUDHAT_TRUST_PROXY ?? '').trim();
+  if (v === '' || v === '0' || v.toLowerCase() === 'false') return false;
+  if (v === '1' || v.toLowerCase() === 'true') return true;
+  return /^[0-9]+$/.test(v) ? Number(v) : v.split(',').map((x) => x.trim()).filter(Boolean);
+}
+
 export function buildApp({ db, now = () => new Date(), env = process.env, staticDir = null, logger = false, ipLimit = { max: 30, windowMs: 10 * 60 * 1000 } } = {}) {
-  const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: env.AUDHAT_TRUST_PROXY === '1', ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
+  const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: trustProxyOf(env), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   const svc = createServices({ db, now });
   const production = env.NODE_ENV === 'production';
   app.register(cookie);
@@ -88,6 +96,7 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   app.get('/users', { preHandler: auth(['admin']) }, async () => ({ users: svc.listUsers() }));
   app.post('/users/:code/disable', { preHandler: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.disableUser(req.user, req.params.code));
   app.post('/users/:code/reset-code', { preHandler: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.issueResetCode(req.user, req.params.code));
+  app.post('/users/:code/enable', { preHandler: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.enableUser(req.user, req.params.code));
   app.post('/users/:code/roles', { preHandler: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ role: str(20) }) } }, async (req) => svc.addRole(req.user, req.params.code, req.body.role));
   app.put('/subjects/:code/disclosure', { preHandler: auth(['admin', 'designer']), schema: { ...params({ code: CODE }), ...body({ resultDisclosure: { type: 'boolean' } }) } }, async (req) => svc.setDisclosure(req.user, req.params.code, req.body.resultDisclosure));
   const linkBody = body({ counselorCode: CODE, subjectCode: CODE });
@@ -129,6 +138,8 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   app.post('/subjects/:code/notes', { preHandler: auth(['counselor']), schema: { ...params({ code: CODE }), ...body({ text: str(5000) }) } }, async (req, reply) => reply.code(201).send(svc.addNote(req.user, req.params.code, req.body.text)));
   app.post('/notes/:id/correct', { preHandler: auth(['counselor']), schema: { ...params({ id: { type: 'string', pattern: '^[0-9]{1,9}$' } }), ...body({ text: str(5000) }) } }, async (req, reply) => reply.code(201).send(svc.correctNote(req.user, Number(req.params.id), req.body.text)));
   app.post('/records', { preHandler: auth(), schema: body({ record: { type: 'object' } }) }, async (req, reply) => { const r = svc.uploadRecord(req.user, req.body); return reply.code(r.status).send(r.body); });
+  app.get('/my/records', { preHandler: auth(['subject']) }, async (req) => svc.myRecords(req.user));
+  app.get('/my/settings', { preHandler: auth(['subject']) }, async (req) => svc.mySettings(req.user));
   app.get('/my/results', { preHandler: auth(['subject']) }, async (req) => svc.myResults(req.user));
 
   const notFound = () => { throw new HttpError(404, 'not_found', '없는 항목이에요'); };
