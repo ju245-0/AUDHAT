@@ -249,6 +249,14 @@ export function createServices({ db, now = () => new Date() }) {
     audit(actor.code, 'link.remove', `${c.code}>${s.code}`);
     return { counselorCode: c.code, subjectCode: s.code, linked: false };
   }
+  /** B2b: who is linked to a subject (admin / owning designer). History keeps the unlinked ones with the time they were unlinked; nothing is deleted. */
+  function listLinks(actor, subjectCode) {
+    const s = subjectOrThrow(subjectCode);
+    if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    const rows = all('SELECT counselorId, linkedAt, unlinkedAt FROM counselor_subjects WHERE subjectId = ? ORDER BY id', s.id);
+    const view = (r) => ({ counselorCode: codeOf(r.counselorId), linkedAt: r.linkedAt, unlinkedAt: r.unlinkedAt });
+    return { subject: { code: s.code }, linked: rows.filter((r) => r.unlinkedAt === null).map(view), former: rows.filter((r) => r.unlinkedAt !== null).map(view) };
+  }
   function setDisclosure(actor, subjectCode, value) {
     const s = subjectOrThrow(subjectCode);
     if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
@@ -259,7 +267,8 @@ export function createServices({ db, now = () => new Date() }) {
   // ------------------------------------------------------------ settings versions
   const ownerKey = (type, id) => `${type}:${id}`;
   const SYSTEM_OWNER = 0;
-  const versionView = (row, active) => ({ version: row.version, savedAt: row.savedAt, note: row.note, active: row.version === active });
+  const authorOf = (ownerType, ownerId, version) => one("SELECT actor FROM audit_log WHERE action = 'settings.create' AND target = ? ORDER BY id LIMIT 1", `${ownerType === 'SYSTEM' ? 'SYSTEM' : codeOf(ownerId)}#${version}`)?.actor ?? null; // an account CODE (never a login id)
+  const versionView = (row, active) => ({ version: row.version, savedAt: row.savedAt, note: row.note, active: row.version === active, authorCode: authorOf(row.ownerType, row.ownerId, row.version) });
   const activeVersionOf = (type, id) => one('SELECT version FROM settings_active WHERE ownerKey = ?', ownerKey(type, id))?.version ?? null;
 
   function createVersion(actor, ownerType, ownerId, { document, note = '' }) {
@@ -284,7 +293,7 @@ export function createServices({ db, now = () => new Date() }) {
   }
   function listVersions(ownerType, ownerId) {
     const active = activeVersionOf(ownerType, ownerId);
-    return all('SELECT version, savedAt, note FROM settings_versions WHERE ownerType = ? AND ownerId = ? ORDER BY version', ownerType, ownerId).map((r) => versionView(r, active));
+    return all('SELECT ownerType, ownerId, version, savedAt, note FROM settings_versions WHERE ownerType = ? AND ownerId = ? ORDER BY version', ownerType, ownerId).map((r) => versionView(r, active));
   }
   function getVersion(ownerType, ownerId, version) {
     const row = one('SELECT * FROM settings_versions WHERE ownerType = ? AND ownerId = ? AND version = ?', ownerType, ownerId, version);
@@ -420,7 +429,7 @@ export function createServices({ db, now = () => new Date() }) {
         if (!row) fail(404, 'record_not_found', '그 기록을 찾을 수 없어요');
         if (JSON.parse(row.raw).kind !== 'session') fail(422, 'not_a_session', '세션 기록만 제외할 수 있어요');
         ref = recordId;
-        const now = excludedNow(all('SELECT * FROM counselor_notes WHERE subjectId = ? AND counselorId = ? ORDER BY id', s.id, actor.id)).includes(ref);
+        const now = excludedNow(all('SELECT * FROM counselor_notes WHERE subjectId = ? ORDER BY id', s.id)).includes(ref); // the LATEST entry of ANY author decides
         if (entryType === 'exclusion' && now) fail(409, 'already_excluded', '이미 제외된 기록이에요');
         if (entryType === 'exclusion_revoked' && !now) fail(409, 'not_excluded', '제외되어 있지 않은 기록이에요');
       }
@@ -439,9 +448,10 @@ export function createServices({ db, now = () => new Date() }) {
   function listNotes(actor, code) {
     const s = subjectOrThrow(code);
     if (!s) fail(403, 'forbidden', '권한이 없어요');
-    const counselor = actor.roles.includes('counselor') && activeLink(actor.id, s.id);
-    if (!(counselor || isAdmin(actor))) fail(403, 'forbidden', '권한이 없어요');
-    const rows = counselor && !isAdmin(actor) ? all('SELECT * FROM counselor_notes WHERE subjectId = ? AND counselorId = ? ORDER BY id', s.id, actor.id) : all('SELECT * FROM counselor_notes WHERE subjectId = ? ORDER BY id', s.id);
+    if (!canReadSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    // B2b: exclusion entries are shared with everyone who may read the subject (all linked counselors, the owning designer and admin, read-only for the latter);
+    // ordinary notes stay as before: the author sees their own, admin sees all, a designer sees none.
+    const rows = all('SELECT * FROM counselor_notes WHERE subjectId = ? ORDER BY id', s.id).filter((n) => isAdmin(actor) || (n.entryType ?? 'note') !== 'note' || n.counselorId === actor.id);
     audit(actor.code, 'notes.read', s.code);
     return rows.map(noteView);
   }
@@ -481,6 +491,6 @@ export function createServices({ db, now = () => new Date() }) {
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, link, unlink, setDisclosure, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
-    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
+    uploadRecord, listLinks, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

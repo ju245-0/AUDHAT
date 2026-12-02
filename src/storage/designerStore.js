@@ -2,7 +2,7 @@
 // Only this folder talks to IndexedDB. Kept apart from the records database on purpose: its own database "audhat-designer" (version 1), so the
 // records schema and its migrations are untouched.
 //
-//   saveDesignerSettings(doc)          validates, assigns settingsVersion = latest + 1 and savedAt, stores it, makes it ACTIVE; returns the stored copy
+//   saveDesignerSettings(doc, {activate=true})  validates, assigns settingsVersion = latest + 1 and savedAt, stores it, makes it ACTIVE unless activate is false; returns the stored copy
 //   listDesignerSettings()             [{ settingsVersion, savedAt, note, active }] oldest first
 //   getDesignerSettings(version)       the document or null
 //   getActiveDesignerSettings()        the active document or null (nothing saved yet)
@@ -39,11 +39,11 @@ export function createMemoryDesignerStore({ now } = {}) {
   const versions = new Map();
   let active = null;
   return {
-    async saveDesignerSettings(doc) {
+    async saveDesignerSettings(doc, { activate = true } = {}) {
       const stored = normalizeDesignerDocument(doc, { now });
       stored.settingsVersion = Math.max(0, ...versions.keys()) + 1;
       versions.set(stored.settingsVersion, stored);
-      active = stored.settingsVersion;
+      if (activate) active = stored.settingsVersion;
       return clone(stored);
     },
     async listDesignerSettings() { return [...versions.values()].sort((a, b) => a.settingsVersion - b.settingsVersion).map((d) => summary(d, active)); },
@@ -79,7 +79,7 @@ export function createIndexedDbDesignerStore({ dbName = DESIGNER_DB_NAME, indexe
   const activeOf = async (t) => (await req(t.objectStore(META).get('active')))?.version ?? null;
 
   return {
-    async saveDesignerSettings(doc) {
+    async saveDesignerSettings(doc, { activate = true } = {}) {
       const stored = normalizeDesignerDocument(doc, { now });
       const d = await db();
       const t = d.transaction([VERSIONS, META], 'readwrite');
@@ -87,7 +87,7 @@ export function createIndexedDbDesignerStore({ dbName = DESIGNER_DB_NAME, indexe
       const keys = await req(t.objectStore(VERSIONS).getAllKeys());
       stored.settingsVersion = Math.max(0, ...keys) + 1;
       t.objectStore(VERSIONS).add(stored);
-      t.objectStore(META).put({ key: 'active', version: stored.settingsVersion });
+      if (activate) t.objectStore(META).put({ key: 'active', version: stored.settingsVersion });
       await done;
       return clone(stored);
     },

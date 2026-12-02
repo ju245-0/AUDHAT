@@ -116,6 +116,11 @@ export function parseSettingsJson(text) {
 }
 
 // ---------------------------------------------------------------- diff (import preview, version compare)
+/** { 'a.b': 'json leaf' } of a plain object (arrays are one leaf). */
+function flatten(v, prefix = '', out = {}) {
+  if (v !== null && typeof v === 'object' && !Array.isArray(v)) { for (const [k, x] of Object.entries(v)) flatten(x, prefix ? `${prefix}.${k}` : k, out); } else if (prefix) out[prefix] = JSON.stringify(v);
+  return out;
+}
 /** Flat list of every cell that differs: [{ table, row, col, before, after }] (null = UNSET). */
 export function diffSettings(a, b) {
   const out = [];
@@ -132,6 +137,11 @@ export function diffSettings(a, b) {
       const x = ta.cells[r]?.[c] ?? null; const y = tb.cells[r]?.[c] ?? null;
       if (x !== y) out.push({ table: id, row: r, col: c, before: x, after: y });
     }
+  }
+  // keys that are not tables: personalization / resultVisibility / report (B2b: a version compare must show them too)
+  for (const key of ['personalization', 'resultVisibility', 'report']) {
+    const x = flatten(a?.[key]); const y = flatten(b?.[key]);
+    for (const path of new Set([...Object.keys(x), ...Object.keys(y)])) if (x[path] !== y[path]) out.push({ table: key, row: path, col: '', before: x[path] ?? null, after: y[path] ?? null });
   }
   return out;
 }

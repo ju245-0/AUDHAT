@@ -39,7 +39,15 @@ function open(designerPreset = EMPTY_PRESET) {
 const EMPTY_PRESET = { format: 'audhat-designer-settings', schemaVersion: 1, settingsVersion: 0, savedAt: null, note: '', activityScoreWeights: {}, calcValueMaps: {}, indicatorMaps: {}, elementMaps: {}, activityElementLinks: {}, tagThresholds: {}, personalization: {} };
 const enter = async () => { q('.designer-toggle').click(); await until(() => q('table.designer-table') || q('.designer-nav'), 'designer'); };
 const nav = async (id) => { q(`.nav-${id}`).click(); await until(() => q(`.nav-${id}.current`), id); };
-const save = async (note = '메모') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
+const saveOnly = async (note = '메모') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
+/** Since B2b saving only creates a version; this uses the newest one through the history page (with the confirmation) and returns to the page the test was on. */
+const useLatest = async () => {
+  const here = [...qa('.designer-nav button').find((b) => b.classList.contains('current')).classList].find((c) => c.startsWith('nav-'));
+  q('.nav-history').click(); await until(() => q('.versions tr[data-version] .activate'), 'history');
+  q('.versions tr[data-version] .activate').click(); await until(() => q('.activate-yes'), 'confirm'); q('.activate-yes').click();
+  await until(() => !q('.activate-confirm') && q('.active-marker'), 'activated'); if (here !== 'nav-history') { q(`.${here}`).click(); await until(() => !q('.versions'), 'left history'); }
+};
+const save = async (note = '메모') => { await saveOnly(note); await useLatest(); };
 globalThis.confirm = () => true; // eslint-disable-line no-undef
 
 describe('with an EMPTY preset the screens are as before', () => {
@@ -82,6 +90,7 @@ describe('example values', () => {
     expect((await store.listDesignerSettings()).length).toBe(2);
     q('.reset-example[data-table="activityScoreWeights"]').click();
     await until(async () => (await store.listDesignerSettings()).length === 3, 'reset saved');
+    await useLatest();
     const list = await store.listDesignerSettings();
     expect(list.map((x) => x.settingsVersion)).toEqual([1, 2, 3]);
     expect(getActiveDesigner().activityScoreWeights.song_word.correct).toBe(10);
@@ -91,6 +100,7 @@ describe('example values', () => {
     await nav('history');
     q('.reset-example-all').click();
     await until(async () => (await store.listDesignerSettings()).length === 5, 'reset all');
+    await useLatest();
     expect(getActiveDesigner().activityElementLinks.song_word.sustained).toBe(0.7);
   });
   it('a declined confirmation changes nothing', async () => {

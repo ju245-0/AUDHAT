@@ -123,6 +123,13 @@ describe('screens', () => {
     q('.export-raw').click(); q('.print-page').click();
     expect(downloads[0][0]).toBe('S-0001_raw.csv'); expect(downloads[0][1]).toContain('S-0001'); expect(printed()).toBe(1);
   });
+  it('an exclusion made by another counselor is shown with author, time and reason, and can be revoked by this one', async () => {
+    const notes = [{ id: 1, entryType: 'exclusion', text: '졸음', recordId: 'r1', reason: '졸음', counselorCode: 'C-0002', createdAt: '2026-12-03T00:00:00.000Z' }];
+    const api = fakeApi({ subjects: SUBJ, records: [sess('r1')], notes });
+    const { screens } = setup(api); await screens.showSubject('S-0001');
+    expect(q('.excluded-badge').textContent).toContain('C-0002'); expect(q('.excluded-badge').textContent).toContain('졸음');
+    q('.unexclude').click(); await until(() => api.calls.some((c) => c[0] === 'POST' && c[2].entryType === 'exclusion_revoked'), 'revoke');
+  });
   it('a failed load shows the message with a retry button', async () => {
     const api = fakeApi({ subjects: SUBJ }); api.get = async () => ({ status: 403, ok: false, body: { message: '권한이 없어요' } });
     setup(api).screens.showList();

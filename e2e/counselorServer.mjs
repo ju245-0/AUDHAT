@@ -60,7 +60,7 @@ try {
   check('an unlinked counselor lands on the subject list with the empty-state message', (await page.textContent('.counselor-empty')).includes('연결된 참가자가 없어요'));
   await shots('empty');
   await logout(); await loginAs('e2e.designer'); await page.waitForSelector('.go-subjects'); await page.click('.go-subjects');
-  await page.waitForSelector('#counselor-code-input'); await page.fill('#counselor-code-input', counselorAccount); await page.click('.link-counselor');
+  await page.waitForSelector('.manage-links'); await page.click('.manage-links'); await page.waitForSelector('#link-code-input'); await page.fill('#link-code-input', counselorAccount); await page.click('.link-counselor'); await page.waitForSelector('.confirm-yes'); await page.click('.confirm-yes'); await page.waitForSelector('.linked-row');
   await page.waitForTimeout(800);
   await logout();
   // the subject activates and uploads records through the app's own session cookie

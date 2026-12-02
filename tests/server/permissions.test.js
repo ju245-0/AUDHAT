@@ -119,8 +119,8 @@ describe('notes', () => {
     await expectStatus(['A', 'D1', 'D2', 'C2', 'M', 'S1', 'S2'], 'POST', `/subjects/${w.S1.code}/notes`, { text: 'nope' }, 403);
     await expectStatus(['M'], 'POST', `/subjects/${w.S2.code}/notes`, { text: 'linked counselor role works for S2' }, 201);
     await expectStatus(['M'], 'POST', `/subjects/${w.S3.code}/notes`, { text: 'own subject but no counselor link' }, 403);
-    await expectStatus(['A', 'C1'], 'GET', `/subjects/${w.S1.code}/notes`, undefined, 200);
-    await expectStatus(['D1', 'D2', 'C2', 'M', 'S1'], 'GET', `/subjects/${w.S1.code}/notes`, undefined, 403);
+    await expectStatus(['A', 'C1', 'D1'], 'GET', `/subjects/${w.S1.code}/notes`, undefined, 200); // D1 = owning designer: exclusion entries only (B2b)
+    await expectStatus(['D2', 'C2', 'M', 'S1'], 'GET', `/subjects/${w.S1.code}/notes`, undefined, 403);
   });
 });
 

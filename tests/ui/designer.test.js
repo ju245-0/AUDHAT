@@ -42,7 +42,15 @@ function open() {
   return records;
 }
 const enter = async () => { q('.designer-toggle').click(); };
-const save = async (note = '첫 저장') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
+const saveOnly = async (note = '첫 저장') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
+/** Since B2b saving only creates a version; this uses the newest one through the history page (with the confirmation) and returns to the page the test was on. */
+const useLatest = async () => {
+  const here = [...qa('.designer-nav button').find((b) => b.classList.contains('current')).classList].find((c) => c.startsWith('nav-'));
+  q('.nav-history').click(); await until(() => q('.versions tr[data-version] .activate'), 'history');
+  q('.versions tr[data-version] .activate').click(); await until(() => q('.activate-yes'), 'confirm'); q('.activate-yes').click();
+  await until(() => !q('.activate-confirm') && q('.active-marker'), 'activated'); if (here !== 'nav-history') { q(`.${here}`).click(); await until(() => !q('.versions'), 'left history'); }
+};
+const save = async (note = '첫 저장') => { await saveOnly(note); await useLatest(); };
 
 describe('entry', () => {
   it('a small 설계자 모드 button opens the designer screens directly (no client code since Phase B1); they have their own label and the nav', async () => {
@@ -111,6 +119,36 @@ describe('editing and saving', () => {
     await until(() => q(cell('song_word', 'correct')).value === '1', 'reverted');
     expect(q('.unsaved').textContent).toBe('');
   });
+  it('B2b: saving never changes the version in use; only 사용 지정 does', async () => {
+    open(); await enter(); await until(() => q('table.designer-table'));
+    typeCell(cell('song_word', 'correct'), '1'); await saveOnly('v1');
+    expect(await store.listDesignerSettings()).toEqual([expect.objectContaining({ settingsVersion: 1, active: false })]);
+    expect(q('.save-status').textContent).toContain('아직 사용 중이 아니에요');
+    expect(q('.designer-top').textContent).toContain('편집 중: 버전 1');
+    expect(getActiveDesigner()?.settingsVersion ?? null).toBeNull();
+    await useLatest();
+    expect((await store.listDesignerSettings())[0].active).toBe(true); expect(getActiveDesigner().settingsVersion).toBe(1);
+    typeCell(cell('song_word', 'correct'), '2'); await saveOnly('v2');
+    expect((await store.listDesignerSettings()).map((x) => [x.settingsVersion, x.active])).toEqual([[1, true], [2, false]]);
+    expect(getActiveDesigner().settingsVersion).toBe(1); // still the old one for participants
+  });
+  it('B2b: 리포트 설정 page: defaults are marked 임시 기본값; editing the pairs and threshold is saved as a version and used by the report', async () => {
+    open(); await enter(); await until(() => q('.nav-report'));
+    q('.nav-report').click(); await until(() => q('.report-settings-page'));
+    expect(q('.report-settings-page').textContent).toContain('임시 기본값');
+    expect(qa('.pairs-table tbody tr')).toHaveLength(2);
+    typeCell('.report-gap', '20'); expect(q('.report-settings-page').textContent).toContain('임시 기본값'); // the pairs are still default
+    q('.pair-add').click(); await until(() => qa('.pairs-table tbody tr').length === 3, 'added');
+    expect(qa('.provisional-badge')).toHaveLength(0);
+    q('.pair-remove').click(); await until(() => qa('.pairs-table tbody tr').length === 2, 'removed');
+    await saveOnly('리포트 설정'); await useLatest();
+    expect(getActiveDesigner().report.gapThreshold).toBe(0.2);
+    expect(getActiveDesigner().report.pairs).toHaveLength(2);
+    q('.nav-report').click(); await until(() => q('.report-gap'));
+    expect(q('.report-gap').value).toBe('20');
+    q('.pairs-default').click(); await until(() => q('.pairs-table'));
+    expect(q('.report-settings-page').textContent).toContain('임시 기본값');
+  });
   it('a document with an error cannot be saved (error message shown, nothing stored)', async () => {
     open(); await enter(); await until(() => q('table.designer-table'));
     typeCell(cell('song_word', 'correct'), '1');
@@ -148,9 +186,10 @@ describe('pages', () => {
     expect(['activityScores', 'elementScores', 'processingSpeedMs', 'trend'].map((k) => q(`.vis-${k}`).checked)).toEqual([true, false, false, false]);
     q('.vis-elementScores').click(); q('.vis-trend').click();
     expect(q('.unsaved').textContent).toMatch(/저장하지 않은/);
-    await save('공개 범위');
-    expect(getActiveDesigner().resultVisibility).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: true });
+    await saveOnly('공개 범위');
     expect(q('.save-status').textContent).toMatch(/버전/);
+    await useLatest();
+    expect(getActiveDesigner().resultVisibility).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: true });
   });
   it('① → ②: add a calculated value row, fill cells (blank = 미정, 0 = 관계 없음), the bottom bar and nav stay', async () => {
     open(); await enter(); await until(() => q('.nav-values'));
@@ -187,6 +226,12 @@ describe('pages', () => {
     await until(() => q('.cmp-out .diff-table'), 'diff');
     expect(q('.cmp-out').textContent).toContain('activityScoreWeights');
     q('tr[data-version="1"] .activate').click();
+    await until(() => q('.activate-confirm'), 'confirmation');
+    expect(getActiveDesigner().settingsVersion).toBe(2); // nothing changed yet
+    expect(q('.activate-from').textContent).toContain('버전 2'); expect(q('.activate-from').textContent).toContain('버전 1');
+    expect(q('.activate-warnings').textContent).toContain('이미 모인 기록은 바뀌지 않아요');
+    q('.activate-no').click(); expect(q('.activate-confirm')).toBeNull(); expect(getActiveDesigner().settingsVersion).toBe(2);
+    q('tr[data-version="1"] .activate').click(); await until(() => q('.activate-yes'), 'confirmation again'); q('.activate-yes').click();
     await until(() => q('tr[data-version="1"]')?.textContent.includes('사용 중'), 'activated');
     expect(getActiveDesigner().settingsVersion).toBe(1);
   });

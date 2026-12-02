@@ -104,13 +104,29 @@ export function openDb(path = ':memory:') {
   return db;
 }
 
-/** Additive, idempotent changes for databases made before a column existed (the immutable-row triggers only block UPDATE / DELETE, not new columns). */
+/**
+ * Schema migrations: ADDITIVE ONLY (new columns with defaults / nullable, new tables, new indexes). Never drop, rename, retype or rewrite data.
+ * Each one has a stable id; the id is written to `schema_migrations` once it has run, so it never runs twice. `up` must also be safe on a database
+ * that already has the change (a fresh database is created from SCHEMA, which already contains it) and runs inside the migration transaction.
+ * To add one: append to MIGRATIONS (never edit or reorder old ones), update SCHEMA so fresh databases match, add a test that opens an old-schema file.
+ */
+export const MIGRATIONS = [
+  { id: '2026-12-b2a-counselor-notes-entry-types', up(db) {
+    // B2a: entry types for the counselor log (note | exclusion | exclusion_revoked); an exclusion points at a record id and carries a reason
+    const have = new Set(db.prepare('PRAGMA table_info(counselor_notes)').all().map((c) => c.name));
+    if (!have.has('entryType')) db.exec("ALTER TABLE counselor_notes ADD COLUMN entryType TEXT NOT NULL DEFAULT 'note'");
+    if (!have.has('recordRef')) db.exec('ALTER TABLE counselor_notes ADD COLUMN recordRef TEXT');
+    if (!have.has('reason')) db.exec('ALTER TABLE counselor_notes ADD COLUMN reason TEXT');
+  } },
+];
+
 function migrate(db) {
-  const have = new Set(db.prepare('PRAGMA table_info(counselor_notes)').all().map((c) => c.name));
-  // B2a: entry types for the counselor log (note | exclusion | exclusion_revoked); an exclusion points at a record id and carries a reason
-  if (!have.has('entryType')) db.exec("ALTER TABLE counselor_notes ADD COLUMN entryType TEXT NOT NULL DEFAULT 'note'");
-  if (!have.has('recordRef')) db.exec('ALTER TABLE counselor_notes ADD COLUMN recordRef TEXT');
-  if (!have.has('reason')) db.exec('ALTER TABLE counselor_notes ADD COLUMN reason TEXT');
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, appliedAt TEXT NOT NULL)');
+  const done = new Set(db.prepare('SELECT id FROM schema_migrations').all().map((r) => r.id));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.id)) continue;
+    tx(db, () => { m.up(db); db.prepare('INSERT INTO schema_migrations(id, appliedAt) VALUES (?, ?)').run(m.id, new Date().toISOString()); });
+  }
 }
 
 /** Run fn inside one transaction (all-or-nothing). fn is synchronous on purpose: no await between the reads and writes. */

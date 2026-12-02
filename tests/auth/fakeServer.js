@@ -26,6 +26,14 @@ export function createFakeServer({ users = {}, records = [], settings = null } =
     if (url === '/users' && method === 'GET') return need() ?? res(200, { users: Object.values(state.users).map((u) => ({ code: u.code, roles: u.roles, status: u.status ?? 'active', loginId: u.loginId })) });
     if (url === '/users' && method === 'POST') return res(201, { code: 'D-0002', activationCode: 'ONE-TIME-DESIGNER-CODE', expiresAt: '2026-12-10T00:00:00.000Z' });
     let m = /^\/users\/([A-Z]-\d+)\/(disable|enable)$/.exec(url); if (m) { state.users[m[1]] && (state.users[m[1]].status = m[2] === 'disable' ? 'disabled' : 'active'); return res(200, {}); }
+    m = /^\/subjects\/(S-\d+)\/counselors$/.exec(url);
+    if (m) {
+      const links = (state.links ??= {}); const l = (links[m[1]] ??= { linked: [], former: [] });
+      if (method === 'GET') return res(200, { subject: { code: m[1] }, ...l });
+      if (method === 'POST') { l.linked.push({ counselorCode: body.counselorCode, linkedAt: '2026-12-03T00:00:00.000Z', unlinkedAt: null }); return res(201, { linked: true }); }
+      if (method === 'DELETE') { const i = l.linked.findIndex((x) => x.counselorCode === body.counselorCode); if (i >= 0) l.former.push({ ...l.linked.splice(i, 1)[0], unlinkedAt: '2026-12-03T01:00:00.000Z' }); return res(200, { linked: false }); }
+    }
+    m = /^\/subjects\/(S-\d+)\/notes$/.exec(url); if (m && method === 'GET') return res(200, { notes: state.notes ?? [], excludedRecordIds: [] });
     m = /^\/subjects\/(S-\d+)\/disclosure$/.exec(url); if (m) { const s = state.subjects.find((x) => x.code === m[1]); s.resultDisclosure = body.resultDisclosure; return res(200, {}); }
     const base = /^\/settings(\/system)?\/versions/.exec(url);
     if (base) {

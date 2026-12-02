@@ -89,6 +89,8 @@ export function createServerCounselorScreens({ frame, data, nameOf, download, pr
     const flows = flowRows(inRange, KST_OFFSET_MINUTES);
     const days = [...new Set([...sessions.map((s) => s.day), ...flows.map((f) => f.day)])].sort();
     const excluded = new Set(log.excludedRecordIds);
+    const exInfo = new Map(); // record id -> the entry that put it in the excluded state (author code, time, reason): shared by every linked counselor
+    for (const n of log.notes) if (n.entryType === 'exclusion') exInfo.set(n.recordId, n); else if (n.entryType === 'exclusion_revoked') exInfo.delete(n.recordId);
     const again = () => showSubject(code);
     const from = h('input', { type: 'date', class: 'custom-from', value: st.custom.from });
     const to = h('input', { type: 'date', class: 'custom-to', value: st.custom.to });
@@ -98,7 +100,7 @@ export function createServerCounselorScreens({ frame, data, nameOf, download, pr
       const reasonInput = h('input', { type: 'text', class: 'reason-input', maxlength: 500, placeholder: '제외하는 이유 (필수)', 'aria-label': '제외 사유' });
       const msg = h('span', { class: 'reason-msg', role: 'alert' }, '');
       return h('li', { class: `card session-row${isEx ? ' is-excluded' : ''}`, 'data-id': s.id },
-        h('span', { class: 'session-text' }, `${timeOf(s.recordedAt).slice(11)} · ${nameOf(s.activityId)} ${s.mode === 'regular' ? '' : `[${MODE_LABEL_KO[s.mode]}] `}· ${STATUS_KO[s.status] ?? s.status} · 시행 ${s.completedTrials}개 · 참여도 ${participationText(s.participation)}`, isEx ? h('strong', { class: 'excluded-badge' }, ' · 리포트에서 제외됨') : null),
+        h('span', { class: 'session-text' }, `${timeOf(s.recordedAt).slice(11)} · ${nameOf(s.activityId)} ${s.mode === 'regular' ? '' : `[${MODE_LABEL_KO[s.mode]}] `}· ${STATUS_KO[s.status] ?? s.status} · 시행 ${s.completedTrials}개 · 참여도 ${participationText(s.participation)}`, isEx ? h('strong', { class: 'excluded-badge' }, ` · 리포트에서 제외됨 (${exInfo.get(s.id)?.counselorCode ?? '-'} · ${timeOf(exInfo.get(s.id)?.createdAt)} · ${exInfo.get(s.id)?.reason ?? ''})`) : null),
         h('span', { class: 'row-actions' },
           h('button', { type: 'button', class: 'open-record', onclick: () => detailScreens.showDetail(s.id, again) }, '상세'),
           isEx
@@ -138,8 +140,8 @@ export function createServerCounselorScreens({ frame, data, nameOf, download, pr
           : h('ul', { class: 'list notes' }, log.notes.filter((n) => n.entryType === 'note').slice().reverse().map((n) => h('li', { class: 'card note-row' }, h('span', {}, h('strong', {}, timeOf(n.createdAt)), ' ', h('span', { class: 'wrap' }, n.text))))),
         h('div', { class: 'note-add no-print' }, noteBox,
           h('button', { type: 'button', class: 'note-save', onclick: async () => { if (!noteBox.value.trim()) { noteMsg.textContent = '메모 내용을 적어 주세요.'; return; } try { await data.addNote(code, noteBox.value.trim()); again(); } catch (e) { noteMsg.textContent = e.message; } } }, '메모 추가'), noteMsg),
-        log.notes.some((n) => n.entryType !== 'note') ? h('details', { class: 'exclusion-log' }, h('summary', {}, '제외 표시 기록'),
-          h('ul', { class: 'list' }, log.notes.filter((n) => n.entryType !== 'note').slice().reverse().map((n) => h('li', { class: 'card' }, `${timeOf(n.createdAt)} · ${n.entryType === 'exclusion' ? '제외' : '제외 취소'} · ${n.recordId} ${n.reason ? `· ${n.reason}` : ''}`)))) : null));
+        log.notes.some((n) => n.entryType !== 'note') ? h('details', { class: 'exclusion-log' }, h('summary', {}, '제외 표시 기록(연결된 상담가 모두에게 같아요)'),
+          h('ul', { class: 'list' }, log.notes.filter((n) => n.entryType !== 'note').slice().reverse().map((n) => h('li', { class: 'card' }, `${timeOf(n.createdAt)} · ${n.counselorCode} · ${n.entryType === 'exclusion' ? '제외' : '제외 취소'} · ${n.recordId} ${n.reason ? `· ${n.reason}` : ''}`)))) : null));
   }
 
   // ---------------------------------------------------------------- 3. report

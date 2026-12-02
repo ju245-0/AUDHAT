@@ -134,8 +134,16 @@ describe('management screens', () => {
     await until(() => q('tr[data-code="S-0001"]'), 'row');
     expect(q('table.subjects').textContent).not.toMatch(/kid\.one|loginId/);
     q('tr[data-code="S-0001"] .disclosure').click(); await until(() => server.state.subjects[0].resultDisclosure === true, 'disclosure');
-    expect(q('.link-counselor')).not.toBeNull(); expect(q('.unlink-counselor')).not.toBeNull();
+    q('tr[data-code="S-0001"] .manage-links').click(); await until(() => q('.link-add'), 'links screen');
+    expect(q('.linked-empty')).not.toBeNull();
     q('.link-counselor').click(); expect(q('.error').textContent).toMatch(/상담가 코드/);
+    q('#link-code-input').value = 'C-0001'; q('.link-counselor').click(); await until(() => q('.confirm-yes'), 'confirm link');
+    expect(q('.confirm-text').textContent).toContain('C-0001');
+    q('.confirm-yes').click(); await until(() => q('.linked-row[data-counselor="C-0001"]'), 'linked');
+    q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm unlink'); expect(q('.confirm-text').textContent).toContain('지워지지 않아요');
+    q('.confirm-no').click(); expect(q('.confirm-yes')).toBeNull(); expect(q('.linked-row')).not.toBeNull(); // cancelling changes nothing
+    q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click(); await until(() => q('.linked-empty') && q('.former'), 'unlinked');
+    q('.back').click(); await until(() => q('.create-subject'), 'back to the list');
     // the one-time code is gone when the screen is left
     q('.back').click(); await until(() => q('.go-subjects'), 'home again'); expect(text()).not.toContain('ONE-TIME-SUBJECT-CODE');
   });

@@ -17,12 +17,13 @@ import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
+import { DEFAULT_PAIRS, MAX_PAIRS, reportSettingsOf } from './reportSettings.js';
 import { VISIBILITY_KEYS, VISIBILITY_LABELS, VISIBILITY_PROVISIONAL, resultVisibilityOf } from '../results/visibility.js';
 import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, MIN_EXPOSURE_LOAD_LIMIT, MIN_EXPOSURE_MODES, RECOMPUTE_POLICIES, SCHEDULE_MODES, minExposureReport, personalizationOf } from './allocation.js';
 
 export const NAV = Object.freeze([
   ['score', '활동 점수 가중치'], ['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['links', '활동–요소 연결'],
-  ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['visibility', '결과 공개 범위'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
+  ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['visibility', '결과 공개 범위'], ['report', '리포트 설정'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
 ]);
 const STATE_CLASS = { [CELL.UNSET]: 'cell-unset', [CELL.ZERO]: 'cell-zero', [CELL.VALUE]: 'cell-value' };
 const json = (v) => JSON.stringify(v);
@@ -44,12 +45,13 @@ export function createDesignerScreens({
   const view = { page: 'score', activity: ACTIVITY_IDS[0], tab: 'num' };
   let base = createEmptySettings(); // the ACTIVE version (what the app uses); the empty document when nothing was saved
   let draft = createEmptySettings(); // what is being edited
-  let activeVersion = null;
+  let activeVersion = null; // the version IN USE (what participants get)
+  let editingVersion = null; // the version the draft started from (saving never changes which one is in use)
 
   const dirty = () => json(draft) !== json(base);
   const unsavedMark = h('span', { class: 'unsaved', role: 'status' }, '');
   const activeLabel = h('strong', { class: 'active-label' }, '');
-  const setActiveLabel = () => { activeLabel.textContent = `사용 중인 설정: ${activeVersion === null ? '없음(전부 미정)' : `버전 ${activeVersion}`}`; };
+  const setActiveLabel = () => { activeLabel.textContent = `사용 중인 설정: ${activeVersion === null ? '없음(전부 미정)' : `버전 ${activeVersion}`}${editingVersion !== null && editingVersion !== activeVersion ? ` · 편집 중: 버전 ${editingVersion}(아직 사용 중 아님)` : ''}`; };
   const messages = h('div', { class: 'validation', role: 'status' });
   const refreshChrome = (tableIds_ = null) => {
     unsavedMark.textContent = dirty() ? '● 저장하지 않은 변경이 있어요' : '';
@@ -64,7 +66,11 @@ export function createDesignerScreens({
   async function load() {
     const active = await store.getActiveDesignerSettings();
     activeVersion = active?.settingsVersion ?? null;
-    base = active ?? createEmptySettings();
+    const list = await store.listDesignerSettings(); // editing starts from the NEWEST saved version so that a saved-but-not-active version is never lost by accident
+    const latest = list.length ? list[list.length - 1].settingsVersion : null;
+    const start = latest !== null && latest !== activeVersion ? await store.getDesignerSettings(latest) : active;
+    editingVersion = start?.settingsVersion ?? null;
+    base = start ?? createEmptySettings();
     draft = JSON.parse(JSON.stringify(base));
     scopeText = await Promise.resolve(store.describe?.()).catch(() => ''); // server store only: which version is in use and who it reaches
   }
@@ -87,7 +93,7 @@ export function createDesignerScreens({
   const go = (page) => { view.page = page; show(); };
 
   async function show() {
-    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, history: pageHistory, io: pageIo, preview: pagePreview };
+    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, report: pageReport, history: pageHistory, io: pageIo, preview: pagePreview };
     const content = await pages[view.page]();
     shell(content);
     refreshChrome(view.tables ?? null);
@@ -120,9 +126,13 @@ export function createDesignerScreens({
   }
 
   /** Save `doc` as a NEW version (history is never touched) and make it the working document. */
+  async function persist(doc, note) { // saving = a new immutable version; the version IN USE does not change (B2b)
+    const saved = await store.saveDesignerSettings({ ...doc, note }, { activate: false });
+    base = saved; draft = JSON.parse(JSON.stringify(saved)); editingVersion = saved.settingsVersion;
+    return saved;
+  }
   async function saveAsNewVersion(doc, note) {
-    const saved = await store.saveDesignerSettings({ ...doc, note });
-    base = saved; draft = JSON.parse(JSON.stringify(saved)); activeVersion = saved.settingsVersion; onActiveChanged(saved);
+    const saved = await persist(doc, note);
     await show();
     return saved;
   }
@@ -168,11 +178,9 @@ export function createDesignerScreens({
           if (v.errors.length) { status.textContent = '오류가 있어서 저장할 수 없어요. 위 메시지를 확인하세요.'; return; }
           if (!note.value.trim()) { status.textContent = '한 줄 메모를 적어 주세요.'; note.focus(); return; }
           try {
-            const saved = await store.saveDesignerSettings({ ...draft, note: note.value.trim() });
-            base = saved; draft = JSON.parse(JSON.stringify(saved)); activeVersion = saved.settingsVersion;
-            onActiveChanged(saved);
+            const saved = await persist(draft, note.value.trim());
             note.value = '';
-            status.textContent = `버전 ${saved.settingsVersion}으로 저장했어요. 지금부터 이 설정을 써요.`;
+            status.textContent = `버전 ${saved.settingsVersion}으로 저장했어요. 아직 사용 중이 아니에요. "버전 기록"에서 "사용 지정"을 눌러야 참가자에게 적용돼요.`;
             refreshChrome(view.tables ?? null);
             unsavedMark.textContent = '';
           } catch (e) { status.textContent = `저장하지 못했어요: ${e.message}`; }
@@ -236,21 +244,39 @@ export function createDesignerScreens({
         tableEditor(TABLE_THRESHOLDS, { filter: (r) => r.kind === 'progress' })));
   }
 
+  /** A confirmation panel (no browser dialog): which version becomes the one in use, how many participants it reaches, and what does NOT change. */
+  async function askActivate(version, slot) {
+    const impact = await Promise.resolve(store.impact?.()).catch(() => null);
+    const reach = impact === null || impact === undefined ? '이 설정을 쓰는 참가자 수를 알 수 없어요.' : `이 설정이 적용되는 참가자: ${impact}명`;
+    slot.replaceChildren(h('div', { class: 'activate-confirm card', role: 'alertdialog', 'aria-label': '사용 지정 확인' },
+      h('h3', {}, `버전 ${version}을 사용 지정할까요?`),
+      h('p', { class: 'activate-from' }, `지금 사용 중: ${activeVersion === null ? '없음' : `버전 ${activeVersion}`} → 앞으로 사용: 버전 ${version}`),
+      h('p', { class: 'activate-reach' }, reach),
+      h('ul', { class: 'activate-warnings' },
+        h('li', {}, '이미 모인 기록은 바뀌지 않아요. 각 기록은 만들어질 때 쓴 설정 버전을 그대로 유지해요.'),
+        h('li', {}, '프로그램 도중에 바꾸면 앞으로의 세션이 점수를 계산하고 활동을 배정하는 방식이 달라져요.')),
+      h('div', { class: 'small-row' },
+        h('button', { type: 'button', class: 'activate-yes', onclick: async () => {
+          try { const doc = await store.activateDesignerSettings(version); activeVersion = doc.settingsVersion; onActiveChanged(doc); await show(); } catch (e) { slot.replaceChildren(h('p', { class: 'msg-error', role: 'alert' }, `사용 지정하지 못했어요: ${e.message}`)); }
+        } }, `버전 ${version} 사용 지정`),
+        h('button', { type: 'button', class: 'activate-no link', onclick: () => slot.replaceChildren() }, '취소'))));
+  }
+
   async function pageHistory() {
     view.tables = [];
     const list = await store.listDesignerSettings();
+    const confirmSlot = h('div', { class: 'activate-slot' });
     const a = h('select', { class: 'cmp-a', 'aria-label': '비교 A' }, list.map((x) => h('option', { value: x.settingsVersion }, `버전 ${x.settingsVersion}`)));
     const b = h('select', { class: 'cmp-b', 'aria-label': '비교 B' }, list.map((x, i) => h('option', { value: x.settingsVersion, selected: i === list.length - 1 }, `버전 ${x.settingsVersion}`)));
     const out = h('div', { class: 'cmp-out' });
     const status = h('p', { class: 'save-status', role: 'status' }, '');
-    return h('div', {}, h('h2', {}, '버전 기록'), h('p', { class: 'note' }, '저장할 때마다 새 버전이 쌓여요(지워지지 않아요). 지금 쓰는 설정은 "사용 중"입니다.'),
-      list.length === 0 ? h('p', { class: 'empty' }, '저장된 버전이 아직 없어요.') : h('table', { class: 'versions' },
-        h('thead', {}, h('tr', {}, ['버전', '저장 시각', '메모', ''].map((t) => h('th', {}, t)))),
-        h('tbody', {}, list.map((x) => h('tr', { 'data-version': x.settingsVersion }, h('td', {}, x.active ? `${x.settingsVersion} (사용 중)` : x.settingsVersion), h('td', {}, x.savedAt), h('td', { class: 'wrap' }, x.note),
-          h('td', {}, x.active ? null : h('button', { type: 'button', class: 'activate', onclick: async () => {
-            if (dirty() && !globalThis.confirm?.('저장하지 않은 변경은 사라져요. 이 버전을 사용할까요?')) return;
-            const doc = await store.activateDesignerSettings(x.settingsVersion); base = doc; draft = JSON.parse(JSON.stringify(doc)); activeVersion = doc.settingsVersion; onActiveChanged(doc); show();
-          } }, '이 버전 사용')))))),
+    return h('div', {}, h('h2', {}, '버전 기록'), h('p', { class: 'note' }, '"저장"은 새 버전만 만들고 사용 중인 설정은 바꾸지 않아요. 아래에서 "사용 지정"을 눌러야 참가자에게 적용돼요. 버전은 지워지지 않아요.'),
+      list.length === 0 ? h('p', { class: 'empty' }, '저장된 버전이 아직 없어요.') : h('div', { class: 'table-wrap' }, h('table', { class: 'versions' },
+        h('thead', {}, h('tr', {}, ['버전', '저장 시각', '작성자', '메모', '상태', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, list.slice().reverse().map((x) => h('tr', { 'data-version': x.settingsVersion, class: x.active ? 'is-active' : '' }, h('td', {}, x.settingsVersion), h('td', {}, x.savedAt), h('td', {}, x.authorCode ?? '-'), h('td', { class: 'wrap' }, x.note),
+          h('td', {}, x.active ? h('strong', { class: 'active-marker' }, '사용 중') : '-'),
+          h('td', {}, x.active ? null : h('button', { type: 'button', class: 'activate', onclick: () => askActivate(x.settingsVersion, confirmSlot) }, '사용 지정'))))))),
+      confirmSlot,
       preset ? h('div', { class: 'reset-all-box' }, h('button', { type: 'button', class: 'reset-example-all', onclick: () => resetAll() }, '전체를 예시값으로 되돌리기'), h('span', { class: 'note' }, ' 새 버전으로 저장돼요. 이전 버전은 지워지지 않아요.')) : null,
       list.length >= 2 ? h('div', { class: 'compare' }, h('h3', {}, '두 버전 비교'), a, ' ↔ ', b, h('button', { type: 'button', class: 'compare-btn', onclick: async () => {
         const [x, y] = await Promise.all([store.getDesignerSettings(Number(a.value)), store.getDesignerSettings(Number(b.value))]);
@@ -363,6 +389,38 @@ export function createDesignerScreens({
       ...VISIBILITY_KEYS.map((key) => h('div', { class: 'visibility-field', 'data-field': key }, h('label', {}, h('input', { type: 'checkbox', class: `vis-${key}`, checked: cur()[key], onchange: (e) => set(key, e.target.checked) }), ` ${VISIBILITY_LABELS[key]}`),
         key === 'processingSpeedMs' ? h('small', { class: 'note' }, ' 점수와 섞이지 않고 따로 보여요.') : null,
         key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null))));
+  }
+
+  // ---------------------------------------------------------------- 리포트 설정 (B2b): report.pairs and report.gapThreshold, versioned with the rest
+  async function pageReport() {
+    view.tables = [];
+    const cur = () => reportSettingsOf(draft);
+    const write = (patch) => {
+      const next = { ...(draft.report ?? {}), ...patch };
+      for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+      draft = { ...draft };
+      if (Object.keys(next).length) draft.report = next; else delete draft.report;
+      refreshChrome([]);
+    };
+    const setPairs = async (pairs) => { write({ pairs: pairs.length ? pairs : undefined }); await show(); };
+    const gap = h('input', { type: 'number', class: 'report-gap', min: 1, max: 100, step: 1, 'aria-label': '격차 기준(%p)', value: cur().gapProvisional ? '' : String(Math.round(cur().gapThreshold * 1000) / 10), placeholder: String(Math.round(cur().gapThreshold * 100)),
+      onchange: (e) => { const t = e.target.value.trim(); if (t === '') { write({ gapThreshold: undefined }); show(); return; } const n = Number(t); write({ gapThreshold: Number.isFinite(n) ? n / 100 : t }); refreshChrome([]); } });
+    const pairs = cur().pairs;
+    const sel = (value, onchange, label) => h('select', { 'aria-label': label, onchange: (e) => onchange(e.target.value) }, ACTIVITY_IDS.map((x) => h('option', { value: x, selected: x === value }, ACTIVITY_NAMES[x])));
+    const edit = (i, patch) => setPairs(pairs.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+    return withFooter(h('div', { class: 'report-settings-page' }, h('h2', {}, '리포트 설정'),
+      h('p', { class: 'note' }, '상담가 리포트의 "짝 활동 비교"에 쓰는 설정이에요. 저장하면 다른 설정과 함께 새 버전이 돼요.'),
+      h('div', { class: 'field report-gap-field' }, h('label', {}, '격차 기준(%p) ', gap), cur().gapProvisional ? h('span', { class: 'provisional-badge', title: '비워 두면 임시 기본값을 써요' }, '임시 기본값') : null,
+        h('small', { class: 'note' }, ` 두 활동의 태그 비율 차이가 이 값 이상이면 리포트에서 표시해요. 비워 두면 임시 기본값 ${Math.round(cur().gapThreshold * 100)}%p를 써요.`)),
+      h('h3', {}, '짝 활동 목록'), cur().pairsProvisional ? h('p', { class: 'provisional-note' }, h('span', { class: 'provisional-badge' }, '임시 기본값'), ' 아직 정하지 않아서 기본 짝을 써요. 아래를 고치면 이 목록이 대신 쓰여요.') : null,
+      h('div', { class: 'table-wrap' }, h('table', { class: 'pairs-table' }, h('thead', {}, h('tr', {}, ['왼쪽 활동', '오른쪽 활동', '이름(비우면 자동)', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, pairs.map((p, i) => h('tr', { 'data-pair': p.id ?? `pair-${i + 1}` }, h('td', {}, sel(p.left, (v) => edit(i, { left: v }), '왼쪽 활동')), h('td', {}, sel(p.right, (v) => edit(i, { right: v }), '오른쪽 활동')),
+          h('td', {}, h('input', { type: 'text', class: 'pair-label', maxlength: 60, value: p.label ?? '', 'aria-label': '짝 이름', onchange: (e) => edit(i, { label: e.target.value.trim() || undefined }) })),
+          h('td', {}, h('button', { type: 'button', class: 'pair-remove', onclick: () => setPairs(pairs.filter((_, k) => k !== i)) }, '빼기'))))))),
+      h('div', { class: 'small-row' },
+        h('button', { type: 'button', class: 'pair-add', disabled: pairs.length >= MAX_PAIRS, onclick: () => { const ids = new Set(pairs.map((p) => p.id)); let n = pairs.length + 1; while (ids.has(`pair-${n}`)) n += 1; setPairs([...pairs, { id: `pair-${n}`, left: ACTIVITY_IDS[0], right: ACTIVITY_IDS[1] }]); } }, '짝 추가'),
+        h('button', { type: 'button', class: 'pairs-default link', onclick: () => setPairs([]) }, '기본 짝으로 되돌리기')),
+      h('p', { class: 'note' }, `기본 짝: ${DEFAULT_PAIRS.map((p) => p.label).join(' / ')}`)));
   }
 
   async function pageAllocation() {

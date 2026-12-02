@@ -11,21 +11,30 @@ export function createServerDesignerStore({ api, scope = 'designer' }) {
   const rename = (doc, v) => ({ ...doc, settingsVersion: v });
   return {
     scope,
-    async saveDesignerSettings(doc) {
+    /** Creates a NEW immutable version. `activate` (default true, the old behavior) also makes it the one in use; the designer screens pass false (B2b). */
+    async saveDesignerSettings(doc, { activate = true } = {}) {
       const { settingsVersion, savedAt, ...document } = doc; // eslint-disable-line no-unused-vars
       const c = await api.post(base, { document, note: doc.note ?? '' });
       if (!c.ok) fail(c, '설정을 저장하지 못했어요');
-      const a = await api.post(`${base}/${c.body.version}/activate`);
-      if (!a.ok) fail(a, '새 버전을 사용 중으로 바꾸지 못했어요');
+      if (activate) {
+        const a = await api.post(`${base}/${c.body.version}/activate`);
+        if (!a.ok) fail(a, '새 버전을 사용 중으로 바꾸지 못했어요');
+      }
       return rename(await get(c.body.version), c.body.version);
     },
-    async listDesignerSettings() { return (await list()).map((v) => ({ settingsVersion: v.version, savedAt: v.savedAt, note: v.note ?? '', active: v.active })); },
+    async listDesignerSettings() { return (await list()).map((v) => ({ settingsVersion: v.version, savedAt: v.savedAt, note: v.note ?? '', active: v.active, authorCode: v.authorCode ?? null })); },
     async getDesignerSettings(version) { const d = await get(version); return d ? rename(d, version) : null; },
     async getActiveDesignerSettings() { const a = (await list()).find((v) => v.active); return a ? rename(await get(a.version), a.version) : null; },
     async activateDesignerSettings(version) {
       const a = await api.post(`${base}/${version}/activate`);
       if (!a.ok) fail(a, '사용 중으로 바꾸지 못했어요');
       return rename(await get(version), version);
+    },
+    /** How many subjects the version in use reaches: a designer's own subjects; for SYSTEM the subjects whose designer has no active version. null = unknown. */
+    async impact() {
+      const subs = await api.get('/subjects');
+      if (!subs.ok) return null;
+      return scope === 'system' ? subs.body.subjects.filter((s) => s.settingsSource?.ownerType !== 'DESIGNER').length : subs.body.subjects.length;
     },
     /** One line for the designer screen: which version is in use and which subjects it reaches. */
     async describe() {
