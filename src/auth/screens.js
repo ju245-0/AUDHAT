@@ -57,8 +57,7 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
   /** More than one role: pick where to go. */
   function showChooser(user, areas, go) {
     frame(h('h2', {}, '어디로 갈까요?'),
-      h('ul', { class: 'list' }, areas.map((a) => h('li', { class: 'card' }, h('button', { type: 'button', class: `area area-${a}`, onclick: () => go(a) }, AREAS[a])))),
-      h('button', { type: 'button', class: 'logout link', onclick: () => onLoggedIn(null) }, '로그아웃'));
+      h('ul', { class: 'list' }, areas.map((a) => h('li', { class: 'card' }, h('button', { type: 'button', class: `area area-${a}`, onclick: () => go(a) }, AREAS[a])))));
   }
 
   /** A small status line for the corner of the screen (subject). null when nothing to say. */

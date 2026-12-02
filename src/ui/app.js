@@ -128,7 +128,7 @@ export function createApp({ root, services }) {
   /** Which bar buttons apply right now. Not applicable = shown greyed (disabled), never removed. */
   function refreshChrome() {
     const testLike = state.mode !== 'regular' && !state.atStart;
-    header.hidden = state.atStart;
+    header.hidden = state.atStart || Boolean(screen.querySelector('.login-form, .activate-form'));
     bar.hidden = !testLike;
     root.classList.toggle('has-testbar', testLike);
     if (!testLike) { bar.replaceChildren(); return; }

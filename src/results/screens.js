@@ -22,21 +22,21 @@ export function createResultsScreens({ frame }) {
     const rows = sec.cards.map((c) => [c.name, c.failed ? T.noRecord : c.text + (c.example ? ` (${c.note})` : '')]); // an activity that errored has no record: never a 0
     if (state.view === 'table') return h('section', { class: 'results-section results-activity' }, h('h3', {}, '활동 점수'), simpleTable('활동 점수', ['활동', '결과'], rows));
     const ok = sec.cards.filter((c) => c.status === 'ok');
-    return h('section', { class: 'results-section results-activity' }, h('h3', {}, '활동 점수'), ok.length ? barChart({ items: ok.map((c) => ({ label: c.name, value: c.value })), title: '활동 점수' }) : null,
+    return h('section', { class: 'results-section results-activity' }, h('h3', {}, '활동 점수'), ok.length ? barChart({ items: ok.map((c) => ({ label: c.name, value: c.value })), title: '활동 점수' }) : h('p', { class: 'empty-chart note' }, T.noChart),
       fallback('표로 보기', simpleTable('활동 점수', ['활동', '결과'], rows)));
   }
   function elementBlock(sec) {
     const rows = sec.items.map((i) => [i.name, i.status === 'ok' ? String(Math.round(i.value)) : '계산할 수 없어요']);
     const ok = sec.items.filter((i) => i.status === 'ok');
     return h('section', { class: 'results-section results-elements' }, h('h3', {}, '요소 점수'), h('p', { class: 'note' }, T.elementsNote),
-      state.view === 'table' ? simpleTable('요소 점수', ['요소', '점수'], rows) : [ok.length ? barChart({ items: ok.map((i) => ({ label: i.name, value: i.value })), title: '요소 점수' }) : null, fallback('표로 보기', simpleTable('요소 점수', ['요소', '점수'], rows))]);
+      state.view === 'table' ? simpleTable('요소 점수', ['요소', '점수'], rows) : [ok.length ? barChart({ items: ok.map((i) => ({ label: i.name, value: i.value })), title: '요소 점수' }) : h('p', { class: 'empty-chart note' }, T.noChart), fallback('표로 보기', simpleTable('요소 점수', ['요소', '점수'], rows))]);
   }
   function speedBlock(sec) {
     const rows = sec.activities.map((a) => [a.name, `${a.mean} ${T.ms}${a.approx ? ` (${T.approx})` : ''}`, a.sd === null ? '-' : `${a.sd} ${T.ms}`, a.n]);
     return h('section', { class: 'results-section results-speed' }, h('h3', {}, '처리 속도'), h('p', { class: 'note' }, T.speedNote),
       sec.overall ? h('p', { class: 'speed-overall' }, `평균 ${sec.overall.mean} ${T.ms} (변동 ${sec.overall.sd ?? '-'} ${T.ms}, ${sec.overall.n}회)`) : null,
       state.view === 'table' ? simpleTable('처리 속도', ['활동', '평균', '변동(SD)', '횟수'], rows)
-        : [sec.activities.length ? barChart({ items: sec.activities.map((a) => ({ label: `${a.name}${a.approx ? ` (${T.approx})` : ''}`, value: a.mean, valueText: `${a.mean}` })), max: Math.max(1000, ...sec.activities.map((a) => a.mean)), title: '평균 반응 시간(ms)' }) : null, fallback('표로 보기', simpleTable('처리 속도', ['활동', '평균', '변동(SD)', '횟수'], rows))]);
+        : [sec.activities.length ? barChart({ items: sec.activities.map((a) => ({ label: `${a.name}${a.approx ? ` (${T.approx})` : ''}`, value: a.mean, valueText: `${a.mean}` })), max: Math.max(1000, ...sec.activities.map((a) => a.mean)), title: '평균 반응 시간(ms)' }) : h('p', { class: 'empty-chart note' }, T.noChart), fallback('표로 보기', simpleTable('처리 속도', ['활동', '평균', '변동(SD)', '횟수'], rows))]);
   }
 
   /** One day. `result` = getVisibleResults(...). */

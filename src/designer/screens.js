@@ -224,7 +224,7 @@ export function createDesignerScreens({
             const sum = r.rowSums[a];
             const bad = sum !== null && Math.abs(sum - 1) > 1e-6;
             return h('tr', { class: bad ? 'sum-bad' : '', 'data-activity': a }, h('th', { scope: 'row' }, ACTIVITY_NAMES[a]), h('td', { class: 'row-sum' }, sum === null ? '-' : String(sum)), h('td', {}, bad ? '△ 합이 1이 아니에요' : (sum === null ? '' : 'OK')));
-          }), h('tr', { class: 'totals' }, h('th', { scope: 'row' }, '요소별 합계 (참고)'), h('td', { colspan: 2 }, MAIN_ELEMENT_IDS.map((e) => `${elementName(e)} ${r.totals[e]}`).join(' · ')))])),
+          }), h('tr', { class: 'totals' }, h('th', { scope: 'row' }, '요소별 합계 (참고)'), h('td', { colspan: 2 }, MAIN_ELEMENT_IDS.map((e) => `${elementName(e)} ${r.totals[e] === null || r.totals[e] === undefined ? '미정' : r.totals[e]}`).join(' · ')))])),
         r.warnings.length ? h('ul', { class: 'links-warnings' }, r.warnings.map((w) => h('li', { class: 'msg-warn' }, `△ ${w}`))) : null);
     };
     linksCheckRender();
