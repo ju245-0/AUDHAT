@@ -11,7 +11,8 @@
     "e2e": "node e2e/run.mjs",
     "server:build": "vite build --config vite.server.config.js",
     "server:start": "node dist-server/index.js",
-    "server:create-admin": "node dist-server/createAdmin.js"
+    "server:create-admin": "node dist-server/createAdmin.js",
+    "check:dev-entry": "node tools/checkNoDevEntry.mjs dist"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",

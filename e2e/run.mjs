@@ -409,7 +409,7 @@ async function designerScenario(context) {
     await page.waitForSelector(cell('voice_reaction', 'correct'));
     const persisted = [await page.inputValue(cell('voice_reaction', 'correct')), await page.inputValue(cell('voice_reaction', 'OMI')), await page.inputValue(cell('voice_reaction', 'LAT'))];
     const top = await page.locator('.designer-top').innerText();
-    record('designer', 'enter 8888, set weight, save, reload: persisted', bannerOk && /저장하지 않은/.test(unsaved) && persisted.join() === '1,0.2,0.3' && /버전 1/.test(top), `values ${persisted}; ${top.replace(/\s+/g, ' ')}`);
+    record('designer', 'enter 8888, set weight, save, reload: persisted', bannerOk && /저장하지 않은/.test(unsaved) && persisted.join() === '1,0.2,0.3' && /버전 2/.test(top), `values ${persisted}; ${top.replace(/\s+/g, ' ')}`);
     // one check-mode session of song_word; the result card must show the score computed with the designer weights
     await page.goto(BASE);
     await page.click('.mode-toggle'); await page.fill('#mode-code', '0002'); await page.click('.mode-confirm');

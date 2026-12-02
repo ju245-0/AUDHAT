@@ -21,6 +21,7 @@ import { createCounselorScreens } from '../counselor/screens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
+import { createDevEntry } from '../dev/devEntry.js'; // DEV ENTRY: only used inside `if (import.meta.env.DEV)`, so production builds drop it
 import { MODE_LABEL_KO, behaviorsFor, modeForCode, userIdFor, validateParticipantCode } from '../modes/modes.js';
 import { itemsForActivity } from '../modes/personalization.js';
 import { createSettingsModel } from '../modes/testSettings.js';
@@ -79,13 +80,17 @@ export function createApp({ root, services }) {
   const goStartButton = barButton('go-start', '처음으로', () => requestStart());
   const header = h('header', { class: 'app-header', hidden: true }, goStartButton);
   const screen = h('div', { class: 'screen' });
+  // DEV ENTRY (local development only; removed from production builds, see src/dev/devEntry.js). `services.devEntry === false` switches it off in tests.
+  const dev = import.meta.env.DEV && services.devEntry !== false
+    ? createDevEntry({ frame, actions: { regular: (id) => { state.mode = 'regular'; state.participantCode = id; showToday(); }, toLauncher: (open) => { if (state.flow) requestStart(); else open(); }, mode: (code) => startMode(modeForCode(code)), counselor: () => counselor.showList(), designer: () => designer.showHome(), exit: () => showStart() } })
+    : null;
   const skipButton = barButton('skip', '건너뛰기', () => doSkip());
   const recordsButton = barButton('records', '기록', () => doRecords());
   const abortButton = barButton('abort', '중단', () => doAbort());
   const bar = h('div', { class: 'testbar', hidden: true, role: 'toolbar', 'aria-label': '테스트 도구' }); // the buttons are put in only in test / demo / check mode (regular mode has none)
   const debugLine = h('span', { class: 'debug-line', role: 'status' }, ''); // test modes only: says why a click could not act
   const panel = h('div', { class: 'overlay records-overlay', hidden: true });
-  mount(root, header, screen, bar, panel);
+  mount(root, ...(dev ? [dev.banner] : []), header, screen, bar, panel);
 
   // key-press feedback: the gray dot, while an activity is running (not on the guide, block-end, rating or note screens, not while a panel is open)
   const NAV_SCREEN = '.guide-ok, .block-continue, .participation-next, .check-done, .resume';
@@ -220,6 +225,7 @@ export function createApp({ root, services }) {
       h('p', { class: 'note' }, '모든 기록은 이 브라우저 안에서만 처리되며 서버로 전송되지 않습니다.'),
       h('label', {}, '참가자 코드 ', codeInput),
       h('button', { type: 'button', class: 'start', onclick: () => {
+        if (dev?.isCode(codeInput.value)) { codeInput.value = ''; dev.openLauncher(); return; } // DEV ENTRY
         const check = validateParticipantCode(codeInput.value);
         if (!check.ok) { error.textContent = check.error; return; }
         state.participantCode = codeInput.value.trim();
@@ -241,8 +247,12 @@ export function createApp({ root, services }) {
   }
 
   function enterMode(input, errorEl) {
+    if (dev?.isCode(input.value)) { input.value = ''; dev.openLauncher(); return; } // DEV ENTRY
     const mode = modeForCode(input.value);
     if (!mode) { errorEl.textContent = '코드가 올바르지 않습니다.'; input.value = ''; return; }
+    startMode(mode);
+  }
+  function startMode(mode) {
     state.mode = mode;
     if (mode === 'check') showCheckPicker(); else showSettings();
   }
