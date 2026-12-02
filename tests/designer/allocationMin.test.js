@@ -84,11 +84,35 @@ describe('minimum exposure', () => {
     expect(r.snapshot.chosen.filter((c) => c.rule === 'min_exposure').length).toBe(1);
     expect(r.activities.length).toBe(3);
   });
-  it('a missing score does not beat a real one; equal scores fall back to the tie-break order', () => {
-    const history = [{ date: day(1), activities: ACTIVITY_IDS.slice(0, 6) }];
-    expect(run({}, day(3), history, { activityScores: { dictation: 90 } }).activities[0]).toBe('dictation');
-    expect(run({}, day(3), history).activities[0]).toBe('listening_in_noise'); // no scores at all: the default order (listening_in_noise before dictation)
+  it('reserve: activities with NO score come first (fixed order among them), then the scored ones, lowest score first', () => {
+    const history = [{ date: day(1), activities: ACTIVITY_IDS.slice(0, 5) }]; // below: voice? no -> shape..: the last three (song_word? see list)
+    const below = ['recall_answer', 'listening_in_noise', 'dictation'].filter((a) => !ACTIVITY_IDS.slice(0, 5).includes(a));
+    expect(below).toEqual(['recall_answer', 'listening_in_noise', 'dictation']);
+    expect(run({}, day(3), history, { activityScores: { dictation: 90, recall_answer: 20 } }).activities[0]).toBe('listening_in_noise'); // the only one without a score
+    expect(run({}, day(3), history, { activityScores: { listening_in_noise: 5, recall_answer: 20 } }).activities[0]).toBe('dictation'); // no score beats a low score
+    expect(run({}, day(3), history, { activityScores: { dictation: 90, recall_answer: 20, listening_in_noise: 50 } }).activities[0]).toBe('recall_answer'); // all scored: lowest first
+    expect(run({}, day(3), history).activities[0]).toBe('recall_answer'); // none scored: the default order
     expect(run({ tiebreak: ['dictation'] }, day(3), history).activities[0]).toBe('dictation');
+    expect(run({}, day(3), history).snapshot.minExposure.below).toEqual(['recall_answer', 'listening_in_noise', 'dictation']);
+  });
+  it('unmet minimums are listed in the snapshot with the reason', () => {
+    const all = ACTIVITY_IDS;
+    // weekly cap: dictation appeared once 3 days ago, needs 2 in 14 days, cap 1 per week -> cannot be placed
+    const h1 = [{ date: day(6), activities: ['dictation'] }, { date: day(1), activities: all.filter((a) => a !== 'dictation') }];
+    const r1 = run({ minExposure: { dictation: 2 }, minExposureWindowDays: 14, constraints: { weeklyCapPerActivity: 1 } }, day(9), h1);
+    expect(r1.snapshot.minExposure.unmet).toEqual([{ activity: 'dictation', required: 2, actual: 1, reason: 'weekly_cap' }]);
+    // no free slot: three activities are below, one slot is reserved per day, the others wait
+    const h2 = [{ date: day(1), activities: all.slice(0, 5) }];
+    const r2 = run({}, day(3), h2);
+    expect(r2.snapshot.minExposure.unmet.map((u) => u.reason)).toEqual(r2.snapshot.minExposure.unmet.map(() => 'no_free_slot'));
+    expect(r2.snapshot.minExposure.unmet.every((u) => u.required === 1 && u.actual === 0)).toBe(true);
+    expect(r2.snapshot.minExposure.unmet.map((u) => u.activity).sort()).toEqual(['dictation', 'listening_in_noise', 'recall_answer'].filter((a) => !r2.activities.includes(a)).sort());
+    // consecutive day ('end' mode counts a block): yesterday's activity is below its block minimum and is not placed
+    const h3 = Array.from({ length: 6 }, (_, i) => ({ date: day(i + 1), activities: ['instruction_key'] }));
+    const r3 = run({ minExposureMode: 'end', minExposure: { instruction_key: 7 } }, day(7), h3);
+    expect(r3.snapshot.minExposure.unmet.find((u) => u.activity === 'instruction_key')).toMatchObject({ required: 7, actual: 6 });
+    // nothing unmet when everything is placed or the rule is off
+    expect(run({ minExposure: Object.fromEntries(all.map((a) => [a, 0])) }, day(3), h2).snapshot.minExposure.unmet).toEqual([]);
   });
   it('windows 7 and 14 differ: an activity last seen 10 days ago is below with 7, not with 14; the two windows are independent', () => {
     const history = [{ date: day(1), activities: ['dictation'] }, ...ACTIVITY_IDS.filter((a) => a !== 'dictation').map((a, i) => ({ date: day(9 + (i % 2)), activities: [a] }))];

@@ -268,18 +268,23 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
   const mw = eff.minExposureWindowDays;
   const appearances = (a, list) => list.reduce((n, h) => n + (h.activities ?? []).filter((x) => idOfEntry(x) === a).length, 0);
   const needKey = (a) => [actScores[a] ?? 101, eff.tiebreak.indexOf(a)]; // lowest activity score first; no score = last; then the tie-break order
+  // reserve: activities with NO score in the window come first (fixed order among them), then the scored ones, lowest score first
+  const byNeedReserve = (x, y) => ((actScores[x] === undefined ? 0 : 1) - (actScores[y] === undefined ? 0 : 1)) || ((actScores[x] ?? 0) - (actScores[y] ?? 0)) || (eff.tiebreak.indexOf(x) - eff.tiebreak.indexOf(y));
   const byNeed = (x, y) => { const [sx, tx] = needKey(x); const [sy, ty] = needKey(y); return (sx - sy) || (tx - ty); };
   const below = (list) => pool.filter((a) => eff.minExposure(a) > 0 && appearances(a, list) < eff.minExposure(a));
-  const minInfo = { mode: eff.minExposureMode, windowDays: mw, below: [], filledSlots: [] };
+  const minInfo = { mode: eff.minExposureMode, windowDays: mw, below: [], filledSlots: [], unmet: [] };
+  let countList = [];
   if (eff.minExposureMode === 'reserve') {
-    const lacking = below(past.filter((h) => inWindow(h, mw)));
-    minInfo.below = lacking.sort(byNeed);
+    countList = past.filter((h) => inWindow(h, mw));
+    const lacking = below(countList);
+    minInfo.below = lacking.sort(byNeedReserve);
     const pick = minInfo.below.filter((a) => allowed(a))[0];
     if (pick) { take(pick, 'min_exposure'); minInfo.filledSlots.push(chosen.length); }
   } else if (past.length > 0 || pool.length > 0) { // 'end': fixed blocks of mw days (from day 1); nothing is reserved until the days left cannot hold the missing ones
     const first = past.length ? past.reduce((m, h) => (h.date < m ? h.date : m), past[0].date) : date;
     const blockStart = Math.floor((dayIndex - 1) / mw) * mw + 1;
     const inBlock = past.filter((h) => { const k = daysBetween(first, h.date) + 1; return k >= blockStart && k < dayIndex; });
+    countList = inBlock;
     const lacking = below(inBlock).sort(byNeed);
     const daysLeft = mw - ((dayIndex - 1) % mw);
     minInfo.below = lacking;
@@ -312,6 +317,11 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
     gains[best.a] = round6(best.gain);
     take(best.a, 'allocation');
   }
+  // below-minimum activities that did not get a slot today, with the reason (for reports)
+  minInfo.unmet = minInfo.below.filter((a) => !chosen.includes(a)).map((a) => ({
+    activity: a, required: eff.minExposure(a), actual: appearances(a, countList),
+    reason: capped(a) ? 'weekly_cap' : (eff.avoidConsecutiveDays && yesterday.has(a) ? 'consecutive_day' : 'no_free_slot'),
+  }));
   return finish(chosen, 'allocation', null, { ranks, targetShares: Object.fromEntries(Object.entries(target).map(([e, v]) => [e, round6(v)])), relaxed: [...relaxed], gains, rules, minExposure: minInfo });
 }
 
