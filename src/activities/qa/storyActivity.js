@@ -64,6 +64,7 @@ export function createStoryActivity({
       ctx.recorder.set('inputMode', inputMode);
       ctx.recorder.set('recognizer', speech.info(inputMode));
       ctx.recorder.set('inputSelection', inputInfo);
+      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
       for (const p of plan) {
         await loadBuffer(p.story.clipId);
         for (const q of p.questions) await loadBuffer(q.clipId);

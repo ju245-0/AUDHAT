@@ -140,7 +140,6 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   app.post('/records', { preHandler: auth(), schema: body({ record: { type: 'object' } }) }, async (req, reply) => { const r = svc.uploadRecord(req.user, req.body); return reply.code(r.status).send(r.body); });
   app.get('/my/records', { preHandler: auth(['subject']) }, async (req) => svc.myRecords(req.user));
   app.get('/my/settings', { preHandler: auth(['subject']) }, async (req) => svc.mySettings(req.user));
-  app.get('/my/results', { preHandler: auth(['subject']) }, async (req) => svc.myResults(req.user));
 
   const notFound = () => { throw new HttpError(404, 'not_found', '없는 항목이에요'); };
 

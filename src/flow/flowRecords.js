@@ -28,13 +28,32 @@ export function newFlowRecord({ id, userId, mode, now = new Date(), plan, prefer
   };
 }
 
-/** Mark day-sessions of this user that are still 'in_progress' (and are not the one running now) as 'interrupted'. Returns how many. */
+/** Why a day or session was cut off when nobody closed it properly: the page was closed or crashed (the app cannot tell which). */
+export const INTERRUPTED_REASON = 'tab_closed_or_crashed';
+
+/**
+ * Mark day-sessions of this user that are still 'in_progress' (and are not the one running now) as 'interrupted' with a reason, and do the same
+ * for session checkpoints (data.status 'in_progress', saved while an activity ran). A recovered session keeps every trial that was saved
+ * (partial: true); its plan row becomes 'aborted' and points at it. Returns how many day records and session records were recovered.
+ */
 export async function recoverAbandoned(storage, userId, mode, { exceptId = null, now = new Date() } = {}) {
+  const at = now.toISOString();
   const rows = await storage.getRecords({ userId, mode, kind: FLOW_KIND });
+  const cut = new Map(); // dayId -> [{ order, sessionId }]
   let n = 0;
+  for (const s of await storage.getRecords({ userId, mode, kind: 'session' })) {
+    if (s.data?.status !== 'in_progress') continue;
+    const dayId = s.data.flow?.dailySessionId ?? null;
+    if (exceptId !== null && dayId === exceptId) continue;
+    await storage.saveRecord({ ...s, partial: true, data: { ...s.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, recovered: true } });
+    if (dayId) cut.set(dayId, [...(cut.get(dayId) ?? []), { order: s.data.flow.order, sessionId: s.sessionId }]);
+    n += 1;
+  }
   for (const r of rows) {
     if (r.id === exceptId || r.data.status !== 'in_progress') continue;
-    await storage.saveRecord({ ...r, data: { ...r.data, status: 'interrupted', endedAt: now.toISOString(), plan: r.data.plan.map((p) => (p.status === 'pending' ? { ...p, status: 'not_run' } : p)) } });
+    const links = cut.get(r.id) ?? [];
+    const plan = r.data.plan.map((p) => { const l = links.find((x) => x.order === p.order); if (l) return { ...p, status: 'aborted', sessionId: l.sessionId }; return p.status === 'pending' ? { ...p, status: 'not_run' } : p; });
+    await storage.saveRecord({ ...r, data: { ...r.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, plan } });
     n += 1;
   }
   return n;

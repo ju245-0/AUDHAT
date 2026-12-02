@@ -45,25 +45,14 @@ describe('upload', () => {
 
 describe('result disclosure', () => {
   it('hidden by default; the owner designer or admin turns it on and off (audited); others cannot', async () => {
-    const hidden = await w.S1.c.get('/my/results');
-    expect(hidden.status).toBe(403); expect(hidden.body.error).toBe('results_hidden');
     expect((await w.D2.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: true })).status).toBe(403);
     expect((await w.S1.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: true })).status).toBe(403);
     expect((await w.C1.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: true })).status).toBe(403);
     expect((await w.D1.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: true })).status).toBe(200);
-    const shown = await w.S1.c.get('/my/results');
-    expect(shown.status).toBe(200); expect(shown.body.subject.code).toBe(w.S1.code);
-    expect(shown.body.records.length).toBeGreaterThan(0); expect(shown.body.records[0].results.activityScore).toBeTruthy();
-    expect((await w.S2.c.get('/my/results')).status).toBe(403); // another subject's own flag is still off
+    expect((await w.S1.c.get('/my/results')).status).toBe(404); // the legacy endpoint is gone
     expect((await w.A.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: false })).status).toBe(200);
-    expect((await w.S1.c.get('/my/results')).status).toBe(403);
     const a = audit().filter((x) => x.action.startsWith('disclosure'));
     expect(a).toEqual([{ actor: w.D1.code, action: 'disclosure.on', target: w.S1.code }, { actor: w.A.c ? 'A-0001' : '', action: 'disclosure.off', target: w.S1.code }]);
-  });
-  it('a subject never sees another subject through /my/results', async () => {
-    await w.D2.c.put(`/subjects/${w.S2.code}/disclosure`, { resultDisclosure: true });
-    const r = await w.S2.c.get('/my/results');
-    expect(r.body.records.every((x) => x.record.userId === w.S2.code)).toBe(true);
   });
 });
 
@@ -132,7 +121,6 @@ describe('B1 additions: /my/records, /my/settings', () => {
     expect(mine.body.records.every((r) => r.record.userId === w.S1.code)).toBe(true);
     expect(JSON.stringify(mine.body)).not.toMatch(/"results"|activityScore|elements/); // raw only, no scores
     await w.A.c.put(`/subjects/${w.S1.code}/disclosure`, { resultDisclosure: false });
-    expect((await w.S1.c.get('/my/results')).status).toBe(403); // disclosure still hides scores
     expect((await w.S1.c.get('/my/records')).status).toBe(200);
     const other = (await w.S2.c.get('/my/records')).body.records.map((r) => r.clientRecordId);
     expect(mine.body.records.map((r) => r.clientRecordId).filter((id) => other.includes(id) && id === 'u2')).toEqual([]);

@@ -40,7 +40,9 @@ export function createReportScreens({ frame }) {
         { cells: ['세션 수', d.sessions] }, { cells: ['무효 시행', d.invalidTrials] }, { cells: ['오류가 난 활동', d.activitiesWithErrors.map((a) => a.name).join(', ') || '없음'] },
         { cells: ['중단·일부 저장 세션', d.abortedSessions] }, { cells: ['강제 저장', d.forcedSaves] }, { cells: ['음성 입력이 있었던 세션', d.speech.sessionsWithSpeech] },
         { cells: ['음성 인식 오류', d.speech.recognitionErrors] }, { cells: ['음성과 키보드가 섞인 세션(음성에서 키보드로 바뀐 것으로 보임)', d.speech.sessionsMixedInput] },
-        { cells: ['창 이탈 사건', d.focusLossEvents] }, { cells: ['다시 시작(방해) 사건', d.interruptions] }, { cells: ["하루 세션 '중단됨'(탭 닫힘 등으로 짐작)", d.interruptedDaySessions] }]),
+        { cells: ['창 이탈 사건', d.focusLossEvents] }, { cells: ['다시 시작(방해) 사건', d.interruptions] }, { cells: ["하루 세션 '중단됨'", d.interruptedDaySessions] },
+        { cells: ['창을 벗어난 사건(보이지 않게 됨·포커스 잃음)', `${d.pageAway.events}회${d.pageAway.totalMs ? `, 합계 ${Math.round(d.pageAway.totalMs / 1000)}초, 가장 긴 ${Math.round(d.pageAway.maxMs / 1000)}초` : ''}${d.pageAway.neverReturned ? `, 돌아오지 않음 ${d.pageAway.neverReturned}회` : ''}`] },
+        { cells: ['닫힘 표시(기록된 경우만)', d.unloadMarkers] }, { cells: ['음성 인식 → 키보드로 바꾼 세션', d.sessionsWithInputFallback] }, { cells: ['사유가 붙은 중단(탭 닫힘 또는 비정상 종료)', d.interruptedWithReason] }]),
       h('h4', {}, '이 리포트가 알 수 없는 것'), h('ul', { class: 'placeholders' }, d.missing.map((t) => h('li', {}, t))));
   }
 
@@ -61,7 +63,8 @@ export function createReportScreens({ frame }) {
 
   function allocation(m) {
     const a = m.allocation;
-    return section(m, 'allocation', a.empty ? h('p', { class: 'empty' }, a.emptyText) : table(['날짜', '방식', '배정 활동(규칙)', '고른 활동'], a.days.map((d) => ({ cells: [d.day, `${d.mode ?? '-'}${d.reason ? ` / ${d.reason}` : ''}`, d.chosen.map((c) => `${c.slot}. ${c.name}(${c.rule ?? '-'})`).join(' · ') || '-', d.preferenceChosen ?? '-'] })), 'allocation'));
+    const exp = (d) => d.exposure.map((x) => `${x.name} 목표 ${pct(x.target)} / 실제 ${x.actual === null ? '-' : pct(x.actual)}${x.suppliers === null ? '' : ` (공급 활동 ${x.suppliers}개)`}`).join(' · ') || '-';
+    return section(m, 'allocation', a.empty ? h('p', { class: 'empty' }, a.emptyText) : table(['날짜', '방식', '배정 활동(규칙)', '고른 활동', '요소 노출: 목표 / 실제'], a.days.map((d) => ({ cells: [d.day, `${d.mode ?? '-'}${d.reason ? ` / ${d.reason}` : ''}`, d.chosen.map((c) => `${c.slot}. ${c.name}(${c.rule ?? '-'})`).join(' · ') || '-', d.preferenceChosen ?? '-', exp(d)] })), 'allocation'));
   }
 
   function basis(m) {

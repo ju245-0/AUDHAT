@@ -23,7 +23,7 @@ const tinyActivity = (id, blocks, failAtBlock = null) => ({
   },
 });
 
-function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, prepareFail = null, useProvisional = false } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
+function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode.toUpperCase(), storage = createMemoryStorage(), ui: uiOver = {}, blocks = 2, ids = ['voice_reaction', 'instruction_key'], signal, failActivity = null, rejectActivity = null, prepareFail = null, useProvisional = false, settings } = {}) { // (false: tests must not depend on the user's flag in activityScoreFlags.json)
   const log = [];
   const ctxs = [];
   let n = 0;
@@ -38,7 +38,7 @@ function harness({ mode = 'regular', userId = mode === 'regular' ? 'P001' : mode
     showActivityError: async (info) => { log.push(['error', info.name]); },
     ...uiOver,
   };
-  const run = () => runSession({ useProvisional,
+  const run = () => runSession({ useProvisional, ...(settings !== undefined ? { getSettings: () => settings } : {}),
     mode, userId, entries, preference: mode === 'regular' ? { todays: ids, chosen: ids[0] } : null, storage, ui, signal,
     nameOf: (id) => ({ voice_reaction: '목소리 반응하기', instruction_key: '지시키 누르기' }[id] ?? id),
     prepare: async (entry) => { if (prepareFail === entry.activityId) throw new Error('manifest 500'); return { volume: { blocks, itemsPerBlock: 1 }, estimatedSeconds: 250 }; },
@@ -232,6 +232,66 @@ describe('abort and failure paths', () => {
     const [a] = await storage.getRecords({ ids: ['A'] });
     expect(a.data.plan.map((p) => p.status)).toEqual(['not_run', 'not_run']);
     expect(await recoverAbandoned(storage, 'P001', 'regular', { exceptId: 'D' })).toBe(0); // idempotent
+  });
+});
+
+describe('the day-end card follows resultVisibility (one gate: getVisibleResults)', () => {
+  const vis = (v) => ({ resultVisibility: v });
+  it('activity scores off: the "results are ready" and results screens are not shown at all (no empty card either)', async () => {
+    const h = harness({ settings: vis({ activityScores: false, elementScores: false, processingSpeedMs: false, trend: false }) });
+    const out = await h.run();
+    expect(out.status).toBe('completed');
+    const kinds = h.log.map((l) => l[0]);
+    expect(kinds).not.toContain('resultsReady'); expect(kinds).not.toContain('results');
+    expect(kinds.at(-1)).toBe('daily');
+  });
+  it('only the sections that are switched on reach the screen; a switched-off section is absent from `visible`', async () => {
+    let seen = null;
+    const h = harness({ settings: vis({ activityScores: true, elementScores: false, processingSpeedMs: true, trend: true }), ui: { showResults: async (cards, signal, visible) => { seen = visible; } } });
+    await h.run();
+    expect(Object.keys(seen.sections).sort()).toEqual(['activityScores', 'processingSpeed']);
+    expect(seen.sections.elementScores).toBeUndefined();
+  });
+  it('a day that was aborted shows nothing, whatever the flags say', async () => {
+    let h;
+    h = harness({ blocks: 3, settings: vis({ activityScores: true, elementScores: true, processingSpeedMs: true, trend: true }), ui: { showBlockEnd: async () => { h.ctxs[0].abort(); return new Promise(() => {}); } } });
+    const out = await h.run();
+    expect(out.status).toBe('aborted');
+    expect(h.log.map((l) => l[0])).not.toContain('results');
+  });
+  it('test / demo / check modes keep showing the activity scores even when the participant flags are all off', async () => {
+    for (const mode of ['test', 'demo', 'check']) {
+      const h = harness({ mode, settings: vis({ activityScores: false, elementScores: false, processingSpeedMs: false, trend: false }) });
+      await h.run();
+      expect(h.log.map((l) => l[0]), mode).toContain('results');
+    }
+  });
+});
+
+describe('crash safety: a session left "in_progress" is recovered as interrupted with a reason', () => {
+  it('the session checkpoint keeps its saved trials; the day and the plan row are marked; other users and the running day are left alone; idempotent', async () => {
+    const storage = createMemoryStorage();
+    const day = newFlowRecord({ id: 'DAY1', userId: 'P001', mode: 'regular', plan: [{ activityId: 'voice_reaction', name: 'x' }, { activityId: 'instruction_key', name: 'y' }] });
+    await storage.saveRecord(day);
+    const sess = (id, userId, dayId, order) => ({ id, userId, activityId: 'voice_reaction', sessionId: `s-${id}`, kind: 'session', mode: 'regular', recordedAt: '2026-12-01T00:00:00.000Z', partial: true, completedTrials: 2,
+      data: { status: 'in_progress', units: [{ id: 'u1', tags: ['HIT'] }, { id: 'u2', tags: ['HIT'] }], raw: [], presented: [], flow: { dailySessionId: dayId, order } } });
+    await storage.saveRecord(sess('rec-a', 'P001', 'DAY1', 1)); await storage.saveRecord(sess('rec-b', 'P002', 'OTHER', 1)); await storage.saveRecord(sess('rec-run', 'P001', 'RUNNING', 1));
+    expect(await recoverAbandoned(storage, 'P001', 'regular', { exceptId: 'RUNNING' })).toBe(2); // the day + its session
+    const [a] = await storage.getRecords({ ids: ['rec-a'] });
+    expect(a.data).toMatchObject({ status: 'interrupted', interruptedReason: 'tab_closed_or_crashed', recovered: true }); expect(a.data.units).toHaveLength(2); expect(a.partial).toBe(true);
+    const [d] = await storage.getRecords({ ids: ['DAY1'] });
+    expect(d.data).toMatchObject({ status: 'interrupted', interruptedReason: 'tab_closed_or_crashed' });
+    expect(d.data.plan.map((p) => [p.status, p.sessionId])).toEqual([['aborted', 's-rec-a'], ['not_run', null]]);
+    expect((await storage.getRecords({ ids: ['rec-b'] }))[0].data.status).toBe('in_progress');
+    expect((await storage.getRecords({ ids: ['rec-run'] }))[0].data.status).toBe('in_progress');
+    expect(await recoverAbandoned(storage, 'P001', 'regular', { exceptId: 'RUNNING' })).toBe(0);
+  });
+  it('a finished activity replaces its own checkpoint (same id), so no in-progress copy is left behind', async () => {
+    const h = harness();
+    await h.run();
+    const sessions = await h.storage.getRecords({ kind: 'session' });
+    expect(sessions).toHaveLength(2);
+    expect(sessions.every((s) => s.data.status === 'completed' && s.id === `rec-${s.sessionId}`)).toBe(true);
   });
 });
 

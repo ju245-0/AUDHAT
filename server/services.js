@@ -356,7 +356,7 @@ export function createServices({ db, now = () => new Date() }) {
     audit(actor.code, 'records.read', s.code);
     return { subject: subjectView(s), ...recordsOf(s, requested) };
   }
-  /** The subject's own raw records (no scores), for local history / allocation. NOT gated by resultDisclosure. */
+  /** The subject's own raw records (no scores), for local history / allocation. Not tied to resultDisclosure. */
   function myRecords(user) {
     if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
     return { subject: { code: user.code }, records: all('SELECT clientRecordId, uploadedAt, raw FROM records WHERE subjectId = ? ORDER BY id', user.id).map((r) => ({ clientRecordId: r.clientRecordId, uploadedAt: r.uploadedAt, record: JSON.parse(r.raw) })) };
@@ -366,11 +366,6 @@ export function createServices({ db, now = () => new Date() }) {
     if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
     const { document, settingsUsed } = settingsFor(user);
     return { settingsUsed: publicSettingsUsed(settingsUsed), document };
-  }
-  function myResults(user) {
-    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
-    if (!user.resultDisclosure) fail(403, 'results_hidden', '결과는 아직 공개되지 않았어요');
-    return { subject: { code: user.code }, ...recordsOf(user) };
   }
 
   // ------------------------------------------------------------ notes (append-only)
@@ -429,6 +424,6 @@ export function createServices({ db, now = () => new Date() }) {
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, link, unlink, setDisclosure, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
-    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myResults, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
+    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

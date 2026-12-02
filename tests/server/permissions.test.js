@@ -16,7 +16,7 @@ const except = (...names) => ALL.filter((n) => !names.includes(n));
 
 describe('anonymous', () => {
   it('every protected endpoint answers 401', async () => {
-    const routes = [['GET', '/me'], ['GET', '/users'], ['GET', '/subjects'], ['GET', '/my/results'], ['GET', '/settings/versions'], ['GET', '/settings/system/versions'], ['POST', '/records', { record: {} }], ['POST', '/subjects', {}], ['POST', '/users', { roles: ['counselor'] }]];
+    const routes = [['GET', '/me'], ['GET', '/users'], ['GET', '/subjects'], ['GET', '/settings/versions'], ['GET', '/settings/system/versions'], ['POST', '/records', { record: {} }], ['POST', '/subjects', {}], ['POST', '/users', { roles: ['counselor'] }]];
     for (const [m, u, b] of routes) expect((await call(w.anon, m, u, b)).status, u).toBe(401);
   });
 });
@@ -140,7 +140,7 @@ describe('subject endpoints', () => {
     const { readFileSync, readdirSync } = await import('node:fs');
     for (const f of readdirSync('server', { recursive: true }).filter((x) => String(x).endsWith('.js'))) expect(readFileSync(`server/${f}`, 'utf8'), f).not.toMatch(/\b(8888|9999)\b/);
   });
-  it('/my/results is for subjects only', async () => {
-    await expectStatus(['A', 'D1', 'C1', 'M'], 'GET', '/my/results', undefined, 403);
+  it('/my/results no longer exists', async () => {
+    await expectStatus(['A', 'D1', 'C1', 'M'], 'GET', '/my/results', undefined, 404);
   });
 });

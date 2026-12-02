@@ -5,7 +5,7 @@
   "labels": { "activityScores": "활동 점수", "elementScores": "요소 점수(정확도형 5개)", "processingSpeedMs": "처리 속도(ms)", "trend": "날짜별 변화" },
   "texts": {
     "tab": "결과", "title": "결과", "incompleteToday": "오늘 활동을 모두 마치면 볼 수 있어요", "noDays": "아직 결과가 없어요. 하루 활동을 모두 마치면 여기에 날짜가 나와요.",
-    "nothingToShow": "이 날짜에 보여 줄 결과가 없어요.", "tableView": "표", "chartView": "그래프", "back": "← 돌아가기",
+    "noRecord": "기록 없음", "nothingToShow": "이 날짜에 보여 줄 결과가 없어요.", "tableView": "표", "chartView": "그래프", "back": "← 돌아가기",
     "settingsNote": "설정 버전", "exampleNote": "예시 가중치로 계산됨", "approx": "근사값", "ms": "ms",
     "elementsNote": "요소 점수는 정확도(비율)로 계산되는 것만 보여요.", "speedNote": "처리 속도는 점수와 따로 보여 줘요. 빠를수록 좋은 점수라는 뜻은 아니에요."
   }

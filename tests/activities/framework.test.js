@@ -208,7 +208,7 @@ describe('lifecycle runner', () => {
     const { record } = await runActivity({ activity, services, identity });
     expect(attempts).toEqual([1, 2]);
     expect(waited).toEqual(['hidden']);
-    expect(record.data.raw).toEqual([expect.objectContaining({ type: 'interruption', trialId: 'p0', attempt: 1, reason: 'hidden' })]);
+    expect(record.data.raw.filter((r) => r.type === 'interruption')).toEqual([expect.objectContaining({ type: 'interruption', trialId: 'p0', attempt: 1, reason: 'hidden' })]);
     expect(record.data.units.map((u) => u.id)).toEqual(['u-2']);
     expect(record.completedTrials).toBe(1);
   });

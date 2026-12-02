@@ -7,6 +7,8 @@ import { defaultVolume } from '../activities/defaultVolume.js';
 import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import flowTexts from '../config/flowTexts.json';
 import deviceTextStep7 from '../config/deviceTextStep7.json';
+import { installLeaveGuard } from './leaveGuard.js';
+import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
@@ -104,6 +106,18 @@ export function createApp({ root, services }) {
   const dot = services.win?.addEventListener
     ? createInputDot({ target: services.win, parent: root, timers, isActive: () => Boolean(state.run) && panel.hidden && !screen.querySelector(NAV_SCREEN) })
     : null;
+
+  // closing the tab while an activity or a day is running asks the browser's confirm prompt; a Num Lock that is off (keypad digits) gets a notice
+  installLeaveGuard({ win: services.win, isBusy: () => Boolean(state.flow || state.run) });
+  const numLockBox = h('div', { class: 'numlock-notice', role: 'status', hidden: true });
+  root.append(numLockBox);
+  let numLockTimer = null;
+  const numLock = installNumLockNotice({ win: services.win, isActive: () => Boolean(state.run), show: (text) => {
+    numLockBox.replaceChildren(h('span', {}, text), h('button', { type: 'button', class: 'numlock-close link', tabindex: '-1', onclick: () => { numLockBox.hidden = true; } }, '닫기'));
+    numLockBox.hidden = false;
+    if (numLockTimer !== null) timers.clear(numLockTimer);
+    numLockTimer = timers.set(() => { numLockBox.hidden = true; }, 15000);
+  } });
 
   const advanceButton = () => screen.querySelector('[data-advance]');
   /** Which bar buttons apply right now. Not applicable = shown greyed (disabled), never removed. */
@@ -444,6 +458,7 @@ export function createApp({ root, services }) {
     entryState.screen = runUi;
     const mine = { controls, forceSave: () => ctxHolder?.forceSave?.() };
     state.run = mine;
+    numLock.reset();
     refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait, ...inputArgs,
@@ -539,11 +554,14 @@ export function createApp({ root, services }) {
     backToChooser());
   }
 
+  /** The raw record export is for staff and the dev entry; a logged-in participant (only the subject role) does not get it on the home screen. */
+  const canExportRaw = () => !(session?.user?.roles?.includes('subject') && !session.user.roles.some((r) => ['designer', 'admin', 'counselor'].includes(r)));
   async function showHome(userId = userIdFor('regular', state.participantCode)) {
     state.mode = 'regular';
+    if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular'); } catch (error) { console.error('[AUDHAT] recovery failed', error); } } // a day left open by a closed tab becomes 'interrupted'
     const records = await flowRecordsOf(userId);
     flowScreens.home({ userId, summary: homeSummary(records), hasRecords: records.length > 0 }, {
-      onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onSwitchUser: showStart, onExport: exportAll,
+      onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onSwitchUser: showStart, onExport: canExportRaw() ? exportAll : null,
     });
   }
 

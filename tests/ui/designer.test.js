@@ -142,6 +142,16 @@ describe('pages', () => {
       expect(q('.designer-page h2').textContent.length, label).toBeGreaterThan(2);
     }
   });
+  it('결과 공개 범위: the four flags are edited and saved as a NEW settings version that becomes the active one', async () => {
+    open(); await enter(); await until(() => q('.nav-visibility'));
+    q('.nav-visibility').click(); await until(() => q('.visibility-page'));
+    expect(['activityScores', 'elementScores', 'processingSpeedMs', 'trend'].map((k) => q(`.vis-${k}`).checked)).toEqual([true, false, false, false]);
+    q('.vis-elementScores').click(); q('.vis-trend').click();
+    expect(q('.unsaved').textContent).toMatch(/저장하지 않은/);
+    await save('공개 범위');
+    expect(getActiveDesigner().resultVisibility).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: true });
+    expect(q('.save-status').textContent).toMatch(/버전/);
+  });
   it('① → ②: add a calculated value row, fill cells (blank = 미정, 0 = 관계 없음), the bottom bar and nav stay', async () => {
     open(); await enter(); await until(() => q('.nav-values'));
     q('.nav-values').click(); await until(() => q('.add-row'));

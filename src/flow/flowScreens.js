@@ -107,7 +107,7 @@ export function createFlowScreens({ frame }) {
           onResults ? h('button', { type: 'button', class: 'tab-results', onclick: onResults }, RESULT_TEXTS.tab) : null),
         h('div', { class: 'small-row' },
           h('button', { type: 'button', class: 'switch-user link', onclick: onSwitchUser }, t.switchUser),
-          h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export)));
+          onExport ? h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export) : null));
     },
     records({ list }, { onHome }) {
       const t = texts.records;

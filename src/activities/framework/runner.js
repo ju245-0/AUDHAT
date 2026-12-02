@@ -36,6 +36,35 @@ export function watchInterruptions({ doc = globalThis.document, win = globalThis
 }
 
 /**
+ * Away-time bookkeeping (raw data only). Calls onAway({reason, startMs, awayMs, returned}) when the page is back (visible and focused again)
+ * and, on stop(), once for an absence that never ended. A blur followed by hidden counts as ONE absence with reason 'hidden'.
+ * Also calls onHide() when the page becomes hidden and onUnload() on pagehide (the tab or window is going away).
+ */
+export function watchAway({ doc = globalThis.document, win = globalThis.window, now, onAway, onHide, onUnload }) {
+  let start = null; let reason = null;
+  const lose = (why) => { if (start === null) { start = now(); reason = why; } else if (why === 'hidden') reason = 'hidden'; };
+  const back = () => {
+    if (start === null || doc?.visibilityState === 'hidden') return;
+    const t = now(); const mark = { reason, startMs: start, awayMs: Math.max(0, Math.round(t - start)), returned: true };
+    start = null; reason = null; onAway(mark);
+  };
+  const onVisibility = () => { if (doc.visibilityState === 'hidden') { lose('hidden'); onHide?.(); } else back(); };
+  const onBlur = () => lose('blur');
+  const onFocus = () => back();
+  const onPageHide = () => onUnload?.();
+  doc?.addEventListener('visibilitychange', onVisibility);
+  win?.addEventListener('blur', onBlur);
+  win?.addEventListener('focus', onFocus);
+  win?.addEventListener('pagehide', onPageHide);
+  return {
+    stop() {
+      doc?.removeEventListener('visibilitychange', onVisibility); win?.removeEventListener('blur', onBlur); win?.removeEventListener('focus', onFocus); win?.removeEventListener('pagehide', onPageHide);
+      if (start !== null) { const mark = { reason, startMs: start, awayMs: null, returned: false }; start = null; onAway(mark); }
+    },
+  };
+}
+
+/**
  * @param {object} options
  * @param {object} options.activity
  * @param {object} options.services   { clock, audio, ui, provider?, storage?, doc?, win? }
@@ -68,6 +97,22 @@ export async function runActivity({
   let attemptAbort = null;
   let currentTrialId = null;
   const interruptions = [];
+  // Crash safety (regular mode with a storage): the session is saved as an 'in_progress' record at every block end, when the page is hidden and
+  // when it is being unloaded; the final record has the SAME id and replaces it. The upload queue ignores in_progress records.
+  const checkpointOn = Boolean(save && services.storage && identity.mode === 'regular');
+  const recordId = checkpointOn ? `rec-${sessionId}` : undefined;
+  let ckptChain = Promise.resolve(); let finalSaved = false; let envCache = null;
+  const checkpoint = (why) => {
+    if (!checkpointOn || finalSaved) return ckptChain;
+    ckptChain = ckptChain.then(async () => {
+      if (finalSaved) return;
+      envCache ??= collectEnv({ audio: services.audio, now: services.clock.now });
+      const record = buildSessionRecord({ activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder, env: envCache, settings, inProgress: true, id: recordId,
+        extraData: { ...extraData, checkpointReason: why } });
+      await services.storage.saveRecord(record);
+    }).catch(() => {}); // a failed checkpoint must never stop the activity
+    return ckptChain;
+  };
 
   const ctx = {
     activityId: activity.id, mode: identity.mode, userId: identity.userId, sessionId, settings,
@@ -119,11 +164,12 @@ export async function runActivity({
     const record = buildSessionRecord({
       activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
       env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted: true,
-      checkNotes: getCheckNotes ? getCheckNotes() : undefined, extraData: { ...extraData, abortForced: true },
+      checkNotes: getCheckNotes ? getCheckNotes() : undefined, extraData: { ...extraData, abortForced: true }, id: recordId,
     });
     const mustSave = save && (shouldSave ? shouldSave({ aborted: true, failed: false }) : true);
-    const recordId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
-    forced = { record, aborted: true, recordId, sessionId, failed: false, forced: true };
+    finalSaved = true; await ckptChain;
+    const savedId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
+    forced = { record, aborted: true, recordId: savedId, sessionId, failed: false, forced: true };
     return forced;
   };
 
@@ -138,6 +184,13 @@ export async function runActivity({
     },
   });
 
+  const awayWatcher = watchAway({
+    doc: services.doc, win: services.win, now: services.clock.now,
+    onAway: (m) => recorder.addRaw({ type: 'pageAway', reason: m.reason, startMs: m.startMs, awayMs: m.awayMs, returned: m.returned, atMs: services.clock.now(), trialId: currentTrialId }),
+    onHide: () => { checkpoint('hidden'); },
+    onUnload: () => { recorder.addRaw({ type: 'unload', atMs: services.clock.now(), trialId: currentTrialId }); checkpoint('unload'); },
+  });
+
   let aborted = false;
   let failure = null; // an activity error: what was recorded is saved as a partial record with data.status 'failed'
   try {
@@ -150,6 +203,7 @@ export async function runActivity({
     for (let b = 0; b < blocks; b += 1) {
       ctx.checkpoint();
       await activity.runBlock(ctx, b);
+      checkpoint('block_end');
       await raceAbort(services.ui?.blockEnd?.({ completed: b + 1, total: blocks, last: b + 1 === blocks }, sessionAbort.signal), sessionAbort.signal);
     }
     await activity.finish?.(ctx);
@@ -159,6 +213,7 @@ export async function runActivity({
     else throw error;
   } finally {
     watcher.stop();
+    awayWatcher.stop();
     outer?.removeEventListener('abort', onOuterAbort);
     services.audio?.stopAll();
     try { await activity.dispose?.(ctx); } catch { /* dispose must never hide the result */ }
@@ -169,9 +224,11 @@ export async function runActivity({
   const record = buildSessionRecord({
     activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
     env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted, failure,
-    checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData,
+    checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData, id: recordId,
   });
   const mustSave = save && (shouldSave ? shouldSave({ aborted, failed: Boolean(failure) }) : true);
-  const recordId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
-  return { record, aborted, recordId, sessionId, failed: Boolean(failure), error: failure ? failure.error : undefined };
+  finalSaved = true; await ckptChain; // no checkpoint may overwrite the final record
+  const savedId = mustSave && services.storage ? await services.storage.saveRecord(record) : null;
+  if (!mustSave && checkpointOn) { try { await services.storage.deleteRecord?.(recordId); } catch { /* nothing to remove */ } } // 처음으로: no partial record is kept
+  return { record, aborted, recordId: savedId, sessionId, failed: Boolean(failure), error: failure ? failure.error : undefined };
 }

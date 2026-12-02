@@ -19,7 +19,7 @@ export function createResultsScreens({ frame }) {
   const footnote = (f) => h('p', { class: 'results-footnote note' }, [f.settingsVersion !== null && f.settingsVersion !== undefined ? `${T.settingsNote} ${f.settingsVersion}` : null, f.example ? T.exampleNote : null].filter(Boolean).join(' · '));
 
   function activityBlock(sec) {
-    const rows = sec.cards.map((c) => [c.name, c.failed ? c.text : c.text + (c.example ? ` (${c.note})` : '')]);
+    const rows = sec.cards.map((c) => [c.name, c.failed ? T.noRecord : c.text + (c.example ? ` (${c.note})` : '')]); // an activity that errored has no record: never a 0
     if (state.view === 'table') return h('section', { class: 'results-section results-activity' }, h('h3', {}, '활동 점수'), simpleTable('활동 점수', ['활동', '결과'], rows));
     const ok = sec.cards.filter((c) => c.status === 'ok');
     return h('section', { class: 'results-section results-activity' }, h('h3', {}, '활동 점수'), ok.length ? barChart({ items: ok.map((c) => ({ label: c.name, value: c.value })), title: '활동 점수' }) : null,

@@ -202,7 +202,7 @@ function rotationPick(pool, n, dayIndex, tiebreak) {
 export function allocateDay(settings, activityElementLinks, elementScores, activityScores, history, date, context = {}) {
   if (!DATE_RE.test(date ?? '')) throw new TypeError('date must be YYYY-MM-DD');
   const eff = resolveAllocationSettings(settings, context.defaults);
-  const pool = [...(context.pool ?? ACTIVITY_IDS.filter((a) => activityElementLinks?.[a]))];
+  const pool = [...new Set(context.pool ?? ACTIVITY_IDS.filter((a) => activityElementLinks?.[a]))]; // HARD RULE: an activity is at most once a day (no duplicates anywhere, no setting)
   eff.tiebreak = [...eff.tiebreak, ...pool.filter((a) => !eff.tiebreak.includes(a))]; // activities outside the built-in list (tests) keep a fixed place
   const actScores = normalizeActivityScores(activityScores);
   const scores = normalizeElementScores(elementScores);
@@ -215,10 +215,13 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
     elementScores: Object.fromEntries(MAIN_ELEMENT_IDS.map((e) => [e, { value: scores[e].value === null ? null : round6(scores[e].value), type: scores[e].type, ranked: scores[e].ranked }])),
     ranks: {}, targetShares: {}, activityScores: actScores, activityScoreWindowDays: eff.activityScoreWindowDays, recomputePolicy: eff.recomputePolicy, minExposure: null, algorithmVersion: ALLOCATION_VERSION, settingsVersion: context.settingsVersion ?? null, date, dayIndex, relaxed: [],
   };
-  const finish = (ids, mode, reason, { gains = {}, rules = {}, ...extra } = {}) => ({
+  const finish = (rawIds, mode, reason, { gains = {}, rules = {}, ...extra } = {}) => {
+    const ids = [...new Set(rawIds)]; // the same activity never twice in one day, whatever path picked the list
+    return {
     activities: ids,
     snapshot: { ...base, ...extra, mode, reason, chosen: ids.map((id, i) => ({ id, slot: i + 1, minutes: minutesOf(id), gain: gains[id] ?? null, rule: rules[id] ?? (mode === 'allocation' ? 'allocation' : mode) })) },
-  });
+    };
+  };
   if (pool.length === 0) return finish([], 'rotation', 'empty_pool');
 
   // 1. schedule row says what kind of day it is
@@ -322,7 +325,10 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
     activity: a, required: eff.minExposure(a), actual: appearances(a, countList),
     reason: capped(a) ? 'weekly_cap' : (eff.avoidConsecutiveDays && yesterday.has(a) ? 'consecutive_day' : 'no_free_slot'),
   }));
-  return finish(chosen, 'allocation', null, { ranks, targetShares: Object.fromEntries(Object.entries(target).map(([e, v]) => [e, round6(v)])), relaxed: [...relaxed], gains, rules, minExposure: minInfo });
+  return finish(chosen, 'allocation', null, { ranks, targetShares: Object.fromEntries(Object.entries(target).map(([e, v]) => [e, round6(v)])), relaxed: [...relaxed], gains, rules, minExposure: minInfo,
+    // target vs actual exposure (window history + today) and how many activities can supply each element: keeps a supply gap visible
+    actualShares: Object.fromEntries(Object.entries(shareOf(cum, elems)).map(([e, v]) => [e, round6(v)])),
+    suppliers: Object.fromEntries(elems.map((e) => [e, pool.filter((a) => (activityElementLinks[a]?.[e] ?? 0) > 0).length])) });
 }
 
 /** Load of the minimum-exposure guarantee: sum(minExposure) against the slots of the window (N x minExposureWindowDays). Warns above 60 %. */

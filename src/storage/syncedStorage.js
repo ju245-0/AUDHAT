@@ -4,7 +4,7 @@
 // Scores are never stored here. Audio is never stored or queued (records hold text and times only).
 import { createUploadQueue } from './uploadQueue.js';
 
-const isFinal = (record) => !(record?.kind === 'flow' && record?.data?.status === 'in_progress');
+const isFinal = (record) => record?.data?.status !== 'in_progress'; // day records and crash-safety checkpoints of a session are not final
 
 /** @returns the storage interface (saveRecord / getRecords / listRecords / deleteRecord) plus .queue and .mergeFromServer */
 export function createSyncedStorage({ inner, api, userCode, kv, now, timers, autoRetry, stamp = () => null }) {

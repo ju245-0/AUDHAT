@@ -45,6 +45,7 @@ export function createDictationActivity({
       ctx.recorder.set('inputMode', inputMode);
       ctx.recorder.set('recognizer', speech.info(inputMode));
       ctx.recorder.set('inputSelection', inputInfo);
+      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
       for (const s of order) await loadBuffer(s.clipId);
     },
 

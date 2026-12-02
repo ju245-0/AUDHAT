@@ -98,7 +98,7 @@ describe('data quality and activity notes (only what the raw records hold)', () 
     expect(r.dataQuality.speech).toMatchObject({ sessionsWithSpeech: 1, recognitionErrors: 1, sessionsMixedInput: 1, keyboardAnswers: 1 });
     expect(r.dataQuality).toMatchObject({ focusLossEvents: 1, interruptions: 1, abortedSessions: 1, forcedSaves: 1, interruptedDaySessions: 1 });
     expect(r.dataQuality.activitiesWithErrors.map((a) => a.activityId)).toEqual(['cheongbaek_flags']);
-    expect(r.dataQuality.missing.join(' ')).toMatch(/탭을 닫은 순간.*기록되지 않아요/);
+    expect(r.dataQuality.missing.join(' ')).toMatch(/탭을 닫은 순간.*닫힘 표시/);
     const note = r.activityNotes.find((n) => n.activityId === 'recall_answer');
     expect(note).toMatchObject({ skips: 1, speechErrors: 1, mixedInputSessions: 1 });
     expect(note.notes.join(' ')).toMatch(/음성과 키보드가 섞인/);
@@ -160,5 +160,28 @@ describe('privacy and purity', () => {
     const src = readFileSync('src/report/buildReport.js', 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     expect(src).not.toMatch(/localStorage|sessionStorage|indexedDB|\bfetch\s*\(|Date\.now\(|new Date\(\)/);
     expect(() => buildReport({ records: [] })).toThrow(/now/);
+  });
+});
+
+describe('section 9 uses the page-away / unload / input-method fields (records without them keep working)', () => {
+  const withEvents = (id, raw, extra = {}) => session({ id, activityId: 'recall_answer', data: { eventLog: 'v1', raw, ...extra } });
+  it('counts away events with their lengths, never-returned absences, unload markers, input fallbacks and reasoned interruptions', () => {
+    const recs = [
+      withEvents('A', [{ type: 'pageAway', reason: 'hidden', awayMs: 4000, returned: true, trialId: 't0' }, { type: 'pageAway', reason: 'blur', awayMs: 1000, returned: true, trialId: 't1' }, { type: 'pageAway', reason: 'hidden', awayMs: null, returned: false, trialId: 't2' }, { type: 'unload', trialId: 't2' },
+        { type: 'inputMethod', mode: 'keyboard', fallback: true, reason: 'on_device_unavailable', setting: 'auto', trialId: null }]),
+      withEvents('B', [{ type: 'inputMethod', mode: 'speech', fallback: false, trialId: null }], { status: 'interrupted', interruptedReason: 'tab_closed_or_crashed' }),
+      flow({ data: { status: 'interrupted', interruptedReason: 'tab_closed_or_crashed' } }),
+    ];
+    const d = buildReport({ records: recs, settings: preset, now: NOW }).dataQuality;
+    expect(d.pageAway).toEqual({ events: 3, totalMs: 5000, maxMs: 4000, neverReturned: 1 });
+    expect(d).toMatchObject({ unloadMarkers: 1, inputFallbacks: 1, sessionsWithInputFallback: 1, interruptedWithReason: 2, legacySessions: 0 });
+    const missing = d.missing.join(' ');
+    expect(missing).toMatch(/닫힘 표시/); expect(missing).toMatch(/기기·브라우저/);
+    expect(missing).not.toMatch(/길이가 기록되지 않았어요|따로 기록되지 않았어요/); // the two gaps that the new events close
+  });
+  it('old records without the fields: counted as legacy, zero events, and the old limits are still listed', () => {
+    const d = buildReport({ records: [session({ id: 'O', activityId: 'recall_answer', data: { raw: [] } })], settings: preset, now: NOW }).dataQuality;
+    expect(d.legacySessions).toBe(1); expect(d.pageAway).toEqual({ events: 0, totalMs: 0, maxMs: null, neverReturned: 0 });
+    expect(d.missing.join(' ')).toMatch(/길이가 기록되지 않았어요/); expect(d.missing.join(' ')).toMatch(/따로 기록되지 않았어요/);
   });
 });

@@ -115,6 +115,11 @@ function sessionFacts(s) {
     skips: raw.filter((x) => x.type === 'skipped').length, interruptions: raw.filter((x) => x.type === 'interruption').length, focusLosses: raw.filter((x) => x.type === 'focusLoss').length,
     speechAnswers: speech.length, speechErrors: speech.filter((x) => x.error?.code).length, keyboardAnswers: keyboard.length,
     mixedInput: speech.length > 0 && keyboard.length > 0, hasAnswers: answers.length > 0,
+    // page-away / unload / input-method events (records written since eventLog v1; older records simply have none of them)
+    eventLog: s.record.data?.eventLog ?? null,
+    pageAways: raw.filter((x) => x.type === 'pageAway').length, awayMs: raw.filter((x) => x.type === 'pageAway' && Number.isFinite(x.awayMs)).map((x) => x.awayMs),
+    awayNeverBack: raw.filter((x) => x.type === 'pageAway' && x.returned === false).length, unloadMarks: raw.filter((x) => x.type === 'unload').length,
+    inputFallbacks: raw.filter((x) => x.type === 'inputMethod' && x.fallback === true).length, recoveredInterrupted: s.record.data?.interruptedReason ? 1 : 0,
   };
 }
 function buildDataQuality(evals, flows) {
@@ -123,12 +128,17 @@ function buildDataQuality(evals, flows) {
   const errorActivities = [...new Set(facts.filter((x) => x.f.errorOccurred).map((x) => x.a))];
   const interruptedDays = flows.filter((r) => r.data?.status === 'interrupted').length;
   const speechSessions = facts.filter((x) => x.f.speechAnswers > 0).length;
+  const awayAll = facts.flatMap((x) => x.f.awayMs);
+  const legacySessions = facts.filter((x) => x.f.eventLog === null).length;
+  const interruptedByReason = flows.filter((r) => r.data?.interruptedReason).length + sum('recoveredInterrupted');
   return {
     sessions: evals.length, invalidTrials: sum('invalidUnits'), activitiesWithErrors: errorActivities.map((a) => ({ activityId: a, name: nameOf(a) })),
     abortedSessions: facts.filter((x) => x.f.aborted).length, forcedSaves: facts.filter((x) => x.f.abortForced).length,
     speech: { sessionsWithSpeech: speechSessions, recognitionErrors: sum('speechErrors'), sessionsMixedInput: facts.filter((x) => x.f.mixedInput).length, keyboardAnswers: sum('keyboardAnswers') },
     focusLossEvents: sum('focusLosses'), interruptions: sum('interruptions'), interruptedDaySessions: interruptedDays,
-    missing: [texts.missing.tabClose, texts.missing.sttFallback, texts.missing.focusDuration, texts.missing.device],
+    pageAway: { events: sum('pageAways'), totalMs: awayAll.reduce((a, b) => a + b, 0), maxMs: awayAll.length ? Math.max(...awayAll) : null, neverReturned: sum('awayNeverBack') },
+    unloadMarkers: sum('unloadMarks'), inputFallbacks: sum('inputFallbacks'), sessionsWithInputFallback: facts.filter((x) => x.f.inputFallbacks > 0).length, interruptedWithReason: interruptedByReason, legacySessions,
+    missing: [texts.missing.tabClose, ...(legacySessions > 0 ? [texts.missing.sttFallback, texts.missing.focusDuration] : []), texts.missing.device],
   };
 }
 function buildActivityNotes(evals) {
@@ -143,6 +153,8 @@ function buildActivityNotes(evals) {
     if (sum('skips')) notes.push(`건너뜀 ${sum('skips')}회`);
     if (sum('interruptions')) notes.push(`다시 시작 ${sum('interruptions')}회`);
     if (sum('focusLosses')) notes.push(`창 이탈 ${sum('focusLosses')}회`);
+    if (sum('pageAways')) notes.push(`창을 벗어남 ${sum('pageAways')}회(합계 ${Math.round(fs.reduce((n, f) => n + f.awayMs.reduce((a, b) => a + b, 0), 0) / 1000)}초)`);
+    if (sum('inputFallbacks')) notes.push('음성 인식에서 키보드로 바뀜');
     if (sum('speechErrors')) notes.push(`음성 인식 오류 ${sum('speechErrors')}회`);
     const mixed = fs.filter((f) => f.mixedInput).length;
     if (mixed) notes.push(`음성과 키보드가 섞인 세션 ${mixed}회(음성 인식에서 키보드로 바뀐 것으로 보임)`);
@@ -156,6 +168,7 @@ function buildAllocation(flows) {
     const a = r.data.allocation;
     return { day: r.data.day ?? dayOf(r.data.startedAt ?? r.recordedAt), mode: a.mode ?? null, reason: a.reason ?? null, recomputePolicy: a.recomputePolicy ?? null,
       chosen: (a.chosen ?? []).map((c) => ({ activityId: c.id, name: nameOf(c.id), slot: c.slot, minutes: c.minutes ?? null, rule: c.rule ?? null, gain: round(c.gain, 4) })),
+      exposure: Object.keys(a.targetShares ?? {}).map((e) => ({ element: e, name: elementName(e), target: round(a.targetShares[e], 3), actual: a.actualShares ? round(a.actualShares[e], 3) : null, suppliers: a.suppliers?.[e] ?? null })),
       ranks: a.ranks ?? {}, elementScores: Object.fromEntries(Object.entries(a.elementScores ?? {}).map(([e, v]) => [e, { name: elementName(e), value: round(v?.value, 3), type: v?.type ?? null, ranked: Boolean(v?.ranked) }])),
       minExposureUnmet: (a.minExposure?.unmet ?? []).map((u) => u.id ?? u), settingsVersion: a.settingsVersion ?? null, algorithmVersion: a.algorithmVersion ?? null,
       preferenceChosen: r.data.preference?.chosen ?? null };

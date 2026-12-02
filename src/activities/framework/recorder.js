@@ -52,12 +52,12 @@ export function createRecorder() {
  * userId: regular = participant code; test "TEST"; demo "DEMO"; check "CHECK" (decided by the mode layer and passed in).
  */
 export function buildSessionRecord({
-  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, failure, checkNotes, evaluation, extraData, now = () => new Date(),
+  activityId, userId, mode, sessionId, stimulusSetVersion, recorder, env, settings, aborted = false, failure, checkNotes, evaluation, extraData, now = () => new Date(), inProgress = false, id,
 }) {
   const s = recorder.snapshot();
   const data = {
-    status: failure ? 'failed' : (aborted ? 'aborted' : 'completed'),
-    units: s.units, raw: s.raw, presented: s.presented, env, settings, ...s.extra,
+    status: inProgress ? 'in_progress' : (failure ? 'failed' : (aborted ? 'aborted' : 'completed')),
+    units: s.units, raw: s.raw, presented: s.presented, env, settings, eventLog: 'v1', ...s.extra, // eventLog: this record carries pageAway / unload / inputMethod events
   };
   if (failure) { data.errorOccurred = true; data.error = failure.stack ?? failure.message; } // the stack text (it starts with the message)
   if (checkNotes !== undefined) data.checkNotes = checkNotes;
@@ -65,8 +65,9 @@ export function buildSessionRecord({
   if (extraData) Object.assign(data, extraData);
   const record = {
     userId, activityId, sessionId, kind: 'session', recordedAt: now().toISOString(), mode,
-    partial: aborted || Boolean(failure), completedTrials: s.completedTrials, data,
+    partial: inProgress || aborted || Boolean(failure), completedTrials: s.completedTrials, data,
   };
+  if (id !== undefined) record.id = id;
   if (stimulusSetVersion !== undefined) record.stimulusSetVersion = stimulusSetVersion;
   return record;
 }

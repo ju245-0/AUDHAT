@@ -357,12 +357,12 @@ export function createDesignerScreens({
     view.tables = [];
     const cur = () => resultVisibilityOf(draft);
     const set = (key, value) => { draft = { ...draft, resultVisibility: { ...cur(), [key]: value } }; refreshChrome([]); };
-    return h('div', { class: 'visibility-page' }, h('h2', {}, '결과 공개 범위'),
+    return withFooter(h('div', { class: 'visibility-page' }, h('h2', {}, '결과 공개 범위'),
       h('p', { class: 'note' }, '참가자는 그날의 활동을 모두 마친 뒤에만 결과를 볼 수 있어요. 아래에서 무엇을 보여 줄지 정해요. 저장하면 새 설정 버전이 돼요.'),
       VISIBILITY_PROVISIONAL ? h('p', { class: 'provisional-note', role: 'note' }, h('span', { class: 'provisional-badge' }, '잠정'), ' 기본값은 활동 점수만 켜져 있어요. 확정 전 값이에요.') : null,
       ...VISIBILITY_KEYS.map((key) => h('div', { class: 'visibility-field', 'data-field': key }, h('label', {}, h('input', { type: 'checkbox', class: `vis-${key}`, checked: cur()[key], onchange: (e) => set(key, e.target.checked) }), ` ${VISIBILITY_LABELS[key]}`),
         key === 'processingSpeedMs' ? h('small', { class: 'note' }, ' 점수와 섞이지 않고 따로 보여요.') : null,
-        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null)));
+        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null))));
   }
 
   async function pageAllocation() {

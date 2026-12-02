@@ -203,3 +203,13 @@ table.users th, table.users td, table.subjects th, table.subjects td { border: 1
   .tabs { flex-wrap: wrap; gap: 8px; }
   .tabs button { flex: 1 1 140px; min-height: 44px; }
 }
+
+/* Num Lock notice (non-blocking, never covers the activity: it sits at the bottom edge) */
+.numlock-notice { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; border: 2px solid #8a6d00; background: #fff8dc; color: #3d3000; border-radius: 8px; font-size: 1rem; }
+.numlock-notice[hidden] { display: none; }
+@media (max-width: 480px) { .numlock-notice { flex-direction: column; align-items: stretch; } }
+
+/* results tab: touch-friendly back link and fallback summary */
+.results-screen .back { min-height: 44px; padding: 8px 12px; font-size: 1rem; }
+.results-screen .chart-fallback summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.results-screen .view-switch button { min-height: 44px; }
