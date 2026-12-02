@@ -49,8 +49,10 @@
 |---|---|
 | GET /subjects | 내 범위의 참가자 목록: 설계자 = 자기 참가자, 상담가 = 현재 연결된 참가자, 관리자 = 전체. 역할이 여럿이면 각각의 범위를 합친다(한 역할이 다른 역할의 범위를 넓히지 않는다). |
 | GET /subjects/:code/records `?settingsVersion=N&settingsOwner=designer|system` | 원자료와 그때그때 계산한 결과. `settingsVersion`은 참가자의 담당 설계자 또는 SYSTEM의 버전만 허용(그 밖은 404). 읽을 때마다 감사 기록(`records.read`). |
-| GET /subjects/:code/notes | 상담가(연결된 참가자, 자기가 쓴 메모) 또는 관리자(전부). |
-| POST /subjects/:code/notes `{text}` | 상담가가 메모 추가(연결된 참가자만). |
+| GET /subjects/:code/notes | 상담가(연결된 참가자, 자기가 쓴 항목) 또는 관리자(전부). `{notes:[{id, entryType, text, recordId, reason, createdAt, correctionOf, …}], excludedRecordIds}`. `excludedRecordIds` = 지금 제외 상태인 세션 기록 번호(항목 작성자별로 계산). 감사 `notes.read`. |
+| POST /subjects/:code/notes `{text}` 또는 `{entryType:"exclusion", recordId, reason}` 또는 `{entryType:"exclusion_revoked", recordId, reason?}` | 상담가가 항목 추가(연결된 참가자만). `note`는 내용 필수. `exclusion`은 세션 기록(`kind: session`) 하나를 가리키고 **사유 필수**, 이미 제외된 기록은 409 `already_excluded`. `exclusion_revoked`는 제외를 되돌리는 **새 항목**(제외돼 있지 않으면 409 `not_excluded`). 없는 기록 404, 세션이 아니면 422. 기록은 절대 바뀌지 않는다. 감사 `note.add` / `exclusion.add` / `exclusion.revoke`. |
+| GET /subjects/:code/raw-records `?limit=1..200&after=<커서>` | (B2a) 참가자의 원자료를 한 쪽씩: `{records:[{clientRecordId, uploadedAt, uploadedUnderSettings, record}], total, nextCursor}`. 점수 없음(클라이언트가 `buildReport`로 계산). 상담가(연결)·설계자(자기 참가자)·관리자. 첫 쪽에서만 감사 `records.read`. |
+| GET /subjects/:code/settings `?version=N&owner=designer|system` | (B2a) `{active, used:[{…settingsUsed, records}], selected:{settingsUsed, document}}`. `used` = 이 참가자의 기록이 올라올 때 적용된 설정 버전들(기록 수 포함), `active` = 지금 적용되는 버전, `selected` = 요청한 버전(없으면 active)의 문서. 같은 범위 규칙, 감사 `settings.read`. 설계자 코드로만 표시(내부 id 없음). |
 | POST /notes/:id/correct `{text}` | 정정: 새 행을 더하고 원본은 그대로(쓴 상담가만, 지금도 연결돼 있을 때만). |
 | GET /settings/resolved | 나에게 적용되는 설정(참가자: 담당 설계자 사용 중 버전 → SYSTEM → 내장 config). |
 
@@ -63,8 +65,9 @@
 | (삭제됨) GET /my/results | (R2 후속에서 제거, 404) 옛 경로였다. 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). 참가자가 보는 점수는 이 경로가 아니라, 앱이 `/my/records` 원자료로 그때그때 계산하며 **설계자 설정의 `resultVisibility`와 "그날 활동을 모두 마침"** 으로 공개 범위가 정해진다(R2). `resultDisclosure` 열은 남겨 두되 참가자 본인 점수 보기를 막지 않는다. |
 
 ## 감사 기록(audit_log)
-`actor`(코드) · `action` · `target`(코드) · `at`. 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.
+`actor`(코드) · `action` · `target`(코드) · `at`. 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 기록 제외·제외 취소(`exclusion.add`/`exclusion.revoke`), 설정 읽기(`settings.read`), 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.
 
 ## 표 (SQLite)
+`counselor_notes`에는 B2a에서 열 3개가 더해졌다(`entryType` 기본 `note`, `recordRef`, `reason`; 기존 DB는 시작 때 `ALTER TABLE ADD COLUMN`으로 한 번 올린다).
 users · user_roles · code_counters · invites · sessions · counselor_subjects · settings_versions · settings_active · records · counselor_notes · audit_log.
 settings_versions·records·counselor_notes·audit_log는 트리거로 수정·삭제가 막혀 있고, users는 삭제가 막혀 있다.

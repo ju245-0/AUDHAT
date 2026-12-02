@@ -225,9 +225,10 @@ export function createServices({ db, now = () => new Date() }) {
   };
   const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null, settingsSource: settingsSourceOf(s) });
 
+  const recordStats = (s) => { const r = one("SELECT COUNT(*) AS n, MAX(json_extract(raw, '$.recordedAt')) AS last FROM records WHERE subjectId = ?", s.id); return { recordCount: r.n, lastRecordAt: r.last ?? null }; };
   function listSubjects(u) {
     const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'subject' ORDER BY u.code").map(hydrate);
-    return rows.filter((s) => canReadSubject(u, s)).map(subjectView);
+    return rows.filter((s) => canReadSubject(u, s)).map((s) => ({ ...subjectView(s), ...recordStats(s) }));
   }
 
   function link(actor, counselorCode, subjectCode) {
@@ -356,6 +357,28 @@ export function createServices({ db, now = () => new Date() }) {
     audit(actor.code, 'records.read', s.code);
     return { subject: subjectView(s), ...recordsOf(s, requested) };
   }
+  /** B2a: the raw records of a subject, one page at a time (`after` = the last row id of the previous page). No scores: the client computes them (src/report/buildReport.js). */
+  function readRawRecords(actor, code, { limit = 100, after = 0 } = {}) {
+    const s = subjectOrThrow(code);
+    if (!s || !canReadSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    if (after === 0) audit(actor.code, 'records.read', s.code); // once per full read, not once per page
+    const rows = all('SELECT id, clientRecordId, uploadedAt, uploadedUnderSettings, raw FROM records WHERE subjectId = ? AND id > ? ORDER BY id LIMIT ?', s.id, after, limit + 1);
+    const page = rows.slice(0, limit);
+    return {
+      subject: { code: s.code }, total: recordStats(s).recordCount,
+      records: page.map((r) => ({ clientRecordId: r.clientRecordId, uploadedAt: r.uploadedAt, uploadedUnderSettings: JSON.parse(r.uploadedUnderSettings), record: JSON.parse(r.raw) })),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
+  }
+  /** B2a: the settings of a subject for a counselor: the one in force now, the versions the subject's records were uploaded under, and the document of the selected one. */
+  function readSubjectSettings(actor, code, requested = null) {
+    const s = subjectOrThrow(code);
+    if (!s || !canReadSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    audit(actor.code, 'settings.read', s.code);
+    const selected = settingsFor(s, requested);
+    const used = all('SELECT uploadedUnderSettings AS u, COUNT(*) AS n FROM records WHERE subjectId = ? GROUP BY uploadedUnderSettings ORDER BY MIN(id)', s.id).map((r) => ({ ...JSON.parse(r.u), records: r.n }));
+    return { subject: { code: s.code }, active: publicSettingsUsed(settingsFor(s).settingsUsed), used, selected: { settingsUsed: publicSettingsUsed(selected.settingsUsed), document: selected.document } };
+  }
   /** The subject's own raw records (no scores), for local history / allocation. Not tied to resultDisclosure. */
   function myRecords(user) {
     if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
@@ -369,19 +392,48 @@ export function createServices({ db, now = () => new Date() }) {
   }
 
   // ------------------------------------------------------------ notes (append-only)
-  const noteView = (n) => ({ id: n.id, subjectCode: codeOf(n.subjectId), counselorCode: codeOf(n.counselorId), text: n.text, createdAt: n.createdAt, correctionOf: n.correctionOf });
-  function addNote(actor, code, text, correctionOf = null) {
+  const ENTRY_TYPES = ['note', 'exclusion', 'exclusion_revoked'];
+  const noteView = (n) => ({ id: n.id, subjectCode: codeOf(n.subjectId), counselorCode: codeOf(n.counselorId), entryType: n.entryType ?? 'note', text: n.text, recordId: n.recordRef ?? null, reason: n.reason ?? null, createdAt: n.createdAt, correctionOf: n.correctionOf });
+  /** Record ids that are excluded RIGHT NOW according to a list of entries (oldest first): the last exclusion / revocation of a record decides. */
+  const excludedNow = (entries) => { const m = new Map(); for (const e of entries) if (e.recordRef && (e.entryType === 'exclusion' || e.entryType === 'exclusion_revoked')) m.set(e.recordRef, e.entryType === 'exclusion'); return [...m].filter(([, v]) => v).map(([k]) => k); };
+  /**
+   * Append one entry to the counselor log. Entries are never changed or deleted (triggers); stored records are never touched.
+   *   note               { text }
+   *   exclusion          { recordId, reason }   marks ONE session record as left out of the counselor's report
+   *   exclusion_revoked  { recordId, reason? }  a NEW entry that undoes the latest exclusion of that record
+   */
+  function addNote(actor, code, text, correctionOf = null, { entryType = 'note', recordId = null, reason = null } = {}) {
     const s = subjectOrThrow(code);
     if (!s || !actor.roles.includes('counselor') || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
+    if (!ENTRY_TYPES.includes(entryType)) fail(422, 'bad_entry', '알 수 없는 종류예요');
+    const trimmed = typeof text === 'string' ? text.trim() : '';
+    const why = typeof reason === 'string' ? reason.trim() : '';
+    if (entryType === 'note' && trimmed === '') fail(422, 'bad_entry', '메모 내용이 필요해요');
+    if (entryType !== 'note') {
+      if (typeof recordId !== 'string' || recordId === '') fail(422, 'bad_entry', '기록 번호가 필요해요');
+      if (entryType === 'exclusion' && why === '') fail(422, 'reason_required', '제외 사유가 필요해요');
+    }
     return tx(db, () => {
-      const info = run('INSERT INTO counselor_notes(subjectId, counselorId, text, createdAt, correctionOf) VALUES (?,?,?,?,?)', s.id, actor.id, text, at(), correctionOf);
-      audit(actor.code, correctionOf ? 'note.correct' : 'note.add', s.code);
+      let ref = null;
+      if (entryType !== 'note') {
+        const row = one('SELECT raw FROM records WHERE subjectId = ? AND clientRecordId = ?', s.id, recordId);
+        if (!row) fail(404, 'record_not_found', '그 기록을 찾을 수 없어요');
+        if (JSON.parse(row.raw).kind !== 'session') fail(422, 'not_a_session', '세션 기록만 제외할 수 있어요');
+        ref = recordId;
+        const now = excludedNow(all('SELECT * FROM counselor_notes WHERE subjectId = ? AND counselorId = ? ORDER BY id', s.id, actor.id)).includes(ref);
+        if (entryType === 'exclusion' && now) fail(409, 'already_excluded', '이미 제외된 기록이에요');
+        if (entryType === 'exclusion_revoked' && !now) fail(409, 'not_excluded', '제외되어 있지 않은 기록이에요');
+      }
+      const body = entryType === 'note' ? trimmed : (why || '(사유 없음)');
+      const info = run('INSERT INTO counselor_notes(subjectId, counselorId, text, createdAt, correctionOf, entryType, recordRef, reason) VALUES (?,?,?,?,?,?,?,?)', s.id, actor.id, body, at(), correctionOf, entryType, ref, entryType === 'note' ? null : why || null);
+      audit(actor.code, correctionOf ? 'note.correct' : (entryType === 'note' ? 'note.add' : entryType === 'exclusion' ? 'exclusion.add' : 'exclusion.revoke'), s.code);
       return noteView(one('SELECT * FROM counselor_notes WHERE id = ?', Number(info.lastInsertRowid)));
     });
   }
   function correctNote(actor, noteId, text) {
     const n = one('SELECT * FROM counselor_notes WHERE id = ?', noteId);
     if (!n || n.counselorId !== actor.id) fail(403, 'forbidden', '권한이 없어요'); // only the author corrects, and only while still linked (addNote checks)
+    if ((n.entryType ?? 'note') !== 'note') fail(422, 'bad_entry', '제외 표시는 정정하지 않고 취소 항목을 새로 더해요');
     return addNote(actor, codeOf(n.subjectId), text, n.id);
   }
   function listNotes(actor, code) {
@@ -392,6 +444,11 @@ export function createServices({ db, now = () => new Date() }) {
     const rows = counselor && !isAdmin(actor) ? all('SELECT * FROM counselor_notes WHERE subjectId = ? AND counselorId = ? ORDER BY id', s.id, actor.id) : all('SELECT * FROM counselor_notes WHERE subjectId = ? ORDER BY id', s.id);
     audit(actor.code, 'notes.read', s.code);
     return rows.map(noteView);
+  }
+  /** Entries plus the record ids that are excluded now (what the counselor's report leaves out). */
+  function readLog(actor, code) {
+    const notes = listNotes(actor, code);
+    return { notes, excludedRecordIds: excludedNow(notes.map((n) => ({ entryType: n.entryType, recordRef: n.recordId }))) };
   }
 
   // ------------------------------------------------------------ admin lists
@@ -424,6 +481,6 @@ export function createServices({ db, now = () => new Date() }) {
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, link, unlink, setDisclosure, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
-    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
+    uploadRecord, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

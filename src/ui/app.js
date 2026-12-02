@@ -26,6 +26,8 @@ import designerPreset from '../config/designerPreset.json';
 import { retagRecord } from '../designer/retag.js';
 import { createCounselorData } from '../counselor/data.js';
 import { createCounselorScreens } from '../counselor/screens.js';
+import { createServerCounselorData } from '../counselor/serverData.js';
+import { createServerCounselorScreens } from '../counselor/serverScreens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
@@ -564,9 +566,16 @@ export function createApp({ root, services }) {
   function enterArea(area) {
     state.mode = 'regular';
     if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
-    if (area === 'counselor') { frame(h('h2', {}, AREAS.counselor), h('p', {}, '상담가 화면은 다음 단계에서 열려요. 지금은 로그인까지 되어 있어요.'), backToChooser()); return; }
+    if (area === 'counselor') { serverCounselor.showList(); return; }
     showStaffHome(area);
   }
+  // B2a: the counselor area reads the linked subjects from the server (read-only; notes and exclusion marks are the only writes)
+  const serverCounselor = session ? createServerCounselorScreens({
+    frame, data: createServerCounselorData({ api: session.api }), nameOf, now: () => (services.now ? services.now() : new Date()).toISOString(),
+    download: (text, name) => (services.download ?? ((t, n) => downloadJson(t, n, { type: 'text/csv;charset=utf-8' })))(text, name),
+    print: () => (services.print ?? (() => globalThis.print()))(),
+    back: () => showAreaHome(), hasBack: () => session.route().kind === 'chooser',
+  }) : null;
   const backToChooser = () => (session.route().kind === 'chooser' ? h('button', { type: 'button', class: 'back link', onclick: () => showAreaHome() }, '← 다른 화면으로') : null);
   function showStaffHome(area) {
     session.useDesignerScope(area === 'admin' ? 'system' : 'designer');

@@ -78,7 +78,10 @@ CREATE TABLE IF NOT EXISTS counselor_notes (
   counselorId INTEGER NOT NULL REFERENCES users(id),
   text TEXT NOT NULL,
   createdAt TEXT NOT NULL,
-  correctionOf INTEGER REFERENCES counselor_notes(id)
+  correctionOf INTEGER REFERENCES counselor_notes(id),
+  entryType TEXT NOT NULL DEFAULT 'note',
+  recordRef TEXT,
+  reason TEXT
 );
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,7 +100,17 @@ export function openDb(path = ':memory:') {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Additive, idempotent changes for databases made before a column existed (the immutable-row triggers only block UPDATE / DELETE, not new columns). */
+function migrate(db) {
+  const have = new Set(db.prepare('PRAGMA table_info(counselor_notes)').all().map((c) => c.name));
+  // B2a: entry types for the counselor log (note | exclusion | exclusion_revoked); an exclusion points at a record id and carries a reason
+  if (!have.has('entryType')) db.exec("ALTER TABLE counselor_notes ADD COLUMN entryType TEXT NOT NULL DEFAULT 'note'");
+  if (!have.has('recordRef')) db.exec('ALTER TABLE counselor_notes ADD COLUMN recordRef TEXT');
+  if (!have.has('reason')) db.exec('ALTER TABLE counselor_notes ADD COLUMN reason TEXT');
 }
 
 /** Run fn inside one transaction (all-or-nothing). fn is synchronous on purpose: no await between the reads and writes. */

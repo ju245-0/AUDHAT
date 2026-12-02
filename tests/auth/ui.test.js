@@ -96,7 +96,7 @@ describe('role routing on screen', () => {
   it('a person with two roles gets a chooser and can reach each area', async () => {
     open(); await login('multi.one');
     await until(() => q('.area-designer'), 'chooser'); expect(q('.area-counselor')).not.toBeNull(); expect(q('.area-admin')).toBeNull();
-    q('.area-counselor').click(); await until(() => text().includes('다음 단계에서 열려요'), 'counselor note');
+    q('.area-counselor').click(); await until(() => q('.counselor-empty'), 'counselor list');
     q('.back').click(); await until(() => q('.area-designer'), 'chooser again'); q('.area-designer').click();
     await until(() => q('.go-subjects'), 'designer home');
   });

@@ -16,7 +16,7 @@ export function downloadJson(text, filename = exportFilename(), env = {}) {
   const BlobClass = env.Blob ?? globalThis.Blob;
   const later = env.setTimeout ?? ((fn, ms) => globalThis.setTimeout(fn, ms)); // wrapped, never stored bare
   if (!doc || !urlApi || !BlobClass) throw new Error('Downloading a file needs a browser.');
-  const blob = new BlobClass([text], { type: 'application/json' });
+  const blob = new BlobClass([text], { type: env.type ?? 'application/json' });
   const url = urlApi.createObjectURL(blob);
   const link = doc.createElement('a');
   link.href = url;

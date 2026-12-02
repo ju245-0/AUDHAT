@@ -260,12 +260,15 @@ function buildSummary({ userId, evals, flows, progress, errorTypes, dataQuality,
  * @param {object|null} o.settings  the designer settings document in force (null = the built-in config)
  * @param {{from: string, to: string}|null} [o.range]  optional custom range (ISO); records outside are left out of everything
  * @param {string} o.now  ISO instant the windows end at (the caller's clock; no clock is read here)
+ * @param {Array<string>} [o.excludedRecordIds]  session record ids a counselor marked "left out" (B2a). They are dropped from every number; the stored records are untouched.
  */
-export function buildReport({ records = [], settings = null, range = null, now, userId = null } = {}) {
+export function buildReport({ records = [], settings = null, range = null, now, userId = null, excludedRecordIds = [] } = {}) {
   if (typeof now !== 'string' || Number.isNaN(Date.parse(now))) throw new TypeError('buildReport: now must be an ISO date-time string');
   const inRange = (r) => !range || (r.recordedAt >= range.from && r.recordedAt <= range.to);
   const mine = records.filter((r) => regular(r) && inRange(r));
-  const sessions = mine.filter((r) => r.kind === 'session');
+  const skip = new Set(excludedRecordIds);
+  const corrected = mine.filter((r) => r.kind === 'session' && skip.has(r.id)).map((r) => r.id);
+  const sessions = mine.filter((r) => r.kind === 'session' && !skip.has(r.id));
   const flows = mine.filter((r) => r.kind === 'flow');
   const evals = sessions.map((r) => { const s = evaluateSession(r, settings); s.elementRes = elementResults(settings, s); return s; });
   const anchor = range?.to ?? now;
@@ -281,7 +284,7 @@ export function buildReport({ records = [], settings = null, range = null, now, 
   const uid = userId ?? mine[0]?.userId ?? null;
   const summary = buildSummary({ userId: uid, evals, flows, progress, errorTypes, dataQuality, allocation, range });
   return {
-    version: REPORT_VERSION, userId: uid, range: range ?? null, now, notice: texts.notice, sectionTitles: texts.sections, noData: texts.noData,
+    version: REPORT_VERSION, userId: uid, range: range ?? null, now, corrections: { count: corrected.length, recordIds: corrected }, notice: texts.notice, sectionTitles: texts.sections, noData: texts.noData,
     summary, progress: { windows: progress, note: '요소 점수는 정확도(비율)형만 보여요. 반응 시간은 아래 따로 있어요.' }, dataQuality, reactionTime, errorTypes, allocation, basis, activityNotes, pairs,
   };
 }

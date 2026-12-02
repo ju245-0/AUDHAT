@@ -90,12 +90,13 @@ export function createReportScreens({ frame }) {
   }
 
   /** @param {{model, range, onRange(range|null), back()}} o */
-  function show({ model, range, onRange, back }) {
+  function show({ model, range, onRange, back, extra = null }) {
     const from = h('input', { type: 'date', class: 'report-from', 'aria-label': '시작일', value: range?.fromDate ?? '' });
     const to = h('input', { type: 'date', class: 'report-to', 'aria-label': '끝일', value: range?.toDate ?? '' });
     frame(
       h('button', { type: 'button', class: 'back link', onclick: back }, '← 돌아가기'),
       h('h2', {}, `${model.userId ?? ''} 리포트`),
+      extra,
       h('div', { class: 'report-range' }, h('label', {}, '직접 고른 기간 ', from, ' ~ ', to),
         h('button', { type: 'button', class: 'report-apply', onclick: () => onRange(from.value && to.value ? { fromDate: from.value, toDate: to.value } : null) }, '적용'),
         h('button', { type: 'button', class: 'report-clear', onclick: () => onRange(null) }, '기간 지우기')),

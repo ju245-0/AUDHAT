@@ -221,3 +221,24 @@ table.users th, table.users td, table.subjects th, table.subjects td { border: 1
 .key-guide .key-caption { font-size: 0.7rem; color: #475467; line-height: 1.1; }
 @media (max-width: 480px) { .key-guide { top: 4px; right: 4px; gap: 4px; padding: 2px 4px; } .key-guide .key-caption { font-size: 0.62rem; } }
 @media (prefers-reduced-motion: reduce) { .key-guide { transition: none; } }
+
+/* B2a: counselor screens on the server (responsive + print) */
+main.wrap:has(.participants), main.wrap:has(.counselor-notes), main.wrap:has(.report-section), main.wrap:has(.counselor-empty) { max-width: 960px; }
+.card.participant, .card.session-row, .card.note-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.row-actions, .reason-form { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reason-input { min-width: 12rem; max-width: 100%; }
+.note-input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.settings-pick select, .custom-range input { max-width: 100%; }
+.card.is-excluded { opacity: 0.7; border-style: dashed; }
+.excluded-badge, .report-corrections { color: #9a3412; }
+.report-extra { display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 700px) { .report-table, .tag-table, .daily-table, .unit-table { display: block; max-width: 100%; overflow-x: auto; } .periods { flex-wrap: wrap; } }
+@media (max-width: 480px) { .card.participant, .card.session-row { flex-direction: column; align-items: stretch; } .small-row { flex-wrap: wrap; } .small-row > button { flex: 1 1 8rem; } }
+@media print {
+  .no-print, .app-header, .sync-slot, .key-guide, .numlock-notice, .back, .report-range, .periods, .settings-pick label, .toggle, .row-actions, .note-add, .banner, button, details:not([open]) > :not(summary) { display: none !important; }
+  main.wrap { max-width: none; padding: 0; }
+  body { background: #fff; color: #000; }
+  .report-section, .card, .report-table { break-inside: avoid; }
+  .report-table { display: table; overflow: visible; }
+  .report-settings-used, .report-corrections { display: block !important; }
+}
