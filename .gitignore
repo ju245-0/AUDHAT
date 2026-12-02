@@ -69,3 +69,4 @@ server/data/
 *.sqlite-wal
 *.sqlite-shm
 dist-server/
+dist-seed/
