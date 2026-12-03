@@ -93,3 +93,31 @@ npm.cmd run server:seed-dev -- --reset
 - 서버는 `127.0.0.1`에만 열려서 같은 네트워크의 다른 기기에서는 접속되지 않아요(의도한 동작).
 - 로컬에서는 쿠키의 `secure` 표시가 꺼져 있어서 `http`에서도 로그인돼요(운영에서는 `https`와 `NODE_ENV=production`).
 - 이 연습용 명령(`server:seed-dev`, `server:start-dev`)과 고정 비밀번호는 운영용 서버 빌드(`dist-server/`)에 들어가지 않아요. `NODE_ENV=production`에서는 실행을 거부해요.
+
+## 상담가 화면에서 새로 볼 수 있는 것 (연습용 데이터 기준)
+
+- **활동별 결과 → 가중치 현황**(보기만 가능, 값을 고치는 칸은 없어요): 지금 사용 중인 설정 버전, 이 화면의 점수를 계산한 버전, 선택한 세션이 기록될 때 적용된 버전, 활동 점수 가중치(미정 / 0 / 숫자), 요소와 활동의 연결, 반응 창·판정 기준값, 리포트 설정. 예시 가중치가 쓰였으면 "예시 가중치로 계산됨"이 떠요.
+- **문항 수 경고 기준**: 설계자 화면 → "리포트 설정"에서 정해요(1~200의 정수, 비우면 임시 기본값 10). 상담가 화면의 "문항 수가 적어 참고용입니다" 경고는 **선택한 설정 버전의 값**을 써요. 예전에 저장한 버전(이 칸이 없는 버전)은 그대로 쓸 수 있고 기본값 10으로 동작해요(DB를 바꿀 필요 없음).
+- **테스트 기록 / 시연 기록 탭**: "테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다."라는 이유가 나와요(눌러도 열리지 않아요).
+- **합성 원자료 하루**(시드의 5번째 날, 가장 최근 날짜 근처의 "SYN-RAWDAY"): 활동별 결과 → 노래 속 단어 찾기·목소리 반응하기·지시키 누르기·받아 말하기 → "세부 분석"과 "문항 상세"에서 시간축·입력 시점 지도·타임라인·단어 칩 그림을 볼 수 있어요. 모두 지어낸 값이에요.
+
+## 화면 점검(e2e) 시나리오를 안전하게 돌리는 법
+
+전체(`npm.cmd run e2e`)는 오래 걸려서 쓰지 않아요. 이름 붙은 것만, **항상 시간 제한(`timeout`)을 걸고** 하나씩 돌려요. 먼저 `npm.cmd run build`와 `npm.cmd run server:build`를 해 두세요(화면 점검은 만들어 둔 `dist/`를 써요). 연습용 서버(3000번)가 켜져 있으면 끄세요. 점검은 임시 DB와 임시 포트를 따로 쓰고, 실제 기록이나 `server/data/`는 건드리지 않아요.
+
+```powershell
+# 상담가 / 관리자·설계자 시나리오 (통과 개수가 마지막 줄에 나와요)
+node e2e/counselorServer.mjs
+node e2e/adminDesigner.mjs
+node e2e/login.mjs --skip-flow
+
+# 화면 캡처: ONLY=<단계> 로 한 단계만 (login, admin, designer, results, counselor, activities)
+$env:ONLY='counselor'; node e2e/screens.mjs
+$env:ONLY='activities'; $env:ACTS='song_word'; node e2e/screens.mjs   # 활동은 ACTS로 하나만 (끝나면 Remove-Item Env:ACTS)
+```
+
+- 결과 줄: `TOUCH <44px ...: 0`(작은 버튼 없음), `OVERFLOW ...: 0`(가로로 넘침 없음), `SKIPPED / FAILED (0)`. 사진은 `e2e-artifacts/screens/`에 크기별(1280, 768, 390 등)로 저장돼요(git에 올라가지 않아요).
+- 시간 제한 예: `timeout 500 node e2e/screens.mjs`(Git Bash). PowerShell에서는 명령이 오래 걸리면 창을 닫지 말고 끝날 때까지 기다리거나 `Ctrl+C`로 멈춰요.
+- 화면이 바뀐 것 같지 않으면 먼저 `npm.cmd run build`를 했는지 확인해요(점검은 빌드 결과를 봐요).
+- 점검이 중간에 멈추면 3994번 포트를 쓰는 옛 서버가 남아 있을 수 있어요. 작업 관리자에서 `node`를 끄고 다시 해요.
+
