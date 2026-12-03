@@ -8,7 +8,7 @@ import { hasExample } from '../designer/example.js';
 import { describeTimes, elementResults, evaluateSession } from '../report/buildReport.js';
 import { scoredCards } from '../flow/resultCards.js';
 import { STATUS, aggregateOverTime } from '../scoring_v3/index.js';
-import { RESULT_TEXTS, visibilityFor } from './visibility.js';
+import { RESULT_TEXTS, trendTabVisible, visibilityFor } from './visibility.js';
 
 const isDayDone = (dayRecord) => dayRecord?.kind === 'flow' && dayRecord.data?.status === 'completed';
 const sessionsOfDay = (dayRecord, records) => records.filter((r) => r.kind === 'session' && r.data?.flow?.dailySessionId === dayRecord.id);
@@ -66,7 +66,7 @@ export function getVisibleResults({ dayRecord, records = [], settings = null, mo
  */
 export function getVisibleTrend({ records = [], settings = null, mode = 'regular' }) {
   const vis = visibilityFor(mode, settings);
-  if (!vis.trend) return null;
+  if (!trendTabVisible(mode, settings)) return null;
   const days = completedDays(records).reverse(); // oldest first
   const dayRecordOf = new Map(records.filter((r) => r.kind === 'flow').map((r) => [r.id, r]));
   const act = new Map(); const el = new Map(); const speed = [];
@@ -75,9 +75,10 @@ export function getVisibleTrend({ records = [], settings = null, mode = 'regular
     const rec = dayRecordOf.get(d.id);
     const { sections } = computeDay(rec, sessionsOfDay(rec, records), settings, { ...vis, activityScores: vis.activityScores, elementScores: vis.elementScores, processingSpeedMs: vis.processingSpeedMs });
     days2.push(d.day);
-    for (const c of sections.activityScores?.cards ?? []) if (c.status === 'ok') { if (!act.has(c.activityId)) act.set(c.activityId, { id: c.activityId, name: c.name, points: [] }); act.get(c.activityId).points.push({ day: d.day, value: c.value }); }
-    for (const i of sections.elementScores?.items ?? []) if (i.status === 'ok') { if (!el.has(i.element)) el.set(i.element, { id: i.element, name: i.name, points: [] }); el.get(i.element).points.push({ day: d.day, value: i.value }); }
-    if (sections.processingSpeed?.overall) speed.push({ day: d.day, value: sections.processingSpeed.overall.mean });
+    const partial = (rec.data.plan ?? []).some((p) => p.status !== 'completed'); // a completed day in which some activity was not finished: hollow dots
+    for (const c of sections.activityScores?.cards ?? []) if (c.status === 'ok') { if (!act.has(c.activityId)) act.set(c.activityId, { id: c.activityId, name: c.name, points: [] }); act.get(c.activityId).points.push({ day: d.day, value: c.value, ...(partial ? { partial: true } : {}) }); }
+    for (const i of sections.elementScores?.items ?? []) if (i.status === 'ok') { if (!el.has(i.element)) el.set(i.element, { id: i.element, name: i.name, points: [] }); el.get(i.element).points.push({ day: d.day, value: i.value, ...(partial ? { partial: true } : {}) }); }
+    if (sections.processingSpeed?.overall) speed.push({ day: d.day, value: sections.processingSpeed.overall.mean, ...(partial ? { partial: true } : {}) });
   }
   const out = {};
   if (vis.activityScores && act.size) out.activityScores = [...act.values()];

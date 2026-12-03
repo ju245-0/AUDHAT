@@ -44,7 +44,7 @@ describe('a second tab cannot start a day that is alive in another tab', () => {
     await until(() => q('.day-blocked'), 'blocked message');
     expect(document.body.textContent).toContain('다른 창에서 진행 중이에요');
     expect(await storage.getRecords({ kind: FLOW_KIND })).toHaveLength(0);
-    expect([...document.querySelectorAll('button')].map((b) => b.className)).toEqual(expect.arrayContaining(['back link']));
+    expect(q('.go-back').disabled).toBe(false); // the way back (the screen's own back link, lifted into the fixed header)
     expect(q('.start-today')).toBeNull(); expect(q('.go-start.abort')).toBeNull();
   });
   it('without Web Locks a fresh heartbeat of an unfinished day blocks; the other tab\'s day is left untouched', async () => {

@@ -203,7 +203,7 @@ export async function layoutCheck(page) {
     for (const el of document.querySelectorAll('p, h1, h2, h3, h4, li, td, th, label, span, div')) {
       if (el.closest('.testbar')) continue;
       const cs = getComputedStyle(el);
-      if ((cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.clipped.push(`${el.tagName.toLowerCase()}.${el.className} text-clipped`);
+      if ((cs.overflow === 'hidden' || cs.textOverflow === 'ellipsis') && !el.closest('.vh') && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.clipped.push(`${el.tagName.toLowerCase()}.${el.className} text-clipped`);
     }
     window.scrollTo(0, 0);
     return out;

@@ -87,10 +87,20 @@ describe('role routing on screen', () => {
   it('a subject goes straight to the activity flow with a logout button and a sync line', async () => {
     open(); await login('kid.one');
     await until(() => q('input[name="preferred"]'), 'today');
-    expect(text()).toContain('오늘의 활동'); expect(q('.sync-slot .logout')).not.toBeNull(); expect(q('.sync-slot').hidden).toBe(false);
+    expect(text()).toContain('오늘의 활동'); expect(q('.app-header .logout').hidden).toBe(false); expect(q('.sync-slot').hidden).toBe(false);
+  });
+  it('the fixed header carries ← 이전 화면 / 처음으로 / 로그아웃; screens have no back link or logout of their own; the header is absent on the login screen', async () => {
+    open(); await until(() => q('.login-form'), 'login');
+    expect(q('.app-header').hidden).toBe(true);
+    await login('multi.one'); await until(() => q('.area-designer'), 'chooser');
+    expect(q('.app-header').hidden).toBe(false); expect(q('.go-back').disabled).toBe(true); expect(q('.app-header .logout').hidden).toBe(false);
+    expect(document.querySelectorAll('.logout').length).toBe(1);
+    q('.area-counselor').click(); await until(() => q('.counselor-empty'), 'counselor list');
+    expect(q('.screen .back')).toBeNull(); expect(q('.go-back').disabled).toBe(false);
+    q('.go-back').click(); await until(() => q('.area-designer'), 'chooser again');
   });
   it('logout returns to the login screen', async () => {
-    open(); await login('kid.one'); await until(() => q('.sync-slot .logout'), 'logout'); q('.sync-slot .logout').click();
+    open(); await login('kid.one'); await until(() => q('.app-header .logout'), 'logout'); q('.app-header .logout').click();
     await until(() => q('.login-form'), 'login again');
   });
   it('a person with two roles gets a chooser and can reach each area', async () => {
@@ -103,7 +113,7 @@ describe('role routing on screen', () => {
   it('a designer sees the designer area: own subjects, designer mode, test modes; admin sees accounts and shared settings', async () => {
     open(); await login('des.one'); await until(() => q('.go-designer'), 'designer home');
     expect(q('.go-subjects')).not.toBeNull(); expect(q('.go-accounts')).toBeNull(); expect(q('.go-test')).not.toBeNull();
-    q('.sync-slot .logout').click(); await until(() => q('.login-form'), 'login');
+    q('.app-header .logout').click(); await until(() => q('.login-form'), 'login');
     await login('admin.one'); await until(() => q('.go-accounts'), 'admin home'); expect(q('.go-subjects')).toBeNull();
   });
   it('the designer screens run on the server store and say which version is in use and who it reaches', async () => {

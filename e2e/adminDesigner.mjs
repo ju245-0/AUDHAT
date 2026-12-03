@@ -25,7 +25,7 @@ const findings = new Findings();
 const { browser, context } = await launch();
 const page = await newPage(context, findings, 'admin-designer');
 const loginAs = async (id) => { await page.waitForSelector('#login-id'); await page.fill('#login-id', id); await page.fill('#login-password', PW); await page.click('.login-submit'); };
-const logout = async () => { await page.click('.sync-slot .logout'); await page.waitForSelector('.login-form'); };
+const logout = async () => { await page.click('.app-header .logout'); await page.waitForSelector('.login-form'); };
 const activate = async (code, id) => {
   await page.click('.to-activate'); await page.waitForSelector('.activate-form');
   await page.fill('#act-code', code); await page.fill('#act-login-id', id); await page.fill('#act-password', PW); await page.fill('#act-password2', PW); await page.click('.activate-submit');

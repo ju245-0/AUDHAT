@@ -183,8 +183,8 @@ describe('pages', () => {
   it('결과 공개 범위: the four flags are edited and saved as a NEW settings version that becomes the active one', async () => {
     open(); await enter(); await until(() => q('.nav-visibility'));
     q('.nav-visibility').click(); await until(() => q('.visibility-page'));
-    expect(['activityScores', 'elementScores', 'processingSpeedMs', 'trend'].map((k) => q(`.vis-${k}`).checked)).toEqual([true, false, false, false]);
-    q('.vis-elementScores').click(); q('.vis-trend').click();
+    expect(['activityScores', 'elementScores', 'processingSpeedMs', 'trend'].map((k) => q(`.vis-${k}`).checked)).toEqual([true, false, false, true]);
+    q('.vis-elementScores').click();
     expect(q('.unsaved').textContent).toMatch(/저장하지 않은/);
     await saveOnly('공개 범위');
     expect(q('.save-status').textContent).toMatch(/버전/);

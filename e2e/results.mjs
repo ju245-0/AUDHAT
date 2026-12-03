@@ -1,4 +1,4 @@
-// Named scenario (Phase 3A): a participant finishes a day, opens the 결과 tab, switches table / chart, at three screen sizes.
+// Named scenario (Phase 3A, updated for the two-tab 결과 screen): a participant with two finished days opens 결과: 날짜별 (bar charts) and 추이 (line charts), at three screen sizes.
 // Usage: node e2e/results.mjs      (dev server on :5173 is started when needed; uses the dev-only ?legacy-start entry, same as e2e/run.mjs)
 // Output: e2e-artifacts/results-<size>-<view>.png and the facts below on the console. Exit code 1 when a check fails or a browser finding exists.
 import { Findings, BASE, ensureServer, exists, launch, layoutCheck, newPage, shot } from './lib.mjs';
@@ -45,6 +45,11 @@ try {
     const recs = [{ id: 'E2EDAY', userId: 'E2E02', activityId: 'daily_flow', sessionId: 'E2EDAY', kind: 'flow', mode: 'regular', recordedAt: at(50), data: { status: 'completed', startedAt: at(0), endedAt: at(50), mode: 'regular', day, plan, preference: null, dailyEvaluation: null, resultsViewedAt: null } },
       sess(1, 'cheongbaek_flags', [...Array(8)].map((_, i) => u(`a${i}:1`, [i % 4 === 3 ? 'OMI' : 'COR'], 600 + i * 40))),
       sess(2, 'voice_reaction', [...Array(8)].map((_, i) => u(`v${i}:1`, [i % 3 === 2 ? 'LAT' : 'HIT'], 500 + i * 30)))];
+    const shift = (iso) => new Date(Date.parse(iso) - 86400000).toISOString();
+    const yesterday = new Date(d.getTime() - 86400000); const yDay = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    const second = JSON.parse(JSON.stringify(recs).replaceAll('E2EDAY', 'E2EDAYB').replaceAll('E2ES', 'E2ET'));
+    for (const r of second) { r.recordedAt = shift(r.recordedAt); if (r.data.startedAt) { r.data.startedAt = shift(r.data.startedAt); r.data.endedAt = shift(r.data.endedAt); r.data.day = yDay; } }
+    recs.push(...second);
     const { createIndexedDbStorage } = await import('/src/storage/index.js'); // the app's own storage (creates the database and its store)
     const storage = createIndexedDbStorage();
     for (const r of recs) await storage.saveRecord(r);
@@ -54,19 +59,18 @@ try {
   await page.fill('#participant-code', 'E2E02');
   await page.click('.start');
   await page.waitForSelector('.tab-home'); await page.click('.tab-home'); await page.waitForSelector('.today-summary');
-  check('a seeded completed day shows on the home screen', seeded === 3);
+  check('two seeded completed days are in storage', seeded === 6);
   const exportShown = await exists(page, '.small-row .export');
   console.log(`  home: raw export button present = ${exportShown} (dev-entry/legacy start counts as non-participant)`);
   await page.click('.tab-results'); await page.waitForSelector('.results-screen');
-  check('결과 tab lists the completed day', (await page.locator('.results-day').count()) === 1);
-  await look('list');
-  await page.click('.results-day'); await page.waitForSelector('.results-activity table');
-  check('table view has a real table with a caption', (await page.locator('.results-activity table caption').count()) === 1);
-  check('only activity scores are shown by default (elements / speed / trend hidden)', !(await exists(page, '.results-elements')) && !(await exists(page, '.results-speed')) && !(await exists(page, '.results-trend')));
-  await look('day-table');
-  await page.click('.view-chart'); await page.waitForSelector('.results-activity svg');
-  check('chart view draws an svg and keeps the table fallback', (await exists(page, '.results-activity details.chart-fallback table')));
-  await look('day-chart');
+  check('결과 tab lists the two completed days', (await page.locator('.results-day').count()) === 2);
+  check('the 날짜별 tab shows bar charts with a visually hidden table and no 표/그래프 switch', (await exists(page, '.results-activity svg')) && (await exists(page, '.results-activity .vh table')) && !(await exists(page, '.view-switch')));
+  check('only activity scores are shown by default (elements / speed hidden); the 추이 tab exists because trend is on by default', !(await exists(page, '.results-elements')) && !(await exists(page, '.results-speed')) && (await exists(page, '.rtab-trend')));
+  await look('day-default');
+  await page.click('.rtab-trend'); await page.waitForSelector('.trend-activityScores svg');
+  check('추이 tab draws a line chart with checkboxes', (await page.locator('.trend-activityScores .line-toggle').count()) >= 2);
+  await look('trend-default');
+  await page.click('.trend-activityScores .line-toggle >> nth=0'); await look('trend-one-line-off');
 
   // turn every kind on in the designer settings, then look again
   await page.goto(BASE);
@@ -75,16 +79,15 @@ try {
   for (const k of ['elementScores', 'processingSpeedMs', 'trend']) { if (!(await page.isChecked(`.vis-${k}`))) await page.check(`.vis-${k}`); }
   await page.fill('.save-note', 'e2e results'); await page.click('.save');
   await page.waitForFunction(() => /저장했어요/.test(document.querySelector('.save-status')?.textContent ?? ''));
+  await page.click('.nav-history'); await page.waitForSelector('.versions'); await page.click('.versions tbody tr:first-child .activate'); await page.click('.activate-yes'); await page.waitForSelector('.versions tbody tr:first-child .active-marker');
   await page.goto(BASE);
   await page.fill('#participant-code', 'E2E02'); await page.click('.start');
   await page.waitForSelector('.tab-home'); await page.click('.tab-home'); await page.waitForSelector('.today-summary'); await page.click('.tab-results'); await page.waitForSelector('.results-screen');
-  check('with trend on, the list shows the trend table', await exists(page, '.results-trend table'));
-  await look('list-all');
-  await page.click('.view-chart'); await look('list-all-chart');
-  await page.click('.results-day'); await page.waitForSelector('.results-activity');
-  check('with all kinds on, the day shows activity, element and speed sections', (await exists(page, '.results-elements')) && (await exists(page, '.results-speed')));
-  await look('day-all-table');
-  await page.click('.view-chart'); await look('day-all-chart');
+  check('with all kinds on, the day shows activity, element and speed sections', (await exists(page, '.results-activity')) && (await exists(page, '.results-elements')) && (await exists(page, '.results-speed')));
+  await look('day-all');
+  await page.click('.rtab-trend'); await page.waitForSelector('.trend-activityScores svg');
+  check('with all kinds on, the 추이 tab has activity, element and speed charts', (await exists(page, '.trend-elementScores svg')) && (await exists(page, '.trend-processingSpeed svg')));
+  await look('trend-all');
 } catch (e) { check('scenario', false, e.message.slice(0, 200)); await shot(page, 'FAIL-results').catch(() => {}); }
 await browser.close(); server.stop();
 console.log('LAYOUT ISSUES', JSON.stringify(issues, null, 1));

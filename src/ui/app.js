@@ -16,6 +16,7 @@ import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
 import { completedDays, getVisibleResults, getVisibleTrend, todayUnfinished } from '../results/visibleResults.js';
+import { trendTabVisible } from '../results/visibility.js';
 import { mergeById } from '../results/mergeRecords.js';
 import { createResultsScreens } from '../results/screens.js';
 import { AREAS } from '../auth/roles.js';
@@ -89,8 +90,12 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- shell: header (처음으로) + screen + bottom bar (test / demo / check only)
   // The bar buttons never take keyboard focus (tabindex -1, mousedown is cancelled), so the Space / Enter keys of the activities never press them.
   const barButton = (cls, label, onclick) => h('button', { type: 'button', class: cls, tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick }, label);
+  // the fixed header: ← 이전 화면 (the `.back` link of the shown screen, lifted here by frame()), 처음으로, 로그아웃 (logged in only)
+  let pageBack = null;
+  const goBackButton = barButton('back go-back', '← 이전 화면', () => { pageBack?.click(); });
   const goStartButton = barButton('go-start', '처음으로', () => requestStart());
-  const header = h('header', { class: 'app-header', hidden: true }, goStartButton);
+  const logoutButton = barButton('logout', '로그아웃', () => afterLogin(null));
+  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, logoutButton);
   const screen = h('div', { class: 'screen' });
   // DEV ENTRY (local development only; removed from production builds, see src/dev/devEntry.js). `services.devEntry === false` switches it off in tests.
   const dev = import.meta.env.DEV && services.devEntry !== false
@@ -128,7 +133,12 @@ export function createApp({ root, services }) {
   /** Which bar buttons apply right now. Not applicable = shown greyed (disabled), never removed. */
   function refreshChrome() {
     const testLike = state.mode !== 'regular' && !state.atStart;
-    header.hidden = state.atStart || Boolean(screen.querySelector('.login-form, .activate-form'));
+    const loggedIn = Boolean(session?.user);
+    const busy = Boolean(state.flow || state.run); // during an activity or a running day only 처음으로 (with its question) leaves
+    header.hidden = Boolean(screen.querySelector('.login-form, .activate-form')) || (state.atStart && !loggedIn);
+    goStartButton.hidden = state.atStart;
+    goBackButton.disabled = !pageBack || busy;
+    logoutButton.hidden = !loggedIn; logoutButton.disabled = busy;
     bar.hidden = !testLike;
     root.classList.toggle('has-testbar', testLike);
     if (!testLike) { bar.replaceChildren(); return; }
@@ -210,10 +220,14 @@ export function createApp({ root, services }) {
     const b = behaviorsFor(state.mode);
     leaveStartIfNeeded(state.nextIsStart);
     state.nextIsStart = false;
-    mount(screen, h('main', { class: 'wrap' },
+    const main = h('main', { class: 'wrap' },
       b.banner === 'full' ? h('div', { class: 'banner banner-full' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       b.banner === 'corner' ? h('div', { class: 'banner banner-corner' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
-      ...content, session ? syncSlot : null)); // the sync line + logout sit at the end of every screen (the fixed 처음으로 header would cover them at the top)
+      ...content, session ? syncSlot : null); // the sync line sits at the end of every screen
+    mount(screen, main);
+    const backs = [...main.querySelectorAll('button.back')]; // the per-screen "back" link moves into the fixed header (its click handler stays on the detached element)
+    pageBack = backs[0] ?? null;
+    for (const b of backs) b.remove();
     refreshChrome();
     if (session) syncRefresh();
   }
@@ -545,7 +559,7 @@ export function createApp({ root, services }) {
     const u = session?.user;
     if (!u) { syncSlot.hidden = true; syncSlot.replaceChildren(); return; }
     const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null;
-    mount(syncSlot, line, h('span', { class: 'who' }, `${u.code} `), h('button', { type: 'button', class: 'logout link', tabindex: '-1', onclick: () => afterLogin(null) }, '로그아웃'));
+    mount(syncSlot, line, h('span', { class: 'who' }, u.code));
     syncSlot.hidden = Boolean(state.run);
   }
   session?.onSyncChange(syncRefresh);
@@ -595,7 +609,7 @@ export function createApp({ root, services }) {
     if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular', { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: await dayLockHeld(dayLocks(), lockNameOf(userId)) }) }); } catch (error) { console.error('[AUDHAT] recovery failed', error); } } // a day left open by a closed tab becomes 'interrupted'
     const records = await flowRecordsOf(userId);
     flowScreens.home({ userId, summary: homeSummary(records), hasRecords: records.length > 0 }, {
-      onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onSwitchUser: showStart, onExport: canExportRaw() ? exportAll : null,
+      onToday: showToday, onRecords: () => showRecords(userId), onResults: () => showResultsTab(userId), onExport: canExportRaw() ? exportAll : null,
     });
   }
 
@@ -613,9 +627,9 @@ export function createApp({ root, services }) {
     const settings = getActiveDesigner();
     const today = new Date((services.now ? services.now() : new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
     const days = completedDays(records);
-    resultsScreens.showList({
-      days, unfinishedToday: todayUnfinished(records, today), trend: getVisibleTrend({ records, settings }),
-      onDay: (id) => { const dayRecord = records.find((r) => r.id === id); resultsScreens.showDay({ result: getVisibleResults({ dayRecord, records, settings }), back: () => showResultsTab(userId) }); },
+    resultsScreens.showResults({
+      days, unfinishedToday: todayUnfinished(records, today), trend: getVisibleTrend({ records, settings }), trendEnabled: trendTabVisible('regular', settings),
+      getDay: (id) => getVisibleResults({ dayRecord: records.find((r) => r.id === id), records, settings }),
       back: () => showHome(userId),
     });
   }

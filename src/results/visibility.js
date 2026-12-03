@@ -16,6 +16,9 @@ export function resultVisibilityOf(settings) {
 /** Test / demo / check modes are designer and admin tools: they always show the activity scores (the flags only govern participants). */
 export const visibilityFor = (mode, settings) => ((mode ?? 'regular') === 'regular' ? resultVisibilityOf(settings) : { ...VISIBILITY_DEFAULTS, activityScores: true });
 
+/** The 추이 tab exists when `trend` is on AND at least one of the activity / element scores is visible (processing speed alone is not enough). */
+export const trendTabVisible = (mode, settings) => { const v = visibilityFor(mode, settings); return Boolean(v.trend && (v.activityScores || v.elementScores)); };
+
 /** Errors of a `resultVisibility` block ([] = ok). */
 export function validateResultVisibility(v) {
   if (v === undefined) return [];

@@ -1056,5 +1056,5 @@
       }
     ]
   },
-  "resultVisibility": { "activityScores": true, "elementScores": false, "processingSpeedMs": false, "trend": false }
+  "resultVisibility": { "activityScores": true, "elementScores": false, "processingSpeedMs": false, "trend": true }
 }

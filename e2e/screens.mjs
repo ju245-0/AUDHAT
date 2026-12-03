@@ -62,7 +62,7 @@ async function snap(name, { full = true } = {}) {
   await page.setViewportSize({ width: 1280, height: 800 });
 }
 const loginAs = async (id) => { await page.waitForSelector('#login-id'); await page.fill('#login-id', id); await page.fill('#login-password', PW); await page.click('.login-submit'); };
-const logout = async () => { await page.click('.sync-slot .logout'); await page.waitForSelector('.login-form'); };
+const logout = async () => { await page.click('.app-header .logout'); await page.waitForSelector('.login-form'); };
 const activate = async (code, id, shotName = null) => {
   await page.click('.to-activate'); await page.waitForSelector('.activate-form');
   if (shotName) await snap(shotName);
@@ -132,8 +132,8 @@ try {
   await step('results', async () => {
     await page.click('.tab-results'); await page.waitForSelector('.results-screen'); await snap('22-results-list');
     await page.click('.results-day'); await page.waitForSelector('.results-screen h2'); await page.waitForTimeout(400); await snap('23-results-day-default');
-    if (await exists(page, '.view-table')) { await page.click('.view-table'); await page.waitForTimeout(300); await snap('23-results-day-table'); }
-    if (await exists(page, '.view-chart')) { await page.click('.view-chart'); await page.waitForTimeout(300); await snap('24-results-day-chart'); }
+    if (await exists(page, '.rtab-trend')) { await page.click('.rtab-trend'); await page.waitForTimeout(300); await snap('24-results-trend'); await snap('26-header-participant-viewport', { full: false }); await page.click('.rtab-day'); }
+    await page.waitForTimeout(200); await snap('25-results-day-bars');
   });
   await logout();
   stage('counselor');

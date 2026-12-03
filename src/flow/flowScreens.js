@@ -93,7 +93,7 @@ export function createFlowScreens({ frame }) {
         h('button', { type: 'button', class: 'home', onclick: onHome }, texts.sessionEnd.toStart));
     },
     /** Regular mode home: today, streak, this week, tabs. */
-    home({ userId, summary, hasRecords }, { onToday, onRecords, onResults, onSwitchUser, onExport }) {
+    home({ userId, summary, hasRecords }, { onToday, onRecords, onResults, onExport }) {
       const t = texts.home;
       frame(
         h('h2', {}, t.title), h('p', { class: 'note' }, userId),
@@ -106,7 +106,6 @@ export function createFlowScreens({ frame }) {
           h('button', { type: 'button', class: 'tab-records', disabled: !hasRecords, onclick: onRecords }, t.recordsTab),
           onResults ? h('button', { type: 'button', class: 'tab-results', onclick: onResults }, RESULT_TEXTS.tab) : null),
         h('div', { class: 'small-row' },
-          h('button', { type: 'button', class: 'switch-user link', onclick: onSwitchUser }, t.switchUser),
           onExport ? h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export) : null));
     },
     records({ list }, { onHome }) {

@@ -287,7 +287,6 @@ label:has(> input[type='radio']), label:has(> input[type='checkbox']) { display:
 /* B2: 시작 and 홈 do not touch */
 .tab-home { margin-left: 12px; }
 /* B3: charts use the available width */
-.chart { max-width: 720px; }
 .empty-chart { margin: 8px 0; }
 /* A1: designer screens are as wide as counselor screens */
 .wrap:has(.designer-layout) { max-width: 1200px; }
@@ -310,3 +309,22 @@ input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type=
 input[type='file'] { min-height: 44px; padding: 8px 0; max-width: 100%; }
 button.link { min-width: 44px; justify-content: center; }
 select { max-width: 100%; }
+
+/* ---- header buttons (이전 화면 / 처음으로 / 로그아웃) and the two-tab results screen ---- */
+.app-header { gap: 8px; padding-left: 8px; padding-right: 8px; }
+.app-header button { padding: 0 12px; white-space: nowrap; min-height: 44px; }
+.app-header button[hidden] { display: none; }
+.app-header button:disabled { opacity: 0.45; cursor: not-allowed; }
+.app-header .logout { margin-left: auto; }
+@media (max-width: 400px) { .app-header { gap: 6px; padding-left: 6px; padding-right: 6px; } .app-header button { padding: 0 9px; font-size: 0.92rem; } }
+.results-tabs { display: flex; gap: 6px; margin: 12px 0 8px; border-bottom: 2px solid var(--line); }
+.results-tabs .rtab { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; margin-bottom: -2px; padding: 0 16px; }
+.results-tabs .rtab[aria-selected='true'] { border-bottom-color: var(--accent); font-weight: 700; color: var(--accent); }
+.results-dates { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.results-dates[hidden] { display: none; }
+.results-dates .results-day[aria-pressed='true'] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.chart-box { margin: 6px 0 14px; }
+.chart-legend li label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.results-trend-body .chart { max-width: 560px; }
+.empty.trend-empty { padding: 16px 0; }
+@media (prefers-color-scheme: dark) { .results-dates .results-day[aria-pressed='true'], .results-tabs .rtab[aria-selected='true'] { color: #14171c; } .results-tabs .rtab[aria-selected='true'] { color: var(--accent); } }

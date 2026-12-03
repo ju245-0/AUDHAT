@@ -20,10 +20,10 @@ const withVis = (v) => ({ ...preset, resultVisibility: v });
 const ALL = { activityScores: true, elementScores: true, processingSpeedMs: true, trend: true };
 
 describe('the flags', () => {
-  it('defaults: activity scores only; a document block overrides key by key; modes other than regular always show activity scores', () => {
-    expect(VISIBILITY_DEFAULTS).toEqual({ activityScores: true, elementScores: false, processingSpeedMs: false, trend: false });
+  it('defaults: activity scores and the trend; a document block overrides key by key; modes other than regular always show activity scores', () => {
+    expect(VISIBILITY_DEFAULTS).toEqual({ activityScores: true, elementScores: false, processingSpeedMs: false, trend: true });
     expect(resultVisibilityOf(null)).toEqual(VISIBILITY_DEFAULTS);
-    expect(resultVisibilityOf({ resultVisibility: { elementScores: true, trend: 'yes' } })).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: false });
+    expect(resultVisibilityOf({ resultVisibility: { elementScores: true, trend: 'yes' } })).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: true });
     expect(visibilityFor('check', { resultVisibility: { activityScores: false } }).activityScores).toBe(true);
     expect(visibilityFor('regular', { resultVisibility: { activityScores: false } }).activityScores).toBe(false);
   });
