@@ -3,6 +3,8 @@
 // The passwords below are public on purpose: they only exist in a local, git-ignored dev database.
 import { createServices } from '../../server/services.js';
 import preset from '../../src/config/designerPreset.json';
+import { syntheticRawDay } from './rawDay.js';
+import { tagSentence } from '../../src/activities/dictation/tagging.js';
 
 export const DEV_ACCOUNTS = Object.freeze({
   admin: { loginId: 'dev.admin', password: 'local-dev-pw-admin-2026' },
@@ -63,6 +65,8 @@ export function seedDev({ db, now = () => new Date() }) {
     put(session(`SYN-${back}-2`, new Date(d.getTime() + 12 * 60000), 'voice_reaction', [...Array(good).fill('HIT'), 'OMI', 'LAT', 'OMI'], { dailySessionId: flowId, order: 2 }));
     put(session(`SYN-${back}-3`, new Date(d.getTime() + 20 * 60000), 'dictation', [...Array(good - 1).fill('COR'), 'OMI', 'WRG', 'ORD'], { dailySessionId: flowId, order: 3 }));
   }
+  // one extra finished day with SYNTHETIC raw / presented events for the four activities that have special counselor views (see rawDay.js)
+  for (const rec of syntheticRawDay(new Date(base.getTime() - 3 * 3600000), dayText)) put(rec);
   put(session('SYN-OLD-1', new Date(base.getTime() - 7 * 86400000), 'song_word', ['HIT', 'HIT', 'OMI', 'HIT', 'OMI', 'HIT'], null));
   put(session('SYN-OLD-2', new Date(base.getTime() - 6 * 86400000), 'song_word', ['HIT', 'OMI', 'OMI', 'HIT', 'HIT', 'HIT'], null));
   return { accounts: out, recordCount: n, settingsVersion: saved.version };

@@ -122,7 +122,11 @@ try {
   const plan = [['cheongbaek_flags', '청기백기', 'completed', 'SCRS1'], ['voice_reaction', '목소리 반응하기', 'completed', 'SCRS2'], ['dictation', '받아 말하기', 'completed', 'SCRS3']].map(([activityId, name, status, sessionId], i) => ({ order: i + 1, activityId, name, status, sessionId }));
   const flowRec = { id: 'SCRDAY', userId: 'x', activityId: 'daily_flow', sessionId: 'SCRDAY', kind: 'flow', mode: 'regular', recordedAt: at(50), data: { status: 'completed', startedAt: at(0), endedAt: at(50), mode: 'regular', day, plan, preference: null, dailyEvaluation: null, resultsViewedAt: null } };
   const sess = (n, act, tags) => { const r = record(`SCRSESS${n}`, (60 - 10 * n) / 60, tags, act); r.sessionId = `SCRS${n}`; r.data.flow = { dailySessionId: 'SCRDAY', order: n }; return r; };
-  const seeds = [flowRec, sess(1, 'cheongbaek_flags', ['COR', 'COR', 'OMI', 'COR', 'COR', 'LAT', 'COR', 'COR']), sess(2, 'voice_reaction', ['HIT', 'HIT', 'LAT', 'HIT', 'OMI', 'HIT']), sess(3, 'dictation', ['COR', 'COR', 'COR', 'OMI']),
+  // the dev seed's SYNTHETIC raw day (built from tools/seedDev/rawDay.js by the dev seed build) so the four activity views have data
+  spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'vite.seed.config.js', '--logLevel', 'error'], { encoding: 'utf8' });
+  const { syntheticRawDay } = await import('../dist-seed/rawDay.js');
+  const rawDay = syntheticRawDay(new Date(Date.now() - 3 * 3600000), (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  const seeds = [...rawDay, flowRec, sess(1, 'cheongbaek_flags', ['COR', 'COR', 'OMI', 'COR', 'COR', 'LAT', 'COR', 'COR']), sess(2, 'voice_reaction', ['HIT', 'HIT', 'LAT', 'HIT', 'OMI', 'HIT']), sess(3, 'dictation', ['COR', 'COR', 'COR', 'OMI']),
     record('SCR-OLD1', 30, ['HIT', 'HIT', 'OMI', 'HIT'], 'song_word'), record('SCR-OLD2', 26, ['HIT', 'OMI', 'OMI', 'HIT', 'HIT'], 'song_word'), record('SCR-OLD3', 3, ['HIT', 'HIT', 'HIT', 'OMI'], 'song_word')];
   const posted = await page.evaluate(async (recs) => { const out = []; for (const r of recs) out.push((await fetch('/records', { method: 'POST', credentials: 'same-origin', headers: { 'X-Audhat-Csrf': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ record: r }) })).status); return out; }, seeds);
   if (!posted.every((s) => s === 201)) skipped.push(`seed upload statuses: ${posted.join(',')}`);
@@ -158,6 +162,12 @@ try {
     await press('.sub-activity'); await press('.view-all'); await wait(); await snap('39-frame-trend-all-days', { sizes: FRAME_SIZES });
     await press('.period-month'); await wait(); await snap('39b-frame-trend-month', { sizes: FRAME_SIZES });
     await press('.chart-table-toggle'); await wait(); await snap('39c-frame-trend-table', { sizes: FRAME_SIZES });
+    // the four activity views (노래 시간축 / 목소리 입력 시점 지도 / 지시키 타임라인 / 받아 말하기 단어 칩) on the dev seed's synthetic raw day
+    await press('.right-results'); await press('.session-item[data-id="SYN-RAWDAY"]'); await wait();
+    for (const a of ['song_word', 'voice_reaction', 'instruction_key', 'dictation']) {
+      await press(`.pill-${a}`); await press('.side-deep'); await wait(); await snap(`35v-frame-visual-${a}`, { sizes: FRAME_SIZES });
+      await press('.side-detail'); await wait(); await snap(`35w-frame-detail-visual-${a}`, { sizes: FRAME_SIZES });
+    }
     await press('.open-report'); await page.waitForSelector('.report-corrections'); await snap('34-counselor-report');
   });
   await logout();

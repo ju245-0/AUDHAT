@@ -403,3 +403,15 @@ main.wrap:has(.frame-root) { max-width: 1280px; }
 .frame-root .frame-notice { border-left: 4px solid #6b6b6b; background: #f0f0f0; padding: 8px 10px; margin: 8px 0; }
 .frame-root .chart-table th[scope='row'] { white-space: nowrap; }
 .frame-root .chart-scroll .chart { max-width: none; }
+
+.frame-root .chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0; }
+.frame-root .word-chip { border: 2px solid #009E73; border-radius: 16px; padding: 6px 12px; background: #fff; }
+.frame-root .word-chip .chip-state { font-size: .85em; color: #333; }
+.frame-root .chip-omission { border-style: dashed; border-color: #D55E00; text-decoration: line-through; }
+.frame-root .chip-omission .chip-state { text-decoration: none; display: inline-block; }
+.frame-root .chip-substitution { border-color: #E69F00; background: #fff7e6; }
+.frame-root .chip-transposition { border-color: #0072B2; background: #e8f3fb; }
+.frame-root .chip-insertion { border-style: dotted; border-color: #CC79A7; background: #fbeef5; }
+.frame-root .visual h4 { margin: 12px 0 6px; }
+.scroll-hint { display: none; margin: 2px 0 0; font-size: 13px; color: #555; }
+@media (max-width: 700px) { .scroll-hint { display: block; } }

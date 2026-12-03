@@ -27,7 +27,7 @@ const pickKey = (u) => `${u.ownerType}:${u.version}`;
 export function createServerCounselorScreens({ frame, data, nameOf, download, print = () => globalThis.print(), now = () => new Date().toISOString(), back = null, hasBack = () => true }) {
   const reportScreens = createReportScreens({ frame });
   const states = new Map(); // subject code -> { period, custom, pick, applyExclusions, reasonFor }
-  const newUi = () => ({ tab: 'records', groupId: null, activity: 'all', section: 'overview', which: 0, trial: 0, view: 'active', period: 'all', month: null, sub: 'activity', on: {} });
+  const newUi = () => ({ tab: 'records', groupId: null, activity: 'all', section: 'overview', which: 0, trial: 0, vt: 0, view: 'active', period: 'all', month: null, sub: 'activity', on: {} });
   const stateOf = (code) => { if (!states.has(code)) states.set(code, { pick: null, applyExclusions: true, reasonFor: null, message: '', ui: newUi() }); return states.get(code); };
 
   const failure = (e, retry, backFn) => frame(

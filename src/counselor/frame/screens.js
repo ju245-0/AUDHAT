@@ -9,6 +9,8 @@ import { barChart, lineChart } from '../../results/charts.js';
 import { participationText } from '../data.js';
 import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, SMALL_N, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
+import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
+import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
 export const TOP_TABS = Object.freeze([
   { id: 'regular', label: '일반 기록', ready: true },
@@ -236,6 +238,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const pick = h('label', {}, '문항 ', h('select', { class: 'trial-select', onchange: (e) => { ui.trial = Number(e.target.value); drawAll(); } }, rows.map((x, i) => h('option', { value: i, selected: i === ui.trial }, `${x.n}번 · ${x.result}`))));
     const a = d.answer;
     return h('div', { class: 'frame-trial-detail' }, pick,
+      visualPanel(s, t.trialId),
       table(['항목', '내용'], [['블록', t.block], ['자극', t.stimulus], ['응답', t.response], ['반응시간', t.value], ['결과', t.result], ['태그', t.tags], ['비고', t.note]]),
       d.presses.length ? h('div', {}, h('h4', {}, '입력 시점'), table(['키', '첫 소리부터(ms)'], d.presses.map((p) => [p.name, p.atMs ?? '-']))) : null,
       d.sounds.length ? h('div', {}, h('h4', {}, '소리'), table(['소리', '시작(ms)'], d.sounds.map((x) => [x.roleKo, x.atMs ?? '-']))) : null,
@@ -261,14 +264,48 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
       h('p', { class: 'note' }, `난이도 레벨: ${lv ?? '이 기록에는 난이도 레벨이 없어요'}. 난이도 효과와 함께 해석해야 해요.`));
   }
 
+  // ---- activity-specific views (노래 시간축 / 입력 시점 지도 / 지시키 타임라인 / 받아 말하기 단어 칩): models in ./visuals.js
+  const SYMBOLS = { hit: '●', late: '▲', repeat: '◆', stray: '✕', other: '□' };
+  function wordChips(t) {
+    return h('div', { class: 'word-chips', 'data-trial': t.trialId },
+      h('p', { class: 'note' }, `원문: ${t.original}`), h('p', { class: 'note' }, `받아 말한 글: ${t.said || '-'}`),
+      h('ul', { class: 'chip-list', 'aria-label': '원문 단어' }, t.words.map((w) => h('li', { class: `word-chip chip-${w.state}`, 'data-state': w.state }, w.text, w.state === 'ok' ? null : h('span', { class: 'chip-state' }, ` ${WORD_STATE_LABEL[w.state] ?? w.state}`)))),
+      t.inserted.length ? h('ul', { class: 'chip-list', 'aria-label': '끼어든 말' }, t.inserted.map((w) => h('li', { class: 'word-chip chip-insertion', 'data-state': 'insertion' }, w.text, h('span', { class: 'chip-state' }, ` ${WORD_STATE_LABEL.insertion}`)))) : null);
+  }
+  function visualPanel(s, onlyTrialId = null) {
+    const v = visualFor(s.record.activityId, s.record);
+    if (!v) return null;
+    if (!v.available) return h('p', { class: 'frame-notice visual-unavailable', role: 'status' }, v.notice);
+    const all = v.trials;
+    const list = onlyTrialId === null ? all : all.filter((t) => t.trialId === onlyTrialId);
+    if (!list.length) return null;
+    if (ui.vt >= list.length) ui.vt = 0;
+    const pick = onlyTrialId === null && list.length > 1 ? h('label', { class: 'frame-which' }, '문제 ', h('select', { class: 'visual-trial-select', onchange: (e) => { ui.vt = Number(e.target.value); drawAll(); } }, list.map((t, i) => h('option', { value: i, selected: i === ui.vt }, `${i + 1}번 · ${t.trialId}`)))) : null;
+    const t = onlyTrialId === null ? list[ui.vt] : list[0];
+    if (v.kind === 'dictation') {
+      const dist = v.positions;
+      return h('div', { class: 'visual visual-dictation' }, h('h4', {}, '단어별 결과'), pick, wordChips(t),
+        h('p', { class: 'note' }, `상태: ${Object.entries(WORD_STATE_LABEL).map(([k, x]) => `${x}`).join(' · ')}`),
+        onlyTrialId === null ? [h('h4', {}, '오류 위치 분포(앞 · 가운데 · 뒤)'), v.errorCount === 0 ? h('p', { class: 'empty' }, '오류가 없어요.') : chartWithTable({ chart: (width) => barChart({ items: dist.map((d) => ({ label: d.label, value: d.count, valueText: `${d.count}개` })), max: Math.max(1, ...dist.map((d) => d.count)), title: '오류 위치 분포', width }), head: ['위치', '오류 수'], rows: dist.map((d) => [d.label, d.count]), caption: '오류 위치 분포' })] : null);
+    }
+    const spec = v.kind === 'song' ? songItems(t) : (v.kind === 'voice' ? voiceItems(t) : instructionItems(t));
+    const tbl = v.kind === 'song' ? songTable(t) : (v.kind === 'voice' ? voiceTable(t) : instructionTable(t));
+    const title = v.kind === 'song' ? `노래 시간축 · 찾을 단어 ${t.targetWord}` : (v.kind === 'voice' ? '입력 시점 지도' : `입력 타임라인 · ${t.dsl}`);
+    const legend = v.kind === 'song' ? h('ul', { class: 'marker-legend visual-legend' }, Object.entries(SONG_PRESS_KINDS).map(([k, x]) => h('li', {}, h('span', { class: 'mk', 'aria-hidden': 'true' }, SYMBOLS[k]), ` ${x}`)), h('li', {}, h('span', { class: 'mk', 'aria-hidden': 'true' }, '▮'), ' 초록 = 제때 구간, 주황 = 늦은 구간'))
+      : h('p', { class: 'note' }, v.kind === 'voice' ? '파란 칸 = 화자가 바뀐 발화, ▲ = 첫 반응 시점, 속이 빈 표식 = 정답 키가 아닌 키' : '● = 누른 키, 속이 빈 ● = 시행 밖에서 누름, 점선 = 지시 끝, 맨 오른쪽 점선 = 시행 끝');
+    return h('div', { class: `visual visual-${v.kind}` }, h('h4', {}, title), pick, legend,
+      chartWithTable({ chart: (width) => timelineChart({ width, title, lengthMs: t.lengthMs, rows: spec.rows, items: spec.items }), head: tbl.head, rows: tbl.rows, caption: title }),
+      h('p', { class: 'scroll-hint' }, '차트가 좁은 화면보다 넓으면 좌우로 밀어서 볼 수 있어요.'),
+      v.kind === 'instruction' ? h('p', { class: 'note predicate-note' }, PREDICATE_NOTE) : null);
+  }
+
   function deepPanel(s) {
     const a = s.record.activityId; const units = s.counted;
     const rts = units.map((u) => u.measures?.rt_ms).filter(Number.isFinite);
     const bins = [[0, 300], [300, 600], [600, 900], [900, 1200], [1200, 1500], [1500, 2000], [2000, 3000], [3000, Infinity]];
     const hist = bins.map(([from, to]) => ({ label: `${from}~${to === Infinity ? '' : to} ms`, n: rts.filter((x) => x >= from && x < to).length }));
     const press = units.filter((u) => u.attrs?.pressed || u.attrs?.pressCount !== undefined).length;
-    return h('div', { class: 'frame-deep' },
-      h('p', { class: 'note' }, `${nameOf(a)}의 활동별 전용 그림(예: 노래 속 단어의 시간축, 입력 시점 지도)은 원자료에 시간 자료가 있을 때만 그려요. 이 기록으로 그릴 수 있는 것만 아래에 보여요.`),
+    return h('div', { class: 'frame-deep' }, visualPanel(s),
       rts.length ? [h('h4', {}, '반응시간 분포'), chartWithTable({ chart: (width) => barChart({ items: hist.map((x) => ({ label: x.label, value: x.n, valueText: `${x.n}개` })), max: Math.max(1, ...hist.map((x) => x.n)), title: '반응시간 분포', width }), head: ['구간', '개수'], rows: hist.map((x) => [x.label, x.n]), caption: '반응시간 분포' })] : h('p', { class: 'empty' }, '반응시간 자료가 없어요.'),
       press ? h('p', { class: 'note' }, `키 입력이 기록된 문항 ${press}개`) : null);
   }
