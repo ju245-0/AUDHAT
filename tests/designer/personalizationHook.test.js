@@ -154,3 +154,43 @@ describe('inputs of the allocation', () => {
     expect(later.elementScores).toEqual(first.elementScores);
   });
 });
+
+describe('choosing the preferred activity', () => {
+  it('accepts every activity the allocation showed, even ones the stub list does not contain; rejects others', async () => {
+    const hook = await setup({ designer: designerDoc({ personalization: { activitiesPerDay: 5 } }) });
+    const shown = await hook.getTodaysActivities('u1');
+    expect(shown.length).toBeGreaterThan(0);
+    for (const id of shown) await expect(hook.onPreferenceSelected('u1', id)).resolves.not.toThrow();
+    const outside = POOL.find((id) => !shown.includes(id));
+    if (outside) await expect(hook.onPreferenceSelected('u1', outside)).rejects.toThrow(RangeError);
+  });
+  it('the stub path still checks against the stub list', async () => {
+    const hook = await setup({ designer: null });
+    const shown = await hook.getTodaysActivities('u1');
+    await expect(hook.onPreferenceSelected('u1', shown[0])).resolves.not.toThrow();
+    await expect(hook.onPreferenceSelected('u1', 'recall_answer')).rejects.toThrow(RangeError);
+  });
+});
+
+describe('the shown list and the choice check never disagree (the example preset, as the dev accounts use it)', () => {
+  const dayOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const presetDoc = async () => ({ ...(await import('../../src/config/designerPreset.json')).default, settingsVersion: 1 });
+  for (const days of [0, 1, 5]) {
+    it(`with ${days} past day(s): every activity of the list is accepted when the list is passed, and also by the hook alone; nothing else is`, async () => {
+      const designer = await presetDoc();
+      const storage = createMemoryStorage();
+      for (let back = days; back >= 1; back -= 1) {
+        const d = new Date(NOW().getTime() - back * 86400000);
+        await storage.saveRecord(flow({ id: `F${back}`, recordedAt: d.toISOString(), data: { status: 'completed', day: dayOf(d), plan: [{ activityId: 'song_word', status: 'completed' }] } }));
+      }
+      const hook = createAllocatingPersonalization({ storage, getDesigner: () => designer, now: NOW });
+      const shown = await hook.getTodaysActivities('u1');
+      expect(shown.length).toBeGreaterThan(0);
+      for (const id of shown) {
+        await expect(hook.onPreferenceSelected('u1', id, shown)).resolves.not.toThrow();
+        await expect(hook.onPreferenceSelected('u1', id)).resolves.not.toThrow();
+      }
+      await expect(hook.onPreferenceSelected('u1', 'not_an_activity', shown)).rejects.toThrow(RangeError);
+    });
+  }
+});

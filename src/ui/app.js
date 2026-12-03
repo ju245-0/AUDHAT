@@ -291,8 +291,17 @@ export function createApp({ root, services }) {
     const todays = await services.personalization.getTodaysActivities(userId);
     const allocation = services.personalization.lastAllocation?.() ?? null; // the snapshot of the allocation, saved on the day-session record (data.allocation)
     let chosen = null;
+    const startError = h('p', { class: 'start-error note', role: 'alert' }, '');
     const start = h('button', { type: 'button', class: 'start-today', disabled: true, onclick: async () => {
-      await services.personalization.onPreferenceSelected(userId, chosen);
+      startError.textContent = '';
+      try {
+        if (!todays.includes(chosen)) throw new RangeError('not in the list that is shown'); // the SAME list object that built the screen
+        await services.personalization.onPreferenceSelected(userId, chosen, todays);
+      } catch {
+        // never a silent "nothing happens": say it in one line (the participant can pick again; the list is today's list)
+        startError.textContent = '고른 활동을 오늘 시작할 수 없어요. 목록에서 다시 골라 주세요.';
+        return;
+      }
       await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
     } }, '시작');
     frame(
@@ -300,6 +309,7 @@ export function createApp({ root, services }) {
       h('ul', { class: 'list' }, todays.map((id) => h('li', { class: 'card' },
         h('label', {}, h('input', { type: 'radio', name: 'preferred', value: id, onchange: () => { chosen = id; start.disabled = false; } }), ` ${nameOf(id)}`)))),
       h('p', {}, '오늘 가장 마음에 드는 활동을 골라주세요.'),
+      startError,
       start,
       h('button', { type: 'button', class: 'tab-home link', onclick: () => showHome(userId) }, '홈'));
   }
@@ -481,7 +491,8 @@ export function createApp({ root, services }) {
     if (mod.textInput) {
       const setting = inputSetting(mode);
       const availability = setting === 'keyboard' ? null : await speechInput.availability();
-      const choice = chooseInput({ setting, availability });
+      const permission = setting === 'keyboard' || !availability?.usable ? null : await speechInput.permission?.();
+      const choice = chooseInput({ setting, availability, permission });
       inputArgs = { speech: speechInput, inputMode: choice.mode, inputInfo: { setting, reason: choice.reason, availabilityState: availability?.state ?? null } };
     }
     let ctxHolder = null;

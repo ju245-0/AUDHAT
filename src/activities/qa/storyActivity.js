@@ -10,6 +10,7 @@
 import { PyRandom } from '../../stimuli/pyRandom.js';
 import { abortableWait } from '../framework/index.js';
 import { guarded } from '../common.js';
+import { createInputSession, switchEvent } from '../inputSession.js';
 import { answerRaw, captureAnswer, keyboardLatencyMs, scoringText, speechOnsetApproxMs } from '../answerCapture.js';
 import { drawQuestions } from './questionDraw.js';
 import { mixPassage } from './noiseMix.js';
@@ -38,6 +39,7 @@ export function createStoryActivity({
   activityId, guideText, material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window,
   onJudgment, speech, inputMode, inputInfo = {}, maxAnswerMs,
 }) {
+  const input = createInputSession({ mode: inputMode, inputInfo }); // the input of THIS session: may fall back to the keyboard
   const total = volume.blocks * volume.itemsPerBlock;
   const noisy = activityId === 'listening_in_noise';
   let plan = null;
@@ -64,7 +66,7 @@ export function createStoryActivity({
       ctx.recorder.set('inputMode', inputMode);
       ctx.recorder.set('recognizer', speech.info(inputMode));
       ctx.recorder.set('inputSelection', inputInfo);
-      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
+      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: input.initialReason ?? inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
       for (const p of plan) {
         await loadBuffer(p.story.clipId);
         for (const q of p.questions) await loadBuffer(q.clipId);
@@ -151,14 +153,15 @@ export function createStoryActivity({
     const played = await playClips(ctx, signal, steps);
     const q = played[played.length - 1];
     const stimulusEndMs = q.onsetMs + q.durationMs;
-    ui.showStatus?.('answering', { text: inputMode === 'speech' ? '답을 말씀하세요. 끝나면 엔터를 누르세요.' : '답을 입력하고 엔터를 누르세요.' });
-    const answer = await captureAnswer({ ui, speech, mode: inputMode, prompt: question.question_text, maxMs: answerMs, keyTarget, clock: ctx.clock, wait, signal });
+    ui.showStatus?.('answering', { text: input.mode === 'speech' ? '답을 말씀하세요. 끝나면 엔터를 누르세요.' : '답을 입력하고 엔터를 누르세요.' });
+    const answer = await captureAnswer({ ui, speech, mode: input.mode, prompt: question.question_text, maxMs: answerMs, keyTarget, clock: ctx.clock, wait, signal, input, onSwitch: (sw) => ctx.recorder.addRaw(switchEvent({ ...sw, trialId, setting: inputInfo.setting ?? null })) });
+    const usedMode = answer.mode; // 'keyboard' when the speech input fell back during this answer
     // commit (only a finished attempt leaves data behind)
     const snapshot = { question: pickQuestion(question), story: pickStory(story) };
-    const text = scoringText(answer.result.text, question.units.length, inputMode);
-    const raw = { ...answerRaw(answer, { trialId, inputMode, stimulusEndMs }), scoredText: text, scoredTextRule: text === answer.result.text ? 'as_is' : 'speech_words_to_units' };
+    const text = scoringText(answer.result.text, question.units.length, usedMode);
+    const raw = { ...answerRaw(answer, { trialId, inputMode: usedMode, stimulusEndMs }), scoredText: text, scoredTextRule: text === answer.result.text ? 'as_is' : 'speech_words_to_units' };
     const units = tagAnswer(activityId, {
-      question: snapshot.question, story: snapshot.story, scoredText: text, rawText: answer.result.text, autoSubmitted: answer.autoSubmitted, trialId, inputMode,
+      question: snapshot.question, story: snapshot.story, scoredText: text, rawText: answer.result.text, autoSubmitted: answer.autoSubmitted, trialId, inputMode: usedMode,
       rtMs: keyboardLatencyMs(answer.result, stimulusEndMs), speechOnsetApproxMs: speechOnsetApproxMs(answer.result, stimulusEndMs), engineError: answer.result.error?.code ?? null,
     });
     ctx.recorder.addRaw({ type: 'problem', trialId, storyId: story.story_id, questionId: question.question_id, snapshot });
@@ -173,7 +176,7 @@ export function createStoryActivity({
       const match = matchResult(activityId, snapshot, raw);
       await guarded(onJudgment({
         trialId, attempt, units, presses: [], onsets: [q.onsetMs], windows: { answerWindowMs: answerMs },
-        answer: { inputMode, text: answer.result.text, scoredText: text, status: match.status, errorType: match.error_type, matched: match.matched_units, submitBy: answer.submitBy },
+        answer: { inputMode: usedMode, text: answer.result.text, scoredText: text, status: match.status, errorType: match.error_type, matched: match.matched_units, submitBy: answer.submitBy },
       }), signal);
     }
     return { units };

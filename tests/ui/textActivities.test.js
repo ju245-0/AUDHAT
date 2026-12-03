@@ -272,3 +272,85 @@ describe('settings screen keeps its elements (step 9 regression)', () => {
     expect([...document.querySelectorAll('li[data-activity]')].map((l) => l.dataset.activity)[6]).toBe('dictation'); // moved up one place (was last, 8th)
   });
 });
+
+describe('speech input that stops working never strands the participant', { timeout: 30000 }, () => {
+  const finishDay = async (activityId) => {
+    await until(() => q('.block-continue') && !q('.block-continue').disabled, 'block end'); click('.block-continue');
+    await until(() => q('.face')); q('.face[data-value="3"]').click(); click('.participation-next');
+    await until(() => q('.daily-text')); typeInto('.daily-text', 'ok'); click('.daily-submit');
+    const [rec] = await untilAsync(async () => { const r = await storage.getRecords({ mode: 'test', activityId }); return r.length ? r : null; }, 'record');
+    return rec;
+  };
+  const toAnswer = async (selector) => { await until(() => q('.begin')); click('.begin'); await until(() => q('.guide-ok')); click('.guide-ok'); await until(() => q(selector), selector); };
+
+  it('microphone denied during the first answer: keyboard for that answer and the rest of the session, one notice, one switch event, every trial counted once', async () => {
+    makeApp({ speechOptions: { available: 'available' } });
+    await startActivityInTestMode('dictation', { blocks: 1, items: 2 });
+    click('.run-plan'); await toAnswer('.answer-interim');
+    expect(q('.answer-notice')).toBeNull();
+    speech.created.filter((r) => r.kind === 'speech').at(-1).handlers.onError({ code: 'not-allowed' });
+    await until(() => q('.answer-input'), 'keyboard box');
+    expect(q('.answer-notice').textContent).toBe('마이크를 사용할 수 없어 키보드로 입력합니다.');
+    typeAnswer('첫째 문장');
+    await until(() => q('.answer-input') && q('.answer-input').value === '', 'second answer box');
+    expect(q('.answer-notice')).toBeNull(); // shown once
+    typeAnswer('둘째 문장');
+    const rec = await finishDay('dictation');
+    expect(rec).toMatchObject({ partial: false, completedTrials: 2 });
+    const events = rec.data.raw.filter((r) => r.type === 'inputMethod');
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ mode: 'speech', fallback: false });
+    expect(events[1]).toMatchObject({ mode: 'keyboard', reason: 'permission_denied', fallback: true, midSession: true });
+    const answers = rec.data.raw.filter((r) => r.type === 'answer');
+    expect(answers.map((a) => [a.inputMode, a.text])).toEqual([['keyboard', '첫째 문장'], ['keyboard', '둘째 문장']]);
+    expect(new Set(answers.map((a) => a.trialId)).size).toBe(2);
+    expect(new Set(rec.data.units.map((u) => u.attrs.trialId)).size).toBe(2); // not lost, not doubled
+    expect(JSON.stringify(rec.data)).not.toMatch(/audio|blob/i);
+    expect(events[1].trialId).toBe(answers[0].trialId);
+  });
+
+  it('two recognition errors in a row (recall_answer): keyboard takes over, reason repeated_errors', async () => {
+    makeApp({ speechOptions: { available: 'available' } });
+    await startActivityInTestMode('recall_answer');
+    click('.run-plan'); await toAnswer('.answer-interim');
+    const lastSpeech = () => speech.created.filter((r) => r.kind === 'speech').at(-1);
+    lastSpeech().handlers.onError({ code: 'no-speech' });
+    await until(() => speech.created.filter((r) => r.kind === 'speech').length === 2, 'one retry');
+    expect(q('.answer-input')).toBeNull();
+    lastSpeech().handlers.onError({ code: 'no-speech' });
+    await until(() => q('.answer-input'), 'keyboard box');
+    expect(q('.answer-notice').textContent).toBe('목소리가 잘 들리지 않아 키보드로 입력합니다.');
+    typeAnswer('사과');
+    await until(() => q('.answer-input') && q('.answer-input').value === '', 'second box'); typeAnswer('모름');
+    const rec = await finishDay('recall_answer');
+    expect(rec.data.raw.filter((r) => r.type === 'inputMethod' && r.fallback === true).map((e) => e.reason)).toEqual(['repeated_errors']);
+    expect(speech.created.filter((r) => r.kind === 'speech')).toHaveLength(2);
+    expect(rec.data.raw.filter((r) => r.type === 'answer').map((a) => a.text)).toEqual(['사과', '모름']);
+  });
+
+  it('microphone already blocked in the browser: starts in the keyboard with the notice (once) and records permission_denied', async () => {
+    makeApp({ speechOptions: { available: 'available' } });
+    speech.permission = async () => 'denied';
+    await startActivityInTestMode('dictation', { blocks: 1, items: 2 });
+    click('.run-plan'); await toAnswer('.answer-input');
+    expect(q('.answer-notice').textContent).toBe('마이크를 사용할 수 없어 키보드로 입력합니다.');
+    typeAnswer('하나');
+    await until(() => q('.answer-input') && q('.answer-input').value === '', 'second'); expect(q('.answer-notice')).toBeNull(); typeAnswer('둘');
+    const rec = await finishDay('dictation');
+    expect(speech.created.every((r) => r.kind === 'keyboard')).toBe(true);
+    expect(rec.data.raw.filter((r) => r.type === 'inputMethod')).toMatchObject([{ mode: 'keyboard', reason: 'permission_denied', fallback: true }]);
+  });
+
+  it('speech recognition unsupported in the browser: keyboard from the start, notice once, event reason "unsupported"', async () => {
+    makeApp({ speechOptions: { available: 'unsupported' } });
+    await startActivityInTestMode('dictation', { blocks: 1, items: 1 });
+    click('.run-plan'); await toAnswer('.answer-input');
+    expect(q('.answer-notice').textContent).toBe('이 기기에서는 음성으로 답할 수 없어 키보드로 입력합니다.');
+    typeAnswer('하나');
+    const rec = await finishDay('dictation');
+    expect(speech.created.every((r) => r.kind === 'keyboard')).toBe(true);
+    expect(rec.data.raw.filter((r) => r.type === 'inputMethod')).toMatchObject([{ reason: 'unsupported', fallback: true }]);
+    expect(rec.data.inputSelection).toMatchObject({ reason: 'on_device_unsupported' }); // the original selection record is unchanged
+  });
+});
+

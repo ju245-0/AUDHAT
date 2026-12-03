@@ -16,8 +16,9 @@ export function createPersonalizationStub({ todaysActivities = personalizationSt
   const chosen = [];
   return {
     async getTodaysActivities() { return [...todaysActivities]; },
-    async onPreferenceSelected(userId, activityId) {
-      if (!todaysActivities.includes(activityId)) throw new RangeError(`"${activityId}" is not one of today's activities`);
+    // shownList = the list the participant was shown (the app passes it; then there is exactly ONE list for display and validation)
+    async onPreferenceSelected(userId, activityId, shownList = null) {
+      if (!(shownList ?? todaysActivities).includes(activityId)) throw new RangeError(`"${activityId}" is not one of today's activities`);
       chosen.push({ userId, activityId });
       await onSelected?.(userId, activityId);
     },
@@ -46,14 +47,24 @@ const hasAny = (v) => (Array.isArray(v) ? v.some(hasAny) : (v !== null && typeof
  */
 export function createAllocatingPersonalization({ stub = createPersonalizationStub(), storage, getDesigner = getActiveDesigner, now = () => new Date(), pool = personalizationStubActivities(), defaults = allocationDefaults() } = {}) {
   let last = null;
+  let shown = null; // the list the participant was actually shown (the allocated one, or the stub's)
+  const list = (ids) => { shown = [...ids]; return [...ids]; };
   return {
     ...stub,
     lastAllocation: () => last,
+    async onPreferenceSelected(userId, activityId, shownList = null) {
+      // the choice is checked against the list that was SHOWN (passed in by the app, else the last one returned), never the stub's own list:
+      // the allocation can pick activities the stub would not
+      const list = shownList ?? shown;
+      if (list === null) return stub.onPreferenceSelected(userId, activityId);
+      if (!list.includes(activityId)) throw new RangeError(`"${activityId}" is not one of today's activities`);
+      stub.chosen.push({ userId, activityId });
+    },
     async getTodaysActivities(userId) {
       last = null;
       const designer = getDesigner();
       const p = personalizationOf(designer);
-      if (!designer || !hasAny(p) || !linksComplete(designer.activityElementLinks, pool)) return stub.getTodaysActivities(userId);
+      if (!designer || !hasAny(p) || !linksComplete(designer.activityElementLinks, pool)) return list(await stub.getTodaysActivities(userId));
       const date = localDay(now());
       const [flows, sessions] = await Promise.all([storage.getRecords({ userId, mode: 'regular', kind: 'flow' }), storage.getRecords({ userId, mode: 'regular', kind: 'session' })]);
       const history = flows.filter((r) => r.data?.plan).map((r) => ({ date: r.data.day, activities: r.data.plan.filter((x) => x.status === 'completed').map((x) => x.activityId) })).filter((h) => h.activities.length);
@@ -63,7 +74,7 @@ export function createAllocatingPersonalization({ stub = createPersonalizationSt
       const inputs = allocationInputs({ designer, sessionRecords: sessions, beforeDate, date, windowDays: eff.activityScoreWindowDays });
       const result = allocateDay(p, designer.activityElementLinks, inputs.elementScores, inputs.activityScores, history, date, { defaults, settingsVersion: designer.settingsVersion ?? null, pool });
       last = { ...result.snapshot, usesExample: inputs.usesExample || hasPersonalizationExample(designer) };
-      return [...result.activities];
+      return list(result.activities);
     },
   };
 }

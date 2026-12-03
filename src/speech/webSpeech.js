@@ -42,6 +42,19 @@ export async function checkOnDeviceAvailability({ win = globalThis.window, lang 
 }
 
 /**
+ * The browser's microphone permission state WITHOUT touching the microphone: 'granted' | 'denied' | 'prompt' | 'unknown' (no Permissions API / not answerable).
+ * Only 'denied' is acted on (the keyboard is used from the start); anything else lets the first answer ask.
+ */
+export async function checkMicrophonePermission({ win = globalThis.window } = {}) {
+  try {
+    const status = await win?.navigator?.permissions?.query?.({ name: 'microphone' });
+    return ['granted', 'denied', 'prompt'].includes(status?.state) ? status.state : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
  * Install the on-device language pack. MUST be called from a click handler (browsers require a user gesture).
  * onProgress(state, message) is called with 'downloading' while it runs and with the final state. Resolves with the final availability.
  */

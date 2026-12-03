@@ -10,6 +10,7 @@
 import { PyRandom } from '../../stimuli/pyRandom.js';
 import { abortableWait } from '../framework/index.js';
 import { guarded } from '../common.js';
+import { createInputSession, switchEvent } from '../inputSession.js';
 import { answerRaw, captureAnswer, keyboardLatencyMs, speechOnsetApproxMs } from '../answerCapture.js';
 import { buildBalancedOrder } from './order.js';
 import { classifyTrialErrors, orderAccuracyScore, sentenceMeaningScore } from './classify.js';
@@ -26,6 +27,7 @@ export function createDictationActivity({
   material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window, onJudgment,
   speech, inputMode, inputInfo = {}, maxAnswerMs = (settings.maxListenS ?? 20) * 1000,
 }) {
+  const input = createInputSession({ mode: inputMode, inputInfo }); // the input of THIS session: may fall back to the keyboard
   const total = volume.blocks * volume.itemsPerBlock;
   let order = [];
   const buffers = new Map();
@@ -45,7 +47,7 @@ export function createDictationActivity({
       ctx.recorder.set('inputMode', inputMode);
       ctx.recorder.set('recognizer', speech.info(inputMode));
       ctx.recorder.set('inputSelection', inputInfo);
-      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
+      ctx.recorder.addRaw({ type: 'inputMethod', mode: inputMode, reason: input.initialReason ?? inputInfo.reason ?? null, setting: inputInfo.setting ?? null, fallback: inputMode === 'keyboard' && inputInfo.setting !== undefined && inputInfo.setting !== 'keyboard', atMs: ctx.clock.now(), trialId: null });
       for (const s of order) await loadBuffer(s.clipId);
     },
 
@@ -82,17 +84,18 @@ export function createDictationActivity({
     const onset = { cue: audio.ctxToPerfMs(cueWhen), sentence: audio.ctxToPerfMs(sentenceWhen), signal: audio.ctxToPerfMs(signalWhen) };
     const sentenceOnsetMs = onset.sentence ?? scheduled.sentence;
     const stimulusEndMs = sentenceOnsetMs + buffer.duration * 1000;
-    ui.showStatus?.('answering', { text: inputMode === 'speech' ? '들은 문장을 말씀하세요. 끝나면 엔터를 누르세요.' : '들은 문장을 입력하고 엔터를 누르세요.' });
-    const answer = await captureAnswer({ ui, speech, mode: inputMode, prompt: '들은 문장을 그대로 말해 주세요.', maxMs: maxAnswerMs, keyTarget, clock, wait, signal });
+    ui.showStatus?.('answering', { text: input.mode === 'speech' ? '들은 문장을 말씀하세요. 끝나면 엔터를 누르세요.' : '들은 문장을 입력하고 엔터를 누르세요.' });
+    const answer = await captureAnswer({ ui, speech, mode: input.mode, prompt: '들은 문장을 그대로 말해 주세요.', maxMs: maxAnswerMs, keyTarget, clock, wait, signal, input, onSwitch: (sw) => ctx.recorder.addRaw(switchEvent({ ...sw, trialId, setting: inputInfo.setting ?? null })) });
+    const usedMode = answer.mode; // 'keyboard' when the speech input fell back during this answer
 
     // commit (only a finished attempt leaves data behind)
     const snap = pickSentence(sentence);
     const text = answer.result.text;
     const units = tagSentence(snap, text, {
-      trialId, inputMode, rtMs: keyboardLatencyMs(answer.result, stimulusEndMs), speechOnsetApproxMs: speechOnsetApproxMs(answer.result, stimulusEndMs), engineError: answer.result.error?.code ?? null,
+      trialId, inputMode: usedMode, rtMs: keyboardLatencyMs(answer.result, stimulusEndMs), speechOnsetApproxMs: speechOnsetApproxMs(answer.result, stimulusEndMs), engineError: answer.result.error?.code ?? null,
     });
     ctx.recorder.addRaw({ type: 'problem', trialId, sentence: snap });
-    ctx.recorder.addRaw({ ...answerRaw(answer, { trialId, inputMode, stimulusEndMs }) });
+    ctx.recorder.addRaw({ ...answerRaw(answer, { trialId, inputMode: usedMode, stimulusEndMs }) });
     [['cue_beep', null, scheduled.cue, onset.cue], ['sentence', sentence.clipId, scheduled.sentence, onset.sentence], ['signal_beep', null, scheduled.signal, onset.signal]].forEach(([role, clipId, s, o], i) => {
       ctx.recorder.addPresented({ trialId, role, index: i, clipId, sha256: clipId ? sentence.sha256 ?? null : null, ...(clipId ? {} : { placeholder: true }), scheduledMs: s, onsetPerfMs: o ?? null });
     });
@@ -102,7 +105,7 @@ export function createDictationActivity({
       const errors = classifyTrialErrors(snap, text);
       await guarded(onJudgment({
         trialId, attempt, units, presses: [], onsets: [sentenceOnsetMs], windows: { maxAnswerMs },
-        answer: { inputMode, text, original: sentence.text, errors: errors.map((e) => `${e.error_type}${e.surface_form ? ` ${e.surface_form}` : ''}${e.response_form ? ` -> ${e.response_form}` : ''}`), wordMatchRate: sentenceMeaningScore(snap.words.length, errors), orderAccuracy: orderAccuracyScore(snap.words.length, errors), submitBy: answer.submitBy },
+        answer: { inputMode: usedMode, text, original: sentence.text, errors: errors.map((e) => `${e.error_type}${e.surface_form ? ` ${e.surface_form}` : ''}${e.response_form ? ` -> ${e.response_form}` : ''}`), wordMatchRate: sentenceMeaningScore(snap.words.length, errors), orderAccuracy: orderAccuracyScore(snap.words.length, errors), submitBy: answer.submitBy },
       }), signal);
     }
     return { units };

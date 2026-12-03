@@ -53,7 +53,11 @@ try {
   await page.waitForSelector('input[name="preferred"]');
   check('the subject logs in and sees today\'s activities', true);
   if (!SKIP_FLOW) {
-    await page.check('input[name="preferred"] >> nth=0'); await page.click('.start-today');
+    // the LAST item of the list (an activity the old stub list did not contain): Start must move on, never silently do nothing
+    const listed = await page.$$eval('input[name="preferred"]', (els) => els.map((e) => e.value));
+    await page.check('input[name="preferred"] >> nth=-1'); await page.click('.start-today');
+    const name = `Start with the last listed activity (${listed.at(-1)}) moves on`;
+    try { await page.waitForSelector('.start-today', { state: 'detached', timeout: 15000 }); check(name, true); } catch { check(name, false, await page.textContent('.start-error').catch(() => '')); }
     const ok = await autopilot(page, { timeoutMs: 900000, done: async () => (await exists(page, '.today-summary')) || ((await exists(page, '.start')) && !(await exists(page, '.settings'))) });
     check('the day of activities finished', ok);
     await new Promise((r) => setTimeout(r, 2500)); // the queue sends in the background
