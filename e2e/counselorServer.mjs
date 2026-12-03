@@ -75,12 +75,12 @@ try {
   await page.waitForSelector('.participant');
   check('the linked subject shows with its record count', (await page.textContent('.participant')).includes('기록 3개'), (await page.textContent('.participant')).trim().slice(0, 80));
   await shots('list');
-  await page.click('.participant-open'); await page.waitForSelector('.session-row');
-  check('the subject view lists the sessions and shows which settings computed the numbers', (await page.$$('.session-row')).length === 3 && (await page.textContent('.settings-used')).includes('계산했어요'));
+  await page.click('.participant-open'); await page.waitForSelector('.frame-root');
+  check('the subject view lists the sessions and shows which settings computed the numbers', (await page.$$('.session-item')).length === 3 && (await page.textContent('.settings-used')).includes('계산했어요'));
   await shots('subject');
   await page.fill('.note-input', '첫 관찰 메모'); await page.click('.note-save'); await page.waitForSelector('.note-row');
   check('a note is added and listed', (await page.textContent('.note-row')).includes('첫 관찰 메모'));
-  await page.click('.session-row .exclude >> nth=0'); await page.waitForSelector('.reason-input');
+  await page.click('.exclude >> nth=0'); await page.waitForSelector('.reason-input');
   await page.click('.exclude-confirm');
   check('an exclusion without a reason is refused', (await page.textContent('.reason-msg')).includes('사유'));
   await page.fill('.reason-input', '아이가 자리를 비움'); await page.click('.exclude-confirm'); await page.waitForSelector('.is-excluded');

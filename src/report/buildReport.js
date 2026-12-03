@@ -20,7 +20,7 @@ const round = (v, d = 3) => (v === null || v === undefined || !Number.isFinite(v
 const nameOf = (id) => ACTIVITY_NAMES[id] ?? id;
 const dayOf = (iso) => new Date(Date.parse(iso) + OFFSET_MIN * 60000).toISOString().slice(0, 10);
 const regular = (r) => (r.mode ?? 'regular') === 'regular';
-const isCompleted = (r) => r.kind === 'session' && !r.partial && !(r.data?.status && r.data.status !== 'completed');
+export const isCompleted = (r) => r.kind === 'session' && !r.partial && !(r.data?.status && r.data.status !== 'completed');
 export const tagLabel = (tag) => texts.tagLabels[tag] ?? texts.tagLabels[parseTag(tag).code] ?? tag;
 
 // ---------------------------------------------------------------- numbers
@@ -103,7 +103,7 @@ function buildErrorTypes(evals) {
 
 // ---------------------------------------------------------------- sections 9 and 6: data quality, activity notes
 const rawOf = (r) => (Array.isArray(r.data?.raw) ? r.data.raw : []);
-function sessionFacts(s) {
+export function sessionFacts(s) {
   const raw = rawOf(s.record);
   const answers = raw.filter((x) => x.type === 'answer');
   const speech = answers.filter((x) => x.inputMode === 'speech');

@@ -51,10 +51,10 @@ const measure = () => page.evaluate(() => {
 });
 
 /** One screen at all sizes. `full` = whole scrollable page (default); false = the viewport only (activity frames). */
-async function snap(name, { full = true } = {}) {
+async function snap(name, { full = true, sizes = SIZES } = {}) {
   if (page.isClosed() || quiet) return;
   captured.push(name);
-  for (const [w, h] of SIZES) {
+  for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(140);
     await page.screenshot({ path: join(OUT, `${name}__${w}x${h}.png`), fullPage: full }).catch(() => {});
     metrics.push({ screen: name, size: `${w}x${h}`, ...(await measure().catch(() => ({}))) });
@@ -140,12 +140,25 @@ try {
 
   // ------------------------------------------------------------ counselor
   await loginAs('scr.counselor'); await page.waitForSelector('.participant-open'); await snap('30-counselor-list');
+  const FRAME_SIZES = [[1280, 800], [768, 1024], [390, 844]];
+  const press = (sel) => page.evaluate((x) => document.querySelector(x)?.click(), sel); // by script: the sidebar is a select on narrow screens
+  const wait = (ms = 250) => page.waitForTimeout(ms);
   await step('counselor-subject', async () => {
-    await page.click('.participant-open'); await page.waitForSelector('.session-row'); await snap('31-counselor-subject');
-    await page.click('.session-row .exclude >> nth=0'); await page.waitForSelector('.reason-input'); await snap('32-counselor-exclusion-form');
-    await page.click('.exclude-cancel');
-    await page.click('.session-row .open-record >> nth=0'); await page.waitForSelector('.facts'); await snap('33-counselor-session-detail'); await page.click('.back');
-    await page.waitForSelector('.open-report'); await page.click('.open-report'); await page.waitForSelector('.report-corrections'); await snap('34-counselor-report');
+    await page.click('.participant-open'); await page.waitForSelector('.frame-root'); await snap('31-counselor-frame-records', { sizes: FRAME_SIZES });
+    await page.click('.exclude >> nth=0'); await page.waitForSelector('.reason-input'); await snap('32-counselor-exclusion-form', { sizes: FRAME_SIZES }); await page.click('.exclude-cancel');
+    // 활동별 결과: 전체, then one activity with every sidebar section
+    await press('.right-results'); await wait(); await snap('33-frame-results-all', { sizes: FRAME_SIZES });
+    await press('.pill-cheongbaek_flags'); await wait();
+    for (const id of ['overview', 'raw', 'list', 'detail', 'blocks', 'errors', 'deep', 'quality', 'period', 'traits', 'memo', 'draft']) { await press(`.side-${id}`); await wait(); await snap(`34-frame-section-${id}`, { sizes: FRAME_SIZES }); }
+    await press('.pill-song_word'); await press('.side-overview'); await wait(); await snap('35-frame-activity-no-record', { sizes: FRAME_SIZES });
+    // 추이
+    await press('.right-trend'); await wait(); await snap('36-frame-trend-activity', { sizes: FRAME_SIZES });
+    await press('.sub-total'); await wait(); await snap('37-frame-trend-total-notready', { sizes: FRAME_SIZES });
+    await press('.sub-element'); await wait(); await snap('38-frame-trend-element', { sizes: FRAME_SIZES });
+    await press('.sub-activity'); await press('.view-all'); await wait(); await snap('39-frame-trend-all-days', { sizes: FRAME_SIZES });
+    await press('.period-month'); await wait(); await snap('39b-frame-trend-month', { sizes: FRAME_SIZES });
+    await press('.chart-table-toggle'); await wait(); await snap('39c-frame-trend-table', { sizes: FRAME_SIZES });
+    await press('.open-report'); await page.waitForSelector('.report-corrections'); await snap('34-counselor-report');
   });
   await logout();
 

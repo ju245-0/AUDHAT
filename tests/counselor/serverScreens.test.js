@@ -91,7 +91,7 @@ describe('screens', () => {
     await until(() => q('.settings-used'), 'subject');
     expect(q('.settings-used').textContent).toContain('설계자 설정 버전 2');
     expect(qa('.settings-select option').map((o) => o.value)).toEqual(['active', 'DESIGNER:1', 'DESIGNER:2']);
-    expect(qa('.session-row')).toHaveLength(2);
+    expect(qa('.session-item')).toHaveLength(2); expect(q('.top-test').disabled).toBe(true); expect(q('.top-demo').disabled).toBe(true);
   });
   it('exclusion needs a reason, is sent to the server, and the row is marked; unexclude sends a revoke', async () => {
     const api = fakeApi({ subjects: SUBJ, records: [sess('r1')] });
@@ -115,7 +115,7 @@ describe('screens', () => {
     await until(() => api.calls.some((c) => c[0] === 'POST' && c[2].text === '관찰 메모'), 'note');
     await until(() => q('.note-row'), 'note shown');
     q('.open-report').click();
-    await until(() => q('.report-corrections'), 'report');
+    await until(() => q('.report-settings-used'), 'report');
     expect(q('.report-corrections').textContent).toContain('정정 1건 반영');
     expect(q('.report-settings-used').textContent).toContain('설계자 설정 버전 2');
     q('.toggle-exclusions').click();

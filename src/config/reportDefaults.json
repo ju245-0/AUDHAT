@@ -6,6 +6,8 @@
   ],
   "gapThreshold": 0.15,
   "gapThresholdProvisional": true,
+  "smallNThreshold": 10,
+  "smallNProvisional": true,
   "rtBinsMs": [0, 300, 600, 900, 1200, 1500, 2000, 3000],
   "windowDays": { "1d": 1, "2d": 2, "1w": 7 }
 }
