@@ -76,7 +76,7 @@ export function createServerCounselorScreens({ frame, data, nameOf, download, pr
       frame, code, subjects, bundle, st, ui: st.ui,
       hooks: {
         toList: showList, again, print: () => print(), openSubject: (c) => showSubject(c), report: () => showReport(code),
-        settingsPicker: settingsPicker(st, bundle.settings, again),
+        settingsPicker: settingsPicker(st, bundle.settings, again), settingsLabel,
         exportScores: () => exportScores(code, st, bundle), exportRaw: () => exportRaw(code, st, bundle, null),
         exclude: act((recordId, reason) => data.exclude(code, recordId, reason)), revoke: act((recordId) => data.revoke(code, recordId)), addNote: act((text) => data.addNote(code, text)),
       },

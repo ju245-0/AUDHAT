@@ -26,6 +26,7 @@ const { browser, context } = await launch({ stubSpeech: true });
 const page = await newPage(context, findings, 'screens');
 page.on('dialog', (d) => d.accept().catch(() => {}));
 const left = () => DEADLINE - Date.now();
+// stages: login, admin, designer, results, counselor, activities (ACTS=<id,id> limits the activities)
 // ONLY=results,activities  -> screenshots are taken only in those stages (the other stages still run to set the data up)
 const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean); let quiet = ONLY.length > 0;
 const stage = (name) => { quiet = ONLY.length > 0 && !ONLY.includes(name); };
@@ -80,8 +81,10 @@ const record = (id, hoursAgo, tags, activityId = 'song_word') => ({ id, userId: 
 let designer; let c1; let subject;
 try {
   // ------------------------------------------------------------ login, activation, admin
+  stage('login');
   await page.goto(BASE); await page.waitForSelector('.login-form'); await snap('01-login');
   await page.click('.login-submit'); await page.waitForTimeout(300); await snap('01-login-empty-error');
+  stage('admin');
   await loginAs('scr.admin'); await page.waitForSelector('.go-accounts'); await snap('02-admin-home');
   await page.click('.go-accounts'); await page.waitForSelector('.create-designer');
   await page.click('.create-designer'); await page.waitForSelector('.once-code .code-value'); designer = await codes(); await snap('03-admin-accounts-onecode');
@@ -91,6 +94,7 @@ try {
   await logout(); await activate(designer.code, 'scr.designer', '05-activate'); await activate(c1.code, 'scr.counselor');
 
   // ------------------------------------------------------------ designer (also counselor => the role chooser)
+  stage('designer');
   await loginAs('scr.designer'); await page.waitForSelector('.area-designer'); await snap('06-role-chooser');
   await page.click('.area-designer'); await page.waitForSelector('.go-subjects'); await snap('07-staff-home');
   await page.click('.go-subjects'); await page.waitForSelector('.create-subject'); await page.click('.create-subject'); await page.waitForSelector('.once-code .code-value');
@@ -107,6 +111,8 @@ try {
   await saveVersion('screens v1');
   const NAV = ['values', 'indicators', 'elements', 'links', 'thresholds', 'allocation', 'visibility', 'report', 'io', 'preview'];
   for (const id of NAV) await step(`designer-${id}`, async () => { await page.click(`.nav-${id}`); await page.waitForTimeout(500); await snap(`14-designer-${id}`); });
+  await step('designer-report-error', async () => { await page.click('.nav-report'); await page.waitForSelector('.report-min-items'); await page.fill('.report-min-items', '0'); await page.dispatchEvent('.report-min-items', 'change'); await page.waitForTimeout(300); await snap('14b-designer-report-min-error');
+    await page.fill('.report-min-items', ''); await page.dispatchEvent('.report-min-items', 'change'); await page.waitForTimeout(300); });
   await step('designer-visibility-save', async () => { await page.click('.nav-visibility'); await page.waitForSelector('.visibility-page'); for (const k of ['elementScores', 'processingSpeedMs', 'trend']) await page.check(`.vis-${k}`); await saveVersion('screens v2 visibility'); });
   await page.click('.nav-history'); await page.waitForSelector('table.versions'); await snap('15-version-history');
   await page.selectOption('.cmp-a', '1'); await page.selectOption('.cmp-b', '2'); await page.click('.compare-btn'); await page.waitForSelector('.cmp-out .diff-table'); await snap('16-version-compare');
@@ -168,6 +174,7 @@ try {
       await press(`.pill-${a}`); await press('.side-deep'); await wait(); await snap(`35v-frame-visual-${a}`, { sizes: FRAME_SIZES });
       await press('.side-detail'); await wait(); await snap(`35w-frame-detail-visual-${a}`, { sizes: FRAME_SIZES });
     }
+    await press('.right-results'); await press('.pill-weights'); await wait(); await snap('35x-frame-weights', { full: true, sizes: FRAME_SIZES });
     await press('.open-report'); await page.waitForSelector('.report-corrections'); await snap('34-counselor-report');
   });
   await logout();
@@ -180,7 +187,7 @@ try {
   // ------------------------------------------------------------ activities (staff test mode): guide + one in-activity frame each, then one run to the end
   stage('activities');
   await loginAs('scr.designer'); await page.waitForSelector('.area-designer');
-  const ACTS = ['instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'voice_reaction', 'song_word', 'recall_answer', 'listening_in_noise', 'dictation'];
+  const ACTS = (process.env.ACTS ?? 'instruction_key,cheongbaek_flags,shape_direction_switch,voice_reaction,song_word,recall_answer,listening_in_noise,dictation').split(','); // ACTS=instruction_key limits the run (screens only)
   const SHOW = { '.begin': 'start', '.guide-ok': 'guide', '.practice-ok': 'practice', '.practice-done-ok': 'practice-done', '.judgment-next': 'judgment', '.block-continue': 'block-end', '.face': 'participation', '.answer-input': 'answer', '.answer-interim': 'answer-voice', '.daily-text': 'daily-evaluation', '.results-open': 'results-open', '.result-card': 'day-end-card', '.check-done': 'check-notes' };
   let settingsShot = false;
   for (const id of ACTS) {

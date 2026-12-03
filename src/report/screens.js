@@ -5,7 +5,7 @@ const pct = (v) => (v === null || v === undefined ? '-' : `${Math.round(v * 100)
 const num = (v, unit = '') => (v === null || v === undefined ? '-' : `${v}${unit}`);
 const scoreText = (s) => (s?.status === 'ok' ? String(Math.round(s.value)) : (s?.status === 'unset' ? '가중치 미설정' : '자료 없음'));
 const table = (head, rows, cls = '') => h('table', { class: `report-table ${cls}`.trim() },
-  h('thead', {}, h('tr', {}, head.map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows.map((r) => h('tr', { class: r.cls ?? '' }, r.cells.map((c) => h('td', {}, c))))));
+  h('thead', {}, h('tr', {}, head.map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows.map((r) => h('tr', { class: r.cls ?? '' }, r.cells.map((c, i) => h('td', { 'data-label': head[i] ?? '' }, c))))));
 
 export function createReportScreens({ frame }) {
   function section(model, key, ...content) { return h('section', { class: `report-section report-${key}` }, h('h3', {}, model.sectionTitles[key]), ...content); }
@@ -15,14 +15,14 @@ export function createReportScreens({ frame }) {
     const sit = s.situation;
     return section(m, 'summary',
       h('p', { class: 'report-notice', role: 'note' }, m.notice),
-      h('h4', {}, '상황'), sit.empty ? h('p', { class: 'empty' }, sit.emptyText) : h('p', {}, `${sit.userId ?? ''} · 세션 ${sit.sessions}개(완료 ${sit.completedSessions}개) · 기록이 있는 날 ${sit.daysWithRecords}일 (${sit.firstDay} ~ ${sit.lastDay})`),
-      h('h4', {}, `경과${s.progress.windowLabel ? ` (${s.progress.windowLabel})` : ''}`),
-      s.progress.empty ? h('p', { class: 'empty' }, s.progress.emptyText) : h('p', {}, s.progress.elements.map((e) => `${e.name} ${e.status === 'ok' ? Math.round(e.value) : '-'}`).join(' · ')),
-      h('h4', {}, '평가(자료로만)'),
+      h('div', { class: 'summary-card card-situation' }, h('h4', {}, '상황'), sit.empty ? h('p', { class: 'empty' }, sit.emptyText) : h('p', {}, `${sit.userId ?? ''} · 세션 ${sit.sessions}개(완료 ${sit.completedSessions}개) · 기록이 있는 날 ${sit.daysWithRecords}일 (${sit.firstDay} ~ ${sit.lastDay})`)),
+      h('div', { class: 'summary-card card-progress' }, h('h4', {}, `경과${s.progress.windowLabel ? ` (${s.progress.windowLabel})` : ''}`),
+      s.progress.empty ? h('p', { class: 'empty' }, s.progress.emptyText) : h('p', {}, s.progress.elements.map((e) => `${e.name} ${e.status === 'ok' ? Math.round(e.value) : '-'}`).join(' · '))),
+      h('div', { class: 'summary-card card-assessment' }, h('h4', {}, '평가(자료로만)'),
       s.assessment.unsetNote ? h('p', { class: 'note' }, s.assessment.unsetNote) : h('p', {}, `낮은 쪽: ${s.assessment.lowestElements.map((e) => `${e.name} ${Math.round(e.value)}`).join(', ') || '-'} · 높은 쪽: ${s.assessment.highestElements.map((e) => `${e.name} ${Math.round(e.value)}`).join(', ') || '-'}`),
-      h('p', {}, `자주 나온 오류 태그: ${s.assessment.mostFrequentErrors.map((e) => `${e.activity} ${e.label} ${e.count}회`).join(' · ') || '-'} · 무효 시행 ${s.assessment.invalidTrials}개 · 중단된 세션 ${s.assessment.abortedSessions}개`),
-      h('h4', {}, '지금까지 배정한 활동'),
-      s.prescription.empty ? h('p', { class: 'empty' }, s.prescription.emptyText) : h('p', {}, `${s.prescription.assignedDays}일 · ${s.prescription.activities.map((a) => `${a.name} ${a.count}회`).join(' · ')}`));
+      h('p', {}, `자주 나온 오류 태그: ${s.assessment.mostFrequentErrors.map((e) => `${e.activity} ${e.label} ${e.count}회`).join(' · ') || '-'} · 무효 시행 ${s.assessment.invalidTrials}개 · 중단된 세션 ${s.assessment.abortedSessions}개`)),
+      h('div', { class: 'summary-card card-prescription' }, h('h4', {}, '지금까지 배정한 활동'),
+      s.prescription.empty ? h('p', { class: 'empty' }, s.prescription.emptyText) : h('p', {}, `${s.prescription.assignedDays}일 · ${s.prescription.activities.map((a) => `${a.name} ${a.count}회`).join(' · ')}`)));
   }
 
   function progress(m) {

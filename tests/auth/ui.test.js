@@ -89,6 +89,14 @@ describe('role routing on screen', () => {
     await until(() => q('input[name="preferred"]'), 'today');
     expect(text()).toContain('오늘의 활동'); expect(q('.app-header .logout').hidden).toBe(false); expect(q('.sync-slot').hidden).toBe(false);
   });
+  it('G: the participant home has no export button (raw records stay with the counselor / designer)', async () => {
+    open(); await login('kid.one');
+    await until(() => q('input[name="preferred"]'), 'today');
+    await until(() => q('.tab-home'), 'home tab'); q('.tab-home').click();
+    await until(() => q('.today-summary'), 'home');
+    expect(q('.export')).toBeNull(); expect(text()).not.toContain('기록 내보내기');
+    expect(q('.tab-results')).not.toBeNull(); // the results tab stays
+  });
   it('the fixed header carries ← 이전 화면 / 처음으로 / 로그아웃; screens have no back link or logout of their own; the header is absent on the login screen', async () => {
     open(); await until(() => q('.login-form'), 'login');
     expect(q('.app-header').hidden).toBe(true);

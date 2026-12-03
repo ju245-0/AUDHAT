@@ -132,6 +132,20 @@ describe('editing and saving', () => {
     expect((await store.listDesignerSettings()).map((x) => [x.settingsVersion, x.active])).toEqual([[1, true], [2, false]]);
     expect(getActiveDesigner().settingsVersion).toBe(1); // still the old one for participants
   });
+  it('문항 수 경고 기준: an invalid value shows an inline error, is listed in the messages, and blocks saving (no clamping); a valid one clears it', async () => {
+    open(); await enter(); await until(() => q('.nav-report'));
+    q('.nav-report').click(); await until(() => q('.report-settings-page'));
+    for (const bad of ['0', '201', '3.5']) {
+      typeCell('.report-min-items', bad);
+      expect(q('.report-min-items').value).toBe(bad); // not clamped
+      expect(q('.report-min-error').textContent).not.toBe('');
+      expect(q('.designer-footer').textContent).toContain('report.minItemCount');
+      q('.save-note').value = 'x'; q('.save').click(); await new Promise((r) => setTimeout(r, 0));
+      expect(q('.save-status').textContent).toContain('저장할 수 없어요');
+    }
+    typeCell('.report-min-items', '25'); await until(() => q('.report-min-error').textContent === '', 'cleared');
+    expect(q('.report-min-items').value).toBe('25');
+  });
   it('B2b: 리포트 설정 page: defaults are marked 임시 기본값; editing the pairs and threshold is saved as a version and used by the report', async () => {
     open(); await enter(); await until(() => q('.nav-report'));
     q('.nav-report').click(); await until(() => q('.report-settings-page'));
@@ -139,11 +153,12 @@ describe('editing and saving', () => {
     expect(qa('.pairs-table tbody tr')).toHaveLength(2);
     typeCell('.report-gap', '20'); expect(q('.report-settings-page').textContent).toContain('임시 기본값'); // the pairs are still default
     q('.pair-add').click(); await until(() => qa('.pairs-table tbody tr').length === 3, 'added');
-    expect(qa('.provisional-badge')).toHaveLength(0);
+    expect(qa('.provisional-badge')).toHaveLength(1); // only the 문항 수 경고 기준 is still the default
+    typeCell('.report-min-items', '12'); await until(() => qa('.provisional-badge').length === 0, 'min items set');
     q('.pair-remove').click(); await until(() => qa('.pairs-table tbody tr').length === 2, 'removed');
     await saveOnly('리포트 설정'); await useLatest();
     expect(getActiveDesigner().report.gapThreshold).toBe(0.2);
-    expect(getActiveDesigner().report.pairs).toHaveLength(2);
+    expect(getActiveDesigner().report.pairs).toHaveLength(2); expect(getActiveDesigner().report.minItemCount).toBe(12);
     q('.nav-report').click(); await until(() => q('.report-gap'));
     expect(q('.report-gap').value).toBe('20');
     q('.pairs-default').click(); await until(() => q('.pairs-table'));
@@ -342,5 +357,13 @@ describe('step 11: threshold groups, zero labels, re-tagging preview', () => {
     q('.preview-source').value = 'records'; q('.preview-run').click();
     await until(() => q('.retag-note'), 'note');
     expect(q('.retag-note').textContent).toContain('기록 당시 태그 그대로');
+  });
+});
+
+describe('links check', () => {
+  it('prints no stray "null" when there are no warnings', async () => {
+    open(); await enter(); await until(() => q('.nav-links'));
+    q('.nav-links').click(); await until(() => q('.links-check'));
+    expect(q('.links-check').textContent).not.toContain('null');
   });
 });

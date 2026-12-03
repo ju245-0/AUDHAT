@@ -43,8 +43,9 @@ export function timelineChart({ width, title, lengthMs, rows, items }) {
   for (let t = 0; t <= lengthMs; t += step) svg.append(el('line', { x1: xOf(t), x2: xOf(t), y1: T, y2: T + rows.length * rowH + 4, stroke: '#d8d8d8', 'stroke-width': 1 }), txt(xOf(t), H - 8, `${t / 1000}초`, { 'text-anchor': 'middle', fill: '#555' }));
   for (const it of items.filter((i) => i.type === 'band')) {
     const w = Math.max(2, (it.to - it.from) * pxPerMs);
+    const place = it.label && w > 26 ? labelPlace(it.label, xOf(it.from), w, items.filter((m) => m.type === 'mark' && m.row === it.row).map((m) => xOf(m.at))) : null;
     svg.append(el('g', { class: 'tl-band' }, it.tip ? el('title', {}, it.tip) : null, el('rect', { x: xOf(it.from), y: T + it.row * rowH + 6, width: w, height: rowH - 12, fill: it.fill, stroke: it.stroke ?? 'none' }),
-      it.label && w > 26 ? (it.labelEnd ? txt(xOf(it.from) + w - 4, yOf(it.row) + 4, it.label, { fill: '#222', 'text-anchor': 'end' }) : txt(xOf(it.from) + 4, yOf(it.row) + 4, it.label, { fill: '#222' })) : null));
+      place ? txt(place.x, yOf(it.row) + 4, place.text, { fill: '#222', 'text-anchor': place.anchor }) : null));
   }
   for (const it of items.filter((i) => i.type === 'vline')) {
     svg.append(el('line', { x1: xOf(it.at), x2: xOf(it.at), y1: T - 4, y2: T + rows.length * rowH, stroke: '#333', 'stroke-width': 1.5, 'stroke-dasharray': it.dash ?? '5 3' }, it.tip ? el('title', {}, it.tip) : null),
@@ -52,6 +53,21 @@ export function timelineChart({ width, title, lengthMs, rows, items }) {
   }
   for (const it of items.filter((i) => i.type === 'mark')) { const st = KIND_STYLE[it.kind] ?? KIND_STYLE.key; svg.append(shape(st.shape, xOf(it.at), yOf(it.row), st.color, it.hollow ?? st.hollow ?? false, it.tip)); }
   return svg;
+}
+
+const CHAR_PX = 8.5; const MARK_HALF = 9;
+/** Where a band label goes so it never sits under a mark of the same row: the left end or the right end, whichever is farther from the marks; if both touch, only the first word. */
+export function labelPlace(label, x0, w, markXs) {
+  const fit = (text) => {
+    const tw = text.length * CHAR_PX;
+    const spans = { start: [x0 + 4, x0 + 4 + tw], end: [x0 + w - 4 - tw, x0 + w - 4] };
+    const clear = (sp) => markXs.reduce((m, x) => Math.min(m, Math.max(sp[0] - (x + MARK_HALF), (x - MARK_HALF) - sp[1])), Infinity);
+    const cs = clear(spans.start); const ce = clear(spans.end);
+    return ce > cs ? { anchor: 'end', x: x0 + w - 4, text, clear: ce, tw } : { anchor: 'start', x: x0 + 4, text, clear: cs, tw };
+  };
+  const full = fit(label);
+  if (full.clear >= 0 || label.indexOf(' ') < 0) return full;
+  return fit(label.split(' ')[0]);
 }
 
 /** Items for each view (pure data -> chart items). */

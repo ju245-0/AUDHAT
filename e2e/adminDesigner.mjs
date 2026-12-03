@@ -111,11 +111,11 @@ try {
   await logout();
 
   // ---- counselor 1 excludes; counselor 2 sees the same and revokes; counselor 1 sees it revoked
-  await loginAs('e2e.counsel1'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.session-row');
-  await page.click('.session-row .exclude >> nth=0'); await page.fill('.reason-input', '아이가 자리를 비움'); await page.click('.exclude-confirm'); await page.waitForSelector('.is-excluded');
+  await loginAs('e2e.counsel1'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.frame-activity-rec');
+  await page.click('.frame-activity-rec .exclude >> nth=0'); await page.fill('.reason-input', '아이가 자리를 비움'); await page.click('.exclude-confirm'); await page.waitForSelector('.is-excluded');
   check('counselor 1 excluded a session', true);
   await logout();
-  await loginAs('e2e.counsel2'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.session-row');
+  await loginAs('e2e.counsel2'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.frame-activity-rec');
   const badge = await page.textContent('.excluded-badge').catch(() => '');
   check('counselor 2 sees the same exclusion with the author and the reason', badge.includes(c1.account) && badge.includes('아이가 자리를 비움'), badge.trim().slice(0, 80));
   await page.click('.open-report'); await page.waitForSelector('.report-corrections');
@@ -123,7 +123,7 @@ try {
   await page.click('.back'); await page.waitForSelector('.unexclude'); await page.click('.unexclude'); await page.waitForFunction(() => !document.querySelector('.is-excluded'));
   check('counselor 2 revoked it (a new entry)', true);
   await logout();
-  await loginAs('e2e.counsel1'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.session-row');
+  await loginAs('e2e.counsel1'); await page.waitForSelector('.participant-open'); await page.click('.participant-open'); await page.waitForSelector('.frame-activity-rec');
   check('counselor 1 now sees the session included again', !(await page.$('.is-excluded')));
   await logout();
 

@@ -42,11 +42,11 @@ async function open() {
 }
 
 describe('frame: top tabs, left lists, right tabs', () => {
-  it('top tabs keep 테스트/시연 기록 as disabled "준비 중" with the reason; the right tabs are in the old order', async () => {
+  it('top tabs keep 테스트/시연 기록 as disabled with the real reason (no 준비 중); the right tabs are in the old order', async () => {
     await open();
-    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['일반 기록', '테스트 기록 (준비 중)', '시연 기록 (준비 중)']);
+    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['일반 기록', '테스트 기록', '시연 기록']);
     expect(qa('.top-tab').map((b) => b.disabled)).toEqual([false, true, true]);
-    expect(q('.top-test').title).toContain('서버에는 일반 기록만');
+    expect(q('.top-test').title).toBe('테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.'); expect(q('.top-demo').title).toBe(q('.top-test').title); expect(q('.frame-top-why').textContent).toContain('이 기기에만 저장되며 서버에 올라가지 않습니다.'); expect(q('.frame-root').textContent).not.toMatch(/(테스트|시연) 기록 \(준비 중\)/);
     expect(qa('.right-tab').map((b) => b.textContent)).toEqual(['세션 기록', '활동별 결과', '추이']);
   });
   it('left lists: linked subjects and day sessions newest first; an interrupted one is marked [중단] and red', async () => {
@@ -70,8 +70,8 @@ describe('frame: 활동별 결과', () => {
   it('activity pills and the sidebar keep every old section; unsupported ones are listed as 준비 중 with a reason', async () => {
     await open(); await click('.right-results');
     expect(q('.save-pdf').textContent).toBe('리포트 저장 (PDF)');
-    const pills = qa('.frame-pill').map((b) => b.textContent); expect(pills[0]).toBe('전체'); expect(pills).toContain('가중치 현황 (준비 중)'); expect(pills).toContain('지시키 누르기'); expect(pills).toHaveLength(10);
-    expect(q('.pill-weights').disabled).toBe(true);
+    const pills = qa('.frame-pill').map((b) => b.textContent); expect(pills[0]).toBe('전체'); expect(pills).toContain('가중치 현황'); expect(qa('.frame-pill').find((b) => b.textContent === '가중치 현황').disabled).toBe(false); expect(pills).toContain('지시키 누르기'); expect(pills).toHaveLength(10);
+    expect(q('.pill-weights').disabled).toBe(false);
     expect(q('.frame-all').textContent).toContain('합산하거나 순위를 매기지 않아요');
     await click('.pill-voice_reaction');
     const side = qa('.frame-side-item').map((b) => b.textContent);
@@ -126,3 +126,53 @@ describe('frame: 추이', () => {
     expect(PALETTE.length).toBeGreaterThan(4);
   });
 });
+
+describe('frame: 가중치 현황 (read-only), 문항 수 경고 기준, 테스트·시연 안내', () => {
+  it('the weights tab replaces the 준비 중 placeholder: shows the three versions, weights, links, windows and report settings, with no edit controls', async () => {
+    await open(); await click('.right-results'); await click('.pill-weights');
+    const w = q('.frame-weights'); expect(w).toBeTruthy();
+    expect(q('.pill-weights').textContent).toBe('가중치 현황'); expect(q('.pill-weights').disabled).toBe(false);
+    expect(w.textContent).toContain('지금 사용 중'); expect(w.textContent).toContain('이 화면의 점수 계산에 쓴 설정'); expect(w.textContent).toContain('선택한 세션이 기록될 때 적용된 설정'); expect(w.textContent).toContain('설계자 설정 버전 1');
+    expect(w.textContent).toContain('활동 점수 가중치'); expect(qa('.weights-activity')).toHaveLength(8);
+    expect(w.textContent).toContain('요소와 활동의 연결'); expect(q('.weights-windows')).toBeTruthy(); expect(w.textContent).toContain('HIT 창 끝'); expect(w.textContent).toContain('문항 수 경고 기준');
+    expect(w.querySelectorAll('input, select, textarea, button')).toHaveLength(0); // read-only: nothing to edit
+    expect(w.textContent).toContain('상담가 화면에서는 보기만 해요');
+    expect(q('.frame-side-wrap')).toBeNull(); // one screen: no sidebar
+    expect(w.textContent).not.toMatch(/loginId|로그인 아이디/);
+  });
+  it('shows the existing "예시 가중치로 계산됨" notice when example weights are in the version used', async () => {
+    await open(); await click('.right-results'); await click('.pill-weights');
+    expect(q('.frame-weights .example-note').textContent).toContain('예시 가중치로 계산됨');
+  });
+  it('no example marks and no provisional flag: no notice, and a missing document is announced', async () => {
+    DOC = { ...preset, exampleCells: undefined, activityScoreWeights: undefined };
+    await open(); await click('.right-results'); await click('.pill-weights');
+    expect(q('.frame-weights .weights-activity .weights-source').textContent.length).toBeGreaterThan(0);
+  });
+  it('문항 수 경고 reads the value of the settings version used (not a fixed 10)', async () => {
+    DOC = { ...preset, report: { minItemCount: 3 } };
+    await open(); await click('.right-results'); await click('.pill-voice_reaction');
+    expect(q('.small-n')).toBeNull(); // 4 items >= 3
+    root.remove(); root = null;
+    DOC = { ...preset, report: { minItemCount: 5 } };
+    await open(); await click('.right-results'); await click('.pill-voice_reaction');
+    expect(q('.small-n').textContent).toContain('n=4'); expect(q('.small-n').textContent).not.toContain('임시');
+    root.remove(); root = null;
+    DOC = { ...preset }; delete DOC.report; // an old version without the field: the default (10) applies
+    await open(); await click('.right-results'); await click('.pill-voice_reaction');
+    expect(q('.small-n').textContent).toContain('임시 기본값'); expect(q('.small-n').textContent).toContain('10문항');
+  });
+  it('the weights tab shows the version\'s minItemCount too', async () => {
+    DOC = { ...preset, report: { minItemCount: 7 } };
+    await open(); await click('.right-results'); await click('.pill-weights');
+    const row = qa('.weights-report tbody tr').find((r) => r.textContent.includes('문항 수 경고 기준')); expect(row.textContent).toContain('7문항 미만'); expect(row.textContent).not.toContain('임시 기본값');
+  });
+  it('테스트·시연 기록 tabs give the real reason, in the tab title and in the line below', async () => {
+    await open();
+    const why = '테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.';
+    expect(q('.top-test').title).toBe(why); expect(q('.top-demo').title).toBe(why);
+    expect(q('.frame-top-why').textContent).toContain(why);
+    expect(qa('.top-tab').every((b) => !b.textContent.includes('준비 중'))).toBe(true);
+  });
+});
+

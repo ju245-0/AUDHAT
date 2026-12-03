@@ -98,3 +98,17 @@ describe('visualFor', () => {
     expect(visualFor('recall_answer', rec('recall_answer', {}))).toBeNull(); expect(visualFor('song_word', rec('song_word', {})).kind).toBe('song');
   });
 });
+
+describe('label placement never sits under a mark (voice map, cell 3)', () => {
+  it('moves the label to the side away from the mark, or shortens it when both sides touch', async () => {
+    const { labelPlace } = await import('../../src/counselor/frame/timelineChart.js');
+    const x0 = 100; const w = 57;
+    const left = labelPlace('3 O', x0, w, [x0 + 8]); // mark near the left end -> label at the right end
+    expect(left.anchor).toBe('end');
+    const right = labelPlace('3 O', x0, w, [x0 + w - 8]); // mark near the right end -> label at the left end
+    expect(right.anchor).toBe('start');
+    const both = labelPlace('3 O', x0, w, [x0 + 28]); // mark in the middle touches both -> first word only
+    expect(both.text).toBe('3');
+    const free = labelPlace('3 O', x0, w, []); expect(free.text).toBe('3 O');
+  });
+});

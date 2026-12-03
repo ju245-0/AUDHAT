@@ -7,15 +7,17 @@ import { ACTIVITY_NAMES } from '../../designer/dictionary.js';
 import { EXAMPLE_NOTE } from '../../designer/evaluate.js';
 import { barChart, lineChart } from '../../results/charts.js';
 import { participationText } from '../data.js';
-import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, SMALL_N, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
+import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
+import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
+export const TEST_DEMO_WHY = '테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.';
 export const TOP_TABS = Object.freeze([
   { id: 'regular', label: '일반 기록', ready: true },
-  { id: 'test', label: '테스트 기록', ready: false, why: '테스트 모드 기록은 서버에 올라오지 않아요(이 브라우저에만 있어요). 서버에는 일반 기록만 있어요.' },
-  { id: 'demo', label: '시연 기록', ready: false, why: '시연 모드 기록은 서버에 올라오지 않아요(이 브라우저에만 있어요). 서버에는 일반 기록만 있어요.' },
+  { id: 'test', label: '테스트 기록', ready: false, why: TEST_DEMO_WHY },
+  { id: 'demo', label: '시연 기록', ready: false, why: TEST_DEMO_WHY },
 ]);
 export const RIGHT_TABS = Object.freeze([{ id: 'records', label: '세션 기록' }, { id: 'results', label: '활동별 결과' }, { id: 'trend', label: '추이' }]);
 /** The 활동별 결과 sidebar (old order). `ready:false` sections stay in the list with the reason. */
@@ -72,10 +74,10 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
   const selectedUsed = settings.selected.settingsUsed;
   const egroups = evaluateGroups(groups, { settings: settings.selected.document, excludedIds, selectedUsed });
   const doc = settings.selected.document;
-  const smallN = SMALL_N;
+  const smallN = smallNOf(doc);
   const ensure = () => {
     if (!egroups.some((g) => g.id === ui.groupId)) ui.groupId = egroups.at(-1)?.id ?? null; // newest first by default
-    if (ui.activity !== 'all' && !(ui.activity in ACTIVITY_NAMES)) ui.activity = 'all';
+    if (ui.activity !== 'all' && ui.activity !== 'weights' && !(ui.activity in ACTIVITY_NAMES)) ui.activity = 'all';
   };
   const cur = () => egroups.find((g) => g.id === ui.groupId) ?? null;
   const exInfo = new Map();
@@ -85,8 +87,8 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
   const root = h('div', { class: 'frame-root' });
   const topTabs = h('div', { class: 'frame-top-tabs', role: 'tablist', 'aria-label': '기록 종류' }, TOP_TABS.map((t) => h('button', {
     type: 'button', class: `frame-tab top-tab top-${t.id}`, role: 'tab', 'aria-selected': String(t.id === 'regular'), disabled: !t.ready, title: t.ready ? null : t.why, onclick: () => {},
-  }, t.ready ? t.label : `${t.label} (준비 중)`)));
-  const topWhy = h('p', { class: 'note frame-top-why' }, `${TOP_TABS[1].label}·${TOP_TABS[2].label}: ${TOP_TABS[1].why}`);
+  }, t.label)));
+  const topWhy = h('p', { class: 'note frame-top-why' }, `${TOP_TABS[1].label}·${TOP_TABS[2].label}: ${TEST_DEMO_WHY}`);
 
   // ---- left: subject + session lists (wide) and the matching selects (narrow)
   const left = h('nav', { class: 'frame-left', 'aria-label': '참가자와 세션' });
@@ -149,7 +151,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const present = new Set(g?.evals.map((s) => s.record.activityId) ?? []);
     const planned = g?.plan.map((p) => p.activityId) ?? [];
     const ids = [...new Set([...Object.keys(ACTIVITY_NAMES)])];
-    return [{ id: 'all', label: '전체' }, { id: 'weights', label: '가중치 현황 (준비 중)', disabled: true, why: '가중치 표는 설계자 화면에서만 보여요. 상담가 화면 표시는 아직 정해지지 않았어요.' },
+    return [{ id: 'all', label: '전체' }, { id: 'weights', label: '가중치 현황' },
       ...ids.map((a) => ({ id: a, label: nameOf(a), has: present.has(a) || planned.includes(a) }))];
   };
   function resultsHeader(g) {
@@ -161,7 +163,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
   function pillsRow(g) {
     return h('div', { class: 'frame-pills no-print', role: 'tablist', 'aria-label': '활동' }, activityPills(g).map((p) => h('button', {
       type: 'button', class: `frame-pill pill-${p.id}`, role: 'tab', 'aria-selected': String(ui.activity === p.id), disabled: p.disabled === true, title: p.why ?? null, 'data-activity': p.id,
-      onclick: () => { ui.activity = p.id; ui.section = p.id === 'all' ? 'overview' : ui.section; drawAll(); },
+      onclick: () => { ui.activity = p.id; ui.section = p.id === 'all' || p.id === 'weights' ? 'overview' : ui.section; drawAll(); },
     }, p.label)));
   }
   function overviewAll(g) {
@@ -218,7 +220,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     return h('div', { class: 'frame-overview' },
       k.aborted ? h('p', { class: 'frame-warn', role: 'status' }, '끝까지 진행되지 않아 일부 문항만 기록됨') : null,
       k.invalid ? h('p', { class: 'frame-warn', role: 'status' }, `무효 문항 ${k.invalid}개는 점수에서 빠졌어요.`) : null,
-      k.small ? h('p', { class: 'frame-warn small-n', role: 'status' }, `문항 수가 적어 참고용입니다(n=${k.smallN}). 수치는 경향을 보는 용도로만 참고하세요.${k.provisional ? ` (기준 ${k.threshold}문항 미만은 임시값이에요)` : ''}`) : null,
+      k.small ? h('p', { class: 'frame-warn small-n', role: 'status' }, `문항 수가 적어 참고용입니다(n=${k.smallN}). 수치는 경향을 보는 용도로만 참고하세요.${k.provisional ? ` (기준 ${k.threshold}문항 미만 · 임시 기본값이에요)` : ''}`) : null,
       h('div', { class: 'frame-kpis' }, tile('완료 문항 / 전체 문항', `${k.completedTrials} / ${k.totalTrials}`), tile('세션 완료 여부', k.statusLabel), tile('총 소요 시간', DURATION(k.durationMs)),
         tile('평균 문항 수행 시간', MS(k.meanRt)), tile('활동 완료율', PCT(k.completionRate))),
       h('h4', {}, '평가 영역별 결과'),
@@ -346,10 +348,42 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
       notReady('상담가 정정/확정', '웹에서는 원본을 바꾸지 않고 "리포트에서 제외"만 남길 수 있어요(세션 기록 탭).'));
   }
 
+  // ---------------------------------------------------------------- 가중치 현황 (READ-ONLY): no inputs, no buttons that change anything
+  function weightsPanel(g) {
+    const lab = hooks.settingsLabel ?? ((u) => (u ? `${u.ownerType} ${u.version ?? ''}`.trim() : '-'));
+    const sessionLabels = [...new Set((g?.sessions ?? []).map((r) => (r.settingsUsed ? lab(r.settingsUsed) : null)).filter(Boolean))];
+    const st = weightsStatus(doc, { active: lab(settings.active), selected: lab(selectedUsed), session: sessionLabels.length ? sessionLabels.join(', ') : null });
+    const SOURCE = { designer: '설계자 설정 값', provisional: '임시(예시) 가중치', unset: '가중치 미설정' };
+    return h('div', { class: 'frame-weights' }, h('h3', {}, '가중치 현황'),
+      h('p', { class: 'note weights-readonly' }, READ_ONLY_NOTE),
+      table(['구분', '설정 버전'], st.versions.map((v) => [v.title, v.label]), 'weights-versions'),
+      st.hasDocument ? null : h('p', { class: 'note', role: 'status' }, NO_DOCUMENT_NOTE),
+      st.anyExample ? h('p', { class: 'note example-note', role: 'status' }, `${EXAMPLE_NOTE} (${st.exampleActivities.map(nameOf).join(', ')})`) : null,
+      h('h4', {}, '활동 점수 가중치'),
+      h('p', { class: 'note' }, '미정은 아직 정하지 않은 값이에요(0이 아니에요). 0은 "관계 없음"이 아니라 이 표에서는 감점이 가장 커지는 값이에요.'),
+      st.scoreWeights.map((a) => h('div', { class: 'weights-activity', 'data-activity': a.activityId },
+        h('h5', {}, a.name, ' ', h('span', { class: `provisional-badge weights-source source-${a.source}` }, SOURCE[a.source])),
+        table(a.rows.map((r) => r.label), [a.rows.map((r) => r.text)], 'weights-table'))),
+      h('h4', {}, '요소와 활동의 연결'),
+      table(['요소', '연결된 활동 (가중치)'], st.elements.map((e) => [e.name, e.linkedCount ? e.links.filter((l) => typeof l.value === 'number' && l.value > 0).map((l) => `${l.name} ${l.text}`).join(' · ') : '연결 없음(미정 또는 0)']), 'weights-elements'),
+      h('h4', {}, '반응 창·판정 기준값'),
+      h('p', { class: 'note' }, '노래 속 단어 찾기의 "HIT 창 끝"·"LAT 창 끝" 등이 여기 있어요. 재정의가 없으면 내장 기본값이에요.'),
+      h('p', { class: 'note' }, '판정 기준은 저장된 기록에도 다시 적용되고, 진행 설정은 새 세션부터 적용돼요.'),
+      table(['활동 · 항목', '값', '구분'], st.windows.map((w) => [`${w.name} · ${w.label}`, `${w.valueText}${w.overridden ? ` (재정의, 기본 ${w.default ?? '-'})` : ' (기본값)'}`, w.kindShort]), 'weights-windows'),
+      h('h4', {}, '리포트 설정'),
+      table(['항목', '값'], [
+        ['격차 기준', `${Math.round(st.report.gapThreshold * 100)}%p${st.report.gapProvisional ? ' (임시 기본값)' : ''}`],
+        ['문항 수 경고 기준', `${st.report.minItemCount}문항 미만${st.report.minItemProvisional ? ' (임시 기본값)' : ''}`],
+        ['짝 활동', `${st.report.pairs.map((p) => p.label ?? `${nameOf(p.left)} - ${nameOf(p.right)}`).join(' / ')}${st.report.pairsProvisional ? ' (임시 기본값)' : ''}`],
+      ], 'weights-report'));
+  }
+
   function resultsPanel(g) {
-    const sidebar = ui.activity === 'all' ? null : sidebarNav();
+    const oneScreen = ui.activity === 'all' || ui.activity === 'weights';
+    const sidebar = oneScreen ? null : sidebarNav();
     return h('div', { class: 'frame-results' }, resultsHeader(g), pillsRow(g),
       ui.activity === 'all' ? h('div', { class: 'frame-results-main' }, overviewAll(g))
+        : ui.activity === 'weights' ? h('div', { class: 'frame-results-main' }, weightsPanel(g))
         : h('div', { class: 'frame-results-split' }, h('div', { class: 'frame-side-wrap' }, sidebar), h('div', { class: 'frame-results-main' }, g ? activityPanel(g, ui.activity) : h('p', { class: 'empty' }, '세션을 골라 주세요.'))));
   }
 

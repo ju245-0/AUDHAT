@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptySettings, validateSettings } from '../../src/designer/model.js';
 import { diffSettings, parseSettingsJson } from '../../src/designer/io.js';
-import { DEFAULT_PAIRS, reportSettingsOf, validateReportSettings } from '../../src/designer/reportSettings.js';
+import { DEFAULT_MIN_ITEMS, DEFAULT_PAIRS, minItemCountError, reportSettingsOf, validateReportSettings } from '../../src/designer/reportSettings.js';
 import { pairsOf } from '../../src/report/buildReport.js';
 import { createServerDesignerStore } from '../../src/storage/serverDesignerStore.js';
 
@@ -72,3 +72,40 @@ describe('server designer store: save vs activate', () => {
     expect((await store.listDesignerSettings()).map((v) => v.active)).toEqual([true, false]);
   });
 });
+
+describe('report.minItemCount (문항 수 경고 기준): additive, validated, never clamped', () => {
+  it('an old document without the field resolves to the default (10) and is flagged provisional; nothing is rewritten', () => {
+    const old = { ...createEmptySettings(), report: { gapThreshold: 0.2 } };
+    const before = JSON.stringify(old);
+    expect(DEFAULT_MIN_ITEMS).toBe(10);
+    expect(reportSettingsOf(old)).toMatchObject({ minItemCount: 10, minItemProvisional: true, gapThreshold: 0.2 });
+    expect(reportSettingsOf(createEmptySettings())).toMatchObject({ minItemCount: 10, minItemProvisional: true });
+    expect(JSON.stringify(old)).toBe(before);
+    expect(validateSettings(old).errors).toEqual([]);
+  });
+  it('a set value wins and is no longer provisional', () => {
+    expect(reportSettingsOf({ ...createEmptySettings(), report: { minItemCount: 3 } })).toMatchObject({ minItemCount: 3, minItemProvisional: false });
+    expect(reportSettingsOf({ ...createEmptySettings(), report: { minItemCount: 200 } }).minItemCount).toBe(200);
+  });
+  it('validation: integer 1..200 only, with an inline message and no silent clamping', () => {
+    for (const ok of [1, 10, 200, undefined]) expect(validateReportSettings({ minItemCount: ok })).toEqual([]);
+    for (const bad of [0, -1, 201, 3.5, '10', null, NaN, Infinity]) {
+      const e = validateReportSettings({ minItemCount: bad });
+      expect(e).toHaveLength(1); expect(e[0]).toContain('report.minItemCount');
+      expect(minItemCountError(bad)).not.toBe('');
+    }
+    expect(minItemCountError(201)).toContain('1~200');
+    // an invalid stored value never leaks into the screens: the default is used
+    expect(reportSettingsOf({ ...createEmptySettings(), report: { minItemCount: 999 } }).minItemCount).toBe(10);
+    expect(validateSettings({ ...createEmptySettings(), report: { minItemCount: 0 } }).errors.length).toBeGreaterThan(0);
+  });
+  it('the version compare shows a changed minItemCount', () => {
+    const a = { ...createEmptySettings(), report: { gapThreshold: 0.2 } }; const b = { ...a, report: { gapThreshold: 0.2, minItemCount: 12 } };
+    expect(diffSettings(a, b)).toContainEqual({ table: 'report', row: 'minItemCount', col: '', before: null, after: '12' });
+  });
+  it('survives a JSON export / import round trip', () => {
+    const s = { ...createEmptySettings(), report: { minItemCount: 15 } };
+    expect(parseSettingsJson(JSON.stringify(s)).report?.minItemCount ?? parseSettingsJson(JSON.stringify(s)).settings?.report?.minItemCount).toBe(15);
+  });
+});
+

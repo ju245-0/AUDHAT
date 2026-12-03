@@ -17,7 +17,7 @@ import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
-import { DEFAULT_PAIRS, MAX_PAIRS, reportSettingsOf } from './reportSettings.js';
+import { DEFAULT_MIN_ITEMS, DEFAULT_PAIRS, MAX_PAIRS, MIN_ITEMS_RANGE, minItemCountError, reportSettingsOf } from './reportSettings.js';
 import { VISIBILITY_KEYS, VISIBILITY_LABELS, VISIBILITY_PROVISIONAL, resultVisibilityOf } from '../results/visibility.js';
 import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, MIN_EXPOSURE_LOAD_LIMIT, MIN_EXPOSURE_MODES, RECOMPUTE_POLICIES, SCHEDULE_MODES, minExposureReport, personalizationOf } from './allocation.js';
 
@@ -88,7 +88,7 @@ export function createDesignerScreens({
         activeLabel, unsavedMark),
       scopeText ? h('p', { class: 'settings-scope', role: 'status' }, scopeText) : null,
       exampleCount(draft) > 0 ? h('p', { class: 'example-note', role: 'status' }, `예시 가중치로 계산됨 — 이 설정에는 확정 전 예시값 ${exampleCount(draft)}칸이 들어 있어요. 확정된 값이 아니에요.`) : null,
-      h('div', { class: 'designer-layout' }, nav, h('section', { class: 'designer-page' }, content)));
+      h('div', { class: 'designer-layout' }, h('label', { class: 'designer-nav-select-wrap' }, h('span', { class: 'vh' }, '설계자 메뉴'), h('select', { class: 'designer-nav-select', 'aria-label': '설계자 메뉴', onchange: (e) => go(e.target.value) }, NAV.map(([id, label]) => h('option', { value: id, selected: view.page === id }, label)))), nav, h('section', { class: 'designer-page' }, content)));
   }
   const go = (page) => { view.page = page; show(); };
 
@@ -225,7 +225,7 @@ export function createDesignerScreens({
             const bad = sum !== null && Math.abs(sum - 1) > 1e-6;
             return h('tr', { class: bad ? 'sum-bad' : '', 'data-activity': a }, h('th', { scope: 'row' }, ACTIVITY_NAMES[a]), h('td', { class: 'row-sum' }, sum === null ? '-' : String(sum)), h('td', {}, bad ? '△ 합이 1이 아니에요' : (sum === null ? '' : 'OK')));
           }), h('tr', { class: 'totals' }, h('th', { scope: 'row' }, '요소별 합계 (참고)'), h('td', { colspan: 2 }, MAIN_ELEMENT_IDS.map((e) => `${elementName(e)} ${r.totals[e] === null || r.totals[e] === undefined ? '미정' : r.totals[e]}`).join(' · ')))])),
-        r.warnings.length ? h('ul', { class: 'links-warnings' }, r.warnings.map((w) => h('li', { class: 'msg-warn' }, `△ ${w}`))) : null);
+        ...(r.warnings.length ? [h('ul', { class: 'links-warnings' }, r.warnings.map((w) => h('li', { class: 'msg-warn' }, `△ ${w}`)))] : []));
     };
     linksCheckRender();
     return withFooter(h('h2', {}, '활동–요소 연결'), h('p', { class: 'note' }, '칸의 값 = 그 활동이 그 요소에 기여하는 가중치(기간 집계에서 쓸 값). 0 = 관계 없음, 빈칸 = 아직 정하지 않음(미정).'), legend(), tableEditor(TABLE_LINKS), box);
@@ -405,6 +405,13 @@ export function createDesignerScreens({
     const setPairs = async (pairs) => { write({ pairs: pairs.length ? pairs : undefined }); await show(); };
     const gap = h('input', { type: 'number', class: 'report-gap', min: 1, max: 100, step: 1, 'aria-label': '격차 기준(%p)', value: cur().gapProvisional ? '' : String(Math.round(cur().gapThreshold * 1000) / 10), placeholder: String(Math.round(cur().gapThreshold * 100)),
       onchange: (e) => { const t = e.target.value.trim(); if (t === '') { write({ gapThreshold: undefined }); show(); return; } const n = Number(t); write({ gapThreshold: Number.isFinite(n) ? n / 100 : t }); refreshChrome([]); } });
+    const minErr = h('p', { class: 'field-error report-min-error', role: 'alert' });
+    const minShown = (v) => { minErr.textContent = minItemCountError(v); };
+    minShown(draft.report?.minItemCount);
+    const minInput = h('input', { type: 'number', class: 'report-min-items', step: 1, 'aria-label': '문항 수 경고 기준(문항)', 'aria-describedby': 'report-min-error',
+      value: draft.report?.minItemCount === undefined ? '' : String(draft.report.minItemCount), placeholder: String(cur().minItemCount),
+      onchange: (e) => { const t = e.target.value.trim(); if (t === '') { write({ minItemCount: undefined }); show(); return; } const n = Number(t); const v = Number.isFinite(n) ? n : t; write({ minItemCount: v }); if (minItemCountError(v) === '') show(); else { minShown(v); refreshChrome(); } } });
+    minErr.id = 'report-min-error';
     const pairs = cur().pairs;
     const sel = (value, onchange, label) => h('select', { 'aria-label': label, onchange: (e) => onchange(e.target.value) }, ACTIVITY_IDS.map((x) => h('option', { value: x, selected: x === value }, ACTIVITY_NAMES[x])));
     const edit = (i, patch) => setPairs(pairs.map((p, k) => (k === i ? { ...p, ...patch } : p)));
@@ -412,6 +419,8 @@ export function createDesignerScreens({
       h('p', { class: 'note' }, '상담가 리포트의 "짝 활동 비교"에 쓰는 설정이에요. 저장하면 다른 설정과 함께 새 버전이 돼요.'),
       h('div', { class: 'field report-gap-field' }, h('label', {}, '격차 기준(%p) ', gap), cur().gapProvisional ? h('span', { class: 'provisional-badge', title: '비워 두면 임시 기본값을 써요' }, '임시 기본값') : null,
         h('small', { class: 'note' }, ` 두 활동의 태그 비율 차이가 이 값 이상이면 리포트에서 표시해요. 비워 두면 임시 기본값 ${Math.round(cur().gapThreshold * 100)}%p를 써요.`)),
+      h('div', { class: 'field report-min-field' }, h('label', {}, '문항 수 경고 기준(문항) ', minInput), cur().minItemProvisional ? h('span', { class: 'provisional-badge', title: '비워 두면 임시 기본값을 써요' }, '임시 기본값') : null,
+        h('small', { class: 'note' }, ` 한 활동 기록의 문항 수가 이 값보다 적으면 상담가 화면에 "문항 수가 적어 참고용" 경고를 보여요. ${MIN_ITEMS_RANGE.min}~${MIN_ITEMS_RANGE.max}의 정수만 쓸 수 있고, 비워 두면 임시 기본값 ${DEFAULT_MIN_ITEMS}문항을 써요.`), minErr),
       h('h3', {}, '짝 활동 목록'), cur().pairsProvisional ? h('p', { class: 'provisional-note' }, h('span', { class: 'provisional-badge' }, '임시 기본값'), ' 아직 정하지 않아서 기본 짝을 써요. 아래를 고치면 이 목록이 대신 쓰여요.') : null,
       h('div', { class: 'table-wrap' }, h('table', { class: 'pairs-table' }, h('thead', {}, h('tr', {}, ['왼쪽 활동', '오른쪽 활동', '이름(비우면 자동)', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, pairs.map((p, i) => h('tr', { 'data-pair': p.id ?? `pair-${i + 1}` }, h('td', {}, sel(p.left, (v) => edit(i, { left: v }), '왼쪽 활동')), h('td', {}, sel(p.right, (v) => edit(i, { right: v }), '오른쪽 활동')),

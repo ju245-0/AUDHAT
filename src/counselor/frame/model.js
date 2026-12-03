@@ -1,7 +1,7 @@
 // The counselor subject frame (old desktop layout): PURE model functions. No DOM, no storage, no fetch, no clock.
 // Everything is computed now from the raw records + the settings document the counselor picked (scores are never stored).
 // Terms: a "day session" (하루 세션) = one daily-flow record with its activity sessions (or one old single session without a flow record).
-import defaults from '../../config/reportDefaults.json';
+import { DEFAULT_MIN_ITEMS, reportSettingsOf } from '../../designer/reportSettings.js';
 import { ACTIVITY_NAMES, APPROX_TIME_ACTIVITIES, TAG_DICTIONARY, elementName } from '../../designer/dictionary.js';
 import { MAIN_ELEMENT_IDS } from '../../designer/allocation.js';
 import { hasExample } from '../../designer/example.js';
@@ -11,7 +11,9 @@ import { trialDetails } from '../data.js';
 
 export const OFFSET_MIN = 540;
 export const STATUS_LABEL = Object.freeze({ completed: '완료', interrupted: '중단', in_progress: '진행 중' });
-export const SMALL_N = Object.freeze({ threshold: defaults.smallNThreshold, provisional: defaults.smallNProvisional !== false });
+export const SMALL_N = Object.freeze({ threshold: DEFAULT_MIN_ITEMS, provisional: true });
+/** The 문항 수 경고 기준 of a settings document (older documents without the key fall back to the default). */
+export function smallNOf(settings) { const r = reportSettingsOf(settings); return { threshold: r.minItemCount, provisional: r.minItemProvisional }; }
 const CORRECT = new Set(['HIT', 'COR', 'CRJ']);
 const nameOf = (id) => ACTIVITY_NAMES[id] ?? id;
 const round = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
