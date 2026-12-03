@@ -142,9 +142,23 @@ export function trendSeries(egroups, opts = {}) {
     reaction: seriesFrom(xs, acts, (a) => `${nameOf(a)}${APPROX_TIME_ACTIVITIES.includes(a) ? ' (근사값)' : ''}`, (g, a) => (g.rt[a] === undefined ? undefined : (g.rt[a] === null ? { status: 'none', value: null } : { status: 'ok', value: g.rt[a] })), 'ms'),
   };
 }
-/** Table rows of a chart (for the table toggle and the hidden accessible table). */
+export const EMPTY_ELEMENT_NOTICE = '요소 점수가 아직 없습니다. 가중치 미설정 또는 자료 없음';
+/** True when no element has a single point (then the screen shows one notice line instead of an empty grid). */
+export const elementsEmpty = (series) => series.every((s) => s.points.length === 0);
+
+/** Table rows of a chart (for the table toggle and the hidden accessible table). Consecutive "활동 없음" days become ONE row ("활동 없음 (12/04 ~ 12/31)"); the chart data is not touched. */
 export function seriesTable(xs, series, unit = '') {
-  return { head: ['세션', ...series.map((s) => s.name)], rows: xs.map((x, i) => [x.empty ? `${x.label} (활동 없음)` : x.label, ...series.map((s) => { const p = s.points.find((q) => q.i === i); return p ? `${Math.round(p.value)}${unit}` : '-'; })]) };
+  const rows = [];
+  for (let i = 0; i < xs.length; i += 1) {
+    const x = xs[i];
+    if (x.empty) {
+      let j = i; while (j + 1 < xs.length && xs[j + 1].empty) j += 1;
+      rows.push([i === j ? `활동 없음 (${x.label})` : `활동 없음 (${x.label} ~ ${xs[j].label})`, ...series.map(() => '-')]);
+      i = j; continue;
+    }
+    rows.push([x.label, ...series.map((s) => { const p = s.points.find((q) => q.i === i); return p ? `${Math.round(p.value)}${unit}` : '-'; })]);
+  }
+  return { head: ['세션', ...series.map((s) => s.name)], rows };
 }
 
 // ---------------------------------------------------------------- 4. one activity session (the 활동별 결과 sidebar sections)

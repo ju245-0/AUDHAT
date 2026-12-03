@@ -7,7 +7,7 @@ import { ACTIVITY_NAMES } from '../../designer/dictionary.js';
 import { EXAMPLE_NOTE } from '../../designer/evaluate.js';
 import { barChart, lineChart } from '../../results/charts.js';
 import { participationText } from '../data.js';
-import { ELEMENT_BARS, SMALL_N, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
+import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, SMALL_N, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 
 export const TOP_TABS = Object.freeze([
@@ -39,13 +39,19 @@ const tile = (label, value, cls = '') => h('div', { class: `frame-kpi ${cls}`.tr
 /** A chart with a table toggle and (while the chart shows) a visually hidden table for screen readers. */
 export function chartWithTable({ chart, head, rows, caption, cls = '' }) {
   let showTable = false;
+  const build = typeof chart === 'function' ? chart : () => chart;
+  let lastW = 0; let slot = null;
+  const fit = () => { const w = Math.max(240, Math.floor(slot?.clientWidth || 0) || 600); if (Math.abs(w - lastW) < 8 && slot?.firstChild) return; lastW = w; slot?.replaceChildren(build(w)); };
   const holder = h('div', { class: `chart-box frame-chart ${cls}`.trim() });
   const toggle = h('button', { type: 'button', class: 'chart-table-toggle link', 'aria-pressed': 'false', onclick: () => { showTable = !showTable; draw(); } }, '표로 보기');
   const tbl = (hidden) => h('div', { class: hidden ? 'vh' : 'frame-table-wrap' }, h('table', { class: 'frame-table chart-table' }, h('caption', {}, caption),
     h('thead', {}, h('tr', {}, head.map((t) => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, c) : h('td', {}, c))))))));
   function draw() {
     toggle.textContent = showTable ? '그래프로 보기' : '표로 보기'; toggle.setAttribute('aria-pressed', String(showTable));
-    holder.replaceChildren(...(showTable ? [tbl(false)] : [h('div', { class: 'chart-scroll' }, chart), tbl(true)]));
+    if (showTable) { slot = null; holder.replaceChildren(tbl(false)); return; }
+    slot = h('div', { class: 'chart-scroll' }); lastW = 0;
+    holder.replaceChildren(slot, tbl(true)); fit();
+    if (typeof globalThis.ResizeObserver === 'function') new globalThis.ResizeObserver(fit).observe(slot);
   }
   draw();
   return h('div', { class: 'frame-chart-wrap' }, h('div', { class: 'frame-chart-bar' }, toggle), holder);
@@ -214,7 +220,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
       h('div', { class: 'frame-kpis' }, tile('완료 문항 / 전체 문항', `${k.completedTrials} / ${k.totalTrials}`), tile('세션 완료 여부', k.statusLabel), tile('총 소요 시간', DURATION(k.durationMs)),
         tile('평균 문항 수행 시간', MS(k.meanRt)), tile('활동 완료율', PCT(k.completionRate))),
       h('h4', {}, '평가 영역별 결과'),
-      h('div', { class: 'chart-box' }, barChart({ items: bars.map((b) => (b.status === 'ok' ? { label: `${b.name}`, value: b.value } : { label: b.name, value: null, valueText: '해석 불가 · 가중치 미설정 또는 자료 없음' })), title: '평가 영역별 결과' })),
+      chartWithTable({ chart: (width) => barChart({ items: bars.map((b) => (b.status === 'ok' ? { label: `${b.name}`, value: b.value } : { label: b.name, value: null, valueText: '해석 불가 · 가중치 미설정 또는 자료 없음' })), title: '평가 영역별 결과', width }), head: ['요소', '결과'], rows: bars.map((b) => [b.name, b.status === 'ok' ? `${Math.round(b.value)}점` : '해석 불가 · 가중치 미설정 또는 자료 없음']), caption: '평가 영역별 결과' }),
       h('p', { class: 'note' }, `활동 점수(참고): ${scoreText(g, s.record.activityId, doc)}`), exampleNoteFor(g, doc),
       h('h4', {}, '데이터 품질 요약'), qualitySummary(k),
       h('details', { class: 'frame-limits' }, h('summary', {}, '이 활동의 해석 한계 보기'), h('p', {}, LIMITS)),
@@ -243,7 +249,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     if (!b.hasBlocks) return h('div', {}, h('p', { class: 'note' }, '이 기록에는 블록 번호가 없어 전체를 한 블록으로 묶었어요.'), tbl);
     if (b.rows.length === 1) return h('div', {}, tbl, h('p', { class: 'note' }, '블록이 1개라 블록별 추이 그래프는 표시하지 않음'));
     const days = b.rows.map((r) => String(r.block));
-    return h('div', {}, tbl, chartWithTable({ chart: lineChart({ days, series: [{ id: 'acc', name: '블록별 정답률', points: b.rows.filter((r) => r.accuracy !== null).map((r) => ({ day: String(r.block), value: r.accuracy * 100 })) }], title: '블록별 정답률(%)' }), head: ['블록', '정답률'], rows: b.rows.map((r) => [r.block, PCT(r.accuracy)]), caption: '블록별 정답률' }));
+    return h('div', {}, tbl, chartWithTable({ chart: (width) => lineChart({ days, series: [{ id: 'acc', name: '블록별 정답률', points: b.rows.filter((r) => r.accuracy !== null).map((r) => ({ day: String(r.block), value: r.accuracy * 100 })) }], title: '블록별 정답률(%)', width }), head: ['블록', '정답률'], rows: b.rows.map((r) => [r.block, PCT(r.accuracy)]), caption: '블록별 정답률' }));
   }
 
   function errorsPanel(s) {
@@ -251,7 +257,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const lv = s.record.data?.level ?? s.record.data?.settings?.level ?? null;
     if (!dist.length) return h('p', { class: 'empty' }, '문항 기록이 없어요.');
     return h('div', {}, h('h4', {}, '오류 유형 분포'),
-      chartWithTable({ chart: barChart({ items: dist.map((d) => ({ label: `${d.label} (${d.tag}) · ${d.count}개`, value: d.ratio * 100, valueText: PCT(d.ratio) })), title: '오류 유형 분포' }), head: ['태그', '개수', '비율', '구분'], rows: dist.map((d) => [`${d.label} (${d.tag})`, d.count, PCT(d.ratio), { correct: '정답', aux: '보조', error: '오류' }[d.kind]]), caption: '오류 유형 분포' }),
+      chartWithTable({ chart: (width) => barChart({ items: dist.map((d) => ({ label: `${d.label} (${d.tag}) · ${d.count}개`, value: d.ratio * 100, valueText: PCT(d.ratio) })), title: '오류 유형 분포', width }), head: ['태그', '개수', '비율', '구분'], rows: dist.map((d) => [`${d.label} (${d.tag})`, d.count, PCT(d.ratio), { correct: '정답', aux: '보조', error: '오류' }[d.kind]]), caption: '오류 유형 분포' }),
       h('p', { class: 'note' }, `난이도 레벨: ${lv ?? '이 기록에는 난이도 레벨이 없어요'}. 난이도 효과와 함께 해석해야 해요.`));
   }
 
@@ -263,7 +269,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const press = units.filter((u) => u.attrs?.pressed || u.attrs?.pressCount !== undefined).length;
     return h('div', { class: 'frame-deep' },
       h('p', { class: 'note' }, `${nameOf(a)}의 활동별 전용 그림(예: 노래 속 단어의 시간축, 입력 시점 지도)은 원자료에 시간 자료가 있을 때만 그려요. 이 기록으로 그릴 수 있는 것만 아래에 보여요.`),
-      rts.length ? [h('h4', {}, '반응시간 분포'), chartWithTable({ chart: barChart({ items: hist.map((x) => ({ label: x.label, value: x.n, valueText: `${x.n}개` })), max: Math.max(1, ...hist.map((x) => x.n)), title: '반응시간 분포' }), head: ['구간', '개수'], rows: hist.map((x) => [x.label, x.n]), caption: '반응시간 분포' })] : h('p', { class: 'empty' }, '반응시간 자료가 없어요.'),
+      rts.length ? [h('h4', {}, '반응시간 분포'), chartWithTable({ chart: (width) => barChart({ items: hist.map((x) => ({ label: x.label, value: x.n, valueText: `${x.n}개` })), max: Math.max(1, ...hist.map((x) => x.n)), title: '반응시간 분포', width }), head: ['구간', '개수'], rows: hist.map((x) => [x.label, x.n]), caption: '반응시간 분포' })] : h('p', { class: 'empty' }, '반응시간 자료가 없어요.'),
       press ? h('p', { class: 'note' }, `키 입력이 기록된 문항 ${press}개`) : null);
   }
 
@@ -278,7 +284,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     if (!w.weeks.length) return h('p', { class: 'empty' }, '주차별로 그릴 점수가 아직 없어요.');
     const days = w.weeks.map((x) => `${x.week}주차`);
     return h('div', {}, w.excludedEarlier ? h('p', { class: 'note' }, `다른 설정으로 계산한 기록 ${w.excludedEarlier}개는 제외했어요(같은 설정만 비교).`) : null,
-      chartWithTable({ chart: lineChart({ days, series: [{ id: 'w', name: `${nameOf(activityId)} 주차별 평균`, points: w.weeks.map((x) => ({ day: `${x.week}주차`, value: x.value })) }], title: '주차별 평균 점수' }), head: ['주차', '평균 점수', '세션 수'], rows: w.weeks.map((x) => [`${x.week}주차`, `${Math.round(x.value)}점`, x.n]), caption: '주차별 평균 점수' }),
+      chartWithTable({ chart: (width) => lineChart({ days, series: [{ id: 'w', name: `${nameOf(activityId)} 주차별 평균`, points: w.weeks.map((x) => ({ day: `${x.week}주차`, value: x.value })) }], title: '주차별 평균 점수', width }), head: ['주차', '평균 점수', '세션 수'], rows: w.weeks.map((x) => [`${x.week}주차`, `${Math.round(x.value)}점`, x.n]), caption: '주차별 평균 점수' }),
       h('p', { class: 'note' }, w.change !== null && w.sessions >= 3 ? `1주차 → ${w.weeks.at(-1).week}주차 변화: ${w.change > 0 ? '+' : ''}${w.change}점` : '세션이 3개 이상이면 변화량을 보여요.'));
   }
 
@@ -340,18 +346,19 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const draw = () => {
       const shown = series.filter((s) => on.has(s.id));
       const t = seriesTable(tr.xs, shown, unit);
-      holder.replaceChildren(chartWithTable({ chart: trendChart({ xs: tr.xs, series: shown, yMax, title, unit, colorIndex: (s) => series.indexOf(series.find((q) => q.id === s.id)) }), head: t.head, rows: t.rows, caption: title }));
+      holder.replaceChildren(chartWithTable({ chart: (width) => trendChart({ xs: tr.xs, series: shown, yMax, title, unit, width, colorIndex: (s) => series.indexOf(series.find((q) => q.id === s.id)) }), head: t.head, rows: t.rows, caption: title }));
     };
     const legend = h('ul', { class: 'chart-legend frame-series-list' }, series.map((s, i) => h('li', {}, h('label', {},
       h('input', { type: 'checkbox', class: 'line-toggle', 'data-series': s.id, checked: on.has(s.id), onchange: (e) => { if (e.target.checked) on.add(s.id); else on.delete(s.id); draw(); } }),
       h('span', { class: 'legend-name', style: `border-bottom:3px ${dashOf(i) ? 'dashed' : 'solid'} ${lineColor(i)}` }, ` ${s.name}`),
-      s.unset ? h('span', { class: 'note' }, ' 가중치 미설정') : (s.points.length === 0 ? h('span', { class: 'note' }, ' 점수 없음') : null)))));
+      s.unset ? h('span', { class: 'legend-tag' }, '가중치 미설정') : (s.points.length === 0 ? h('span', { class: 'legend-tag' }, '점수 없음') : null)))));
     draw();
     return h('section', { class: `frame-trend-block trend-${kind}` }, h('h3', {}, title), legend, holder);
   }
   function elementBlock(tr) {
     const approx = tr.reaction.some((s) => s.name.includes('근사값'));
-    return h('div', { class: 'frame-element-trend' }, lineBlock(tr, tr.element, '청각 요소별 점수(정확도형, 높을수록 좋음)', 'element', 100, ''),
+    const noElements = elementsEmpty(tr.element);
+    return h('div', { class: 'frame-element-trend' }, noElements ? h('p', { class: 'frame-notice element-empty', role: 'status' }, EMPTY_ELEMENT_NOTICE) : lineBlock(tr, tr.element, '청각 요소별 점수(정확도형, 높을수록 좋음)', 'element', 100, ''),
       h('p', { class: 'note' }, '정보처리속도(반응시간)는 비율 점수와 섞지 않고 아래 따로 그려요.'),
       lineBlock(tr, tr.reaction.filter((s) => s.hasRecords), '반응시간(ms) · 활동별 중앙값', 'reaction', Math.max(1000, ...tr.reaction.flatMap((s) => s.points.map((p) => p.value))), ' ms'),
       approx ? h('p', { class: 'note' }, '(근사값) 표시 활동은 반응시간이 소리 길이 등으로 다듬어진 값이에요.') : null);

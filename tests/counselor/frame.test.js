@@ -19,13 +19,14 @@ const A = sess('a', '2026-11-29T01:00:00.000Z', 'cheongbaek_flags'); const B = s
 const RECORDS = [flow(A), A, flow(B, 'interrupted'), B];
 const SUBJ = [{ code: 'S-0001', recordCount: 4, lastRecordAt: B.recordedAt, settingsSource: { ownerType: 'DESIGNER', version: 1 } }, { code: 'S-0002', recordCount: 0, lastRecordAt: null, settingsSource: null }];
 
+let DOC = { ...preset, exampleCells: { activityScoreWeights: { cheongbaek_flags: { COR: true } } } };
 function fakeApi() {
   const res = (body, status = 200) => ({ status, ok: status < 300, body });
   return {
     get: async (path) => {
       if (path === '/subjects') return res({ subjects: SUBJ });
       if (path.includes('/raw-records')) return res({ records: RECORDS.map((r) => ({ clientRecordId: r.id, record: r })), nextCursor: null, total: RECORDS.length });
-      if (path.includes('/settings')) return res({ active: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, used: [], selected: { settingsUsed: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, document: { ...preset, exampleCells: { activityScoreWeights: { cheongbaek_flags: { COR: true } } } } } });
+      if (path.includes('/settings')) return res({ active: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, used: [], selected: { settingsUsed: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, document: DOC } });
       if (path.endsWith('/notes')) return res({ notes: [], excludedRecordIds: [] });
       return res({}, 404);
     },
@@ -33,7 +34,7 @@ function fakeApi() {
   };
 }
 let root;
-afterEach(() => { root?.remove(); root = null; });
+afterEach(() => { root?.remove(); root = null; DOC = { ...preset, exampleCells: { activityScoreWeights: { cheongbaek_flags: { COR: true } } } }; });
 async function open() {
   root = document.createElement('div'); document.body.append(root);
   const screens = createServerCounselorScreens({ frame: (...c) => mount(root, h('main', { class: 'wrap' }, ...c)), data: createServerCounselorData({ api: fakeApi() }), nameOf: (id) => id, download: () => {}, print: () => {}, now: () => '2026-12-03T03:00:00.000Z' });
@@ -109,6 +110,12 @@ describe('frame: 추이', () => {
     await click('.view-all'); expect(q('.view-all').getAttribute('aria-pressed')).toBe('true');
     await click('.period-month'); expect(q('.month-select').value).toBe('2026-11');
     await click('.chart-table-toggle'); expect(q('.chart-table').textContent).toContain('11/29-1');
+  });
+  it('when no element has a point, one notice line replaces the empty element chart and the reaction-time chart stays', async () => {
+    DOC = { schemaVersion: preset.schemaVersion };
+    await open(); await click('.right-trend'); await click('.sub-element');
+    expect(q('.element-empty').textContent).toBe('요소 점수가 아직 없습니다. 가중치 미설정 또는 자료 없음');
+    expect(q('.trend-element')).toBeNull(); expect(q('.trend-reaction svg.chart-trend')).toBeTruthy();
   });
   it('세션 총점 stays in the navigation as 준비 중 with the reason; 청각 요소별 has a separate reaction-time chart', async () => {
     await open(); await click('.right-trend'); await click('.sub-total');

@@ -397,5 +397,9 @@ main.wrap:has(.frame-root) { max-width: 1280px; }
 .frame-root .small-row { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 0; gap: 8px; }
 .frame-root .frame-table th, .frame-root .frame-table td { overflow-wrap: normal; word-break: keep-all; }
 .frame-root .frame-table td { word-break: break-word; }
-.frame-root .chart-trend:not(.chart-wide) { max-width: 760px; }
-.frame-root .chart-bar { max-width: 640px; }
+
+.frame-root .legend-tag { font-size: inherit; margin: 0 0 0 2px; color: #555; line-height: inherit; }
+.frame-root .frame-series-list label { align-items: center; }
+.frame-root .frame-notice { border-left: 4px solid #6b6b6b; background: #f0f0f0; padding: 8px 10px; margin: 8px 0; }
+.frame-root .chart-table th[scope='row'] { white-space: nowrap; }
+.frame-root .chart-scroll .chart { max-width: none; }

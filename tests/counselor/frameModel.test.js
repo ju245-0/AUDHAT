@@ -1,7 +1,8 @@
 // The counselor frame model (old desktop layout): day sessions, labels, markers, trend axis and series. Pure functions, synthetic records.
 import { describe, expect, it } from 'vitest';
 import preset from '../../src/config/designerPreset.json';
-import { SMALL_N, TOTAL_UNAVAILABLE, blockStats, evaluateGroups, groupDaySessions, monthsOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendAxis, trendSeries, weeklyActivityTrend } from '../../src/counselor/frame/model.js';
+import { spreadOverlaps } from '../../src/counselor/frame/trendChart.js';
+import { EMPTY_ELEMENT_NOTICE, SMALL_N, TOTAL_UNAVAILABLE, elementsEmpty, blockStats, evaluateGroups, groupDaySessions, monthsOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendAxis, trendSeries, weeklyActivityTrend } from '../../src/counselor/frame/model.js';
 
 const unit = (i, tag, rt = 500, attrs = {}) => ({ id: `t${i}:1`, tags: [tag], measures: tag === 'COR' ? { rt_ms: rt } : {}, attrs: { trialId: `t${i}`, ...attrs } });
 const sess = (id, at, activityId = 'cheongbaek_flags', over = {}) => ({ id, userId: 'S-0001', activityId, sessionId: id, kind: 'session', recordedAt: at, mode: 'regular', partial: false, completedTrials: 4,
@@ -79,9 +80,30 @@ describe('trend axis and series', () => {
   });
   it('the table of a chart lists every slot and "-" where there is no point', () => {
     const t = trendSeries(eg, { view: 'all' }); const tb = seriesTable(t.xs, t.activity);
-    expect(tb.head[0]).toBe('세션'); expect(tb.rows).toHaveLength(t.xs.length); expect(tb.rows.find((r) => r[0].includes('활동 없음'))).toBeTruthy();
+    expect(tb.head[0]).toBe('세션'); expect(tb.rows).toHaveLength(5); expect(tb.rows.find((r) => r[0].includes('활동 없음'))[0]).toBe('활동 없음 (11/21 ~ 11/28)');
   });
   it('there is no session total in the current scoring rules (explained, not invented)', () => { expect(TOTAL_UNAVAILABLE).toContain('세션 총점'); });
+});
+
+describe('chart table and polish helpers', () => {
+  const xs = [{ label: '12/01-1', empty: false }, { label: '12/02', empty: true }, { label: '12/03', empty: true }, { label: '12/04', empty: true }, { label: '12/05-1', empty: false }, { label: '12/06', empty: true }];
+  const series = [{ id: 'a', name: 'A', points: [{ i: 0, value: 70 }, { i: 4, value: 80 }] }];
+  it('consecutive "활동 없음" days collapse into one table row; the chart data is untouched', () => {
+    const before = JSON.stringify({ xs, series });
+    const t = seriesTable(xs, series);
+    expect(t.rows.map((r) => r[0])).toEqual(['12/01-1', '활동 없음 (12/02 ~ 12/04)', '12/05-1', '활동 없음 (12/06)']);
+    expect(t.rows[0][1]).toBe('70'); expect(t.rows[1][1]).toBe('-'); expect(JSON.stringify({ xs, series })).toBe(before);
+  });
+  it('elementsEmpty is true only when no element has a point', () => {
+    expect(elementsEmpty([{ points: [] }, { points: [] }])).toBe(true); expect(elementsEmpty([{ points: [] }, { points: [{ i: 0, value: 1 }] }])).toBe(false);
+    expect(EMPTY_ELEMENT_NOTICE).toBe('요소 점수가 아직 없습니다. 가중치 미설정 또는 자료 없음');
+  });
+  it('points of different lines at the same x and y are spread sideways; far-apart points and the values stay as they are', () => {
+    const pts = [{ x: 100, y: 50, p: { value: 1 } }, { x: 100, y: 54, p: { value: 2 } }, { x: 100, y: 52, p: { value: 3 } }, { x: 100, y: 200, p: { value: 4 } }, { x: 160, y: 50, p: { value: 5 } }];
+    spreadOverlaps(pts);
+    expect(new Set(pts.slice(0, 3).map((q) => q.x)).size).toBe(3); expect(Math.min(...pts.slice(0, 3).map((q) => q.x))).toBeLessThan(100);
+    expect(pts[3].x).toBe(100); expect(pts[4].x).toBe(160); expect(pts.map((q) => q.p.value)).toEqual([1, 2, 3, 4, 5]); expect(pts.map((q) => q.y)).toEqual([50, 54, 52, 200, 50]);
+  });
 });
 
 describe('one activity session', () => {
