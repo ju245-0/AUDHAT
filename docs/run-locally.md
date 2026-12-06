@@ -91,7 +91,7 @@ npm.cmd run server:seed-dev -- --reset
 
 - **마이크(음성 인식)**: 브라우저는 `localhost`에서는 마이크를 허용하지만, 같은 네트워크의 다른 기기에서 `http://내컴퓨터IP:3000`으로 열면 `https`가 아니어서 마이크가 막혀요. 음성 활동은 이 컴퓨터의 `localhost`에서만 시험하세요. 음성 인식은 브라우저 지원(보통 Chrome/Edge)이 필요해요.
 - 서버는 `127.0.0.1`에만 열려서 같은 네트워크의 다른 기기에서는 접속되지 않아요(의도한 동작).
-- 로컬에서는 쿠키의 `secure` 표시가 꺼져 있어서 `http`에서도 로그인돼요(운영에서는 `https`와 `NODE_ENV=production`).
+- 쿠키의 `secure` 표시는 기본으로 켜져 있어요. `npm.cmd run server:start-dev`는 개발 모드(`AUDHAT_DEV=1`)로 시작해서 `secure`가 꺼지고 `http://localhost:3000`에서 로그인돼요. 운영 배포는 `docs/deploy.md`를 보세요.
 - 이 연습용 명령(`server:seed-dev`, `server:start-dev`)과 고정 비밀번호는 운영용 서버 빌드(`dist-server/`)에 들어가지 않아요. `NODE_ENV=production`에서는 실행을 거부해요.
 
 ## 상담가 화면에서 새로 볼 수 있는 것 (연습용 데이터 기준)

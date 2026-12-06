@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import { existsSync } from 'node:fs';
 import { createServices, HttpError, SESSION_MS } from './services.js';
+import { hstsEnabled, HSTS_VALUE, isDevMode } from './config.js';
 
 export const COOKIE = 'audhat_sid';
 export const CSRF_HEADER = 'x-audhat-csrf';
@@ -24,12 +25,14 @@ export function trustProxyOf(env) {
 export function buildApp({ db, now = () => new Date(), env = process.env, staticDir = null, logger = false, ipLimit = { max: 30, windowMs: 10 * 60 * 1000 } } = {}) {
   const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024, trustProxy: trustProxyOf(env), ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   const svc = createServices({ db, now });
-  const production = env.NODE_ENV === 'production';
+  const secureCookie = !isDevMode(env); // Secure unless dev mode was asked for explicitly (a missing NODE_ENV is NOT dev mode)
+  const hsts = hstsEnabled(env);
   app.register(cookie);
 
   // ---- security headers on every response
   app.addHook('onSend', async (req, reply) => {
     reply.header('Content-Security-Policy', CSP).header('X-Content-Type-Options', 'nosniff').header('X-Frame-Options', 'DENY').header('Referrer-Policy', 'no-referrer');
+    if (hsts) reply.header('Strict-Transport-Security', HSTS_VALUE);
     if (!req.url.startsWith('/assets/')) reply.header('Cache-Control', 'no-store');
   });
 
@@ -74,7 +77,13 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
     return reply.code(404).send({ error: 'not_found', message: '없는 주소예요' });
   });
 
-  const cookieOpts = () => ({ httpOnly: true, sameSite: 'strict', secure: production, path: '/', maxAge: SESSION_MS / 1000 });
+  const cookieOpts = () => ({ httpOnly: true, sameSite: 'strict', secure: secureCookie, path: '/', maxAge: SESSION_MS / 1000 });
+
+  // ---- health check: no auth, no writes, nothing sensitive (one trivial read so a broken database shows up)
+  app.get('/healthz', async (req, reply) => {
+    try { db.prepare('SELECT 1 AS ok').get(); } catch { return reply.code(503).send({ ok: false }); }
+    return { ok: true };
+  });
 
   // ================================================================ auth routes
   app.post('/auth/login', { preHandler: limit, schema: body({ loginId: str(64), password: str(256) }) }, async (req, reply) => {

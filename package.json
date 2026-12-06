@@ -12,6 +12,7 @@
     "server:build": "vite build --config vite.server.config.js",
     "server:start": "node dist-server/index.js",
     "server:create-admin": "node dist-server/createAdmin.js",
+    "server:backup": "node dist-server/backup.js",
     "server:seed-dev": "vite build --config vite.seed.config.js --logLevel error && node dist-seed/cli.js",
     "server:start-dev": "node tools/startDevServer.mjs",
     "check:dev-entry": "node tools/checkNoDevEntry.mjs dist"

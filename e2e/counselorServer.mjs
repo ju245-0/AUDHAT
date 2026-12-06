@@ -17,7 +17,7 @@ const check = (name, pass, note = '') => { results.push(pass); console.log(`${pa
 
 const created = spawnSync(process.execPath, ['dist-server/createAdmin.js'], { env: { ...process.env, AUDHAT_DB_PATH: dbPath, AUDHAT_ADMIN_LOGIN_ID: 'e2e.admin', AUDHAT_ADMIN_PASSWORD: PW }, encoding: 'utf8' });
 if (created.status !== 0) { console.error(created.stderr || created.stdout); process.exit(1); }
-const server = spawn(process.execPath, ['dist-server/index.js'], { env: { ...process.env, AUDHAT_DB_PATH: dbPath, AUDHAT_STATIC_DIR: 'dist', PORT: String(PORT), HOST: '127.0.0.1', NODE_ENV: 'e2e' }, stdio: 'ignore' });
+const server = spawn(process.execPath, ['dist-server/index.js'], { env: { ...process.env, AUDHAT_DB_PATH: dbPath, AUDHAT_STATIC_DIR: 'dist', PORT: String(PORT), HOST: '127.0.0.1', NODE_ENV: 'e2e', AUDHAT_DEV: '1' }, stdio: 'ignore' });
 for (let i = 0; i < 50; i += 1) { try { if ((await fetch(BASE)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 200)); }
 
 const findings = new Findings();

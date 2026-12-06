@@ -9,6 +9,6 @@ export default defineConfig({
     outDir: 'dist-server',
     emptyOutDir: true,
     target: 'node24',
-    rollupOptions: { input: { index: 'server/index.js', createAdmin: 'server/cli/createAdmin.js' }, output: { entryFileNames: '[name].js' } },
+    rollupOptions: { input: { index: 'server/index.js', createAdmin: 'server/cli/createAdmin.js', backup: 'server/cli/backup.js' }, output: { entryFileNames: '[name].js' } },
   },
 });

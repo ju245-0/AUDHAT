@@ -3,6 +3,10 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { openDb } from './db.js';
 import { buildApp } from './app.js';
+import { startupProblem } from './config.js';
+
+const problem = startupProblem(process.env);
+if (problem) { console.error(problem); process.exit(1); }
 
 const dbPath = resolve(process.env.AUDHAT_DB_PATH ?? 'server/data/audhat.sqlite');
 mkdirSync(dirname(dbPath), { recursive: true });

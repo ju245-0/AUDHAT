@@ -2,7 +2,7 @@
 
 스택: Node(내장 `node:sqlite`) + Fastify 5, ESM. 같은 출처만 쓴다(CORS 없음). 운영에서는 빌드된 클라이언트(`dist/`)를 같은 서버가 정적 파일로 내보낸다.
 실행: `npm run server:build` → `AUDHAT_ADMIN_LOGIN_ID=… AUDHAT_ADMIN_PASSWORD=… npm run server:create-admin`(첫 관리자, 비밀번호는 환경변수 또는 입력창, 기본 계정 없음) → `npm run server:start`.
-환경변수: `AUDHAT_DB_PATH`(기본 `server/data/audhat.sqlite`), `AUDHAT_STATIC_DIR`(기본 `dist`), `PORT`, `HOST`, `NODE_ENV=production`(쿠키 Secure), `AUDHAT_ORIGIN`(허용 Origin 목록, 쉼표), `TRUST_PROXY`(기본 꺼짐; `1`/`true` = 앞단 프록시를 믿음, 숫자 = 프록시 단 수, 쉼표 목록 = 믿을 주소. 프록시 뒤에서 IP별 로그인 제한이 진짜 접속자 주소를 보려면 켠다. 옛 이름 `AUDHAT_TRUST_PROXY`도 읽는다), `AUDHAT_TOKEN_PEPPER`(토큰 해시 비밀값, 선택).
+환경변수: `AUDHAT_DB_PATH`(기본 `server/data/audhat.sqlite`), `AUDHAT_STATIC_DIR`(기본 `dist`), `PORT`, `HOST`, `AUDHAT_TOKEN_PEPPER`(32자 이상 필수, 개발 모드 제외), `AUDHAT_DEV=1`(개발 모드: 쿠키 Secure 끔·pepper 검사 생략), `AUDHAT_HSTS=1`(HSTS 헤더), `GET /healthz`(상태 확인); 쿠키는 개발 모드가 아니면 항상 Secure. 자세한 배포 방법은 `docs/deploy.md`, `AUDHAT_ORIGIN`(허용 Origin 목록, 쉼표), `TRUST_PROXY`(기본 꺼짐; `1`/`true` = 앞단 프록시를 믿음, 숫자 = 프록시 단 수, 쉼표 목록 = 믿을 주소. 프록시 뒤에서 IP별 로그인 제한이 진짜 접속자 주소를 보려면 켠다. 옛 이름 `AUDHAT_TRUST_PROXY`도 읽는다), `AUDHAT_TOKEN_PEPPER`(토큰 해시 비밀값, 선택).
 
 ## 공통 규칙
 - **쓰기 요청(POST/PUT/DELETE)** 은 헤더 `X-Audhat-Csrf: 1`이 있어야 하고, `Origin` 헤더가 있으면 같은 출처여야 한다. 아니면 403 `csrf`.
