@@ -504,6 +504,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 /* activity start screen */
 .overview { margin: 0 0 4px; }
 .input-buttons { margin: 0 0 12px; }
+.input-buttons-text { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.input-buttons-text .key-image { display: block; }
 .ready-line { margin: 12px 0 10px; }
 
 /* 기록 확인 */

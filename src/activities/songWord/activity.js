@@ -8,6 +8,7 @@ import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../com
 import { tagTargets } from './tagging.js';
 
 export const ACTIVITY_ID = 'song_word';
+export const GUIDE_KEYS = ['space'];
 export const GUIDE_TEXT = '노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요.';
 
 /**
@@ -33,7 +34,7 @@ export function createSongWordActivity({
       ctx.recorder.set('sessionSeed', seed);
       for (const s of songs) await loadBuffer(s.clipId);
     },
-    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: ['space'] }), ctx.signal); },
+    async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal); },
     blockCount: () => volume.blocks,
     async runBlock(ctx, b) {
       for (let j = 0; j < volume.itemsPerBlock; j += 1) {

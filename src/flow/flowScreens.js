@@ -5,6 +5,7 @@ import resultTexts from '../config/flowResultTexts.json';
 import texts from '../config/flowTexts.json';
 import { h } from '../ui/dom.js';
 import { RESULT_TEXTS } from '../results/visibility.js';
+import { keyImage } from '../ui/keyImages.js';
 import { inputButtonsOf } from './inputButtons.js';
 
 const fill = (template, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), template);
@@ -52,7 +53,7 @@ export function createFlowScreens({ frame }) {
           h('h2', {}, name),
           h('p', { class: 'overview overview-blocks' }, fill(t.blocksLine, { blocks })),
           h('p', { class: 'overview overview-minutes' }, fill(t.minutesLine, { minutes })),
-          input.text ? h('p', { class: 'input-buttons' }, `${t.inputLabel} `, h('span', { class: 'input-buttons-text', role: 'img', 'aria-label': input.label }, input.text)) : null,
+          (input.keys.length || input.text) ? h('p', { class: 'input-buttons' }, `${t.inputLabel} `, h('span', { class: 'input-buttons-text' }, input.keys.length ? input.keys.map((k) => keyImage(k, { size: 24 })) : input.text)) : null,
           h('p', { class: 'ready-line' }, t.readyLine),
           h('button', { type: 'button', class: 'begin', 'data-advance': '', onclick: () => { onStart?.(); resolve(); } }, t.nextButton));
       });

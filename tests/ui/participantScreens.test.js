@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFlowScreens } from '../../src/flow/flowScreens.js';
 import { inputButtonsOf } from '../../src/flow/inputButtons.js';
+import { keyImage } from '../../src/ui/keyImages.js';
 import { homeSummary } from '../../src/flow/flowRecords.js';
 import { createResultsScreens, weekDaysOf } from '../../src/results/screens.js';
 import { createAuthScreens } from '../../src/auth/screens.js';
@@ -42,21 +43,39 @@ describe('activity start screen', () => {
     const screens = createFlowScreens({ frame });
     const done = screens.activityStart({ name: '목소리 반응하기', blocks: 3, minutes: 5, activityId: 'voice_reaction' }, () => {});
     expect(q('.overview-blocks').textContent).toBe('오늘의 블록 : 3개'); expect(q('.overview-minutes').textContent).toBe('예상 시간 : 5분');
-    expect(q('.input-buttons').textContent).toBe('입력 버튼 : ⭕ ❌'); expect(q('.input-buttons-text').getAttribute('aria-label')).toBe('O 버튼, X 버튼');
+    expect(q('.input-buttons').textContent).toBe('입력 버튼 : '); expect(qa('.input-buttons-text svg.key-image').map((e) => e.getAttribute('aria-label'))).toEqual(['O', 'X']);
     expect(q('.ready-line').textContent).toBe('준비되면 다음으로 버튼을 누르세요.'); expect(q('.ready-line').nextElementSibling).toBe(q('.begin')); expect(q('.begin').textContent).toBe('다음으로');
     for (const gone of ['입력 장치', '소리가 나오는 활동이에요', '(web)', '시작하기', '예상 시간 약']) expect(document.body.textContent).not.toContain(gone);
     q('.begin').click(); await done;
   });
-  it('every one of the 8 activities has an input line: keys as emoji, speech as 음성 (normally), 키보드 자판 only when the regular method is the keyboard', () => {
+  it('every one of the 8 activities has an input line: the key images of the activity itself, speech as 음성 (normally), 키보드 자판 only when the regular method is the keyboard', async () => {
     const ids = ACTIVITIES.filter((a) => a.status === 'ready').map((a) => a.id);
     expect(Object.keys(inputButtons.activities).sort()).toEqual([...ids].sort());
     expect(ids).toHaveLength(8);
-    expect(Object.fromEntries(ids.map((id) => [id, inputButtonsOf(id).text]))).toEqual({
-      voice_reaction: '⭕ ❌', instruction_key: '🔺 ⬛ ⌨️', cheongbaek_flags: '🟦⬆️ 🟦⬇️ ⬜⬆️ ⬜⬇️', shape_direction_switch: '🔺 ⬛ ⬜⬆️ ⬜⬇️', song_word: '⌨️',
+    expect(Object.fromEntries(ids.map((id) => [id, inputButtonsOf(id).keys.join(' ') || inputButtonsOf(id).text]))).toEqual({
+      voice_reaction: 'o x', instruction_key: 't s space enter', cheongbaek_flags: 'bu bd wu wd', shape_direction_switch: 't s wu wd', song_word: 'space',
       dictation: '음성', recall_answer: '음성', listening_in_noise: '음성',
     });
-    expect(inputButtonsOf('dictation', { method: 'keyboard' }).text).toBe('키보드 자판'); expect(inputButtonsOf('voice_reaction', { method: 'keyboard' }).text).toBe('⭕ ❌');
-    expect(inputButtonsOf('unknown').text).toBe('');
+    expect(inputButtonsOf('dictation', { method: 'keyboard' }).text).toBe('키보드 자판'); expect(inputButtonsOf('voice_reaction', { method: 'keyboard' }).keys).toEqual(['o', 'x']);
+    expect(inputButtonsOf('unknown')).toEqual({ keys: [], text: '' });
+  });
+  it('the keys equal the GUIDE_KEYS of each activity, and the start screen draws the very same markup as the activity (keyImage), never emoji', async () => {
+    const mods = { voice_reaction: '../../src/activities/voiceReaction/activity.js', instruction_key: '../../src/activities/instructionKey/activity.js', cheongbaek_flags: '../../src/activities/cheongbaekFlags/activity.js',
+      shape_direction_switch: '../../src/activities/shapeDirectionSwitch/activity.js', song_word: '../../src/activities/songWord/activity.js' };
+    const screens = createFlowScreens({ frame });
+    for (const [id, path] of Object.entries(mods)) {
+      const { GUIDE_KEYS } = await import(/* @vite-ignore */ path);
+      expect(inputButtonsOf(id).keys).toEqual(GUIDE_KEYS);
+      const done = screens.activityStart({ name: id, blocks: 1, minutes: 1, activityId: id }, () => {});
+      expect(qa('.input-buttons-text svg').map((e) => e.outerHTML)).toEqual(GUIDE_KEYS.map((k) => keyImage(k, { size: 24 }).outerHTML));
+      q('.begin').click(); await done;
+    }
+    const speech = createFlowScreens({ frame }).activityStart({ name: 'd', blocks: 1, minutes: 1, activityId: 'dictation' }, () => {});
+    expect(q('.input-buttons').textContent).toBe('입력 버튼 : 음성'); expect(qa('.input-buttons svg')).toHaveLength(0);
+    q('.begin').click(); await speech;
+  });
+  it('no emoji anywhere in the input-button config', () => {
+    expect(JSON.stringify(inputButtons)).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });
 

@@ -360,7 +360,7 @@ describe('the daily flow through the screens (regular mode, fake audio, instant 
     expect(q('h2').textContent).toBe('청기백기');
     expect(q('.overview-blocks').textContent).toBe('오늘의 블록 : 4개');
     expect(q('.overview-minutes').textContent).toMatch(/^예상 시간 : \d+분$/);
-    expect(q('.input-buttons').textContent).toContain('입력 버튼 :'); expect(q('.input-buttons-text').textContent).toBe('🟦⬆️ 🟦⬇️ ⬜⬆️ ⬜⬇️');
+    expect(q('.input-buttons').textContent).toContain('입력 버튼 :'); expect([...document.querySelectorAll('.input-buttons-text svg')].map((e) => e.dataset.key)).toEqual(['bu', 'bd', 'wu', 'wd']);
     expect(q('.device')).toBeNull(); expect(document.body.textContent).not.toContain('입력 장치'); expect(document.body.textContent).not.toContain('소리가 나오는 활동이에요');
     expect(q('.ready-line').textContent).toBe('준비되면 다음으로 버튼을 누르세요.'); expect(q('.begin').textContent).toBe('다음으로');
     expect(q('.ready-line').nextElementSibling).toBe(q('.begin')); // the button sits right under the sentence
