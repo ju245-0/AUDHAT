@@ -155,7 +155,8 @@ describe('dictation through the screens', () => {
     await startActivityInTestMode('recall_answer');
     click('.run-plan');
     await until(() => q('.begin'));
-    expect(root.textContent).toContain('입력 장치: 마이크(말하기, 이 기기 안에서만 인식) 또는 키보드'); click('.begin');
+    expect(q('.input-buttons').textContent).toBe('입력 버튼 : 음성'); // a speech activity shows what it normally uses, even when this browser falls back to the keyboard
+    click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
     await until(() => q('.answer-input'), 'answer box');
     typeAnswer('사과');

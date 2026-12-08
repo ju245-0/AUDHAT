@@ -45,19 +45,29 @@ export const colorOf = (i) => PALETTE[i % PALETTE.length];
 
 /** Lines over `days` (strings); series = [{ id, name, points: [{ day, value, partial? }] }]; y scale 0..yMax. `colorIndex` keeps a series' colour when others are switched off.
  *  A point with partial:true is a hollow marker (the day was only partly completed). */
-export function lineChart({ days, series, yMax = 100, title, unit = '', colorIndex = (s, i) => i, width = null }) {
-  const W = width ?? 360; const H = 230; const L = 40; const R = 26; const T = 12; const B = 44;
+export function lineChart({ days, series, yMax = 100, title, unit = '', colorIndex = (s, i) => i, width = null, large = false, pointTip = null }) {
+  // large (the participant's 추이 tab): a bigger drawing, small axis texts, and the y labels start at the left edge of the content. Everything else (the counselor charts) is unchanged.
+  const W = width ?? (large ? 440 : 360); const H = large ? 320 : 230; const L = large ? 28 : 40; const R = large ? 14 : 26; const T = large ? 14 : 12; const B = large ? 40 : 44;
+  const axisFont = large ? 10 : 12;
   const xOf = (i) => (days.length <= 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (days.length - 1));
   const yOf = (v) => T + (1 - Math.max(0, Math.min(1, v / yMax))) * (H - T - B);
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart chart-line', ...(width ? { width: W, height: H, style: `width:${W}px;max-width:none` } : {}), role: 'img', 'aria-label': `${title}: ${series.map((s) => `${s.name} ${s.points.map((p) => `${p.day} ${Math.round(p.value)}${unit}`).join(', ')}`).join('; ')}`, preserveAspectRatio: 'xMinYMin meet' }, el('title', {}, title));
-  for (const f of [0, 0.5, 1]) { const y = yOf(f * yMax); svg.append(el('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: '#cfcfcf', 'stroke-width': 1 }), text(L - 6, y + 4, Math.round(f * yMax), { 'text-anchor': 'end', 'font-size': 12 })); }
-  days.forEach((d, i) => { if (days.length <= 6 || i % Math.ceil(days.length / 6) === 0 || i === days.length - 1) svg.append(text(xOf(i), H - B + 18, d.slice(5), { 'text-anchor': 'middle', 'font-size': 12 })); });
-  svg.append(text(W / 2, H - 6, '날짜', { 'text-anchor': 'middle', 'font-size': 12, fill: '#555' }));
+  const label = `${title}: ${series.map((s) => `${s.name} ${s.points.map((p) => `${p.day} ${Math.round(p.value)}${unit}`).join(', ')}`).join('; ')}`;
+  // no <title> child in the large chart: it would pop up the chart name when the mouse rests on the drawing (the point tooltips say the score instead)
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: `chart chart-line${large ? ' chart-large' : ''}`, ...(width ? { width: W, height: H, style: `width:${W}px;max-width:none` } : {}), role: 'img', 'aria-label': label, preserveAspectRatio: 'xMinYMin meet' }, large ? null : el('title', {}, title));
+  for (const f of [0, 0.5, 1]) { const y = yOf(f * yMax); svg.append(el('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: '#cfcfcf', 'stroke-width': 1 }), text(L - 6, y + 4, Math.round(f * yMax), { 'text-anchor': 'end', 'font-size': large ? 11 : 12 })); }
+  days.forEach((d, i) => { if (days.length <= 6 || i % Math.ceil(days.length / 6) === 0 || i === days.length - 1) svg.append(text(xOf(i), H - B + (large ? 16 : 18), d.slice(5), { 'text-anchor': 'middle', 'font-size': axisFont })); });
+  svg.append(text(W / 2, H - 6, '날짜', { 'text-anchor': 'middle', 'font-size': axisFont, fill: '#555' }));
   series.forEach((s, si) => {
     const ci = colorIndex(s, si);
-    const pts = s.points.map((p) => [xOf(days.indexOf(p.day)), yOf(p.value), p.partial === true]);
+    const pts = s.points.map((p) => [xOf(days.indexOf(p.day)), yOf(p.value), p.partial === true, p]);
     if (pts.length > 1) svg.append(el('polyline', { points: pts.map((p) => `${p[0]},${p[1]}`).join(' '), fill: 'none', stroke: colorOf(ci), 'stroke-width': 2 }));
-    for (const [x, y, partial] of pts) svg.append(marker(markerOf(ci), x, y, colorOf(ci), partial));
+    for (const [x, y, partial, p] of pts) {
+      const m = marker(markerOf(ci), x, y, colorOf(ci), partial);
+      if (pointTip) { // a focusable point: hover and keyboard focus show the day's score (the caller draws the tooltip)
+        const g = el('g', { class: 'chart-point', tabindex: 0, role: 'img', 'aria-label': pointTip(p, s), 'data-tip': pointTip(p, s), 'data-x': x, 'data-y': y }, m);
+        svg.append(g);
+      } else svg.append(m);
+    }
   });
   return svg;
 }

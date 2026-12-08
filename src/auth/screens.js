@@ -20,10 +20,33 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
     return { input, row: h('div', { class: 'field' }, h('label', { for: id }, label), h('div', { class: 'pw-wrap' }, input, toggle)) };
   };
 
+  const EYE = 'M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z';
+  const eyeSvg = (off) => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = globalThis.document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '22'); svg.setAttribute('height', '22'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    const body = globalThis.document.createElementNS(NS, 'path'); body.setAttribute('d', EYE); body.setAttribute('fill', 'currentColor'); svg.append(body);
+    if (off) { const slash = globalThis.document.createElementNS(NS, 'path'); slash.setAttribute('d', 'M3.5 3.5 L20.5 20.5'); slash.setAttribute('stroke', 'currentColor'); slash.setAttribute('stroke-width', '2'); slash.setAttribute('fill', 'none'); svg.append(slash); }
+    return svg;
+  };
+  /** The login password box: an eye icon INSIDE the box on the right (gray = hidden, black = shown). It never submits the form and is skipped by Tab (tabindex -1) but can be clicked. */
+  const passwordFieldIcon = (id, label, attrs = {}) => {
+    const input = h('input', { id, type: 'password', ...attrs });
+    const toggle = h('button', { type: 'button', class: 'pw-eye', tabindex: '-1', 'aria-controls': id, 'aria-pressed': 'false', 'aria-label': '비밀번호 보기', onclick: () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', show ? '비밀번호 숨기기' : '비밀번호 보기');
+      toggle.replaceChildren(eyeSvg(show));
+    } }, eyeSvg(false));
+    return { input, row: h('div', { class: 'field' }, h('label', { for: id }, label), h('div', { class: 'pw-wrap pw-wrap-eye' }, input, toggle)) };
+  };
+
   function showLogin(message = '') {
     const error = h('p', { class: 'error', role: 'alert' }, message);
-    const id = field('login-id', '아이디', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
-    const pw = passwordField('login-password', '비밀번호', { autocomplete: 'current-password' });
+    const id = field('login-id', 'ID', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'login-id-hint' });
+    id.row.append(h('p', { class: 'hint login-id-hint', id: 'login-id-hint' }, '대소문자 구분 없음.'));
+    const pw = passwordFieldIcon('login-password', '비밀번호', { autocomplete: 'current-password' });
     const submit = h('button', { type: 'submit', class: 'login-submit' }, '로그인');
     const form = h('form', { class: 'login-form', novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
@@ -34,15 +57,14 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
       submit.disabled = false;
       if (r.ok) { pw.input.value = ''; onLoggedIn(r.user); } else { error.textContent = r.message; pw.input.value = ''; }
     } }, id.row, pw.row, submit, error);
+    // Enter in the ID or the password box logs in (one submit; the browser's own implicit submit is cancelled so it cannot fire twice; not while a Korean IME is composing)
+    for (const input of [id.input, pw.input]) input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     frame(
-      h('h1', {}, 'AUDHAT 웹'),
-      h('p', { class: 'note' }, '아이디는 대문자와 소문자를 구분하지 않아요. 화면에는 소문자로 보여요.'),
+      h('h1', { class: 'brand' }, h('span', { class: 'logo-slot', 'data-logo-slot': '' }), 'AUDHAT'), // logo-slot: the AUDHAT logo image goes here later (empty on purpose)
       form,
       h('div', { class: 'small-row' },
-        h('button', { type: 'button', class: 'to-activate link', onclick: () => showActivate() }, '활성화 코드로 계정 만들기'),
-        h('button', { type: 'button', class: 'to-reset link', onclick: () => showReset() }, '재설정 코드로 비밀번호 바꾸기'),
-        h('button', { type: 'button', class: 'backup link', onclick: () => backup() }, '이 기기의 기록 백업 받기')),
-      h('p', { class: 'note' }, '백업은 이 기기에 저장된 기록을 파일로 내려받아요. 서버와 통신하지 않아요.'));
+        h('button', { type: 'button', class: 'to-activate link', onclick: () => showActivate() }, '회원가입'),
+        h('button', { type: 'button', class: 'to-reset link', onclick: () => showReset() }, '재설정 코드로 비밀번호 바꾸기')));
   }
 
   async function backup() { download(await session.backupJson()); }
@@ -94,18 +116,24 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
       h('ul', { class: 'list' }, areas.map((a) => h('li', { class: 'card' }, h('button', { type: 'button', class: `area area-${a}`, onclick: () => go(a) }, AREAS[a])))));
   }
 
-  /** A small status line for the corner of the screen (subject). null when nothing to say. */
+  /**
+   * The sync notice of the participant screens: null (nothing at all, no space) while everything is fine. A notice exists only while a problem exists:
+   *   로그인이 필요해요 (401: sending paused)  |  서버에 연결되지 않음 (offline)  |  보낼 기록 N개 (only when sending failed or is paused)
+   *   | 서버에 같은 번호의 다른 기록이 있어 보내지 못한 기록 N개 (conflict)  |  서버가 받지 않은 기록 N개 (invalid)  |  설정을 서버에서 받지 못함 (cache / builtin).
+   * The queue keeps running in the background; the notice disappears as soon as the problem is gone.
+   */
   function syncLine(status) {
     if (!status) return null;
     const bits = [];
     if (status.paused) bits.push('로그인이 필요해요. 기록 전송이 멈춰 있어요.');
     else if (status.offline) bits.push('서버에 연결되지 않아 기록을 이 기기에 보관 중이에요.');
-    if (status.pending > 0 && !status.paused) bits.push(`보낼 기록 ${status.pending}개`);
+    if (status.pending > 0 && (status.paused || status.offline || status.message)) bits.push(`보낼 기록 ${status.pending}개`);
     if (status.conflict > 0) bits.push(`서버에 같은 번호의 다른 기록이 있어 보내지 못한 기록 ${status.conflict}개(이 기기에는 그대로 있어요)`);
     if (status.invalid > 0) bits.push(`서버가 받지 않은 기록 ${status.invalid}개(이 기기에는 그대로 있어요)`);
     if (status.settings === 'cache') bits.push('설정을 서버에서 받지 못해 이 기기에 저장된 설정을 쓰고 있어요.');
     if (status.settings === 'builtin') bits.push('설정을 서버에서 받지 못해 기본 설정을 쓰고 있어요.');
-    return h('p', { class: `sync-line${status.conflict || status.invalid ? ' sync-warn' : ''}`, role: 'status' }, bits.length ? bits.join(' · ') : '모든 기록이 서버에 보내졌어요.');
+    if (bits.length === 0) return null;
+    return h('p', { class: `sync-line${status.conflict || status.invalid ? ' sync-warn' : ''}`, role: 'status' }, bits.join(' · '));
   }
   return { showLogin, showActivate, showReset, showChooser, syncLine, backup };
 }

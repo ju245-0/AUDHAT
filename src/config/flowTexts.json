@@ -22,16 +22,11 @@
     "continueButton": "계속하기"
   },
   "activityStart": {
-    "startButton": "시작하기",
-    "overview": "오늘은 블록 {blocks}개 · 예상 시간 약 {minutes}분",
-    "webSoundNote": "소리가 나오는 활동이에요. 준비되면 시작하기 버튼을 눌러 주세요. (web)"
-  },
-  "deviceText": {
-    "voice_reaction": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
-    "instruction_key": "입력 장치: 6키 패드(또는 키보드 숫자 키패드) + 키보드(Space, Enter)",
-    "cheongbaek_flags": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
-    "shape_direction_switch": "입력 장치: 6키 패드(또는 키보드 숫자 키패드)",
-    "song_word": "입력 장치: 키보드(Space)"
+    "nextButton": "다음으로",
+    "blocksLine": "오늘의 블록 : {blocks}개",
+    "minutesLine": "예상 시간 : {minutes}분",
+    "inputLabel": "입력 버튼 :",
+    "readyLine": "준비되면 다음으로 버튼을 누르세요."
   },
   "participation": {
     "titleTemplate": "{name} 활동 참여도 평가",
@@ -73,18 +68,19 @@
     "start": "시작하기"
   },
   "home": {
-    "title": "홈",
+    "title": "홈 화면",
     "todayNone": "아직 오늘 활동을 하지 않았어요",
     "todayDoneTemplate": "오늘의 기록: 완료 활동 {n}개",
     "streakTemplate": "연속 참여 {n}일째",
-    "weekLabel": "이번 주 참여",
+    "weekLabel": "이번 주 참여기록",
+    "weekdays": ["월", "화", "수", "목", "금", "토", "일"],
     "todayTab": "오늘의 활동",
-    "recordsTab": "내 기록",
+    "recordsTab": "참여 이력",
     "homeTab": "홈",
     "export": "기록 내보내기"
   },
   "records": {
-    "title": "내 기록",
+    "title": "참여 이력",
     "participationLabel": "참여 기록",
     "empty": "아직 기록이 없어요",
     "completedTemplate": "{date} · 완료 활동 {n}개",

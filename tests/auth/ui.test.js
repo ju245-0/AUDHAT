@@ -33,7 +33,7 @@ function open({ devEntry = false, ...serverOpts } = {}) {
     clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, download: () => {}, copyText: async (t) => { copied.push(t); }, devEntry, confirm: () => true,
   } });
   app.start();
-  return { server, copied, local };
+  return { server, copied, local, session };
 }
 const login = async (id, pw = 'correct-horse-1') => { await until(() => q('#login-id'), 'login form'); type('#login-id', id); type('#login-password', pw); submit('.login-form'); };
 
@@ -41,7 +41,10 @@ describe('login screen', () => {
   it('shows the login first (not the old code start screen) with the id and password hints; no participant code field, no mode boxes', async () => {
     open();
     await until(() => q('.login-form'), 'login');
-    expect(text()).toContain('대문자와 소문자를 구분하지 않아요');
+    expect(text()).not.toContain('대문자와 소문자를 구분하지 않아요'); expect(text()).not.toContain('AUDHAT 웹');
+    expect(q('h1.brand').textContent).toBe('AUDHAT'); expect(q('.logo-slot')).not.toBeNull(); expect(q('img')).toBeNull(); // an empty logo slot, no broken image
+    expect(q('label[for="login-id"]').textContent).toBe('ID'); expect(q('#login-id-hint').textContent).toBe('대소문자 구분 없음.'); expect(q('#login-id').getAttribute('aria-describedby')).toBe('login-id-hint');
+    expect(q('label[for="login-password"]').textContent).toBe('비밀번호'); expect(q('.login-submit').textContent).toBe('로그인'); expect(q('.to-activate').textContent).toBe('회원가입');
     expect(q('#participant-code')).toBeNull(); expect(q('.mode-toggle')).toBeNull(); expect(q('.counselor-toggle')).toBeNull(); expect(q('.designer-toggle')).toBeNull();
     expect(q('label[for="login-id"]')).not.toBeNull(); expect(q('.error[role="alert"]')).not.toBeNull();
   });
@@ -53,16 +56,17 @@ describe('login screen', () => {
     await until(() => q('.error').textContent === first && q('#login-password').value === '', 'same message');
     expect(first).toBe('아이디 또는 비밀번호가 맞지 않아요.');
   });
-  it('the backup link is on the login screen and works without a server', async () => {
+  it('the login screen no longer offers the backup (the feature itself stays); the offline start still says so plainly', async () => {
     const downloads = []; const server = createFakeServer({ users: USERS }); server.state.down = true;
     const local = createMemoryStorage(); await local.saveRecord({ userId: 'P1', activityId: 'dictation', recordedAt: '2026-12-01T00:00:00.000Z', data: {} });
     const session = createSessionManager({ fetchFn: server, local, localDesigner: createMemoryDesignerStore(), apply: () => {} });
     const root = document.createElement('div'); document.body.replaceChildren(root);
     app = createApp({ root, services: { session, storage: session.storage, personalization: createPersonalizationStub(), getAudioContext: () => fakeAudioContext({ state: 'suspended' }), createProvider: () => ({}), clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, download: (t) => downloads.push(t) } });
-    app.start(); await until(() => q('.backup'), 'backup link');
+    app.start(); await until(() => q('.login-form'), 'login');
     expect(text()).toContain('서버에 연결할 수 없어요'); // offline at start is said plainly
-    q('.backup').click(); await until(() => downloads.length, 'download');
-    expect(JSON.parse(downloads[0]).records).toHaveLength(1);
+    expect(q('.backup')).toBeNull(); expect(text()).not.toContain('이 기기의 기록 백업 받기'); expect(text()).not.toContain('백업은 이 기기에 저장된 기록을 파일로 내려받아요');
+    expect(downloads).toHaveLength(0);
+    expect(JSON.parse(await session.backupJson()).records).toHaveLength(1); // the backup function is still there (staff home: 이 기기의 기록 백업)
   });
 });
 
@@ -84,15 +88,16 @@ describe('activation screen', () => {
 });
 
 describe('role routing on screen', () => {
-  it('a subject goes straight to the activity flow with a logout button and a sync line', async () => {
+  it('a subject goes straight to the activity flow with a logout button, and sees no sync line or account code while all is well', async () => {
     open(); await login('kid.one');
     await until(() => q('input[name="preferred"]'), 'today');
-    expect(text()).toContain('오늘의 활동'); expect(q('.app-header .logout').hidden).toBe(false); expect(q('.sync-slot').hidden).toBe(false);
+    expect(text()).toContain('오늘의 활동'); expect(q('.app-header .logout').hidden).toBe(false);
+    expect(q('.sync-slot').hidden).toBe(true); expect(text()).not.toContain('모든 기록이 서버에 보내졌어요'); expect(q('.who')).toBeNull(); expect(text()).not.toMatch(/S-\d{4}/); // participant: no sync line, no account code, no reserved space
   });
   it('G: the participant home has no export button (raw records stay with the counselor / designer)', async () => {
     open(); await login('kid.one');
     await until(() => q('input[name="preferred"]'), 'today');
-    await until(() => q('.tab-home'), 'home tab'); q('.tab-home').click();
+    await until(() => q('.go-home') && !q('.go-home').hidden, 'home button in the header'); q('.go-home').click();
     await until(() => q('.today-summary'), 'home');
     expect(q('.export')).toBeNull(); expect(text()).not.toContain('기록 내보내기');
     expect(q('.tab-results')).not.toBeNull(); // the results tab stays
@@ -231,7 +236,12 @@ describe('password reset screen and the show / hide button', () => {
       btn.click(); expect(input.type, id).toBe('text'); expect(btn.getAttribute('aria-pressed')).toBe('true'); expect(btn.textContent).toBe('숨기기');
       btn.click(); expect(input.type, id).toBe('password'); expect(btn.textContent).toBe('보기');
     } };
-    check(['login-password']);
+    { // the login box has an eye icon INSIDE the box: gray = hidden, black = shown; it does not submit, and Tab skips it
+      const input = q('#login-password'); const eye = q('.pw-eye');
+      expect(eye.getAttribute('type')).toBe('button'); expect(eye.getAttribute('tabindex')).toBe('-1'); expect(eye.getAttribute('aria-label')).toBe('비밀번호 보기'); expect(eye.getAttribute('aria-pressed')).toBe('false'); expect(input.type).toBe('password');
+      eye.click(); expect(input.type).toBe('text'); expect(eye.getAttribute('aria-pressed')).toBe('true'); expect(eye.getAttribute('aria-label')).toBe('비밀번호 숨기기');
+      eye.click(); expect(input.type).toBe('password'); expect(eye.getAttribute('aria-pressed')).toBe('false'); expect(eye.getAttribute('aria-label')).toBe('비밀번호 보기');
+    }
     q('.to-activate').click(); await until(() => q('.activate-form'), 'activate'); check(['act-password', 'act-password2']);
     q('.back').click(); await until(() => q('.to-reset'), 'login again'); q('.to-reset').click(); await until(() => q('.reset-form'), 'reset'); check(['reset-password', 'reset-password2']);
     expect(server.state.calls.some((c) => c.url === '/auth/login' || c.url === '/auth/activate' || c.url === '/auth/reset')).toBe(false); // toggling never submitted anything
@@ -248,5 +258,71 @@ describe('the developer launcher still reaches the same screens (DEV build only)
     await until(() => q('.login-form') || q('.dev-launcher'), 'back');
     if (!q('.dev-launcher')) { type('#login-id', '7777'); submit('.login-form'); await until(() => q('.dev-launcher'), 'launcher again'); }
     q('.dev-designer').click(); await until(() => q('.banner-designer'), 'designer screen');
+  });
+});
+
+describe('participant UI text round: login keyboard, sync notice, account code', () => {
+  it('login: Tab goes ID -> password -> 로그인 (the eye icon is skipped but clickable); Enter in either box or on the button logs in once', async () => {
+    const { server } = open(); await until(() => q('.login-form'), 'login');
+    const tabbable = qa('.login-form input, .login-form button').filter((el) => el.tabIndex >= 0).map((el) => el.id || el.className);
+    expect(tabbable).toEqual(['login-id', 'login-password', 'login-submit']);
+    expect(q('.pw-eye').tabIndex).toBe(-1); expect(q('.pw-eye').disabled).toBe(false);
+    const logins = () => server.state.calls.filter((c) => c.url === '/auth/login').length;
+    const enter = (sel) => q(sel).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    type('#login-id', 'kid.one'); type('#login-password', 'correct-horse-1');
+    enter('#login-id'); await until(() => logins() === 1, 'login by Enter in the ID box');
+    await until(() => q('input[name="preferred"]'), 'today');
+    q('.logout').click(); await until(() => q('.login-form'), 'login again');
+    type('#login-id', 'kid.one'); type('#login-password', 'correct-horse-1');
+    enter('#login-password'); await until(() => logins() === 2, 'login by Enter in the password box');
+    await until(() => q('input[name="preferred"]'), 'today again');
+    q('.logout').click(); await until(() => q('.login-form'), 'login a third time');
+    type('#login-id', 'kid.one'); type('#login-password', 'correct-horse-1');
+    q('.login-submit').click(); await until(() => logins() === 3, 'login by the button (Enter on a focused button clicks it)');
+  });
+
+  it('login: the gap above 로그인 and the labels (ID / 비밀번호), the hint under the ID box, no backup text', async () => {
+    open(); await until(() => q('.login-form'), 'login');
+    expect([...q('.login-form').children].map((c) => c.className.split(' ')[0])).toEqual(['field', 'field', 'login-submit', 'error']);
+    expect(q('.login-id-hint').parentElement.querySelector('#login-id')).not.toBeNull(); // the small line sits under the ID box, inside its field
+    expect(text()).not.toContain('백업');
+  });
+
+  it('participant: a problem shows the sync notice (no account code), and it is gone as soon as the problem is gone; staff keep the account code', async () => {
+    const { session } = open(); await login('kid.one'); await until(() => q('input[name="preferred"]'), 'today');
+    const states = { offline: { pending: 2, conflict: 0, invalid: 0, paused: false, offline: true, message: '서버에 연결할 수 없어요.', settings: null },
+      paused: { pending: 1, conflict: 0, invalid: 0, paused: true, offline: false, message: '로그인이 필요해요.', settings: null },
+      failed: { pending: 3, conflict: 0, invalid: 0, paused: false, offline: false, message: '서버가 바빠요. 잠시 뒤 다시 보내요.', settings: null },
+      conflict: { pending: 0, conflict: 1, invalid: 0, paused: false, offline: false, message: '', settings: null },
+      invalid: { pending: 0, conflict: 0, invalid: 2, paused: false, offline: false, message: '', settings: null },
+      settings: { pending: 0, conflict: 0, invalid: 0, paused: false, offline: false, message: '', settings: 'builtin' } };
+    const normal = { pending: 0, conflict: 0, invalid: 0, paused: false, offline: false, message: '', settings: null };
+    const sending = { ...normal, pending: 1 }; // a record is on its way, nothing has failed: no notice
+    const original = session.syncStatus;
+    const redraw = async () => { // alternate between 홈 and 오늘의 활동 so a new screen is drawn each time
+      if (q('.today-summary')) { q('.tab-today').click(); await until(() => q('input[name="preferred"]'), 'today'); } else { q('.go-home').click(); await until(() => q('.today-summary'), 'home'); }
+    };
+    const expected = { offline: '서버에 연결되지 않아', paused: '로그인이 필요해요', failed: '보낼 기록 3개', conflict: '보내지 못한 기록 1개', invalid: '받지 않은 기록 2개', settings: '기본 설정을 쓰고 있어요' };
+    for (const [name, status] of Object.entries(states)) {
+      session.syncStatus = () => status;
+      await redraw(); // any screen draws the slot again
+      await until(() => !q('.sync-slot').hidden && q('.sync-slot').textContent.includes(expected[name]), `notice ${name}`);
+      expect(q('.sync-slot').hidden, name).toBe(false); expect(q('.sync-slot').textContent, name).toContain(expected[name]); expect(q('.who'), name).toBeNull(); expect(text(), name).not.toMatch(/S-\d{4}/);
+    }
+    for (const status of [normal, sending]) {
+      session.syncStatus = () => status;
+      await redraw(); await until(() => q('.sync-slot').hidden, 'notice gone');
+      expect(q('.sync-slot').hidden).toBe(true); expect(q('.sync-slot').childElementCount).toBe(0); expect(text()).not.toContain('모든 기록이 서버에 보내졌어요');
+    }
+    session.syncStatus = original;
+  });
+
+  it('staff screens keep the account code (admin, designer, counselor)', async () => {
+    open(); await login('admin.one'); await until(() => q('.go-accounts'), 'admin home');
+    expect(q('.who').textContent).toBe('A-0001'); expect(q('.sync-slot').hidden).toBe(false);
+    q('.logout').click(); await until(() => q('.login-form'), 'login');
+    await login('des.one'); await until(() => q('.go-subjects'), 'designer home'); expect(q('.who').textContent).toBe('D-0001');
+    q('.logout').click(); await until(() => q('.login-form'), 'login');
+    await login('couns.one'); await until(() => q('.who') || q('.participants') || q('.frame-root'), 'counselor'); expect(text()).toContain('C-0001');
   });
 });

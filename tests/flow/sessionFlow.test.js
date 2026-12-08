@@ -334,7 +334,9 @@ describe('home and my records (no scores)', () => {
     const rows = [rec('2026-11-19', ['completed', 'completed', 'aborted']), rec('2026-11-18', ['completed']), rec('2026-11-17', ['completed']), rec('2026-11-15', ['completed'])];
     const s = homeSummary(rows, '2026-11-19');
     expect(s).toMatchObject({ todayCompleted: 2, streak: 3 });
-    expect(s.week.map((d) => d.participated)).toEqual([false, false, true, false, true, true, true]);
+    expect(s.week.map((d) => d.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']); // this calendar week, Monday to Sunday (2026-11-19 is a Thursday)
+    expect(s.week.map((d) => d.participated)).toEqual([false, true, true, true, false, false, false]);
+    expect(homeSummary(rows, '2026-11-22').week[0].day).toBe('2026-11-16'); expect(homeSummary(rows, '2026-11-16').week[6].day).toBe('2026-11-22'); // a Sunday is the last day, a Monday the first
     expect(homeSummary(rows, '2026-11-20').streak).toBe(3); // nothing yet today: the streak counts from yesterday
     expect(homeSummary([], '2026-11-19')).toMatchObject({ todayCompleted: 0, streak: 0 });
   });

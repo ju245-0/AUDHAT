@@ -5,8 +5,6 @@ import { ACTIVITY_MODULES, hasModule } from '../activities/registry.js';
 import { SessionAbortError } from '../activities/framework/clock.js';
 import { defaultVolume } from '../activities/defaultVolume.js';
 import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
-import flowTexts from '../config/flowTexts.json';
-import deviceTextStep7 from '../config/deviceTextStep7.json';
 import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
@@ -50,7 +48,7 @@ import { createRunScreen } from './runScreen.js';
  * @param {object} options.services { storage, personalization, getAudioContext(), createProvider(mode), clock, win, doc, activities, download? }
  */
 export function createApp({ root, services }) {
-  const state = { token: 0, watchdog: null, mode: 'regular', participantCode: '', atStart: true, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false, inputMethod: inputConfig.method };
+  const state = { token: 0, watchdog: null, mode: 'regular', participantCode: '', atStart: true, area: null, todayView: null, nextIsStart: false, run: null, flow: null, returnToStart: false, hadPush: false, inputMethod: inputConfig.method };
   const readyActivities = () => services.activities.filter((a) => a.status === 'ready');
   const nameOf = (id) => services.activities.find((a) => a.id === id)?.name ?? id;
   const flowScreens = createFlowScreens({ frame }); // function declarations are hoisted, so frame() is usable here
@@ -92,10 +90,12 @@ export function createApp({ root, services }) {
   const barButton = (cls, label, onclick) => h('button', { type: 'button', class: cls, tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick }, label);
   // the fixed header: ← 이전 화면 (the `.back` link of the shown screen, lifted here by frame()), 처음으로, 로그아웃 (logged in only)
   let pageBack = null;
+  let pendingTodayView = null; // 'full' (all done / normal: 홈 in the header) | 'resume' (only 이어서 하기) | null
   const goBackButton = barButton('back go-back', '← 이전 화면', () => { pageBack?.click(); });
   const goStartButton = barButton('go-start', '처음으로', () => requestStart());
+  const goHomeButton = barButton('go-home', '홈', () => showHome()); // only on the 오늘의 활동 screen, where 처음으로 would sit
   const logoutButton = barButton('logout', '로그아웃', () => afterLogin(null));
-  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, logoutButton);
+  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, goHomeButton, logoutButton);
   const screen = h('div', { class: 'screen' });
   // DEV ENTRY (local development only; removed from production builds, see src/dev/devEntry.js). `services.devEntry === false` switches it off in tests.
   const dev = import.meta.env.DEV && services.devEntry !== false
@@ -136,7 +136,8 @@ export function createApp({ root, services }) {
     const loggedIn = Boolean(session?.user);
     const busy = Boolean(state.flow || state.run); // during an activity or a running day only 처음으로 (with its question) leaves
     header.hidden = Boolean(screen.querySelector('.login-form, .activate-form')) || (state.atStart && !loggedIn);
-    goStartButton.hidden = state.atStart;
+    goStartButton.hidden = state.atStart || state.todayView !== null; // not on the 오늘의 활동 screen (any of its three states)
+    goHomeButton.hidden = state.todayView !== 'full'; // 홈 there, except while only 이어서 하기 is offered
     goBackButton.disabled = !pageBack || busy;
     logoutButton.hidden = !loggedIn; logoutButton.disabled = busy;
     bar.hidden = !testLike;
@@ -220,6 +221,7 @@ export function createApp({ root, services }) {
     const b = behaviorsFor(state.mode);
     leaveStartIfNeeded(state.nextIsStart);
     state.nextIsStart = false;
+    state.todayView = pendingTodayView; pendingTodayView = null; // set by showToday just before it draws
     const main = h('main', { class: 'wrap' },
       b.banner === 'full' ? h('div', { class: 'banner banner-full' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       b.banner === 'corner' ? h('div', { class: 'banner banner-corner' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
@@ -291,12 +293,14 @@ export function createApp({ root, services }) {
     // a day left open by a closed tab / refresh becomes 'interrupted' first (the same recovery as the home screen), so the screen can offer 이어서 하기
     if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular', { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: await dayLockHeld(dayLocks(), lockNameOf(userId)) }) }); } catch (error) { console.error('[AUDHAT] recovery failed', error); } }
     const today = todayState(await flowRecordsOf(userId), dayOf(services.now ? services.now() : new Date()));
-    if (today.state === 'done') { // 1: everything for today is completed: only the message (홈 stays: it leads to the 결과 tab)
-      frame(h('h2', { class: 'today-done', role: 'status' }, '오늘 수행을 완료하였습니다.'), h('button', { type: 'button', class: 'tab-home link', onclick: () => showHome(userId) }, '홈'));
+    if (today.state === 'done') { // 1: everything for today is completed: only the message (홈 is in the header: it leads to the 결과 tab)
+      pendingTodayView = 'full';
+      frame(h('h2', { class: 'today-done', role: 'status' }, '오늘 수행을 완료하였습니다.'));
       return;
     }
-    if (today.state === 'resume') { // 2: cut off midway: one button; the same day record is opened again and runs from the cut-off activity
+    if (today.state === 'resume') { // 2: cut off midway: one button; the same day record is opened again and runs from the cut-off activity (no extra buttons)
       const plan = today.record.data.plan;
+      pendingTodayView = 'resume';
       frame(h('p', { class: 'resume-name' }, `${nameOf(today.next.activityId)}부터 이어서 해요.`),
         h('button', { type: 'button', class: 'resume-today', onclick: () => runPlan(plan.map((p) => ({ activityId: p.activityId, ...(p.plannedBlocks >= 1 ? { volume: { blocks: p.plannedBlocks, itemsPerBlock: p.plannedItemsPerBlock } } : {}) })), 'regular', userId, null, today.record) }, '이어서 하기'));
       return;
@@ -318,14 +322,14 @@ export function createApp({ root, services }) {
       const targetOf = (id) => allocation?.chosen?.find((c) => c.id === id)?.targetSeconds ?? null; // a day row with totalMinutes gives every activity a time target
       await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen, targetSeconds: targetOf(id) })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
     } }, '시작');
+    pendingTodayView = 'full';
     frame(
       h('h2', {}, '오늘의 활동'),
-      h('ul', { class: 'list' }, todays.map((id) => h('li', { class: 'card' },
+      h('p', { class: 'today-pick' }, '오늘 가장 마음에 드는 활동을 골라주세요.'),
+      h('ul', { class: 'list today-list' }, todays.map((id) => h('li', { class: 'card' },
         h('label', {}, h('input', { type: 'radio', name: 'preferred', value: id, onchange: () => { chosen = id; start.disabled = false; } }), ` ${nameOf(id)}`)))),
-      h('p', {}, '오늘 가장 마음에 드는 활동을 골라주세요.'),
       startError,
-      start,
-      h('button', { type: 'button', class: 'tab-home link', onclick: () => showHome(userId) }, '홈'));
+      start);
   }
 
   // ---------------------------------------------------------------- test / demo: settings
@@ -413,8 +417,7 @@ export function createApp({ root, services }) {
     const entryState = { audio: null, unlocking: null, screen: null };
     const ui = {
       showActivityStart: (info) => {
-        const deviceText = flowTexts.deviceText[info.activityId] ?? deviceTextStep7.deviceText[info.activityId] ?? '';
-        return flowScreens.activityStart({ ...info, deviceText }, () => {
+        return flowScreens.activityStart(info, () => {
           // the audio is unlocked INSIDE the click (browsers allow sound only after a gesture)
           entryState.audio = createAudioPlayback({ audioContext: services.getAudioContext() });
           entryState.unlocking = entryState.audio.unlock().then(() => null, (error) => error);
@@ -512,6 +515,7 @@ export function createApp({ root, services }) {
     let ctxHolder = null;
     const controls = createSessionControls({ mode, ctxRef: () => ctxHolder });
     leaveStartIfNeeded(false);
+    state.todayView = null; // the activity screen is not the 오늘의 활동 screen (처음으로 is back, 홈 is gone)
     mount(screen); // clear the previous screen
     const stage = h('main', { class: 'wrap' }, h('p', { class: 'error', role: 'alert' }, ''));
     const b = behaviorsFor(mode);
@@ -580,12 +584,15 @@ export function createApp({ root, services }) {
     interceptId: import.meta.env.DEV && dev ? (value) => { if (!dev.isCode(value)) return false; dev.openLauncher(); return true; } : null, // DEV ENTRY
   }) : null;
   const accounts = session ? createAccountScreens({ frame, api: session.api, copyText, back: () => showAreaHome() }) : null;
+  /** The participant's own screens (a subject account in the activities area, regular mode): no account code, and the sync notice only while a problem exists. Staff screens keep the code. */
+  const participantView = () => Boolean(session?.user?.roles.includes('subject') && state.area === 'activities' && state.mode === 'regular');
   function syncRefresh() {
     const u = session?.user;
     if (!u) { syncSlot.hidden = true; syncSlot.replaceChildren(); return; }
-    const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null;
-    mount(syncSlot, line, h('span', { class: 'who' }, u.code));
-    syncSlot.hidden = Boolean(state.run);
+    const participant = participantView();
+    const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null; // null = nothing to say (normal state)
+    mount(syncSlot, line, participant ? null : h('span', { class: 'who' }, u.code));
+    syncSlot.hidden = Boolean(state.run) || syncSlot.childElementCount === 0; // nothing in it = no space reserved
   }
   session?.onSyncChange(syncRefresh);
   async function boot() {
@@ -603,7 +610,7 @@ export function createApp({ root, services }) {
   }
   function showAreaHome() { const r = session.route(); if (r.kind === 'chooser') authScreens.showChooser(session.user, r.areas, enterArea); else if (r.kind === 'area') enterArea(r.area); else authScreens.showLogin(); }
   function enterArea(area) {
-    state.mode = 'regular';
+    state.mode = 'regular'; state.area = area;
     if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
     if (area === 'counselor') { serverCounselor.showList(); return; }
     showStaffHome(area);
@@ -653,7 +660,7 @@ export function createApp({ root, services }) {
     const today = new Date((services.now ? services.now() : new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
     const days = completedDays(records);
     resultsScreens.showResults({
-      days, unfinishedToday: todayUnfinished(records, today), trend: getVisibleTrend({ records, settings }), trendEnabled: trendTabVisible('regular', settings),
+      today, days, unfinishedToday: todayUnfinished(records, today), trend: getVisibleTrend({ records, settings }), trendEnabled: trendTabVisible('regular', settings),
       getDay: (id) => getVisibleResults({ dayRecord: records.find((r) => r.id === id), records, settings }),
       back: () => showHome(userId),
     });

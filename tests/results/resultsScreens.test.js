@@ -25,22 +25,23 @@ beforeEach(() => { document.body.innerHTML = ''; screens = createResultsScreens(
 const open = (records, flags, extra = {}) => {
   const settings = settingsWith(flags);
   screens.showResults({ days: completedDays(records), unfinishedToday: false, getDay: (id) => getVisibleResults({ dayRecord: records.find((r) => r.id === id), records, settings }),
-    trend: getVisibleTrend({ records, settings }), trendEnabled: trendTabVisible('regular', settings), back() {}, ...extra });
+    trend: getVisibleTrend({ records, settings }), trendEnabled: trendTabVisible('regular', settings), back() {}, today: '2026-11-20', ...extra });
 };
 
 describe('the screen', () => {
   it('today unfinished: only the "finish all activities" message, no numbers, no table, no chart, no tabs', () => {
     screens.showResults({ days: [], unfinishedToday: true, getDay() {}, trend: null, trendEnabled: false, back() {} });
-    expect(q('.results-incomplete').textContent).toBe('오늘 활동을 모두 마치면 볼 수 있어요');
+    expect(q('.results-incomplete')).toBeNull(); expect(document.body.textContent).not.toContain('오늘 활동을 모두 마치면 볼 수 있어요'); // the sentence is gone from the participant screen
     expect(document.body.textContent).not.toMatch(/\d/);
     expect(q('table')).toBeNull(); expect(q('svg')).toBeNull(); expect(q('.results-tabs button')).toBeNull();
   });
   it('completed days are buttons (newest first); the newest is shown and another can be chosen; nothing at all gives the empty text', () => {
     const records = [...recs('2026-11-19', 'D1'), ...recs('2026-11-20', 'D2')];
     open(records, { ...ALL, trend: false });
-    expect(qa('.results-day').map((b) => b.dataset.day)).toEqual(['2026-11-20', '2026-11-19']);
+    expect(qa('.results-day:not(.results-more)').map((b) => b.dataset.day)).toEqual(['2026-11-20', '2026-11-19']); // this week's dates with a record
+    expect(q('.results-more').textContent).toBe('더보기');
     expect(q('.results-day[aria-pressed="true"]').dataset.day).toBe('2026-11-20'); expect(q('.results-day-body').dataset.day).toBe('2026-11-20');
-    qa('.results-day')[1].click();
+    qa('.results-day:not(.results-more)')[1].click();
     expect(q('.results-day-body').dataset.day).toBe('2026-11-19'); expect(q('.results-day[aria-pressed="true"]').dataset.day).toBe('2026-11-19');
     screens.showResults({ days: [], unfinishedToday: false, getDay() {}, trend: null, trendEnabled: false, back() {} });
     expect(q('.empty').textContent).toMatch(/아직 결과가 없어요/);

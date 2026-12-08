@@ -45,8 +45,12 @@ describe('오늘의 활동: three states', () => {
     expect(document.querySelectorAll('input[name="preferred"]')).toHaveLength(2);
     expect(q('.start-today')).not.toBeNull();
     expect(q('.start-today').disabled).toBe(true);
-    expect(document.body.textContent).toContain('오늘 가장 마음에 드는 활동을 골라주세요.');
-    expect(q('.tab-home')).not.toBeNull();
+    expect(q('h2').nextElementSibling.textContent).toBe('오늘 가장 마음에 드는 활동을 골라주세요.'); // directly under the title
+    expect(q('.start-today').textContent).toBe('시작');
+    expect(q('.tab-home')).toBeNull(); // 홈 now lives in the header, where 처음으로 would sit
+    expect(q('.go-start').hidden).toBe(true); expect(q('.go-home').hidden).toBe(false); expect(q('.go-home').textContent).toBe('홈');
+    expect(q('.go-start').nextElementSibling).toBe(q('.go-home')); // 홈 takes the place of 처음으로, with the same header button style
+    expect(q('.go-home').className).toMatch(/go-home/); expect(getComputedStyle(q('.go-home')).display).not.toBe('none');
     expect(q('.resume-today')).toBeNull();
     expect(document.body.textContent).not.toContain('오늘 수행을 완료하였습니다.');
   });
@@ -66,8 +70,9 @@ describe('오늘의 활동: three states', () => {
     expect(q('.start-error')).toBeNull();
     expect(q('.resume-today')).toBeNull();
     expect(document.body.textContent).not.toContain('마음에 드는 활동');
-    expect([...document.querySelectorAll('.screen button')].map((b) => b.textContent)).toEqual(['홈']);
-    q('.tab-home').click(); // the home screen with its tabs (결과 opens only after the day is complete: that gate is unchanged)
+    expect([...document.querySelectorAll('.screen button')].map((b) => b.textContent)).toEqual([]);
+    expect(q('.go-start').hidden).toBe(true); expect(q('.go-home').hidden).toBe(false); expect(q('.go-back')).not.toBeNull(); expect(q('.logout')).not.toBeNull();
+    q('.go-home').click(); // the home screen with its tabs (결과 opens only after the day is complete: that gate is unchanged)
     await until(() => q('.tab-today') && q('.tab-results, .tab-result'));
   });
 
@@ -85,6 +90,7 @@ describe('오늘의 활동: three states', () => {
     expect(document.querySelectorAll('input[name="preferred"]')).toHaveLength(0);
     expect(q('.start-today')).toBeNull();
     expect(q('h2')).toBeNull();
+    expect(q('.go-start').hidden).toBe(true); expect(q('.go-home').hidden).toBe(true); // no extra buttons in the header either
     expect(document.body.textContent).not.toContain('마음에 드는 활동');
   });
 

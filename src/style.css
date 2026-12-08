@@ -467,3 +467,62 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 .pw-wrap { display: flex; align-items: center; gap: 8px; }
 .pw-wrap input { flex: 1 1 auto; min-width: 0; width: auto; }
 .pw-wrap .pw-toggle { flex: 0 0 auto; }
+
+/* ---- participant UI text round (2026-12): login, 오늘의 활동, home, 기록 확인, activity start. Existing tokens only (--bg, --card, --line, --text, --muted, --accent); no new colors except the black / white asked for. ---- */
+/* login */
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo-slot:empty { display: none; } /* the AUDHAT logo image goes into .logo-slot later; an empty slot takes no space and shows no broken image */
+.login-id-hint { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+.login-form .login-submit { margin-top: 5px; } /* the gap password box -> 로그인 is 1.5x (10px -> 15px) */
+.pw-wrap-eye { position: relative; display: block; }
+.pw-wrap-eye input { width: 100%; padding-right: 48px; }
+.pw-wrap-eye .pw-eye { position: absolute; top: 0; right: 0; height: 100%; min-width: 44px; padding: 0; border: none; background: none; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.pw-wrap-eye .pw-eye[aria-pressed='true'] { color: #000; }
+@media (prefers-color-scheme: dark) { .pw-wrap-eye .pw-eye[aria-pressed='true'] { color: var(--text); } }
+.pw-wrap-eye .pw-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 오늘의 활동: the sentence sits under the title; the list is compact so everything fits one screen */
+.today-pick { margin: 0 0 10px; }
+.today-list { margin-bottom: 8px; }
+.today-list:has(li:nth-child(5)) { gap: 6px; } /* a long list (day 1 has 8 activities): tighter cards, and two columns where there is room, so the screen still fits */
+.today-list:has(li:nth-child(5)) .card { padding: 2px 12px; }
+@media (min-width: 600px) { .today-list:has(li:nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.start-today { margin-top: 6px; }
+.resume-name { margin: 0 0 10px; }
+
+/* sync slot: nothing in it = no space (hidden); the account code is not drawn on participant screens */
+.sync-slot[hidden] { display: none; margin: 0; }
+
+/* home: the week circles with their weekday names, one group with the heading */
+.week-group { margin: 0 0 12px; }
+.week-group .week-title { margin: 12px 0 2px; }
+.week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 360px; text-align: center; }
+.week-day { display: flex; flex-direction: column; align-items: center; }
+.week-dot { font-size: 1.4rem; line-height: 1.2; }
+.week-name { font-size: 0.85rem; color: var(--muted); }
+
+/* activity start screen */
+.overview { margin: 0 0 4px; }
+.input-buttons { margin: 0 0 12px; }
+.ready-line { margin: 12px 0 10px; }
+
+/* 기록 확인 */
+.results-more { background: var(--card); }
+.results-date-input { min-height: 44px; }
+.results-no-participation { margin: 16px 0; }
+.legend-title { margin: 8px 0 0; font-weight: 700; }
+.chart-holder { position: relative; }
+.chart-tip { position: absolute; transform: translate(-50%, calc(-100% - 8px)); background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 0.85rem; white-space: nowrap; pointer-events: none; z-index: 5; }
+.chart-tip[hidden] { display: none; }
+.chart-point { outline: none; }
+.chart-point:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.results-trend-body .chart-large { max-width: none; }
+.chart-legend input.line-toggle { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; min-width: 0; min-height: 0; margin: 0; border: 1px solid #000; border-radius: 2px; background: #fff; flex: 0 0 auto; }
+.chart-legend input.line-toggle:checked { background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4 5.8 10 11 4' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.chart-legend input.line-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  .chart-legend input.line-toggle { border-color: #fff; background: #000; }
+  .chart-legend input.line-toggle:checked { background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.4 5.8 10 11 4' fill='none' stroke='%23fff' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+}
+.results-trend .legend-title + .chart-legend { margin-top: 0; }
+.results-trend-body .chart-large { max-height: max(220px, calc(100vh - 398px)); } /* a big drawing that still leaves the heading, legend and axis on one screen (it narrows, keeping its left edge) */

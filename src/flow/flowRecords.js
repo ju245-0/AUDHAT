@@ -86,7 +86,7 @@ const addDays = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d
 /**
  * What the home screen shows, from the flow records of one participant (regular mode).
  * A day "participated" when at least one activity of a flow record of that day was completed. ASSUMPTION: the streak counts back from
- * today (or from yesterday when today has nothing yet); the legacy rule lives in core/daily and was not copied.
+ * today (or from yesterday when today has nothing yet); `week` = this calendar week, Monday to Sunday (the home screen names the days); the legacy rule lives in core/daily and was not copied.
  */
 export function homeSummary(flowRecords, today = dayOf()) {
   const completedByDay = new Map();
@@ -97,7 +97,8 @@ export function homeSummary(flowRecords, today = dayOf()) {
   const participated = (day) => completedByDay.has(day);
   let streak = 0;
   for (let day = participated(today) ? today : addDays(today, -1); participated(day); day = addDays(day, -1)) streak += 1;
-  const week = Array.from({ length: 7 }, (_, i) => { const day = addDays(today, i - 6); return { day, participated: participated(day) }; });
+  const sinceMonday = (new Date(`${today}T12:00:00`).getDay() + 6) % 7; // Monday = 0 ... Sunday = 6
+  const week = Array.from({ length: 7 }, (_, i) => { const day = addDays(today, i - sinceMonday); return { day, participated: participated(day) }; }); // this calendar week, Monday to Sunday
   return { todayCompleted: completedByDay.get(today) ?? 0, streak, week };
 }
 

@@ -5,6 +5,7 @@ import resultTexts from '../config/flowResultTexts.json';
 import texts from '../config/flowTexts.json';
 import { h } from '../ui/dom.js';
 import { RESULT_TEXTS } from '../results/visibility.js';
+import { inputButtonsOf } from './inputButtons.js';
 
 const fill = (template, values) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), template);
 
@@ -42,16 +43,18 @@ export function blockEndNodes({ completed, total, message, enableAfterMs = 0 }, 
 
 export function createFlowScreens({ frame }) {
   return {
-    /** Activity start screen. onStart runs INSIDE the click (the app unlocks the audio there). */
-    activityStart({ name, blocks, minutes, deviceText }, onStart) {
+    /** Activity start screen: blocks, minutes, the input buttons, then 다음으로 right under the sentence. onStart runs INSIDE the click (the app unlocks the audio there). */
+    activityStart({ name, blocks, minutes, activityId }, onStart) {
       return new Promise((resolve) => {
         const t = texts.activityStart;
+        const input = inputButtonsOf(activityId);
         frame(
           h('h2', {}, name),
-          h('button', { type: 'button', class: 'begin', 'data-advance': '', onclick: () => { onStart?.(); resolve(); } }, t.startButton),
-          h('p', { class: 'overview' }, fill(t.overview, { blocks, minutes })),
-          deviceText ? h('p', { class: 'device note' }, deviceText) : null,
-          h('p', { class: 'note' }, t.webSoundNote));
+          h('p', { class: 'overview overview-blocks' }, fill(t.blocksLine, { blocks })),
+          h('p', { class: 'overview overview-minutes' }, fill(t.minutesLine, { minutes })),
+          input.text ? h('p', { class: 'input-buttons' }, `${t.inputLabel} `, h('span', { class: 'input-buttons-text', role: 'img', 'aria-label': input.label }, input.text)) : null,
+          h('p', { class: 'ready-line' }, t.readyLine),
+          h('button', { type: 'button', class: 'begin', 'data-advance': '', onclick: () => { onStart?.(); resolve(); } }, t.nextButton));
       });
     },
     dailyEvaluation() {
@@ -92,21 +95,24 @@ export function createFlowScreens({ frame }) {
         error ? h('p', { class: 'error' }, error) : null,
         h('button', { type: 'button', class: 'home', onclick: onHome }, texts.sessionEnd.toStart));
     },
-    /** Regular mode home: today, streak, this week, tabs. */
-    home({ userId, summary, hasRecords }, { onToday, onRecords, onResults, onExport }) {
+    /** Regular mode home: today, streak, this week (Monday to Sunday, weekday names under the circles), tabs. No account code here. */
+    home({ summary, hasRecords }, { onToday, onRecords, onResults, onExport }) {
       const t = texts.home;
       frame(
-        h('h2', {}, t.title), h('p', { class: 'note' }, userId),
+        h('h2', {}, t.title),
         h('p', { class: 'today-summary' }, summary.todayCompleted > 0 ? fill(t.todayDoneTemplate, { n: summary.todayCompleted }) : t.todayNone),
         h('p', { class: 'streak' }, fill(t.streakTemplate, { n: summary.streak })),
-        h('p', { class: 'note' }, t.weekLabel),
-        h('p', { class: 'week' }, summary.week.map((d) => (d.participated ? '●' : '○')).join(' ')),
+        h('div', { class: 'week-group' },
+          h('p', { class: 'note week-title' }, t.weekLabel),
+          h('ol', { class: 'week' }, summary.week.map((d, i) => h('li', { class: `week-day${d.participated ? ' participated' : ''}`, 'data-day': d.day },
+            h('span', { class: 'week-dot', role: 'img', 'aria-label': `${t.weekdays[i]}요일 ${d.participated ? '참여함' : '참여 안 함'}` }, d.participated ? '●' : '○'),
+            h('span', { class: 'week-name', 'aria-hidden': 'true' }, t.weekdays[i])))))
+        ,
         h('div', { class: 'tabs' },
           h('button', { type: 'button', class: 'tab-today', onclick: onToday }, t.todayTab),
           h('button', { type: 'button', class: 'tab-records', disabled: !hasRecords, onclick: onRecords }, t.recordsTab),
           onResults ? h('button', { type: 'button', class: 'tab-results', onclick: onResults }, RESULT_TEXTS.tab) : null),
-        h('div', { class: 'small-row' },
-          onExport ? h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export) : null));
+        onExport ? h('div', { class: 'small-row' }, h('button', { type: 'button', class: 'export link', onclick: onExport }, t.export)) : null);
     },
     records({ list }, { onHome }) {
       const t = texts.records;
