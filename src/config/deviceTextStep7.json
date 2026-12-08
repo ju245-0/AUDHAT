@@ -1,8 +1,0 @@
-{
-  "_comment": "Step 7: the 'input device' line of the activity start screen for the three text / speech activities (flowTexts.json is left as it was; this file is laid over its deviceText). Legacy wording: dictation 마이크(말하기)와 키보드(Enter); recall_answer and listening_in_noise 키보드(글자 입력). The web app speaks on-device only (nothing is recorded or sent) and falls back to the keyboard.",
-  "deviceText": {
-    "dictation": "입력 장치: 마이크(말하기, 이 기기 안에서만 인식) 또는 키보드(글자 입력) + 키보드(Enter)",
-    "recall_answer": "입력 장치: 마이크(말하기, 이 기기 안에서만 인식) 또는 키보드(글자 입력) + 키보드(Enter)",
-    "listening_in_noise": "입력 장치: 마이크(말하기, 이 기기 안에서만 인식) 또는 키보드(글자 입력) + 키보드(Enter)"
-  }
-}
