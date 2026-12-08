@@ -7,7 +7,7 @@ export const PW = 'correct-horse-1';
 export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}, dbPath = ':memory:' } = {}) {
   const clock = { t: Date.parse('2026-12-03T09:00:00.000Z') };
   const db = openDb(dbPath);
-  const { app, svc } = buildApp({ db, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', ...env } });
+  const { app, svc, routeTable } = buildApp({ db, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', ...env } });
   const advance = (ms) => { clock.t += ms; };
   const client = (ip = '10.0.0.1') => {
     let cookie = null;
@@ -31,7 +31,7 @@ export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}
     if (l.status !== 200) throw new Error(`login failed ${l.status}`);
     return { code: r.body.code, c, loginId: a.body.loginId, password, activationCode: r.body.activationCode };
   };
-  return { app, svc, db, clock, advance, client, admin, account, close: () => app.close() };
+  return { app, svc, routeTable, db, clock, advance, client, admin, account, close: () => app.close() };
 }
 export const rec = (id, over = {}) => ({ id, userId: 'ignored', activityId: 'song_word', sessionId: `sess-${id}`, kind: 'session', recordedAt: '2026-12-03T00:30:00.000Z', mode: 'regular', data: { units: [{ id: 'a', tags: ['HIT'], measures: { rt_ms: 500 }, attrs: {} }, { id: 'b', tags: ['OMI'], measures: {}, attrs: {} }] }, ...over });
 export const SETTINGS = (n = 10) => ({ schemaVersion: 1, settingsVersion: 0, savedAt: null, note: '', activityScoreWeights: { song_word: { correct: n, errors: { OMI: 2, LAT: 1 } } }, calcValueMaps: {}, indicatorMaps: {}, elementMaps: {}, activityElementLinks: {}, tagThresholds: {} });

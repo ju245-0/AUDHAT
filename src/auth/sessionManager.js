@@ -80,6 +80,13 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
         return r.ok ? { ok: true } : { ok: false, message: failure(r) ?? messageOf(r, '코드나 입력한 내용을 확인해 주세요.') };
       } catch (e) { if (e instanceof ApiNetworkError) return { ok: false, message: MESSAGES.offline }; throw e; }
     },
+    /** The password reset code (made by the admin) + a new password. No login is created: the person logs in afterwards. */
+    async reset(code, password) {
+      try {
+        const r = await api.post('/auth/reset', { code: String(code ?? '').trim(), password: String(password ?? '') }, { anonymous: true });
+        return r.ok ? { ok: true } : { ok: false, message: failure(r) ?? messageOf(r, '코드나 입력한 내용을 확인해 주세요.') };
+      } catch (e) { if (e instanceof ApiNetworkError) return { ok: false, message: MESSAGES.offline }; throw e; }
+    },
     async logout() {
       synced?.queue.pause();
       try { await api.post('/auth/logout', {}, { anonymous: true }); } catch { /* the cookie is cleared by the server when it can be reached; here we just forget the user */ }

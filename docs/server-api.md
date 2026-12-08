@@ -11,6 +11,8 @@
 - 모든 요청 본문은 스키마로 검사한다(모르는 필드 422). 본문 크기 상한 2 MiB(413).
 - 계정 식별은 **코드**(A-0001 관리자, D-0001 설계자, C-0001 상담가, S-0001 참가자). `loginId`는 기록·내보내기·감사 대상에 절대 들어가지 않고, 본인(`/me`)과 관리자(`GET /users`)만 본다.
 - 권한이 없는 것과 없는 대상은 같은 403으로 답한다(존재 여부를 알려 주지 않는다).
+- **기본 거부**: 모든 라우트는 공개(`/healthz`, `/auth/login`, `/auth/activate`, `/auth/reset`)이거나 허용 역할 목록을 적는다. 역할 목록 없는 `auth()`는 없고(서버가 시작할 때 실패), 역할 검사는 본문 검사보다 먼저라서 맞지 않는 역할은 본문과 상관없이 403, 로그인 안 한 사람은 401이다. 전체 표는 `tests/server/defaultDeny.test.js`의 `EXPECTED`.
+- **역할 책임**: 관리자 = 모든 계정(참가자 포함) 만들기·코드 재발급(비밀번호 재설정은 관리자만)·비활성화·상담가 연결·담당 설계자 지정·백업. 설계자 = 연구 설정(가중치, 활동–요소 연결표, 결과 공개 범위, 날짜별 일정·개인화)과 자기 참가자의 읽기·결과 공개 표시. 상담가 = 연결된 참가자의 읽기와 메모·제외 표시. 참가자 = 자기 기록과 자기에게 적용되는 설정.
 - 결과(점수)는 저장하지 않고 읽을 때 원자료에서 계산한다. 결과에는 `settingsUsed { ownerType: DESIGNER|SYSTEM|CONFIG, ownerId(설계자 코드), version, isActive }`가 붙는다.
 
 ## 인증 (로그인 불필요)
@@ -25,37 +27,40 @@
 ## 관리자 (admin)
 | 요청 | 설명 |
 |---|---|
-| POST /users `{roles:[designer|counselor] 또는 [subject], ownerDesignerCode?}` | 계정 만들기 → `{code, activationCode, expiresAt}`(코드는 이때 한 번만 보임). 관리자 계정은 CLI로만. 참가자는 다른 역할과 함께 못 만든다. |
+| POST /users `{roles:[designer|counselor] 또는 [subject], ownerDesignerCode?}` | 계정 만들기(**참가자 포함 모든 종류는 관리자만**) → `{code, activationCode, expiresAt}`(코드는 이때 한 번만 보임). 관리자 계정은 CLI로만. 참가자는 `POST /subjects`로도 만든다. |
 | GET /users | 전체 계정 목록(loginId 포함). |
 | POST /users/:code/disable | 비활성화(세션 폐기). 계정은 지우지 않는다. |
 | POST /users/:code/enable | 비활성 계정 복구(관리자). 세션은 되살리지 않아 다시 로그인해야 한다. 비밀번호를 정한 적 없는 계정은 `invited`로 돌아가 코드를 다시 발급받는다. 활성 계정이면 409. 감사 기록 `account.enable`. |
-| POST /users/:code/reset-code | 새 재설정 코드(아직 활성화 전이면 새 활성화 코드). 관리자 계정은 CLI. |
+| POST /users/:code/reset-code | **관리자만.** 새 재설정 코드(24시간, 아직 활성화 전이면 새 활성화 코드 7일). 이전 미사용 코드는 무효. 관리자 계정은 CLI. 코드를 쓰면 그 계정의 세션이 모두 풀린다. |
+| POST /subjects `{ownerDesignerCode?}` | 참가자 만들기(관리자만). `ownerDesignerCode`가 없으면 "담당 없음"(설정은 SYSTEM, 재설정·연결은 관리자). |
+| POST /subjects/:code/reset-code | `/users/:code/reset-code`와 같음(참가자 코드로, 관리자만). |
+| PUT /subjects/:code/designer `{designerCode: 코드|null}` | 참가자의 담당 설계자를 지정·해제(관리자만, 감사 `subject.designer.set`). 기록·연결 이력은 그대로. |
 | POST /users/:code/roles `{role: designer|counselor}` | 역할 더하기(참가자 제외). |
 | PUT /subjects/:code/disclosure `{resultDisclosure}` | 결과 공개 여부(감사 기록). 담당 설계자도 가능. |
-| POST / DELETE /links/counselor-subject `{counselorCode, subjectCode}` | 상담가–참가자 연결/해제(해제는 기록이 남는다). |
+| POST / DELETE /links/counselor-subject `{counselorCode, subjectCode}` | 상담가–참가자 연결/해제(관리자만. 해제는 이력을 남기고 접근은 바로 끝남). `POST / DELETE / GET /subjects/:code/counselors`도 같은 일(관리자만). |
 | GET/POST /settings/system/versions, GET …/:v, POST …/:v/activate | SYSTEM 설정 버전 목록/만들기/보기/사용 지정. |
 
-## 설계자 (designer) — 자기 것만
+## 설계자 (designer) — 연구 설정만 (계정 관리 없음)
 | 요청 | 설명 |
 |---|---|
-| GET/POST /settings/versions, GET /settings/versions/:v, POST /settings/versions/:v/activate | 자기 설정 버전(설계자 설정 문서 형식, 기존 검증 그대로). 버전 번호는 설계자마다 1부터, 수정·삭제 불가. 사용 중 버전은 하나. |
-| POST /subjects `{ownerDesignerCode?}` | 참가자 만들기(설계자가 만들면 자기 참가자, 관리자는 담당 설계자를 지정할 수 있음). |
-| POST /subjects/:code/reset-code | 자기 참가자의 재설정/활성화 코드. |
-| PUT /subjects/:code/disclosure | 자기 참가자의 결과 공개 여부(감사 기록). |
-| POST / DELETE /subjects/:code/counselors `{counselorCode}` | 자기 참가자에게 상담가 연결/해제. |
+| GET/POST /settings/versions, GET /settings/versions/:v, POST /settings/versions/:v/activate | 자기 설정 버전(설계자 설정 문서 형식, 기존 검증 그대로). 버전 번호는 설계자마다 따로. |
+| PUT /subjects/:code/disclosure | 자기 참가자의 결과 공개 여부(감사 기록). 관리자도 가능. |
+| GET /settings/resolved | 나(설계자)에게 적용되는 설정(자기 사용 중 버전 → SYSTEM → 내장 config). 관리자도 가능. 참가자·상담가는 403. |
+
+(참가자 만들기, 코드 재발급, 상담가 연결/해제는 설계자에게 더 이상 열려 있지 않다: 관리자 표 참고. 자기 참가자의 읽기 경로는 아래 "읽기".)
 
 ## 읽기 (관리자·설계자·상담가, 범위 안에서)
 | 요청 | 설명 |
 |---|---|
 | GET /subjects | 내 범위의 참가자 목록: 설계자 = 자기 참가자, 상담가 = 현재 연결된 참가자, 관리자 = 전체. 역할이 여럿이면 각각의 범위를 합친다(한 역할이 다른 역할의 범위를 넓히지 않는다). |
 | GET /subjects/:code/records `?settingsVersion=N&settingsOwner=designer|system` | 원자료와 그때그때 계산한 결과. `settingsVersion`은 참가자의 담당 설계자 또는 SYSTEM의 버전만 허용(그 밖은 404). 읽을 때마다 감사 기록(`records.read`). |
-| GET /subjects/:code/counselors | (B2b) 관리자·담당 설계자: `{linked:[{counselorCode, linkedAt, unlinkedAt}], former:[…]}`. 연결을 푼 상담가는 `former`에 시각과 함께 남는다(지워지지 않음). |
+| GET /subjects/:code/counselors | (B2b) **관리자만**: `{linked:[{counselorCode, linkedAt, unlinkedAt}], former:[…]}`. 연결을 푼 상담가는 `former`에 시각과 함께 남는다(지움 없음). |
 | GET /subjects/:code/notes | (B2b) 연결된 상담가·담당 설계자·관리자. **제외 항목(`exclusion` / `exclusion_revoked`)은 읽을 수 있는 모두에게 같게 보이고**(작성자 코드·시각·사유 포함), 일반 메모는 작성자 본인만(관리자는 전부, 설계자는 없음). `{notes:[{id, entryType, text, recordId, reason, createdAt, correctionOf, …}], excludedRecordIds}`. `excludedRecordIds` = 지금 제외 상태인 세션 기록 번호(작성자와 상관없이 **가장 마지막 항목**이 정한다). 감사 `notes.read`. |
 | POST /subjects/:code/notes `{text}` 또는 `{entryType:"exclusion", recordId, reason}` 또는 `{entryType:"exclusion_revoked", recordId, reason?}` | 상담가가 항목 추가(연결된 참가자만). `note`는 내용 필수. `exclusion`은 세션 기록(`kind: session`) 하나를 가리키고 **사유 필수**, 이미 제외된 기록은 409 `already_excluded`. `exclusion_revoked`는 제외를 되돌리는 **새 항목**(연결된 상담가 누구나, 설계자·관리자는 쓸 수 없음)(제외돼 있지 않으면 409 `not_excluded`). 없는 기록 404, 세션이 아니면 422. 기록은 절대 바뀌지 않는다. 감사 `note.add` / `exclusion.add` / `exclusion.revoke`. |
 | GET /subjects/:code/raw-records `?limit=1..200&after=<커서>` | (B2a) 참가자의 원자료를 한 쪽씩: `{records:[{clientRecordId, uploadedAt, uploadedUnderSettings, record}], total, nextCursor}`. 점수 없음(클라이언트가 `buildReport`로 계산). 상담가(연결)·설계자(자기 참가자)·관리자. 첫 쪽에서만 감사 `records.read`. |
 | GET /subjects/:code/settings `?version=N&owner=designer|system` | (B2a) `{active, used:[{…settingsUsed, records}], selected:{settingsUsed, document}}`. `used` = 이 참가자의 기록이 올라올 때 적용된 설정 버전들(기록 수 포함), `active` = 지금 적용되는 버전, `selected` = 요청한 버전(없으면 active)의 문서. 같은 범위 규칙, 감사 `settings.read`. 설계자 코드로만 표시(내부 id 없음). |
 | POST /notes/:id/correct `{text}` | 정정: 새 행을 더하고 원본은 그대로(쓴 상담가만, 지금도 연결돼 있을 때만). |
-| GET /settings/resolved | 나에게 적용되는 설정(참가자: 담당 설계자 사용 중 버전 → SYSTEM → 내장 config). |
+| (참가자 설정) | 참가자의 앱은 `GET /my/settings`를 쓴다. 활동 점수·결과·개인화 배정을 기기에서 계산하므로 문서의 `activityScoreWeights`, `calcValueMaps`, `indicatorMaps`, `elementMaps`, `activityElementLinks`, `tagThresholds`, `personalization`(일정 포함), `resultVisibility`가 필요하다(이 경로 말고는 참가자에게 설정 문서가 나가지 않는다). |
 
 ## 참가자 (subject)
 | 요청 | 설명 |
@@ -66,7 +71,7 @@
 | (삭제됨) GET /my/results | (R2 후속에서 제거, 404) 옛 경로였다. 본인 결과. `resultDisclosure`가 켜져 있을 때만(기본 꺼짐, 403 `results_hidden`). 참가자가 보는 점수는 이 경로가 아니라, 앱이 `/my/records` 원자료로 그때그때 계산하며 **설계자 설정의 `resultVisibility`와 "그날 활동을 모두 마침"** 으로 공개 범위가 정해진다(R2). `resultDisclosure` 열은 남겨 두되 참가자 본인 점수 보기를 막지 않는다. |
 
 ## 감사 기록(audit_log)
-`actor`(코드) · `action` · `target`(코드) · `at`. 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 기록 제외·제외 취소(`exclusion.add`/`exclusion.revoke`), 설정 읽기(`settings.read`), 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.
+`actor`(코드) · `action` · `target`(코드) · `at` · `role`(그 행동을 한 역할: admin|designer|counselor|subject, **서버가 정하고** 요청에서 받지 않음. 옛 행과 역할이 하나로 정해지지 않는 줄(실패한 로그인, 두 역할 계정의 로그인)은 NULL; 기록 읽기는 접근 권한을 준 역할을 admin → 담당 설계자 → 연결된 상담가 순으로 적음). 로그인 성공/실패/잠금, 활성화, 비밀번호 재설정(코드 발급·사용), 계정 생성·비활성화, 설정 생성·활성화, 공개 여부 변경, 연결 변경, 메모 추가·정정, 기록 제외·제외 취소(`exclusion.add`/`exclusion.revoke`), 설정 읽기(`settings.read`), 상담가·설계자·관리자의 기록 읽기. 실패한 로그인에는 입력한 아이디를 기록하지 않는다.
 
 ## 표 (SQLite)
 `counselor_notes`에는 B2a에서 열 3개가 더해졌다(`entryType` 기본 `note`, `recordRef`, `reason`; 기존 DB는 시작 때 `ALTER TABLE ADD COLUMN`으로 한 번 올린다).

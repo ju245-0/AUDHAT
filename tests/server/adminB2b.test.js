@@ -53,23 +53,24 @@ describe('settings: save never activates', () => {
 });
 
 describe('counselor links', () => {
-  it('admin and the owning designer read the link list; nobody else', async () => {
-    for (const who of ['A', 'D1']) { const r = await w[who].c.get(`/subjects/${w.S1.code}/counselors`); expect(r.status, who).toBe(200); expect(r.body.linked.map((l) => l.counselorCode)).toEqual([w.C1.code]); }
-    for (const who of ['D2', 'C1', 'C2', 'S1', 'anon']) expect([401, 403], who).toContain((await w[who].c.get(`/subjects/${w.S1.code}/counselors`)).status);
+  it('only the admin reads the link list (the owning designer no longer manages links); nobody else', async () => {
+    for (const who of ['A']) { const r = await w[who].c.get(`/subjects/${w.S1.code}/counselors`); expect(r.status, who).toBe(200); expect(r.body.linked.map((l) => l.counselorCode)).toEqual([w.C1.code]); }
+    for (const who of ['D1', 'D2', 'C1', 'C2', 'S1', 'anon']) expect([401, 403], who).toContain((await w[who].c.get(`/subjects/${w.S1.code}/counselors`)).status);
   });
   it('unlinking keeps the history and the counselor\'s entries, is audited, and relinking works', async () => {
-    expect((await w.D1.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(201);
+    expect((await w.A.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(201);
     await w.C2.c.post(`/subjects/${w.S1.code}/notes`, { text: 'from C2' });
     const notesBefore = w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_notes').get().n;
-    expect((await w.D1.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(200);
-    const r = (await w.D1.c.get(`/subjects/${w.S1.code}/counselors`)).body;
+    expect((await w.A.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(200);
+    const r = (await w.A.c.get(`/subjects/${w.S1.code}/counselors`)).body;
     expect(r.linked.map((l) => l.counselorCode)).toEqual([w.C1.code]);
     expect(r.former).toHaveLength(1); expect(r.former[0].unlinkedAt).toBeTruthy();
     expect(w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_notes').get().n).toBe(notesBefore);
     expect((await w.C2.c.get(`/subjects/${w.S1.code}/raw-records`)).status).toBe(403); // access ended at once
-    expect(audit().filter((a) => a.action === 'link.remove').at(-1)).toEqual({ actor: w.D1.code, action: 'link.remove', target: `${w.C2.code}>${w.S1.code}` });
-    expect((await w.D2.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(403); // another designer's subject
-    expect((await w.D1.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(201);
+    expect(audit().filter((a) => a.action === 'link.remove').at(-1)).toEqual({ actor: w.A.code, action: 'link.remove', target: `${w.C2.code}>${w.S1.code}` });
+    expect((await w.D1.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(403); // not even the owning designer
+    expect((await w.D2.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(403);
+    expect((await w.A.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(201);
   });
 });
 
@@ -98,14 +99,14 @@ describe('exclusion entries are shared', () => {
   it('designer and admin are read-only; unlinked counselor, other designer, participant are denied', async () => {
     for (const who of ['D1', 'A']) expect((await w[who].c.post(url(), { entryType: 'exclusion_revoked', recordId: 'x-1', reason: 'x' })).status, who).toBe(403);
     for (const who of ['C3', 'D2', 'S1', 'S2']) { const c = w[who]; if (c) expect((await c.c.get(url())).status, who).toBe(403); }
-    await w.D1.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code });
+    await w.A.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code });
     expect((await w.C2.c.get(url())).status).toBe(403);
     expect((await w.C2.c.post(url(), { entryType: 'exclusion_revoked', recordId: 'x-1', reason: 'x' })).status).toBe(403);
   });
   it('the participant\'s own results do not use exclusions, and no loginId is in any response', async () => {
     const mine = JSON.stringify((await w.S1.c.get('/my/records')).body);
     expect(mine).not.toContain('exclusion');
-    const text = JSON.stringify([(await w.C1.c.get(url())).body, (await w.D1.c.get(url())).body, (await w.A.c.get(url())).body, (await w.D1.c.get(`/subjects/${w.S1.code}/counselors`)).body]);
+    const text = JSON.stringify([(await w.C1.c.get(url())).body, (await w.D1.c.get(url())).body, (await w.A.c.get(url())).body, (await w.A.c.get(`/subjects/${w.S1.code}/counselors`)).body]);
     for (const id of ['counselor.one', 'counselor.two', 'designer.one']) expect(text).not.toContain(id);
   });
 });

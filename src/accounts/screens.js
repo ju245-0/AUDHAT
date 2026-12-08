@@ -1,5 +1,6 @@
-// Minimal management screens. Admin: create designers / counselors, list accounts, reset code, disable / enable. Designer: own subjects only.
-// A one-time code is shown ONCE (with a copy button and a warning) and is never kept.
+// Minimal management screens. ADMIN: create designers / counselors / participants, list accounts, issue activation / reset codes, disable / enable, link counselors, assign designers.
+// DESIGNER: only a read-only list of own participants with the result-disclosure switch (accounts, codes and links belong to the admin).
+// A one-time code is shown in a box that stays until it is dismissed (a copy button and a warning); the code itself is never kept anywhere else.
 import { h } from '../ui/dom.js';
 import { messageOf } from '../storage/index.js';
 
@@ -19,63 +20,110 @@ export function createAccountScreens({ frame, api, copyText, back, now = () => n
     return r;
   };
 
-  /** The code box. `code` exists only in this node; leaving the screen drops it. */
+  /** The code box. `code` exists only in this node: it stays on the screen until the person closes it (닫기) or leaves the screen, and cannot be shown again after that. */
   function codeBox(title, code, expiresAt) {
     const copied = h('span', { class: 'copied', role: 'status' }, '');
-    return h('div', { class: 'once-code card', role: 'group', 'aria-label': title },
+    const box = h('div', { class: 'once-code card', role: 'group', 'aria-label': title },
       h('h3', {}, title),
       h('p', { class: 'code-value' }, code),
-      h('p', { class: 'warn' }, '이 코드는 지금 한 번만 보여요. 화면을 벗어나면 다시 볼 수 없어요. 지금 복사해서 본인에게 전해 주세요.'),
+      h('p', { class: 'warn' }, '이 코드는 지금 한 번만 보여요. 아래 닫기를 누르거나 화면을 벗어나면 다시 볼 수 없어요. 지금 복사해서 본인에게 전해 주세요.'),
       expiresAt ? h('p', { class: 'hint' }, `사용 기한: ${new Date(expiresAt).toLocaleString('ko-KR')}`) : null,
-      h('button', { type: 'button', class: 'copy-code', onclick: async () => { try { await copyText(code); copied.textContent = '복사했어요.'; } catch { copied.textContent = '복사하지 못했어요. 코드를 직접 선택해 복사해 주세요.'; } } }, '복사'), copied);
+      h('button', { type: 'button', class: 'copy-code', onclick: async () => { try { await copyText(code); copied.textContent = '복사했어요.'; } catch { copied.textContent = '복사하지 못했어요. 코드를 직접 선택해 복사해 주세요.'; } } }, '복사'), copied,
+      h('button', { type: 'button', class: 'dismiss-code link', onclick: () => box.remove() }, '닫기 (코드를 다 전했어요)'));
+    return box;
   }
+  /** New codes are added on top and none is replaced: a code that was not dismissed yet stays visible. */
+  const showCode = (slot, title, code, expiresAt) => slot.prepend(codeBox(title, code, expiresAt));
   const codeFrom = (r) => r.body.activationCode ?? r.body.resetCode;
+  /** A confirmation box (예 / 취소) in `slot`; `action` runs only after 예. */
+  function askConfirm(slot, text, label, action, onCancel = null) {
+    slot.replaceChildren(h('div', { class: 'confirm-box card', role: 'alertdialog', 'aria-label': '확인' }, h('p', { class: 'confirm-text' }, text),
+      h('button', { type: 'button', class: 'confirm-yes', onclick: async () => { slot.replaceChildren(); await action(); } }, label),
+      h('button', { type: 'button', class: 'confirm-no link', onclick: () => { slot.replaceChildren(); onCancel?.(); } }, '취소')));
+  }
 
-  // ------------------------------------------------------------ admin
+  // ------------------------------------------------------------ admin: accounts
   async function showAdmin() {
-    const onceSlot = h('div', {});
+    const onceSlot = h('div', { class: 'code-slot' });
+    const confirmSlot = h('div', { class: 'confirm-slot', role: 'group' });
     const list = h('div', { class: 'user-list' });
-    const create = (role) => h('button', { type: 'button', class: `create-${role}`, onclick: () => run(api.post('/users', { roles: [role] }), `${ROLE_LABEL[role]} 계정을 만들었어요.`, (r) => { onceSlot.replaceChildren(codeBox(`${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt)); return refresh(); }) }, `${ROLE_LABEL[role]} 계정 만들기`);
+    const create = (role) => h('button', { type: 'button', class: `create-${role}`, onclick: () => run(api.post('/users', { roles: [role] }), `${ROLE_LABEL[role]} 계정을 만들었어요.`, (r) => { showCode(onceSlot, `${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt); return refresh(); }) }, `${ROLE_LABEL[role]} 계정 만들기`);
+    const issue = (u) => {
+      const activation = u.status === 'invited';
+      const what = activation ? '활성화 코드' : '비밀번호 재설정 코드';
+      askConfirm(confirmSlot, `${u.code}의 ${what}를 새로 만들까요? 이전에 만든 코드는 바로 쓸 수 없게 돼요.${activation ? '' : ' 새 코드로 비밀번호를 바꾸면 이 계정의 로그인은 모두 풀려요.'} 코드를 받는 사람이 맞는지 먼저 확인해 주세요.`, `${what} 만들기`,
+        () => run(api.post(`/users/${u.code}/reset-code`), '새 코드를 만들었어요.', (x) => { showCode(onceSlot, `${u.code} ${x.body.purpose === 'activation' ? '활성화' : '재설정'} 코드`, codeFrom(x), x.body.expiresAt); }));
+    };
+    const deactivate = (u) => askConfirm(confirmSlot, `${u.code} 계정을 비활성화할까요? 이 계정은 바로 로그인할 수 없게 되고, 지금 로그인해 있다면 풀려요. 기록은 지워지지 않고, 나중에 "다시 사용"으로 되돌릴 수 있어요.`, '비활성화',
+      () => run(api.post(`/users/${u.code}/disable`), `${u.code} 계정을 비활성화했어요.`, refresh));
     async function refresh() {
       const r = await api.get('/users');
       if (!r.ok) { say(messageOf(r, '목록을 불러오지 못했어요'), true); return; }
-      list.replaceChildren(h('table', { class: 'users' },
+      list.replaceChildren(h('div', { class: 'table-wrap' }, h('table', { class: 'users' },
         h('caption', {}, '계정 목록 (아이디는 관리자에게만 보여요)'),
         h('thead', {}, h('tr', {}, ['코드', '역할', '상태', '아이디', ''].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, r.body.users.map((u) => h('tr', { 'data-code': u.code },
           h('th', { scope: 'row' }, u.code), h('td', {}, roleText(u.roles)), h('td', {}, STATUS_LABEL[u.status] ?? u.status), h('td', {}, u.loginId ?? '-'),
-          h('td', {}, u.roles.includes('admin') ? '' : [
-            u.status !== 'disabled' ? h('button', { type: 'button', class: 'reset-code', onclick: () => run(api.post(`/users/${u.code}/reset-code`), '새 코드를 만들었어요.', (x) => { onceSlot.replaceChildren(codeBox(`${u.code} ${x.body.purpose === 'activation' ? '활성화' : '재설정'} 코드`, codeFrom(x), x.body.expiresAt)); }) }, '코드 재발급') : null,
+          h('td', { class: 'row-actions' }, u.roles.includes('admin') ? '' : [
+            u.status !== 'disabled' ? h('button', { type: 'button', class: 'reset-code', onclick: () => issue(u) }, u.status === 'invited' ? '활성화 코드 다시 만들기' : '비밀번호 재설정 코드') : null,
             u.status === 'disabled'
               ? h('button', { type: 'button', class: 'enable', onclick: () => run(api.post(`/users/${u.code}/enable`), `${u.code} 계정을 다시 사용해요.`, refresh) }, '다시 사용')
-              : h('button', { type: 'button', class: 'disable', onclick: () => run(api.post(`/users/${u.code}/disable`), `${u.code} 계정을 비활성화했어요.`, refresh) }, '비활성화')]))))));
+              : h('button', { type: 'button', class: 'disable', onclick: () => deactivate(u) }, '비활성화')])))))));
     }
-    frame(h('h2', {}, '계정 관리'), h('div', { class: 'row' }, create('designer'), create('counselor')), notice, errorLine, onceSlot, list,
+    frame(h('h2', {}, '계정 관리'), h('div', { class: 'row' }, create('designer'), create('counselor')),
+      h('p', { class: 'note' }, '참가자 계정은 "참가자 관리"에서 만들어요.'), notice, errorLine, onceSlot, confirmSlot, list,
       h('button', { type: 'button', class: 'back link', onclick: back }, '← 돌아가기'));
     await refresh();
   }
 
-  // ------------------------------------------------------------ designer: own subjects (admin: every subject, no creating)
+  // ------------------------------------------------------------ participants. ADMIN: every participant, create, reset code, assign designer, counselor links. DESIGNER: own participants, read-only (+ the disclosure switch).
   async function showSubjects({ admin = false } = {}) {
-    const onceSlot = h('div', {});
+    const onceSlot = h('div', { class: 'code-slot' });
+    const confirmSlot = h('div', { class: 'confirm-slot', role: 'group' });
     const list = h('div', { class: 'subject-list' });
+    let designers = [];
     const settingsText = (s) => (s.settingsSource?.ownerType === 'DESIGNER' ? `내 설정 버전 ${s.settingsSource.version}` : (s.settingsSource?.ownerType === 'SYSTEM' ? `전체 기본 설정 버전 ${s.settingsSource.version}` : '내장 기본값'));
+    const ownerSelect = (value, id, onchange) => h('select', { id, class: 'owner-select', 'aria-label': '담당 설계자', onchange },
+      h('option', { value: '' }, '선택해 주세요'), h('option', { value: 'none', selected: value === 'none' }, '담당 없음 (관리자가 직접 관리)'),
+      designers.map((d) => h('option', { value: d.code, selected: value === d.code }, `${d.code} 설계자`)));
+    const loadDesigners = async () => { if (admin) { const u = await api.get('/users'); designers = u.ok ? u.body.users.filter((x) => x.roles.includes('designer') && x.status !== 'disabled') : []; } };
     async function refresh() {
+      await loadDesigners();
       const r = await api.get('/subjects');
       if (!r.ok) { say(messageOf(r, '목록을 불러오지 못했어요'), true); return; }
+      const reissue = (s) => askConfirm(confirmSlot, `${s.code}의 ${s.status === 'invited' ? '활성화' : '비밀번호 재설정'} 코드를 새로 만들까요? 이전에 만든 코드는 바로 쓸 수 없게 돼요. 코드를 받는 사람이 맞는지 먼저 확인해 주세요.`, '코드 만들기',
+        () => run(api.post(`/subjects/${s.code}/reset-code`), '새 코드를 만들었어요.', (x) => { showCode(onceSlot, `${s.code} ${x.body.purpose === 'activation' ? '활성화' : '재설정'} 코드`, codeFrom(x), x.body.expiresAt); }));
+      const reassign = (s, v) => askConfirm(confirmSlot, `${s.code}의 담당 설계자를 ${v === 'none' ? '"담당 없음"' : v}(으)로 바꿀까요? 이 참가자에게 적용되는 설정이 바로 바뀌어요. 이미 쌓인 기록은 그대로예요.`, '바꾸기',
+        async () => { await run(api.put(`/subjects/${s.code}/designer`, { designerCode: v === 'none' ? null : v }), `${s.code}의 담당 설계자를 바꿨어요.`); await refresh(); }, refresh);
       list.replaceChildren(r.body.subjects.length === 0 ? h('p', {}, '아직 참가자가 없어요.') : h('div', { class: 'table-wrap' }, h('table', { class: 'subjects' },
         h('caption', {}, admin ? '전체 참가자' : '내 참가자'),
-        h('thead', {}, h('tr', {}, ['코드', admin ? '담당 설계자' : null, '상태', '결과 공개', '적용 설정', ''].filter((t) => t !== null).map((t) => h('th', { scope: 'col' }, t)))),
+        h('thead', {}, h('tr', {}, ['코드', '담당 설계자', '상태', '결과 공개', '적용 설정', admin ? '' : null].filter((t) => t !== null).map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, r.body.subjects.map((s) => h('tr', { 'data-code': s.code },
-          h('th', { scope: 'row' }, s.code), admin ? h('td', {}, s.ownerDesignerCode ?? '-') : null, h('td', {}, STATUS_LABEL[s.status] ?? s.status),
+          h('th', { scope: 'row' }, s.code),
+          h('td', {}, admin ? ownerSelect(s.ownerDesignerCode ?? 'none', `owner-${s.code}`, (e) => { const v = e.target.value; if (v === '') { refresh(); return; } if (v === (s.ownerDesignerCode ?? 'none')) return; reassign(s, v); }) : (s.ownerDesignerCode ?? '-')),
+          h('td', {}, STATUS_LABEL[s.status] ?? s.status),
           h('td', {}, h('label', {}, h('input', { type: 'checkbox', class: 'disclosure', checked: s.resultDisclosure, onchange: (e) => run(api.put(`/subjects/${s.code}/disclosure`, { resultDisclosure: e.target.checked }), '결과 공개 설정을 바꿨어요.', refresh) }), ' 결과 공개 표시(기록용)')),
           h('td', {}, settingsText(s)),
-          h('td', { class: 'row-actions' }, h('button', { type: 'button', class: 'reset-code', onclick: () => run(api.post(`/subjects/${s.code}/reset-code`), '새 코드를 만들었어요.', (x) => { onceSlot.replaceChildren(codeBox(`${s.code} ${x.body.purpose === 'activation' ? '활성화' : '재설정'} 코드`, codeFrom(x), x.body.expiresAt)); }) }, '코드 다시 만들기'),
-            h('button', { type: 'button', class: 'manage-links', 'data-code': s.code, onclick: () => showLinks(s.code, { admin }) }, '상담가 연결'))))))));
+          admin ? h('td', { class: 'row-actions' }, h('button', { type: 'button', class: 'reset-code', onclick: () => reissue(s) }, s.status === 'invited' ? '활성화 코드 다시 만들기' : '비밀번호 재설정 코드'),
+            h('button', { type: 'button', class: 'manage-links', 'data-code': s.code, onclick: () => showLinks(s.code, { admin }) }, '상담가 연결')) : null))))));
     }
-    frame(h('h2', {}, admin ? '전체 참가자' : '내 참가자'),
-      admin ? null : h('button', { type: 'button', class: 'create-subject', onclick: () => run(api.post('/subjects', {}), '참가자 계정을 만들었어요.', (r) => { onceSlot.replaceChildren(codeBox(`${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt)); return refresh(); }) }, '참가자 만들기'),
-      notice, errorLine, onceSlot, list,
+    // create form (admin): the designer is chosen on purpose, or "none" is chosen on purpose
+    const createForm = () => {
+      const pick = h('div', { class: 'field' }, h('label', { for: 'new-subject-owner' }, '담당 설계자'), ownerSelect('', 'new-subject-owner'));
+      const err = h('p', { class: 'error', role: 'alert' }, '');
+      return h('form', { class: 'create-subject-form', novalidate: true, onsubmit: (e) => {
+        e.preventDefault(); err.textContent = '';
+        const v = pick.querySelector('select').value;
+        if (v === '') { err.textContent = '담당 설계자를 고르거나 "담당 없음"을 골라 주세요.'; return; }
+        run(api.post('/subjects', v === 'none' ? {} : { ownerDesignerCode: v }), '참가자 계정을 만들었어요.', (r) => { showCode(onceSlot, `${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt); return refresh(); });
+      } }, h('h3', {}, '참가자 계정 만들기'), pick,
+      h('p', { class: 'hint' }, '"담당 없음"이면 설정은 전체 기본 설정을 따르고, 코드 재발급과 연결은 관리자만 해요. 코드는 만든 뒤 한 번만 보여요.'),
+      h('button', { type: 'submit', class: 'create-subject' }, '참가자 만들기'), err);
+    };
+    await loadDesigners(); // the create form needs the designer list when it is built
+    frame(h('h2', {}, admin ? '참가자 관리' : '내 참가자'),
+      admin ? null : h('p', { class: 'note' }, '계정 만들기, 코드 재발급, 상담가 연결은 관리자가 해요. 여기서는 내 참가자와 결과 공개 표시만 볼 수 있어요.'),
+      notice, errorLine, onceSlot, confirmSlot, list, admin ? createForm() : null,
       h('button', { type: 'button', class: 'back link', onclick: back }, '← 돌아가기'));
     await refresh();
   }

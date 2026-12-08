@@ -69,10 +69,10 @@ describe('notes are append-only', () => {
     expect((await w.C1.c.post('/notes/999999/correct', { text: 'x' })).status).toBe(403);
     const list = (await w.C1.c.get(`/subjects/${w.S1.code}/notes`)).body.notes;
     expect(list.map((n) => n.text)).toContain('original note'); expect(list.map((n) => n.text)).toContain('corrected note');
-    await w.D1.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code });
+    await w.A.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code });
     expect((await w.C1.c.post(`/notes/${n1.body.id}/correct`, { text: 'after unlink' })).status).toBe(403);
     expect((await w.C1.c.get(`/subjects/${w.S1.code}/notes`)).status).toBe(403);
-    await w.D1.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code });
+    await w.A.c.post(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code });
   });
 });
 

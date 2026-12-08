@@ -17,15 +17,19 @@ export function createFakeServer({ users = {}, records = [], settings = null } =
       state.cookie = u.code; return res(200, { code: u.code, roles: u.roles, loginId: u.loginId });
     }
     if (url === '/auth/logout') { state.cookie = null; return res(200, { ok: true }); }
+    if (url === '/auth/reset') return body.code === 'GOOD-RESET' ? res(200, { code: 'S-0001' }) : res(400, { error: 'invalid_code', message: '코드가 맞지 않거나 이미 썼거나 기간이 지났어요' });
     if (url === '/auth/activate') return body.code === 'GOOD-CODE' ? res(200, { ok: true }) : res(422, { error: 'bad_code', message: '활성화 코드를 확인해 주세요.' });
     if (url === '/my/settings') return need() ?? res(200, { settingsUsed: { ownerType: state.settings ? 'DESIGNER' : 'CONFIG', ownerId: state.settings ? 'D-0001' : null, version: state.settings?.settingsVersion ?? null, isActive: true }, document: state.settings });
     if (url === '/my/records') return need() ?? res(200, { subject: { code: me.code }, records: state.records.map((r) => ({ clientRecordId: r.id, uploadedAt: 'x', record: r })) });
     if (url === '/records') { if (!me) return res(401); if (state.uploadStatus === 201) state.records.push(body.record); return res(state.uploadStatus, {}); }
     if (url === '/subjects' && method === 'GET') return need() ?? res(200, { subjects: state.subjects ?? [] });
-    if (url === '/subjects' && method === 'POST') { const code = `S-000${(state.subjects?.length ?? 0) + 1}`; (state.subjects ??= []).push({ code, status: 'invited', resultDisclosure: false, settingsSource: { ownerType: 'CONFIG', version: null } }); return res(201, { code, activationCode: 'ONE-TIME-SUBJECT-CODE', expiresAt: '2026-12-10T00:00:00.000Z' }); }
+    if (url === '/subjects' && method === 'POST') { const code = `S-000${(state.subjects?.length ?? 0) + 1}`; (state.subjects ??= []).push({ code, status: 'invited', resultDisclosure: false, ownerDesignerCode: body?.ownerDesignerCode ?? null, settingsSource: { ownerType: 'CONFIG', version: null } }); return res(201, { code, activationCode: 'ONE-TIME-SUBJECT-CODE', expiresAt: '2026-12-10T00:00:00.000Z' }); }
     if (url === '/users' && method === 'GET') return need() ?? res(200, { users: Object.values(state.users).map((u) => ({ code: u.code, roles: u.roles, status: u.status ?? 'active', loginId: u.loginId })) });
     if (url === '/users' && method === 'POST') return res(201, { code: 'D-0002', activationCode: 'ONE-TIME-DESIGNER-CODE', expiresAt: '2026-12-10T00:00:00.000Z' });
-    let m = /^\/users\/([A-Z]-\d+)\/(disable|enable)$/.exec(url); if (m) { state.users[m[1]] && (state.users[m[1]].status = m[2] === 'disable' ? 'disabled' : 'active'); return res(200, {}); }
+    let m = /^\/(?:users|subjects)\/([A-Z]-\d+)\/reset-code$/.exec(url);
+    if (m && method === 'POST') { const u = state.users[m[1]] ?? (state.subjects ?? []).find((x) => x.code === m[1]); const invited = (u?.status ?? 'active') === 'invited'; return res(200, { code: m[1], purpose: invited ? 'activation' : 'reset', ...(invited ? { activationCode: 'ONE-TIME-ACTIVATION-REISSUE' } : { resetCode: 'ONE-TIME-RESET-ISSUED' }), expiresAt: '2026-12-10T00:00:00.000Z' }); }
+    m = /^\/subjects\/(S-\d+)\/designer$/.exec(url); if (m && method === 'PUT') { const s = state.subjects.find((x) => x.code === m[1]); s.ownerDesignerCode = body.designerCode; return res(200, { code: m[1], ownerDesignerCode: body.designerCode }); }
+    m = /^\/users\/([A-Z]-\d+)\/(disable|enable)$/.exec(url); if (m) { state.users[m[1]] && (state.users[m[1]].status = m[2] === 'disable' ? 'disabled' : 'active'); return res(200, {}); }
     m = /^\/subjects\/(S-\d+)\/counselors$/.exec(url);
     if (m) {
       const links = (state.links ??= {}); const l = (links[m[1]] ??= { linked: [], former: [] });

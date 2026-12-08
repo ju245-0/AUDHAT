@@ -607,7 +607,7 @@ export function createApp({ root, services }) {
     session.useDesignerScope(area === 'admin' ? 'system' : 'designer');
     const btn = (cls, label, fn) => h('li', { class: 'card' }, h('button', { type: 'button', class: cls, onclick: fn }, label));
     frame(h('h2', {}, AREAS[area]), h('ul', { class: 'list' },
-      area === 'admin' ? [btn('go-accounts', '계정 관리', () => accounts.showAdmin()), btn('go-links', '참가자·상담가 연결', () => accounts.showSubjects({ admin: true }))] : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
+      area === 'admin' ? [btn('go-accounts', '계정 관리', () => accounts.showAdmin()), btn('go-links', '참가자 관리 (만들기·연결)', () => accounts.showSubjects({ admin: true }))] : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
       btn('go-designer', area === 'admin' ? '전체 기본 설정(설계자 화면)' : '설계자 모드', () => { session.useDesignerScope(area === 'admin' ? 'system' : 'designer'); designer.showHome(); }),
       btn('go-test', '테스트 모드', () => startMode('test')), btn('go-demo', '시연 모드', () => startMode('demo')), btn('go-check', '점검 모드', () => startMode('check')),
       btn('go-backup', '이 기기의 기록 백업', () => authScreens.backup())),

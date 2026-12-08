@@ -88,7 +88,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
   actor TEXT NOT NULL,
   action TEXT NOT NULL,
   target TEXT,
-  at TEXT NOT NULL
+  at TEXT NOT NULL,
+  role TEXT
 );
 ${['settings_versions', 'counselor_notes', 'audit_log', 'records'].map((t) => `
 CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} rows are immutable'); END;
@@ -117,6 +118,11 @@ export const MIGRATIONS = [
     if (!have.has('entryType')) db.exec("ALTER TABLE counselor_notes ADD COLUMN entryType TEXT NOT NULL DEFAULT 'note'");
     if (!have.has('recordRef')) db.exec('ALTER TABLE counselor_notes ADD COLUMN recordRef TEXT');
     if (!have.has('reason')) db.exec('ALTER TABLE counselor_notes ADD COLUMN reason TEXT');
+  } },
+  { id: '2026-12-audit-log-role', up(db) {
+    // Roles plan step 4: the role the actor acted as (admin | designer | counselor | subject), chosen by the server. Old rows stay NULL. The append-only triggers only block UPDATE / DELETE, so ADD COLUMN is allowed.
+    const have = new Set(db.prepare('PRAGMA table_info(audit_log)').all().map((c) => c.name));
+    if (!have.has('role')) db.exec('ALTER TABLE audit_log ADD COLUMN role TEXT');
   } },
 ];
 

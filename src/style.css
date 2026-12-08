@@ -462,3 +462,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
   .report-table.rt td:first-child { font-weight: 700; font-size: 1.05rem; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 2px; }
   .report-table.rt td:first-child::before { content: none; }
 }
+
+/* ---- roles step 3: show / hide password button next to the field (layout only; the button is a plain link-style button) ---- */
+.pw-wrap { display: flex; align-items: center; gap: 8px; }
+.pw-wrap input { flex: 1 1 auto; min-width: 0; width: auto; }
+.pw-wrap .pw-toggle { flex: 0 0 auto; }

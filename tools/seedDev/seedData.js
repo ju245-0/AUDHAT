@@ -33,18 +33,19 @@ export function seedDev({ db, now = () => new Date() }) {
   const admin = svc.createAdmin(DEV_ACCOUNTS.admin);
   const adminUser = svc.userByCode(admin.code);
   out.push({ role: '관리자', code: admin.code, ...DEV_ACCOUNTS.admin });
-  const make = (actor, roles, key, label) => {
-    const made = svc.createUser(actor, { roles });
+  const make = (actor, roles, key, label, ownerDesignerCode = undefined) => {
+    const made = svc.createUser(actor, { roles, ownerDesignerCode });
     svc.activate({ code: made.activationCode, loginId: DEV_ACCOUNTS[key].loginId, password: DEV_ACCOUNTS[key].password });
     out.push({ role: label, code: made.code, ...DEV_ACCOUNTS[key] });
     return svc.userByCode(made.code);
   };
   const designer = make(adminUser, ['designer'], 'designer', '설계자');
   const counselor = make(adminUser, ['counselor'], 'counselor', '상담가');
-  const kid1 = make(designer, ['subject'], 'kid1', '참가자 1 (합성 기록 있음)');
-  const kid2 = make(designer, ['subject'], 'kid2', '참가자 2 (기록 없음)');
-  svc.link(designer, counselor.code, kid1.code);
-  svc.link(designer, counselor.code, kid2.code);
+  // participants and links are made by the admin (the only role that manages accounts); the designer only owns the settings that apply to them
+  const kid1 = make(adminUser, ['subject'], 'kid1', '참가자 1 (합성 기록 있음)', designer.code);
+  const kid2 = make(adminUser, ['subject'], 'kid2', '참가자 2 (기록 없음)', designer.code);
+  svc.link(adminUser, counselor.code, kid1.code);
+  svc.link(adminUser, counselor.code, kid2.code);
 
   // the existing example preset, exactly as it is, saved by the designer through the same service functions as the settings API, then made active
   const saved = svc.createVersion(designer, 'DESIGNER', designer.id, { document: preset, note: '예시 프리셋 (개발용 시드)' });

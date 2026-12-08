@@ -98,9 +98,13 @@ describe('resolution on read + settingsVersion scope', () => {
     expect(JSON.stringify(w.s.db.prepare('SELECT raw FROM records').all())).not.toMatch(/activityScore/);
   });
   it('/settings/resolved returns the document that applies to the caller', async () => {
-    const r = await w.S1.c.get('/settings/resolved');
+    const r = await w.D1.c.get('/settings/resolved');
     expect(r.body.settingsUsed.version).toBe(9); expect(r.body.document.activityScoreWeights.song_word.correct).toBe(4);
     const d = await w.D2.c.get('/settings/resolved');
     expect(d.body.settingsUsed.ownerType).toBe('SYSTEM');
+    // a participant, a counselor and a guest never get the document through this route (participants use /my/settings)
+    expect((await w.S1.c.get('/settings/resolved')).status).toBe(403);
+    expect((await w.C1.c.get('/settings/resolved')).status).toBe(403);
+    expect((await w.anon.c.get('/settings/resolved')).status).toBe(401);
   });
 });

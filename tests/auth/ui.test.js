@@ -120,9 +120,9 @@ describe('role routing on screen', () => {
   });
   it('a designer sees the designer area: own subjects, designer mode, test modes; admin sees accounts and shared settings', async () => {
     open(); await login('des.one'); await until(() => q('.go-designer'), 'designer home');
-    expect(q('.go-subjects')).not.toBeNull(); expect(q('.go-accounts')).toBeNull(); expect(q('.go-test')).not.toBeNull();
+    expect(q('.go-subjects')).not.toBeNull(); expect(q('.go-accounts')).toBeNull(); expect(q('.go-links')).toBeNull(); expect(q('.go-test')).not.toBeNull();
     q('.app-header .logout').click(); await until(() => q('.login-form'), 'login');
-    await login('admin.one'); await until(() => q('.go-accounts'), 'admin home'); expect(q('.go-subjects')).toBeNull();
+    await login('admin.one'); await until(() => q('.go-accounts'), 'admin home'); expect(q('.go-subjects')).toBeNull(); expect(q('.go-links')).not.toBeNull();
   });
   it('the designer screens run on the server store and say which version is in use and who it reaches', async () => {
     const { server } = open(); await login('des.one'); await until(() => q('.go-designer'), 'home'); q('.go-designer').click();
@@ -140,30 +140,101 @@ describe('management screens', () => {
     q('.create-designer').click(); await until(() => q('.once-code'), 'code box');
     expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-DESIGNER-CODE'); expect(q('.once-code .warn').textContent).toMatch(/한 번만/);
     q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toEqual(['ONE-TIME-DESIGNER-CODE']);
-    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('tr[data-code="S-0001"] .enable'), 'disabled');
+    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable');
+    expect(q('.confirm-text').textContent).toContain('S-0001'); expect(server.state.calls.some((c) => c.url === '/users/S-0001/disable')).toBe(false); // nothing happens before 예
+    q('.confirm-no').click(); expect(q('.confirm-yes')).toBeNull(); expect(server.state.calls.some((c) => c.url === '/users/S-0001/disable')).toBe(false);
+    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable again'); q('.confirm-yes').click(); await until(() => q('tr[data-code="S-0001"] .enable'), 'disabled');
     q('tr[data-code="S-0001"] .enable').click(); await until(() => q('tr[data-code="S-0001"] .disable'), 'enabled');
     expect(server.state.calls.some((c) => c.url === '/users/S-0001/enable')).toBe(true);
     expect(q('tr[data-code="A-0001"] .disable')).toBeNull(); // the admin account has no buttons here
   });
-  it('designer: creates a subject (one-time code), lists only own subjects without any login id, toggles result disclosure', async () => {
-    const { server } = open(); await login('des.one'); await until(() => q('.go-subjects'), 'home'); q('.go-subjects').click();
-    await until(() => q('.create-subject'), 'subjects'); q('.create-subject').click();
+  it('admin: reissues a reset code only after a confirm dialog; the code box stays until it is closed and several codes can be open at once', async () => {
+    const { server, copied } = open(); await login('admin.one'); await until(() => q('.go-accounts'), 'home'); q('.go-accounts').click(); await until(() => q('table.users'), 'users');
+    q('tr[data-code="S-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm reissue');
+    expect(q('.confirm-text').textContent).toMatch(/비밀번호 재설정 코드/); expect(q('.confirm-text').textContent).toMatch(/로그인은 모두 풀려요/);
+    expect(server.state.calls.some((c) => c.url === '/users/S-0001/reset-code')).toBe(false);
+    q('.confirm-no').click(); expect(server.state.calls.some((c) => c.url === '/users/S-0001/reset-code')).toBe(false);
+    q('tr[data-code="S-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click();
+    await until(() => q('.once-code'), 'code box'); expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-RESET-ISSUED'); expect(q('.once-code h3').textContent).toContain('재설정');
+    q('.create-designer').click(); await until(() => qa('.once-code').length === 2, 'second box'); // the first one was NOT replaced
+    expect(qa('.once-code .code-value').map((x) => x.textContent).sort()).toEqual(['ONE-TIME-DESIGNER-CODE', 'ONE-TIME-RESET-ISSUED']);
+    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'disable confirm'); q('.confirm-no').click();
+    expect(qa('.once-code')).toHaveLength(2); // other actions do not clear the boxes
+    qa('.dismiss-code')[0].click(); expect(qa('.once-code')).toHaveLength(1);
+    q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toHaveLength(1);
+    q('.back').click(); await until(() => q('.go-accounts'), 'home again'); expect(text()).not.toMatch(/ONE-TIME-(RESET|DESIGNER)/); // leaving the screen drops the codes
+  });
+  it('admin: creates a participant with a designer chosen on purpose (or "none"), sees the code once, assigns another designer after a confirm', async () => {
+    const { server } = open(); await login('admin.one'); await until(() => q('.go-links'), 'home'); q('.go-links').click();
+    await until(() => q('.create-subject-form'), 'participants screen');
+    expect(q('.create-subject-form select').textContent).toContain('D-0001'); expect(q('.create-subject-form select').textContent).toContain('담당 없음');
+    q('.create-subject').click(); expect(q('.create-subject-form .error').textContent).toMatch(/담당 설계자를 고르거나/); // nothing is chosen by default
+    expect(server.state.calls.some((c) => c.method === 'POST' && c.url === '/subjects')).toBe(false);
+    const sel = q('.create-subject-form select'); sel.value = 'D-0001'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    submit('.create-subject-form');
     await until(() => q('.once-code'), 'code'); expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-SUBJECT-CODE');
-    await until(() => q('tr[data-code="S-0001"]'), 'row');
+    expect(server.state.calls.find((c) => c.method === 'POST' && c.url === '/subjects').body).toEqual({ ownerDesignerCode: 'D-0001' });
+    await until(() => q('tr[data-code="S-0001"]'), 'row'); expect(q('tr[data-code="S-0001"] .owner-select').value).toBe('D-0001');
+    expect(q('table.subjects').textContent).not.toMatch(/kid\.one|loginId/);
+    const sel2 = q('.create-subject-form select'); sel2.value = 'none'; sel2.dispatchEvent(new Event('change', { bubbles: true })); submit('.create-subject-form');
+    await until(() => server.state.subjects?.length === 2, 'second participant');
+    expect(server.state.calls.filter((c) => c.method === 'POST' && c.url === '/subjects').at(-1).body).toEqual({}); // "none" = no designer
+    // assigning another designer: a confirm first, cancel puts the select back
+    const row = () => q('tr[data-code="S-0001"] .owner-select');
+    row().value = 'none'; row().dispatchEvent(new Event('change', { bubbles: true })); await until(() => q('.confirm-yes'), 'confirm designer');
+    expect(server.state.calls.some((c) => c.url === '/subjects/S-0001/designer')).toBe(false);
+    q('.confirm-no').click(); await until(() => row().value === 'D-0001', 'select restored');
+    row().value = 'none'; row().dispatchEvent(new Event('change', { bubbles: true })); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click();
+    await until(() => server.state.subjects[0].ownerDesignerCode === null, 'designer cleared');
+    // reissue and links stay on this admin screen
+    q('tr[data-code="S-0001"] .manage-links').click(); await until(() => q('.link-add'), 'links screen'); expect(q('.linked-empty')).not.toBeNull();
+    q('#link-code-input').value = 'C-0001'; q('.link-counselor').click(); await until(() => q('.confirm-yes'), 'confirm link'); expect(q('.confirm-text').textContent).toContain('C-0001');
+    q('.confirm-yes').click(); await until(() => q('.linked-row[data-counselor="C-0001"]'), 'linked');
+    q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm unlink'); expect(q('.confirm-text').textContent).toContain('지워지지 않아요'); q('.confirm-no').click(); expect(q('.linked-row')).not.toBeNull();
+    q('.unlink').click(); await until(() => q('.confirm-yes'), 'again'); q('.confirm-yes').click(); await until(() => q('.linked-empty') && q('.former'), 'unlinked');
+  });
+  it('designer: only a read-only list of own participants and the disclosure switch (no create, no codes, no links)', async () => {
+    const { server } = open();
+    server.state.subjects = [{ code: 'S-0001', status: 'active', resultDisclosure: false, ownerDesignerCode: 'D-0001', settingsSource: { ownerType: 'DESIGNER', version: 1 } }];
+    await login('des.one'); await until(() => q('.go-subjects'), 'home'); q('.go-subjects').click();
+    await until(() => q('tr[data-code="S-0001"]'), 'subjects');
+    expect(q('.create-subject')).toBeNull(); expect(q('.create-subject-form')).toBeNull(); expect(q('.reset-code')).toBeNull(); expect(q('.manage-links')).toBeNull(); expect(q('.owner-select')).toBeNull();
+    expect(text()).toContain('관리자가 해요');
     expect(q('table.subjects').textContent).not.toMatch(/kid\.one|loginId/);
     q('tr[data-code="S-0001"] .disclosure').click(); await until(() => server.state.subjects[0].resultDisclosure === true, 'disclosure');
-    q('tr[data-code="S-0001"] .manage-links').click(); await until(() => q('.link-add'), 'links screen');
-    expect(q('.linked-empty')).not.toBeNull();
-    q('.link-counselor').click(); expect(q('.error').textContent).toMatch(/상담가 코드/);
-    q('#link-code-input').value = 'C-0001'; q('.link-counselor').click(); await until(() => q('.confirm-yes'), 'confirm link');
-    expect(q('.confirm-text').textContent).toContain('C-0001');
-    q('.confirm-yes').click(); await until(() => q('.linked-row[data-counselor="C-0001"]'), 'linked');
-    q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm unlink'); expect(q('.confirm-text').textContent).toContain('지워지지 않아요');
-    q('.confirm-no').click(); expect(q('.confirm-yes')).toBeNull(); expect(q('.linked-row')).not.toBeNull(); // cancelling changes nothing
-    q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click(); await until(() => q('.linked-empty') && q('.former'), 'unlinked');
-    q('.back').click(); await until(() => q('.create-subject'), 'back to the list');
-    // the one-time code is gone when the screen is left
-    q('.back').click(); await until(() => q('.go-subjects'), 'home again'); expect(text()).not.toContain('ONE-TIME-SUBJECT-CODE');
+    expect(server.state.calls.some((c) => /reset-code|counselors|\/designer$/.test(c.url) || (c.method === 'POST' && c.url === '/subjects'))).toBe(false);
+  });
+});
+
+describe('password reset screen and the show / hide button', () => {
+  it('the login screen links to the reset screen; checks length and confirmation before the server; shows the server message; success returns to login', async () => {
+    const { server } = open(); await until(() => q('.to-reset'), 'link'); q('.to-reset').click();
+    await until(() => q('.reset-form'), 'reset form');
+    expect(q('label[for="reset-code"]')).not.toBeNull(); expect(q('#reset-login-id')).toBeNull(); // the code belongs to one account: no id is asked
+    type('#reset-code', 'BAD'); type('#reset-password', 'short'); type('#reset-password2', 'short'); submit('.reset-form');
+    expect(q('.error').textContent).toMatch(/8자 이상/);
+    type('#reset-password', 'long-enough-1'); type('#reset-password2', 'different-1'); submit('.reset-form');
+    expect(q('.error').textContent).toMatch(/서로 달라요/);
+    expect(server.state.calls.some((c) => c.url === '/auth/reset')).toBe(false);
+    type('#reset-password2', 'long-enough-1'); submit('.reset-form');
+    await until(() => q('.error').textContent.includes('코드가 맞지 않거나'), 'server message');
+    type('#reset-code', ' GOOD-RESET '); submit('.reset-form');
+    await until(() => q('.login-form'), 'back to login'); expect(text()).toContain('비밀번호를 바꿨어요');
+    expect(server.state.calls.filter((c) => c.url === '/auth/reset').at(-1).body).toEqual({ code: 'GOOD-RESET', password: 'long-enough-1' }); // trimmed, nothing else sent
+  });
+  it('every password field has a 보기 / 숨기기 button that does not submit the form (login, activation, reset)', async () => {
+    const { server } = open();
+    await until(() => q('#login-password'), 'login');
+    const check = (ids) => { for (const id of ids) {
+      const input = q(`#${id}`); const btn = input.parentElement.querySelector('.pw-toggle');
+      expect(btn, id).not.toBeNull(); expect(btn.getAttribute('type')).toBe('button'); expect(input.type).toBe('password'); expect(btn.getAttribute('aria-pressed')).toBe('false');
+      btn.click(); expect(input.type, id).toBe('text'); expect(btn.getAttribute('aria-pressed')).toBe('true'); expect(btn.textContent).toBe('숨기기');
+      btn.click(); expect(input.type, id).toBe('password'); expect(btn.textContent).toBe('보기');
+    } };
+    check(['login-password']);
+    q('.to-activate').click(); await until(() => q('.activate-form'), 'activate'); check(['act-password', 'act-password2']);
+    q('.back').click(); await until(() => q('.to-reset'), 'login again'); q('.to-reset').click(); await until(() => q('.reset-form'), 'reset'); check(['reset-password', 'reset-password2']);
+    expect(server.state.calls.some((c) => c.url === '/auth/login' || c.url === '/auth/activate' || c.url === '/auth/reset')).toBe(false); // toggling never submitted anything
   });
 });
 

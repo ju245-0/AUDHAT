@@ -58,26 +58,46 @@ describe('designer endpoints', () => {
     await expectStatus(except('D1', 'D2', 'M', 'anon'), 'POST', '/settings/versions', { document: { schemaVersion: 1 } }, 403);
     await expectStatus(['D1', 'D2', 'M'], 'GET', '/settings/versions', undefined, 200);
   });
-  it('create subjects: admin and designers only', async () => {
-    await expectStatus(['C1', 'C2', 'S1', 'S2', 'S3'], 'POST', '/subjects', {}, 403);
-    await expectStatus(['A', 'D1', 'D2', 'M'], 'POST', '/subjects', {}, 201);
-    const owned = await call(w.D1, 'POST', '/subjects', {});
+  it('create subjects: admin only (designers no longer create or manage accounts)', async () => {
+    await expectStatus(['D1', 'D2', 'M', 'C1', 'C2', 'S1', 'S2', 'S3'], 'POST', '/subjects', {}, 403);
+    await expectStatus(['A'], 'POST', '/subjects', {}, 201);
+    const owned = await call(w.A, 'POST', '/subjects', { ownerDesignerCode: w.D1.code });
+    expect(owned.status).toBe(201);
     expect(w.s.svc.userByCode(owned.body.code).ownerDesignerId).toBe(w.s.svc.userByCode(w.D1.code).id);
-    expect((await call(w.D1, 'POST', '/subjects', { ownerDesignerCode: w.D2.code })).status).toBe(201); // a designer cannot hand a subject to someone else:
-    expect(w.s.svc.userByCode((await call(w.D1, 'POST', '/subjects', { ownerDesignerCode: w.D2.code })).body.code).ownerDesignerId).toBe(w.s.svc.userByCode(w.D1.code).id);
+    expect((await call(w.A, 'POST', '/subjects', { ownerDesignerCode: w.C1.code })).status).toBe(422); // not a designer
+    expect(w.s.svc.userByCode((await call(w.A, 'POST', '/subjects', {})).body.code).ownerDesignerId).toBeNull(); // "no designer": managed by the admin
+    await expectStatus(['D1', 'M'], 'POST', '/users', { roles: ['subject'] }, 403); // the other way in is closed too
   });
-  it('own subjects only: reset-code, disclosure, counselor links (cross-designer and multi-role scope)', async () => {
-    for (const [url, method, body] of [[`/subjects/${w.S1.code}/reset-code`, 'POST', {}], [`/subjects/${w.S1.code}/disclosure`, 'PUT', { resultDisclosure: false }], [`/subjects/${w.S1.code}/counselors`, 'POST', { counselorCode: w.C1.code }]]) {
-      await expectStatus(['A', 'D1'], method, url, body, method === 'POST' && url.endsWith('counselors') ? 201 : 200, 'owner/admin');
-      await expectStatus(except('A', 'D1', 'anon'), method, url, body, 403, 'others');
+  it('reset-code and counselor links: admin only, also for the owning designer', async () => {
+    for (const [url, method, body] of [[`/subjects/${w.S1.code}/reset-code`, 'POST', {}], [`/users/${w.S1.code}/reset-code`, 'POST', {}], [`/subjects/${w.S1.code}/counselors`, 'POST', { counselorCode: w.C1.code }], [`/subjects/${w.S1.code}/counselors`, 'GET', undefined]]) {
+      await expectStatus(['A'], method, url, body, method === 'POST' && url.endsWith('counselors') ? 201 : 200, 'admin');
+      await expectStatus(except('A', 'anon'), method, url, body, 403, 'everyone else incl. the owner designer');
+      await expectStatus(['anon'], method, url, body, 401);
     }
-    // M owns S3 only; M's counselor link to S2 never lets M manage S2
+    await expectStatus(['A'], 'DELETE', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code }, 200);
+    await expectStatus(['A'], 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code }, 201); // restore
+    await expectStatus(['D1', 'D2', 'M'], 'DELETE', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code }, 403);
+    await expectStatus(['A'], 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.D2.code }, 422); // not a counselor
+  });
+  it('disclosure (who sees the results) stays with the owning designer and the admin; M owns S3 only', async () => {
+    await expectStatus(['A', 'D1'], 'PUT', `/subjects/${w.S1.code}/disclosure`, { resultDisclosure: false }, 200);
+    await expectStatus(except('A', 'D1', 'anon'), 'PUT', `/subjects/${w.S1.code}/disclosure`, { resultDisclosure: false }, 403);
     await expectStatus(['M'], 'PUT', `/subjects/${w.S2.code}/disclosure`, { resultDisclosure: true }, 403);
     await expectStatus(['M'], 'PUT', `/subjects/${w.S3.code}/disclosure`, { resultDisclosure: false }, 200);
-    await expectStatus(['D1'], 'DELETE', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code }, 200);
-    await expectStatus(['D1'], 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code }, 201); // restore
-    await expectStatus(['D1'], 'POST', `/subjects/${w.S2.code}/counselors`, { counselorCode: w.C1.code }, 403);
-    await expectStatus(['D1'], 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.D2.code }, 422); // not a counselor
+  });
+  it('the owner designer is changed by the admin only; settings follow the new owner', async () => {
+    const url = `/subjects/${w.S1.code}/designer`;
+    await expectStatus(except('A', 'anon'), 'PUT', url, { designerCode: w.D2.code }, 403);
+    await expectStatus(['anon'], 'PUT', url, { designerCode: w.D2.code }, 401);
+    expect((await call(w.A, 'PUT', url, { designerCode: w.C1.code })).status).toBe(422);
+    expect((await call(w.A, 'PUT', url, { designerCode: w.D2.code })).status).toBe(200);
+    expect(w.s.svc.userByCode(w.S1.code).ownerDesignerId).toBe(w.s.svc.userByCode(w.D2.code).id);
+    expect((await call(w.D1, 'GET', `/subjects/${w.S1.code}/records`)).status).toBe(403); // the old owner is out at once
+    expect((await call(w.A, 'PUT', url, { designerCode: null })).status).toBe(200);
+    expect(w.s.svc.userByCode(w.S1.code).ownerDesignerId).toBeNull();
+    expect((await call(w.A, 'PUT', url, { designerCode: w.D1.code })).status).toBe(200); // restore
+    const last = w.s.db.prepare("SELECT actor, action, role FROM audit_log WHERE action = 'subject.designer.set' ORDER BY id DESC LIMIT 1").get();
+    expect(last).toEqual({ actor: w.A.code, action: 'subject.designer.set', role: 'admin' });
   });
   it('a designer cannot reset or read through another designer (unknown and forbidden look the same)', async () => {
     const forbidden = await call(w.D2, 'GET', `/subjects/${w.S1.code}/records`);
@@ -104,10 +124,10 @@ describe('reading subjects', () => {
     await expectStatus(['D1', 'D2', 'C1', 'C2'], 'GET', `/subjects/${w.S3.code}/records`, undefined, 403);
   });
   it('an unlinked counselor loses access at once; relinking restores it (history kept)', async () => {
-    expect((await call(w.D1, 'DELETE', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(200);
+    expect((await call(w.A, 'DELETE', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(200);
     expect((await call(w.C1, 'GET', `/subjects/${w.S1.code}/records`)).status).toBe(403);
     expect((await call(w.C1, 'POST', `/subjects/${w.S1.code}/notes`, { text: 'x' })).status).toBe(403);
-    expect((await call(w.D1, 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(201);
+    expect((await call(w.A, 'POST', `/subjects/${w.S1.code}/counselors`, { counselorCode: w.C1.code })).status).toBe(201);
     expect((await call(w.C1, 'GET', `/subjects/${w.S1.code}/records`)).status).toBe(200);
     expect(w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_subjects WHERE unlinkedAt IS NOT NULL').get().n).toBeGreaterThan(0);
   });

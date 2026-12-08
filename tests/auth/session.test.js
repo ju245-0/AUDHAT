@@ -56,6 +56,15 @@ describe('login', () => {
     expect(await session.activate('GOOD-CODE', 'new.person', 'long-enough-1')).toEqual({ ok: true });
     expect(session.user).toBeNull();
   });
+  it('reset: the server message is shown as sent, success logs nobody in, only the code and the password are sent (trimmed code)', async () => {
+    const { session, server } = make();
+    expect(await session.reset('BAD', 'long-enough-1')).toEqual({ ok: false, message: '코드가 맞지 않거나 이미 썼거나 기간이 지났어요' });
+    expect(await session.reset('  GOOD-RESET ', 'long-enough-1')).toEqual({ ok: true });
+    expect(session.user).toBeNull();
+    expect(server.state.calls.filter((c) => c.url === '/auth/reset').at(-1).body).toEqual({ code: 'GOOD-RESET', password: 'long-enough-1' });
+    server.state.down = true;
+    expect(await session.reset('GOOD-RESET', 'long-enough-1')).toEqual({ ok: false, message: MESSAGES.offline });
+  });
 });
 
 describe('a logged-in subject', () => {
