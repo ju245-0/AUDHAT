@@ -95,9 +95,13 @@ export function createApp({ root, services }) {
   const goBackButton = barButton('back go-back', '← 이전 화면', () => { pageBack?.click(); });
   const goStartButton = barButton('go-start', '처음으로', () => requestStart());
   const goHomeButton = barButton('go-home', '홈', () => showHome()); // only on the 오늘의 활동 screen, where 처음으로 would sit
-  const abortDayButton = barButton('abort-day', '중단', () => requestAbortDay()); // regular mode, from the first activity start screen until the day ends: the ONE way out (처음으로 is hidden then)
+  // 활동 중단: regular mode, from the first activity start screen until the day ends: the ONE way out (처음으로 is hidden then). It sits next to 로그아웃 in the top row.
+  // Keyboard safety: it never takes focus by itself (mousedown is cancelled, focus is dropped when a screen or an activity starts), and while an activity runs Space / Enter
+  // pressed on it are swallowed, so a response key can never press it. It can be reached with Tab and then needs an explicit activation (between trials).
+  const keysOnAbortDay = (e) => { if (state.run && (e.key === ' ' || e.key === 'Enter' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) e.preventDefault(); };
+  const abortDayButton = h('button', { type: 'button', class: 'abort-day', onmousedown: (e) => e.preventDefault(), onkeydown: keysOnAbortDay, onkeyup: keysOnAbortDay, onclick: () => requestAbortDay() }, '활동 중단');
   const logoutButton = barButton('logout', '로그아웃', () => afterLogin(null));
-  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, goHomeButton, abortDayButton, logoutButton);
+  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, goHomeButton, logoutButton, abortDayButton);
   const screen = h('div', { class: 'screen' });
   // DEV ENTRY (local development only; removed from production builds, see src/dev/devEntry.js). `services.devEntry === false` switches it off in tests.
   const dev = import.meta.env.DEV && services.devEntry !== false
@@ -221,7 +225,7 @@ export function createApp({ root, services }) {
     if (!state.flow || askingAbort) return;
     askingAbort = true;
     try {
-      if (!(await confirmFn('오늘 활동을 중단할까요? 지금까지 한 것은 저장되고, 나중에 이어서 할 수 있어요.'))) return;
+      if (!(await confirmFn('활동 중단: 지금까지 한 것은 저장되고, 나중에 이어서 할 수 있어요. 중단할까요?'))) return;
       if (!state.flow) return; // it ended while the question was open
       state.flow.abort();
       armWatchdog('중단');
@@ -242,6 +246,7 @@ export function createApp({ root, services }) {
       b.banner === 'full' ? h('div', { class: 'banner banner-full' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       b.banner === 'corner' ? h('div', { class: 'banner banner-corner' }, `${MODE_LABEL_KO[state.mode]} 모드`) : null,
       ...content, session ? syncSlot : null); // the sync line sits at the end of every screen
+    if (globalThis.document?.activeElement === abortDayButton) abortDayButton.blur(); // a new screen never leaves the focus on 활동 중단
     mount(screen, main);
     const backs = [...main.querySelectorAll('button.back')]; // the per-screen "back" link moves into the fixed header (its click handler stays on the detached element)
     pageBack = backs[0] ?? null;
@@ -560,6 +565,7 @@ export function createApp({ root, services }) {
     entryState.screen = runUi;
     const mine = { controls, forceSave: () => ctxHolder?.forceSave?.() };
     state.run = mine;
+    if (globalThis.document?.activeElement === abortDayButton) abortDayButton.blur(); // an activity starting never has the focus on 활동 중단
     keyGuide.hide();
     numLock.reset();
     refreshChrome();

@@ -316,6 +316,7 @@ select { max-width: 100%; }
 .app-header button[hidden] { display: none; }
 .app-header button:disabled { opacity: 0.45; cursor: not-allowed; }
 .app-header .logout { margin-left: auto; }
+.app-header .abort-day { color: var(--quiet); } /* the same look as 로그아웃 (same colour, border, size); it sits right next to it */
 @media (max-width: 400px) { .app-header { gap: 6px; padding-left: 6px; padding-right: 6px; } .app-header button { padding: 0 9px; font-size: 0.92rem; } }
 .results-tabs { display: flex; gap: 6px; margin: 12px 0 8px; border-bottom: 2px solid var(--line); }
 .results-tabs .rtab { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; margin-bottom: -2px; padding: 0 16px; }

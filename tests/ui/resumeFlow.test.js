@@ -27,11 +27,11 @@ const typeInto = (sel, value) => { const el = q(sel); el.value = value; el.dispa
 
 let app = null; let storage; let asked;
 afterEach(() => { app?.dispose(); app = null; vi.restoreAllMocks(); });
-function makeApp() {
+function makeApp(activity = 'cheongbaek_flags') {
   const root = document.createElement('div'); document.body.replaceChildren(root);
   storage = createMemoryStorage(); asked = [];
   app = createApp({ root, services: {
-    storage, designerPreset: null, personalization: createPersonalizationStub({ todaysActivities: ['cheongbaek_flags'] }), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
+    storage, designerPreset: null, personalization: createPersonalizationStub({ todaysActivities: [activity] }), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
     createProvider: (mode) => createStimulusProvider({ loader, mode }), clock: { now: () => 1e9 }, win: window, doc: document, activities: ACTIVITIES, wait: async () => {}, confirm: (m) => { asked.push(m); return true; },
   } });
   app.start();
@@ -67,7 +67,7 @@ describe('중단 and 이어서 하기 through the screens', () => {
     await passPractice();
     await blockEnd(1); click('.block-continue');
     await blockEnd(2);
-    click('.abort-day'); // 중단 on the block-end screen of block 2
+    click('.abort-day'); // 활동 중단 on the block-end screen of block 2
     await until(() => q('.resume-today'), '이어서 하기');
     expect(asked).toHaveLength(1);
     const cutSessions = await sessions();
@@ -232,4 +232,52 @@ describe('중단 and 이어서 하기 through the screens', () => {
     expect(s2.data.units.filter((u) => !u.practice).length).toBeGreaterThan(s1.data.units.filter((u) => !u.practice).length);
     expect([...supersededSessionIds(all)]).toEqual([s1.sessionId]);
   });
+
+  it('the top row during the day: ← 이전 화면 (disabled), 로그아웃, and 「활동 중단」 right next to 로그아웃; the old 「중단」 is gone; same look as 로그아웃', async () => {
+    makeApp();
+    await startDay();
+    const header = q('.app-header');
+    const shown = [...header.querySelectorAll('button')].filter((b) => !b.hidden);
+    // (this test app starts without a login, so 로그아웃 is hidden here; the order in the row is fixed by the DOM)
+    expect(shown.map((b) => b.textContent)).toEqual(['← 이전 화면', '활동 중단']);
+    expect([...header.querySelectorAll('button')].map((b) => b.textContent).slice(-2)).toEqual(['로그아웃', '활동 중단']);
+    expect(q('.logout').nextElementSibling).toBe(q('.abort-day'));
+    expect(q('.abort-day').textContent).toBe('활동 중단');
+    expect([...document.querySelectorAll('button')].some((b) => b.textContent === '중단' && !b.closest('.testbar'))).toBe(false);
+    expect(q('.go-back').disabled).toBe(true); // ← 이전 화면 cannot be used to leave the day
+    expect(q('.go-start').hidden).toBe(true);
+    expect(q('.abort-day').className).toBe('abort-day'); // no extra class: no new colour, emphasis or icon; the CSS gives it the look of 로그아웃
+    expect(q('.abort-day').querySelector('svg, img')).toBeNull();
+    click('.abort-day');
+    expect(asked[0]).toContain('활동 중단');
+  });
+
+  for (const [activity, label] of [['instruction_key', '지시키 누르기'], ['song_word', '노래 속 단어 찾기']]) {
+    it(`keyboard safety (${label}): Space / Enter never press 활동 중단 during the activity, and it never has the focus by itself`, async () => {
+      makeApp(activity);
+      await startDay();
+      // between screens (nothing runs yet) an explicit keyboard activation is allowed
+      const free = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }); q('.abort-day').dispatchEvent(free);
+      expect(free.defaultPrevented).toBe(false);
+      click('.begin'); await until(() => q('.guide-ok'), 'guide');
+      expect(document.activeElement).not.toBe(q('.abort-day'));
+      click('.guide-ok');
+      await new Promise((r) => setTimeout(r, 30)); // the first trial / practice is running
+      expect(document.activeElement).not.toBe(q('.abort-day'));
+      const press = (target, type, key, code) => { const e = new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }); target.dispatchEvent(e); return e; };
+      for (const [key, code] of [[' ', 'Space'], ['Enter', 'Enter'], ['Enter', 'NumpadEnter']]) {
+        press(window, 'keydown', key, code); press(window, 'keyup', key, code); // the participant answers
+        q('.abort-day').focus(); // even if the focus were there (a deliberate Tab), a response key must not press it
+        expect(press(q('.abort-day'), 'keydown', key, code).defaultPrevented, `${code} keydown`).toBe(true);
+        expect(press(q('.abort-day'), 'keyup', key, code).defaultPrevented, `${code} keyup`).toBe(true);
+        q('.abort-day').blur();
+      }
+      await new Promise((r) => setTimeout(r, 20));
+      expect(asked).toHaveLength(0); // no confirmation was opened
+      expect(q('.resume-today')).toBeNull();
+      expect(q('.abort-day').hidden).toBe(false); // the day still runs
+      // a new activity screen drops a focus that is left on the button
+      q('.abort-day').focus(); expect(document.activeElement).toBe(q('.abort-day'));
+    });
+  }
 });
