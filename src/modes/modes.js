@@ -4,6 +4,7 @@ import todays from '../config/todaysActivities.json';
 import todaysExtra from '../config/todaysActivitiesExtra.json';
 import todaysStep7 from '../config/todaysActivitiesStep7.json';
 import daily from '../config/dailyActivities.json';
+import defaultDay from '../config/defaultDaySchedule.json';
 import {
   CHECK_MODE_CODE, CHECK_USER_ID, DEMO_MODE_CODE, DEMO_USER_ID, TEST_MODE_CODE, TEST_USER_ID,
 } from '../config/modeCodes.js';
@@ -49,4 +50,6 @@ export function behaviorsFor(mode) {
 export const extraTrialsOnPreference = () => behaviors.extraTrialsOnPreference;
 export const instructionKeyExampleFor = (mode) => behaviors.instructionKeyExample[mode] === true;
 export const dailyActivityCount = () => daily.dailyActivityCount;
+/** The built-in day schedule (rows like personalization.daySchedule), a fresh copy. Used only when there are no usable designer settings. */
+export const builtinDaySchedule = () => defaultDay.daySchedule.map((r) => ({ ...r }));
 export const personalizationStubActivities = () => [...new Set([...todays.stubActivities, ...todaysExtra.add, ...todaysStep7.add])];

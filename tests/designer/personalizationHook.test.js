@@ -32,7 +32,8 @@ async function setup({ designer, flows = [], sessions = [] }) {
   const storage = createMemoryStorage();
   for (const r of [...flows, ...sessions]) await storage.saveRecord(r);
   const stub = createPersonalizationStub({ todaysActivities: ['voice_reaction', 'song_word', 'dictation'], count: 3 });
-  return createAllocatingPersonalization({ stub, storage, getDesigner: () => designer, now: NOW, pool: POOL, defaults: { activitiesPerDay: 3, minutes: () => 5 } });
+  // builtinSchedule: [] = these tests are about the designer-settings paths; the built-in day schedule has its own file (day1Schedule.test.js)
+  return createAllocatingPersonalization({ stub, storage, getDesigner: () => designer, now: NOW, pool: POOL, defaults: { activitiesPerDay: 3, minutes: () => 5 }, builtinSchedule: [] });
 }
 
 describe('getTodaysActivities', () => {

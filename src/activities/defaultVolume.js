@@ -8,9 +8,10 @@ const { _comment: _a, ...baseVolumes } = base; // eslint-disable-line no-unused-
 const { _comment: _b, ...step7Volumes } = step7; // eslint-disable-line no-unused-vars
 const volumes = { ...baseVolumes, ...step7Volumes }; // step 7 file laid over the earlier one (the earlier file is not edited)
 
-export function defaultVolume(budget, activityId, { itemStimulusS, capacity = null, clips = null } = {}) {
+// targetSeconds (optional, from a day schedule row that fixes the day's total): the time fit with that target replaces the fixed volume
+export function defaultVolume(budget, activityId, { itemStimulusS, capacity = null, clips = null, targetSeconds = null } = {}) {
   const v = volumes[activityId];
-  if (!v) { const f = fitVolume(budget, activityId, { itemStimulusS, capacity, clips }); return { blocks: f.blocks, itemsPerBlock: f.itemsPerBlock }; }
+  if (!v || targetSeconds !== null) { const f = fitVolume(budget, activityId, { itemStimulusS, capacity, clips, ...(targetSeconds !== null ? { targetSeconds } : {}) }); return { blocks: f.blocks, itemsPerBlock: f.itemsPerBlock }; }
   let { blocks, itemsPerBlock } = v;
   if (capacity !== null) {
     itemsPerBlock = Math.max(1, Math.min(itemsPerBlock, capacity));

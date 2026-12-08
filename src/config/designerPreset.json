@@ -1031,7 +1031,7 @@
         "toDay": 1,
         "mode": "all",
         "count": 8,
-        "minutes": 2
+        "totalMinutes": 25
       },
       {
         "fromDay": 2,

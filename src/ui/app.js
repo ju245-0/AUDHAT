@@ -302,7 +302,8 @@ export function createApp({ root, services }) {
         startError.textContent = '고른 활동을 오늘 시작할 수 없어요. 목록에서 다시 골라 주세요.';
         return;
       }
-      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
+      const targetOf = (id) => allocation?.chosen?.find((c) => c.id === id)?.targetSeconds ?? null; // a day row with totalMinutes gives every activity a time target
+      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen, targetSeconds: targetOf(id) })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
     } }, '시작');
     frame(
       h('h2', {}, '오늘의 활동'),
@@ -436,7 +437,7 @@ export function createApp({ root, services }) {
       const itemStimulusS = mod.itemStimulusS(material);
       const clips = clipSeconds(await provider.flowSounds(), entry.activityId);
       const volume = entry.volume ?? (() => {
-        const f = defaultVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material), clips });
+        const f = defaultVolume(budget, entry.activityId, { itemStimulusS, capacity: mod.capacity(material), clips, targetSeconds: entry.targetSeconds ?? null });
         return { blocks: f.blocks, itemsPerBlock: itemsForActivity(f.itemsPerBlock, entry.activityId, entry.preferred ? entry.activityId : null) /* [ASSUMPTION] the extra goes on items per block; it is 0 by default */ };
       })();
       return { provider, mod, material, volume, estimatedSeconds: estimateSeconds(budget, entry.activityId, { ...volume, itemStimulusS, clips }) };

@@ -492,13 +492,14 @@ export function createDesignerScreens({
       const intOrNull = (t) => { const n = num(t); return Number.isNaN(n) ? null : n; };
       scheduleBox.replaceChildren(
         h('p', { class: 'note' }, '날짜별 일정(선택). 비워 두면 쓰지 않아요. 날짜는 참가자의 첫 기록일이 1일이에요. 앞의 줄이 먼저 적용돼요.'),
-        rows.length ? h('table', { class: 'schedule-table' }, h('thead', {}, h('tr', {}, ['시작일', '끝일', '방식', '활동 수', '활동당 분', ''].map((t) => h('th', {}, t)))),
+        rows.length ? h('table', { class: 'schedule-table' }, h('thead', {}, h('tr', {}, ['시작일', '끝일', '방식', '활동 수', '활동당 분', '하루 합계 분', ''].map((t) => h('th', {}, t)))),
           h('tbody', {}, rows.map((r, i) => h('tr', { 'data-row': i },
             h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'fromDay', value: r.fromDay ?? '', onchange: edit(i, 'fromDay', (t) => intOrNull(t)) })),
             h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'toDay', value: r.toDay ?? '', onchange: edit(i, 'toDay', (t) => intOrNull(t)) })),
             h('td', {}, h('select', { 'data-input': 'mode', onchange: edit(i, 'mode', (t) => t) }, SCHEDULE_MODES.map((m) => h('option', { value: m, selected: m === r.mode }, { all: '전부', rotation: '순환', allocation: '배정' }[m])))),
             h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'count', value: r.count ?? '', placeholder: '기본', onchange: edit(i, 'count', (t) => intOrNull(t)) })),
             h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'minutes', value: r.minutes ?? '', placeholder: '기본', onchange: edit(i, 'minutes', (t) => intOrNull(t)) })),
+            h('td', {}, h('input', { type: 'text', class: 'cell', 'data-input': 'totalMinutes', value: r.totalMinutes ?? '', placeholder: '없음', 'aria-label': '하루 합계 분 (채우면 활동당 시간 = 합계 ÷ 그날 활동 수)', onchange: edit(i, 'totalMinutes', (t) => intOrNull(t)) })),
             h('td', {}, h('button', { type: 'button', class: 'link remove-schedule', onclick: () => { const next = schedule().filter((_, k) => k !== i); set('daySchedule', next.length ? next : null); drawSchedule(); } }, '지우기')))))) : null,
         h('button', { type: 'button', class: 'add-schedule', onclick: () => {
           const last = schedule().reduce((m, r) => Math.max(m, r.toDay ?? 0), 0);

@@ -120,7 +120,8 @@ export function validatePersonalization(p) {
         if (!isObj(r)) { errors.push(`개인화 배정 ${w}: 객체여야 해요`); return; }
         if (!Number.isInteger(r.fromDay) || !Number.isInteger(r.toDay) || r.fromDay < 1 || r.toDay < r.fromDay) errors.push(`개인화 배정 ${w}: fromDay/toDay는 1 이상의 정수, toDay ≥ fromDay`);
         if (!SCHEDULE_MODES.includes(r.mode)) errors.push(`개인화 배정 ${w}: mode는 ${SCHEDULE_MODES.join(' / ')}`);
-        cell(r.count, `${w}.count`); cell(r.minutes, `${w}.minutes`);
+        cell(r.count, `${w}.count`); cell(r.minutes, `${w}.minutes`); cell(r.totalMinutes, `${w}.totalMinutes`);
+        if (isNum(r.totalMinutes) && r.totalMinutes === 0) errors.push(`개인화 배정 ${w}.totalMinutes: 0보다 커야 해요(비워 두면 쓰지 않아요)`);
       });
       const rows = p.daySchedule.filter((r) => isObj(r) && Number.isInteger(r.fromDay) && Number.isInteger(r.toDay));
       for (let i = 0; i < rows.length; i += 1) for (let j = i + 1; j < rows.length; j += 1) if (rows[i].fromDay <= rows[j].toDay && rows[j].fromDay <= rows[i].toDay) warnings.push(`개인화 배정 daySchedule: ${i + 1}번째와 ${j + 1}번째 날짜 범위가 겹쳐요(앞의 것이 먼저 적용돼요)`);
@@ -199,6 +200,12 @@ function rotationPick(pool, n, dayIndex, tiebreak) {
   return Array.from({ length: count }, (_, i) => ordered[(start + i) % ordered.length]);
 }
 
+/**
+ * Time target of ONE activity on a day whose schedule row fixes the day's total (totalMinutes): totalMinutes x 60 / number of activities that day,
+ * rounded to the NEAREST WHOLE SECOND (Math.round: .5 goes up, 187.5 -> 188). null when the row has no usable totalMinutes (then the old minutes-per-activity applies).
+ */
+export const targetSecondsPerActivity = (totalMinutes, count) => (typeof totalMinutes === 'number' && Number.isFinite(totalMinutes) && totalMinutes > 0 && count >= 1 ? Math.round((totalMinutes * 60) / count) : null);
+
 export function allocateDay(settings, activityElementLinks, elementScores, activityScores, history, date, context = {}) {
   if (!DATE_RE.test(date ?? '')) throw new TypeError('date must be YYYY-MM-DD');
   const eff = resolveAllocationSettings(settings, context.defaults);
@@ -217,9 +224,10 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
   };
   const finish = (rawIds, mode, reason, { gains = {}, rules = {}, ...extra } = {}) => {
     const ids = [...new Set(rawIds)]; // the same activity never twice in one day, whatever path picked the list
+    const targetS = targetSecondsPerActivity(row?.totalMinutes, ids.length); // the row fixes the day's total: every activity gets the same share
     return {
     activities: ids,
-    snapshot: { ...base, ...extra, mode, reason, chosen: ids.map((id, i) => ({ id, slot: i + 1, minutes: minutesOf(id), gain: gains[id] ?? null, rule: rules[id] ?? (mode === 'allocation' ? 'allocation' : mode) })) },
+    snapshot: { ...base, ...extra, mode, reason, chosen: ids.map((id, i) => ({ id, slot: i + 1, minutes: targetS === null ? minutesOf(id) : targetS / 60, ...(targetS === null ? {} : { targetSeconds: targetS }), gain: gains[id] ?? null, rule: rules[id] ?? (mode === 'allocation' ? 'allocation' : mode) })) },
     };
   };
   if (pool.length === 0) return finish([], 'rotation', 'empty_pool');
