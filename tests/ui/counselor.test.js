@@ -71,7 +71,7 @@ describe('entry', () => {
   });
   it('the counselor button is not part of the participant flow: no counselor text on the start or today screens', async () => {
     await open();
-    typeInto('#participant-code', 'P001'); click('.start');
+    typeInto('#participant-code', 'P009'); click('.start');
     await until(() => q('input[name="preferred"]'));
     expect(document.body.textContent).not.toContain('상담가');
   });

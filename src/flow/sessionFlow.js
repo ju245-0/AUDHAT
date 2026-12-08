@@ -34,6 +34,25 @@ const defaultId = (now) => `F${now.toISOString().replace(/[-:.TZ]/g, '').slice(0
 export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(seconds / 60)) : 1);
 
 /**
+ * The interrupted day record, opened again (a copy; the stored one is replaced when the flow saves). Completed / failed rows stay as they were.
+ * Every other row becomes 'pending' again and its older partial session id is kept in `previousSessionIds` (that partial record stays as it is).
+ * `resumes` lists when the day was continued.
+ */
+function reopened(record, at, entries) {
+  const data = structuredClone(record.data);
+  delete data.interruptedReason;
+  data.status = 'in_progress'; data.endedAt = null; data.heartbeatAt = at.toISOString();
+  data.resumes = [...(data.resumes ?? []), { at: at.toISOString(), fromOrder: data.plan.find((p) => p.status !== 'completed' && p.status !== 'failed')?.order ?? null }];
+  data.plan = data.plan.map((p, i) => {
+    if (p.status === 'completed' || p.status === 'failed') return p;
+    const volume = entries[i]?.volume;
+    return { ...p, status: 'pending', sessionId: null, participation: null, ...(p.sessionId ? { previousSessionIds: [...(p.previousSessionIds ?? []), p.sessionId] } : {}),
+      ...(volume ? { plannedBlocks: volume.blocks, plannedItemsPerBlock: volume.itemsPerBlock } : {}) };
+  });
+  return { ...record, data };
+}
+
+/**
  * @param {object} o
  * @param {string} o.mode  @param {string} o.userId
  * @param {Array<{activityId, preferred?, volume?}>} o.entries     the activities in the order to run
@@ -51,14 +70,17 @@ export const estimateMinutes = (seconds) => (seconds ? Math.max(1, Math.ceil(sec
 export async function runSession({
   mode, userId, entries, preference = null, storage, nameOf, prepare, runEntry, ui, signal, useProvisional, getSettings = getActiveDesigner,
   behaviors = flowBehaviorsFor(mode), now = () => new Date(), newId = defaultId, rng = Math.random,
+  resume = null, // an interrupted day record of today (regular mode): the SAME record is reopened; completed / failed rows are kept, the rest runs again from the start of each activity
   heartbeatMs = 0, timers = { set: (fn, ms) => globalThis.setInterval(fn, ms), clear: (id) => globalThis.clearInterval(id) }, // heartbeatMs 0 = no heartbeat (src/config/dayLiveness.json)
 }) {
   if (!entries.length) throw new RangeError('a session needs at least one activity');
   const picker = createRewardPicker({ rng });
   const started = now();
-  const flowId = newId(started);
+  const flowId = resume ? resume.id : newId(started);
+  const kept = (i) => Boolean(resume) && ['completed', 'failed'].includes(resume.data.plan[i]?.status); // already done in the interrupted run
   const prepared = [];
-  for (const entry of entries) {
+  for (const [i, entry] of entries.entries()) {
+    if (kept(i)) { prepared.push({ volume: { blocks: 0, itemsPerBlock: 0 }, estimatedSeconds: 0 }); continue; }
     // step 9: an activity whose material cannot be prepared (for example a manifest that does not load) must not end the whole day: it is
     // marked failed below, skipped like any other failing activity, and the flow goes on with the next one.
     try { prepared.push(await prepare(entry)); } catch (error) {
@@ -69,7 +91,7 @@ export async function runSession({
   const plan = entries.map((e, i) => ({
     activityId: e.activityId, name: nameOf(e.activityId), plannedBlocks: prepared[i].volume.blocks, plannedItemsPerBlock: prepared[i].volume.itemsPerBlock,
   }));
-  const flow = newFlowRecord({ id: flowId, userId, mode, now: started, plan, preference });
+  const flow = resume ? reopened(resume, started, entries) : newFlowRecord({ id: flowId, userId, mode, now: started, plan, preference });
   const save = async () => { await storage.saveRecord({ ...flow, recordedAt: flow.recordedAt }); };
   const wait = (p) => raceAbort(p, signal);
   // the message and how long it takes to read (the 계속하기 button turns on after that; with a clip it would be the clip length)
@@ -89,6 +111,7 @@ export async function runSession({
       const entry = entries[i];
       const row = flow.data.plan[i];
       const name = row.name;
+      if (kept(i)) continue;
       if (prepared[i].prepareError) { // see above: nothing was recorded for this activity
         row.sessionId = null;
         row.status = 'failed';

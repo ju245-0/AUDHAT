@@ -11,7 +11,7 @@ import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
-import { FLOW_KIND, homeSummary, recordsList, recoverAbandoned } from '../flow/flowRecords.js';
+import { FLOW_KIND, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
@@ -288,6 +288,19 @@ export function createApp({ root, services }) {
   // ---------------------------------------------------------------- regular: 오늘의 활동
   async function showToday() {
     const userId = userIdFor('regular', state.participantCode);
+    // a day left open by a closed tab / refresh becomes 'interrupted' first (the same recovery as the home screen), so the screen can offer 이어서 하기
+    if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular', { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: await dayLockHeld(dayLocks(), lockNameOf(userId)) }) }); } catch (error) { console.error('[AUDHAT] recovery failed', error); } }
+    const today = todayState(await flowRecordsOf(userId), dayOf(services.now ? services.now() : new Date()));
+    if (today.state === 'done') { // 1: everything for today is completed: only the message (홈 stays: it leads to the 결과 tab)
+      frame(h('h2', { class: 'today-done', role: 'status' }, '오늘 수행을 완료하였습니다.'), h('button', { type: 'button', class: 'tab-home link', onclick: () => showHome(userId) }, '홈'));
+      return;
+    }
+    if (today.state === 'resume') { // 2: cut off midway: one button; the same day record is opened again and runs from the cut-off activity
+      const plan = today.record.data.plan;
+      frame(h('p', { class: 'resume-name' }, `${nameOf(today.next.activityId)}부터 이어서 해요.`),
+        h('button', { type: 'button', class: 'resume-today', onclick: () => runPlan(plan.map((p) => ({ activityId: p.activityId, ...(p.plannedBlocks >= 1 ? { volume: { blocks: p.plannedBlocks, itemsPerBlock: p.plannedItemsPerBlock } } : {}) })), 'regular', userId, null, today.record) }, '이어서 하기'));
+      return;
+    }
     const todays = await services.personalization.getTodaysActivities(userId);
     const allocation = services.personalization.lastAllocation?.() ?? null; // the snapshot of the allocation, saved on the day-session record (data.allocation)
     let chosen = null;
@@ -394,7 +407,7 @@ export function createApp({ root, services }) {
     frame(h('h2', {}, LIVENESS.blockedMessage), h('p', { class: 'day-blocked note', role: 'status' }, LIVENESS.blockedHelp),
       h('button', { type: 'button', class: 'back link', onclick: () => showHome(userId) }, '← 홈으로'));
   }
-  async function runPlan(entries, mode, userId, preference = null) {
+  async function runPlan(entries, mode, userId, preference = null, resume = null) {
     const behaviors = flowBehaviorsFor(mode);
     const myToken = state.token; // a forced stop (watchdog) bumps state.token; this run's late screen calls are then ignored
     const entryState = { audio: null, unlocking: null, screen: null };
@@ -457,7 +470,7 @@ export function createApp({ root, services }) {
     try {
       // this tab owns the lock, so only a fresh heartbeat (a tab that just crashed) protects another unfinished day from being marked interrupted
       await recoverAbandoned(services.storage, userId, mode, { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: false }) });
-      outcome = await runSession({ mode, userId, entries, preference, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal, heartbeatMs: mode === 'regular' ? LIVENESS.heartbeatIntervalMs : 0 });
+      outcome = await runSession({ mode, userId, entries, preference, resume, storage: services.storage, nameOf, prepare, runEntry, ui, behaviors, rng: services.rng, signal: flowAbort.signal, heartbeatMs: mode === 'regular' ? LIVENESS.heartbeatIntervalMs : 0 });
     } catch (error) {
       if (myToken !== state.token) return;
       state.flow = null;

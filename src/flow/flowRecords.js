@@ -62,6 +62,25 @@ export async function recoverAbandoned(storage, userId, mode, { exceptId = null,
   return n;
 }
 
+/**
+ * Which of the three states the 오늘의 활동 screen is in (PURE; `day` = the participant's local day, YYYY-MM-DD):
+ *   { state: 'done' }                       a day record of that day is 'completed' (same rule as the 결과 tab gate)
+ *   { state: 'resume', record, next }       the NEWEST day record of that day was cut off by a closed / crashed tab (interruptedReason), at least one
+ *                                           activity of it was completed or cut off midway, and `next` = the first plan row still to do
+ *   { state: 'normal' }                     anything else (nothing started, a deliberate 처음으로/중단 = no interruptedReason, nothing left)
+ * An interrupted activity is never counted as completed; a failed activity counts as tried (it is not run again).
+ */
+export function todayState(flowRecords, day) {
+  const mine = flowRecords.filter((r) => r.kind === FLOW_KIND && r.data?.day === day);
+  if (mine.some((r) => r.data.status === 'completed')) return { state: 'done' };
+  const last = [...mine].sort((a, b) => (a.data.startedAt < b.data.startedAt ? 1 : -1))[0];
+  if (last?.data.status !== 'interrupted' || last.data.interruptedReason !== INTERRUPTED_REASON) return { state: 'normal' };
+  const plan = last.data.plan ?? [];
+  const next = plan.find((p) => p.status !== 'completed' && p.status !== 'failed');
+  const progressed = plan.some((p) => p.status === 'completed' || p.status === 'aborted');
+  return next && progressed ? { state: 'resume', record: last, next } : { state: 'normal' };
+}
+
 const addDays = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return dayOf(d); };
 
 /**
