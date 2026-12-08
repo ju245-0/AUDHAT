@@ -1,134 +1,77 @@
-# AUDHAT v2 작업 기준 (새 채팅은 이 파일부터 읽는다)
+# AUDHAT Web 작업 기준
 
-응답과 보고는 한국어로 한다. 보고에는 "수정한 내용 / 수정·생성 파일 목록 / 직접 확인할 체크리스트"를 넣는다.
+AUDHAT은 청각적 주의력을 여러 활동으로 재는 브라우저 앱이다. 화면은 한국어이며, 앱(`src/`, Vite + 순수 JavaScript)과 서버(`server/`, Node + Fastify + 내장 SQLite)로 이루어진다.
+이 파일은 사람 기여자와 Claude Code가 함께 읽는 **프로젝트 규칙**이다. 개인 작업 방식은 저장소에 올리지 않는 `CLAUDE.local.md`에 있다.
+새로운 공개 규칙이 생기면 이 파일도 함께 고친다.
 
-## 웹 버전(AUDHAT_web) 작업 규칙 (최우선, 아래 v2 규칙보다 먼저 적용)
-- 이 폴더는 v2를 브라우저 전용 JavaScript 웹앱으로 변환하는 작업 폴더다. 원격은 `https://github.com/ju245-0/AUDHAT-web`.
-- **git commit과 git push는 절대 하지 않는다. 사용자가 직접 한다.** 커밋하기 좋은 시점이면 "여기서 커밋하면 좋아"라고만 알려준다. 커밋 메시지에 Co-Authored-By 줄을 붙이지 않는다는 것도 사용자 요청이다.
-- **README는 사용자가 시키기 전에는 만들거나 고치지 않는다.**
-- 파일만 수정하고, 각 단계가 끝나면 바꾼 파일 목록과 요약을 알린다.
-- 데이터는 서버로 보내지 않고 브라우저 안(IndexedDB)에서만 처리한다. 외부 CDN·API를 쓰지 않는다.
-- **저장소 경계 규칙**: 기록을 저장하고 읽는 코드는 `src/storage/` 한 모듈에만 둔다. 활동, 화면, 채점(`src/scoring_v3/` 포함)은 IndexedDB·localStorage·fetch 같은 저장 API를 직접 쓰지 않고 이 모듈의 함수(`saveRecord` / `getRecords` / `listRecords`)로만 저장하고 읽는다. 채점 함수는 원자료를 인자로 받는 순수 함수로 두고, 읽는 일은 부르는 쪽이 한다. 나중에 IndexedDB를 서버 저장소로 바꿀 때 이 모듈만 고치면 되게 하려는 규칙이다.
-- 파이썬 코드는 `legacy_python/`로 옮겨 보존한다(채점 결과 비교용). 사용자는 git/JS 초보이므로 용어를 쉽게 풀어 설명한다.
-- 아래 "v2" 항목(v1 보존, Phase, 해시 검사 등)은 파이썬 v2 시절 기준이며 웹 작업에는 적용하지 않는다.
+## 1. 저장소 경계 규칙
+- **기록을 저장하고 읽는 코드는 `src/storage/` 한 모듈에만 둔다.** 활동, 화면, 채점(`src/scoring_v3/` 포함)은 IndexedDB·localStorage·fetch 같은 저장·네트워크 API를 직접 쓰지 않고 이 모듈의 함수(`saveRecord` / `getRecords` / `listRecords`)로만 저장하고 읽는다. 채점 함수는 원자료를 인자로 받는 순수 함수로 두고, 읽는 일은 부르는 쪽이 한다. 저장 위치를 바꿀 때 이 모듈만 고치면 되게 하려는 규칙이다.
+- 네트워크(`fetch`)는 `src/storage/serverApi.js`에만, `localStorage`는 업로드 큐 목록(`src/storage/uploadQueue.js`)에만 쓴다(`tests/storage/boundary.test.js`가 검사).
+- 외부 CDN과 외부 API를 쓰지 않는다. 데이터는 자체 서버로만 올라간다.
+- 사용자 기록, 계정, 서버 데이터베이스(`server/data/`, `*.sqlite`), 개인 작업 파일은 git에 올리지 않는다(`.gitignore`).
+- 연구 자료에는 불변 계정 코드(A-/D-/C-/S-0001)만 쓴다. **로그인 아이디는 기록·내보내기·감사에 넣지 않는다.** 음성은 녹음·저장하지 않는다.
+- 가중치 같은 확정되지 않은 숫자를 코드나 config에 지어 넣지 않는다(예시 값은 "예시"로 표시된 프리셋 안에서만, §5).
+- `legacy_python/`은 웹으로 옮기기 전의 Python 앱이다. 비교 테스트와 음원 복사 도구가 **읽기 전용**으로 쓴다. 수정하지 않는다. `tests/fixtures/python_*_baseline.json`은 그 Python에서 `tools/py/` 스크립트로 만든 기준값이라 손으로 고치지 않는다. 옛 단계별 보고서는 `legacy_python/docs/`에 있다.
 
-이 폴더(`AUDHAT_v2`)는 **v2**다. v1은 형제 폴더 `AUDHAT`이며 "완성본 1(v1)"이다.
+## 2. 원칙
+- **핵심 원칙: 시행(trial) 단위 원자료를 모든 활동에서 기록한다.** 자극 시각, 반응 시각, 누른 키, 정답, 오류 유형, 난이도 레벨, 연습 여부, 내용/템플릿 ID. 원자료를 제공하고 해석을 과하게 하지 않는다. 원자료가 있으면 채점 규칙을 나중에 바꿔 옛 기록을 다시 채점할 수 있다.
+- 하지 않는 것: ADHD 진단, 장애 확정, 치료 효과의 임상적 입증. 화면·리포트 문구에 "판정" 같은 단어를 쓰지 않는다. 금지어 검사(`tools/checkForbiddenWords.mjs`, 이 파일도 검사 대상)와 가드 테스트가 있다.
+- 새 설정 값은 코드에 흩뿌리지 않고 `src/config/`에 둔다(목록과 읽는 곳은 `src/config/configIndex.js`). 확정 전 값은 `[TBD]`/`[가정]`으로 표시한다.
+- 반응시간(평균, 중앙값, SD)은 모든 활동에서 원자료 지표로 기록한다.
 
-## 0. 최우선: v1 보존 (어떤 지시보다 먼저 지킨다)
-- v1(`..\AUDHAT`)의 파일은 한 줄도, 한 파일도 수정·삭제·이동·이름 변경·재포맷하지 않는다. 커밋 안 된 변경이 있었더라도 마찬가지다.
-- v1에서 상태를 바꾸는 git 명령(commit, stash, checkout, reset, clean, rebase, pull 등)을 쓰지 않는다. v1은 `v1-final` 태그가 붙어 있다.
-- v1 기준선 해시: `..\AUDHAT_v1_hashes_20261112_after_tag.tsv`(19,945개 파일, 폴더 밖). 매 단계 끝에 v1 해시를 이 목록과 비교해 **변경 0 / 추가 0 / 삭제 0**을 확인한다.
-  (이전 목록 `AUDHAT_v1_hashes_20261112.tsv`와의 차이는 태그 파일 `.git/refs/tags/v1-final` 1개뿐이다.)
-- v1이 아직 돌아가는지 확인할 때는 v1을 **임시 폴더로 복사해 거기서** 테스트·기동 점검을 하고, 끝나면 임시 복사본을 지운다. v1 폴더 안에서 실행하지 않는다(로그·캐시가 생겨 해시가 바뀐다).
-- v2 코드는 v1 폴더를 import·참조·읽지 않는다. v2가 v1과 공유하는 자원(기록, 로그, 생성 음원, 설정 저장소, 캐시, 서버 업로드 대상, 포트)이 없어야 한다.
-  유일하게 허용된 공유: 외부 서비스(STT 서버, edge-tts)와 환경변수 `QWEN_API_KEY`(사용자 승인). 키 값은 어디에도 출력하지 않는다.
-- v2의 git 원격(origin)은 v1의 GitHub 저장소를 가리키고 있었으므로 **제거했다**. v2에서 push하지 않는다.
-- **커밋·푸시는 사용자가 말하기 전까지 하지 않는다.**
-- v1 폴더와 v2 폴더를 헷갈리지 않는다. 작업 디렉터리가 `AUDHAT_v2`인지 매번 확인한다.
+## 3. 활동과 이름
+- 활동 8개: 지시키 누르기(`instruction_key`), 청기백기(`cheongbaek_flags`), 모양 방향 바꾸기(`shape_direction_switch`), 목소리 반응하기(`voice_reaction`), 노래 속 단어 찾기(`song_word`), 받아 말하기(`dictation`), 기억하고 답변하기(`recall_answer`), 소음 속 듣기(`listening_in_noise`). 자세한 사실은 `docs/activity_specs.md`.
+- **"지시키 누르기"와 "청기백기"는 서로 다른 활동이다.** ID, 파일명, config 키, 기록 유형, 음원 폴더를 섞지 않는다. 지시키 누르기의 음원 폴더만 옛 이름 `cheonggi_baekgi`를 그대로 쓰고(`src/stimuli/provider.js`의 `AUDIO_FOLDERS`), 이 문자열을 청기백기에 쓰지 않는다.
+- 사람이 보거나 듣는 곳(UI, 안내문, 안내 음원, 결과, 리포트, 상담가, 내보내기)의 활동 이름은 위 한국어 이름을 쓴다.
+- 반응 창은 활동별 config로 정한다. 창의 끝은 `다음 자극 시작 − 마진(기본 200ms)`을 넘지 않는다.
 
-## 1. v2의 성격
-- v2는 v1을 바탕으로 한 사실상 전면 재구축이다. v1 구조와의 호환은 목표가 아니다. 단, v1에서 그대로 두라고 한 부분은 그대로 둔다(§4 "지시키 누르기").
-- **핵심 원칙: 시행(trial) 단위 원자료를 모든 활동에서 기록한다.** 자극 시각, 반응 시각, 누른 키, 정답, 오류 유형, 난이도 레벨, 연습 여부, 내용/템플릿 ID.
-  원자료를 제공하고 해석을 과하게 하지 않는다. 시행 단위 원자료가 있으면 반응 창 같은 채점 규칙을 나중에 바꿔 옛 기록을 다시 채점할 수 있다.
-- 하지 않는 것: ADHD 진단, 장애 확정, 치료 효과의 임상적 입증. 화면·리포트 문구에 "판정" 같은 단어를 쓰지 않는다(가드 테스트 있음).
-- 새 설정 값은 코드에 흩뿌리지 않고 v2 config에 둔다. 확정 전 값은 `[TBD]`/`[가정]`으로 표시하고 보고서에 모은다.
-
-## 2. 청각 요소 체계 (v1의 SEL/SUS/PRO/MEM은 v2에서 제거)
+## 4. 청각 요소 체계
 청각적 주의력 아래 **MAIN 5개 + 보조 요소 1개**를 쓴다. 이름은 UI·리포트·상담가·config 라벨 어디서나 아래 한국어를 쓴다.
 - MAIN: 청각적 선택적 주의력 / 청각적 지속적 주의력 / 청각적 전환 주의력 / 청각 기반 억제력 / 청각적 작업기억력
   - 청각 기반 억제력 = 범주 "주의 통제". 청각 자극·지시에 대한 키 반응을 보류하는 능력(소리를 억누르는 것이 아니다).
   - 청각적 작업기억력 = 범주 "주의 속 정보 유지". 범주는 요소의 설명 속성이며 상담가 화면에서 작은 캡션/툴팁으로 보인다. 표시 이름은 항상 요소 이름 그대로다.
 - 보조 요소: 정보처리속도. 어느 한 MAIN 요소에도 속하지 않고 모든 활동을 가로지른다. 화면에서 MAIN과 시각적으로 구분해 보인다.
-- 지표 수준 라벨(요소가 아니며 점수가 없다): 음운 루프 / 일화적 완충기 / 중앙집행기. 청각적 작업기억력과 관련된 지표·오류 유형에 붙이는 선택 라벨(config, 지금은 비어 있음). 지우지 않는다. 별도 점수를 계산하지 않는다.
-- 반응시간(평균, 중앙값, SD)은 모든 활동에서 원자료 지표로 기록한다.
-- 정의 위치: `core/constructs/`(요소·라벨·정규화·가중치 행렬 생성)와 `config/construct_weights.json`.
+- 지표 수준 라벨(요소가 아니며 점수가 없다): 음운 루프 / 일화적 완충기 / 중앙집행기. 청각적 작업기억력과 관련된 지표·오류 유형에 붙이는 선택 라벨이다(config, 지금은 비어 있음). 지우지 않는다. 별도 점수를 계산하지 않는다.
+- 정의 위치: `src/core/constructs/`(요소·지표·정규화)와 `src/config/constructs.json`.
+- **가중치는 확정되지 않았다.** 어떤 활동이 어떤 요소에 "속하는지"는 코드가 정하지 않는다. 한 요소의 값이 정해지지 않았으면 점수 대신 **"가중치 미설정"** 을 보인다(0점 아님, 0으로 나누지 않음). 실제 값은 설계자(§5)만 넣는다. 0이 아닌 값은 테스트 fixture와 "예시"로 표시된 프리셋 안에서만 쓴다.
 
-## 3. 가중치: 전부 0 (확정 전)
-- **모든 활동의 모든 지표와 모든 오류 유형 × 6개 요소(MAIN 5 + 보조 1)** 에 대한 가중치 행렬을 만든다. 작업기억 라벨 3개는 행렬에 넣지 않는다.
-- 행렬은 (활동의 지표·오류 목록) × (요소 목록)에서 **자동 생성**한다. 새 활동·지표·오류가 추가되면 0으로 자동 추가된다. 빠진 칸이 없어야 한다.
-- 어떤 활동이 어떤 요소에 "속하는지" 코드가 정하지 않는다. 전부 매핑하고 값은 모두 0이다. **0을 실제 값으로 바꾸는 일은 config 한 곳만 고치면 되어야 한다.**
-- 한 요소의 가중치가 전부 0이면 점수 대신 **"가중치 미설정"** 을 보인다(0점 아님, 0으로 나누지 않음).
-- 실제 config의 가중치는 사용자 확정 전까지 전부 0이다. 0이 아닌 값은 **테스트 fixture 안에서만** 쓴다.
+## 5. 설계자 모드
+- 로그인한 설계자·관리자만 연다(참가자 모드가 아니다). 설계자가 가중치와 연결표를 입력하는 창: 활동 점수 가중치 / ①→② 계산값 / ②→지표 / ②→요소 / 활동–요소 연결 / 태그 기준값 / 개인화 배정 / 버전 기록 / 내보내기·가져오기 / 재채점 미리보기.
+- **3상태 칸 규칙**: 빈칸(null) = 미정, `0` = 관계 없음, 숫자 = 값. 미정은 0이 아니다. 미정이 남으면 계산하지 않고 "가중치 미설정"으로 보인다. 활동 점수 표의 오류 태그 칸에서 0은 "감점 최대"(가중치가 클수록 감점이 줄어듦), 다른 표의 0은 "관계 없음", 빈칸은 항상 "미정".
+- 점수는 항상 원자료에서 그때그때 계산한다(저장하지 않음). 계산 입구: 사용 중인 설계자 설정 → 설정이 없으면 기존 config. 순수 모델은 `src/designer/`, 로컬 저장은 `src/storage/designerStore.js`(IndexedDB `audhat-designer`, 버전 추가만 가능, 사용 중 버전 지정 가능).
+- 형식: JSON = 전체 문서(`schemaVersion`, `settingsVersion`, `savedAt`, `note`, `activityScoreWeights`, `calcValueMaps`, `indicatorMaps`, `elementMaps`, `activityElementLinks`, `tagThresholds` + 선택 키 `exampleCells`, `personalization`, `resultVisibility`, `report`). CSV = 표 하나(첫 칸 = 표 이름, 둘째 칸 = 행 속성, 나머지 = 열), 빈 칸 = 미정, `0` = 관계 없음. 자세한 계획은 `docs/designer-mode-plan.md`, 표와 값 목록은 `docs/designer_tables_inventory.md`.
+- **재태깅**: 원칙은 "원자료만 저장, 규칙을 바꾸면 전부 다시 채점". 점수·계산값·지표·요소는 저장된 원자료(키 입력 시각, 소리 시각, 전사 글)에서 **다시 만든 태그**와 사용 중인 기준값으로 계산한다(`src/designer/retag.js`). 기록 당시 태그는 `data.units`에 남지만 감사용이며 점수에 쓰지 않는다. 원자료가 없는 기록은 기록 당시 태그를 그대로 쓰고 표시한다. 기준값은 두 종류: 판정 기준(저장된 기록에도 다시 적용: 판정 창 시작·끝, HIT 창, 중복 입력 무시 등)과 진행 설정(새 세션부터: 반응 창이 열려 있는 시간, 답변 제한 시간 등). 목록과 이유는 `docs/retagging-plan.md`.
+- **시행 단위 비율·시간 값**(①→② 메뉴): `unit_ratio`(분자 조건 ∧ 분모 조건 시행 수 ÷ 분모 조건 시행 수, 조건 all/any/none, 분모 0이면 자료 부족, 분자⊂분모 검증)와 `time:mean|median|sd`(rt_ms)를 계산값 종류로 쓸 수 있다. 시간 값은 정보처리속도 요소에만, 비율과 섞지 않는다. 기존 가중평균 방식은 그대로다.
+- **예시(starter) 표식**: 설계자 설정 문서의 선택 키 `exampleCells`(`{표 ID: {행: {열: true}}}`)가 숫자가 든 칸에 붙고, 칸을 고치면 사라진다. 화면에 "예시" 배지가 보이고, JSON·CSV(`0.5*`)로 내보내고 가져올 때 유지된다. 결과 카드·상담가 화면·재채점 미리보기는 예시값이 쓰였을 수 있을 때 "예시 가중치로 계산됨"을 보인다(보수적: 그 활동의 점수 관련 표에 표식이 하나라도 있으면).
+- **프리셋**: `src/config/designerPreset.json`은 설계자 설정 문서와 같은 형식의 **예시 값 묶음**이다(`allExamples: true`, 모든 숫자가 "예시", 확정된 값이 아님). 점수 가중치, 연결표, 개인화 배정, 4개 정확도 계산값, 지표, 요소 연결, 날짜별 일정이 들어 있고 시간 기준값 18개는 미정이다.
+  - 로그인 없이 쓰는 로컬 저장소 모드에서만, 설계자 설정이 하나도 없을 때 첫 실행에 버전 1로 심는다(`src/designer/seed.js`). **서버 로그인 모드에서는 심지 않는다**(서버에 설정 버전이 없으면 내장 config로 시작).
+  - 개발용 시드(`npm run server:seed-dev`)가 설계자 D-0001의 사용 중 버전 1로 저장해 둔다. "예시값으로 되돌리기"(표별·전체)는 새 버전을 만들고 기록은 지우지 않는다.
+  - 사람이 확정 값을 줄 때는 이 파일을 채우거나 같은 형식의 JSON/CSV를 가져오면 된다.
+- **개인화 배정**(`doc.personalization`, 순수 엔진 `src/designer/allocation.js`): 요소 점수가 낮은 순으로 5개 주요 요소(정보처리속도 제외)에 순위를 매기고 `rankRatios`(기본 6,5,4,3,3)를 목표 노출 비율로 삼아, 활동 노출(= 분 × 연결 가중치)의 누적 비율과 목표의 L1 거리가 가장 많이 줄어드는 활동을 하루 N개 고른다. λ(`activityScoreInfluence`)는 같은 요소를 맡은 활동 중 점수가 낮은 활동을 선호하게 한다(0 = 끔). 정확도(rate)형 요소 점수만 순위에 들어가고 ms형은 들어가지 않는다. 연결표·점수가 비었거나 시작 기간(`startupDays`)이면 순환(로테이션)으로 대신한다. 선택 결과의 스냅샷은 일일 기록(flow 기록)의 `data.allocation`에 저장된다.
+  - `recomputePolicy` 기본은 `once`. `activityScoreWindowDays`(기본 7): 활동 점수와 누적 노출은 배정 날짜 직전 n일 기록만 쓴다. 순위용 요소 점수는 화면에 보이는 요소 점수와 같은 코드(`evaluateWithSettings` + `aggregateOverTime`)로 만든다.
+  - 최소 노출: `minExposure`(활동별, 기본 1, 0 = 보장 없음), `minExposureWindowDays`(기본 7), `minExposureMode` `reserve`(기본) | `end`. 스냅샷의 `chosen[].rule`과 `minExposure.filledSlots`에 기록된다. 정보처리속도 연결 칸은 참고용이라 행 합계·"연결표 완전" 검사에서 뺀다.
+  - 활동–요소 연결 화면은 행 합계(주요 요소 5개 합 ≠ 1이면 경고), 요소별 합계, "활동 하나에만 연결된 요소"·"0.4 이상인 요소가 없는 활동" 경고를 보인다(저장은 막지 않는다).
+  - **날짜별 일정**(`daySchedule`: `{ fromDay, toDay, mode: all|rotation|allocation, count, minutes, totalMinutes }`): `totalMinutes`가 있으면 활동당 목표 시간 = `totalMinutes × 60 ÷ 그날 활동 수`(가장 가까운 정수 초로 반올림)이고 시간 맞춤(`fitVolume`)의 `targetSeconds`로 쓰인다. 없으면 `minutes`(활동당 분, 기록용)만 있다. 날짜 번호는 첫 완료 기록일이 1일이다.
+  - **내장 기본 일정**(`src/config/defaultDaySchedule.json`): 설계자 설정이 없거나, 개인화 값이 비었거나, 연결표가 불완전하면 1일차 = 활동 전부 + 하루 합계 25분(안내·연습을 줄이지 않음), 일정이 덮지 않는 날은 3개짜리 임시 목록(`src/config/dailyActivities.json`, `todaysActivities*.json`)을 쓴다. 가중치나 연결표 숫자는 들어 있지 않다. 개인화 값과 연결표가 완전하면 설계자 설정이 우선한다.
+  - 훅: `src/modes/personalization.js`의 `createAllocatingPersonalization`(`src/main.js`에서 사용).
 
-## 4. "지시키 누르기" = v1의 청기백기 (이름만 바꾼 전체 활동)
-- v1 청기백기는 v2에서 "지시키 누르기"라는 이름의 완전한 활동으로 남는다. 사람이 보거나 듣는 모든 곳(UI, 안내문, 안내 음원 중 이름이 든 클립, 시연 화면, 결과, 리포트, 상담가, 내보내기 라벨)의 이름을 바꾼다.
-- 논리, 채점, 정렬, 오류 분류, 지표, 자극, 자극 음원, 생성 규칙, 입력 처리, 타이밍은 **바꾸지 않는다.** 요소로 집계하는 단계만 새 요소 체계로 바꾼다. 내부 ID(`cheonggi_baekgi`)는 v1 그대로 둔다.
-- **새 활동 "청기백기"(Phase 2)는 완전히 새 ID·파일명·config 키·기록 유형·음원 폴더를 쓴다.** "지시키 누르기"의 어떤 식별자와도 겹치면 안 된다. 그래서 `cheonggi_baekgi`라는 문자열은 새 활동에 쓰지 않는다.
-- 같은 입력열에 대해 v2 "지시키 누르기"와 v1 청기백기(임시 v1 복사본)의 채점이 같다는 테스트가 있다.
-
-## 5. 반응 창과 난이도
-- 반응 창은 활동별 config로 정한다. 노래 속 단어 찾기·목소리 반응하기만 끝을 +300ms 늘린다(목소리 late 끝 1000→1300ms, 노래 late +400→+700ms). 예기(앞쪽) 하한은 그대로.
-  안전 규칙: 창의 끝은 `다음 자극 시작 − 마진(기본 200ms)`을 넘지 않는다.
-- 모든 활동은 레벨 1~5를 가진다. 한 단계 오르면 한 축만 바뀐다. 각 축은 요소와 연결해 config 주석에 적는다. **활동 도중에는 난이도가 바뀌지 않는다.** 레벨은 개인화 시점에만 바뀐다.
-- 개인화는 보류다(v1의 배분 그대로, 원래 5개 활동). 레벨 변경 함수는 만들되 호출하지 않는다. 모든 기록에 플레이한 레벨을 적는다.
-- 기존 활동은 레벨표가 v1과 맞지 않으므로 **`v1_default` 프리셋**(v1 동작을 그대로 재현)을 기본값으로 쓴다. L1~L5 표는 사용자 확정 전까지 config에만 둔다.
-- 기존 활동 배경 소음 금지(선택적 주의력은 새 활동 "소음 속 듣기"만 다룬다).
-
-## 6. 규칙 모음
-- API 키 값(`QWEN_API_KEY`)은 출력하지 않는다. 키를 파일에 쓰지 않는다.
-- 사용자 기록(`data/` 아래 계정·sessions·flow·test_mode·demo_mode 등)은 git에 올리지 않는다(.gitignore). v2 `data/`의 v1 기록 사본은 사용자 확인 후에만 비운다. 계정 정의(테스트 0000, 시연 0001에 필요한 것), 문제은행, 음원은 남긴다.
-- 테스트는 실제 `data/`를 건드리지 않는다(`conftest.py`가 `AUDHAT_DATA_DIR`을 임시 폴더로 지정).
-- 환경: v2 전용 venv `.venv-v2`(Python 3.12). **복사해 온 `.venv`는 다른 PC 경로를 가리키므로 쓰지 않는다.**
-- 테스트 실행: `QT_QPA_PLATFORM=offscreen .venv-v2/Scripts/python -m pytest -q -p no:cacheprovider`
-- 채점 규칙을 바꾸면 Python 엔진(`core/scoring/`)과 JS 쌍둥이(`docs/audhat_scoring/audhat_engine.js`, `audhat_record_check.html`)를 **둘 다** 고치고 parity 테스트를 통과시킨다.
-- 글자 크기는 `core/integration/config.py`에서만 정한다. Windows 터미널의 한글 heredoc은 깨질 수 있으니 한글이 든 수정은 파일로 쓴다.
-- 새로운 결정이 생기면 이 파일도 함께 고친다.
-- 단계별(Phase 0~5)로 작업한다. 단계가 끝나면: 전체 테스트, FINAL CHECK, 결과 보고, 변경·생성 파일 목록, 수동 체크리스트를 내고 **사용자 확인을 기다린다.**
-
-## 7. FINAL CHECK (매 단계 끝)
-1. v2 테스트 전부 통과
-2. v1 해시: 변경 0 / 추가 0 / 삭제 0
-3. v1이 도는지(임시 복사본에서 확인 후 복사본 삭제)
-4. v2가 v1이 쓰는 어떤 것도 읽거나 쓰지 않음
-5. "지시키 누르기" = v1 청기백기 채점 동일(1단계부터)
-6. 상담가 화면에 6개 요소·범주 캡션·작업기억 라벨 묶음, 실제 config 가중치 전부 0, 0이 아닌 fixture가 올바른 점수를 냄(4단계부터)
-7. 보고: 결과, 변경·생성 파일, 사용한 [TBD] 값, 수동 체크리스트
-
-## 8. 진행 상황
-- Phase 0 완료(조사, v1 해시, v2 복사). Phase 1 구현·검증 완료, 사용자 확인 대기. 상세 이력은 `docs/v2_change_log.md`.
-- v2 `data/`의 v1 기록 사본은 사용자 승인(2026-11-12)에 따라 삭제했다(계정 폴더·sessions·daily·test_mode·demo_mode·활동별 sessions/probe/diag·reports/*.png). `accounts.json`은 빈 계정 목록으로 비웠다. 문제은행·음원·manifest는 유지. 테스트 961개 통과(1개 건너뜀: v1 비교는 환경변수 필요).
-- 레벨은 기록과 config에만 있고 활동의 문항 생성에는 아직 연결하지 않았다(생성기가 레벨 매개변수를 받지 않거나, 새 문제은행은 Phase 3).
-- Phase 2 완료(A): 새 활동 3개(`cheongbaek_flags`, `shape_direction_switch`, `listening_in_noise`)를 테스트·시연 모드에 연결(`ACTIVITY_LISTS`; daily는 v1 5개). 결정점은 방법 B(추정) 기본, 방법 A 변환기 준비됨(사용자가 도구 출력 여부를 알려 주기로 함). 보고: `docs/v2_report_A_phase2_integration.md`.
-- Phase 3(B) 완료, 검토 관문 대기: 새 지문 `content/`, 검토 표 `docs/review/`, 샘플 음원 `content/samples_audio/`. 승인 전에는 문제은행에 연결하지 않는다(`BANK_SOURCE`, `PASSAGE_SOURCE`). 보고: `docs/v2_report_B_phase3_content.md`.
-- Phase 4(C) 구현 완료(보고 `docs/v2_report_C_phase4_counselor.md`). Phase 5는 사용자가 요청하기 전에는 시작하지 않는다.
-- **입력은 6키 패드**(숫자 4 1 5 2 6 3 = bu bd t s wu wd, 윗줄·숫자 키패드 모두, Num Lock 꺼짐은 안내). 지시키 누르기는 F/J → 세모(5)/네모(2)로 키 정체성을 바꾸는 것을 승인받았다(내부 표기 F/J와 채점은 그대로, 동일성 테스트는 F→t, J→s 매핑 비교). 목소리 반응하기는 O(5)/X(2). 패드 키 처리는 패드 활동 4개의 창에서만 한다(`core/keypad.py`).
-- FINAL CHECK는 `python scripts/final_check.py`(v2 테스트 + v1 해시 + v1 임시 복사본 실행 확인). v1 동일성 테스트는 건너뛰지 않는다.
-- v2 README는 전달받아 교체했다(2026-11-12). 복사해 온 `.venv`는 삭제했다.
-
-## 설계자 모드 (Designer mode, step 10)
-- 설계자 모드는 로그인한 설계자·관리자만 연다(B1에서 클라이언트 코드 8888/9999는 없앴다. `designerEntry.json`·`counselorEntry.json`은 "퇴역" 표시만 남은 빈 파일). 참가자 모드가 아니다.
-- 설계자가 가중치와 연결표를 입력하는 창: 활동 점수 가중치 / ①→② 계산값 / ②→지표 / ②→요소 / 활동–요소 연결 / 태그 기준값 / 버전 기록 / 내보내기·가져오기 / 재채점 미리보기.
-- **3상태 칸 규칙**: 빈칸(null) = 미정, `0` = 관계 없음, 숫자 = 값. 미정은 0이 아니다. 미정이 남으면 계산하지 않고 "가중치 미설정"으로 보인다. 실제 값은 설계자만 넣고, 코드와 config의 실제 가중치는 계속 전부 비어 있다.
-- 점수는 항상 원자료에서 그때그때 계산(저장하지 않음). 계산 입구: 사용 중인 설계자 설정 → 설정이 없으면 기존 config(임시 가중치는 플래그가 켜졌을 때만).
-- 저장: `src/storage/designerStore.js`(IndexedDB `audhat-designer`, 버전 추가만 가능, 사용 중 버전 지정 가능). 순수 모델은 `src/designer/`.
-- 형식: JSON = 전체 문서(`schemaVersion`, `settingsVersion`, `savedAt`, `note`, `activityScoreWeights`, `calcValueMaps`, `indicatorMaps`, `elementMaps`, `activityElementLinks`, `tagThresholds`). CSV = 표 하나(첫 칸 = 표 이름, 둘째 칸 = 행 속성, 나머지 = 열), 빈 칸 = 미정, `0` = 관계 없음. 자세한 계획은 `docs/designer-mode-plan.md`.
-- **재태깅(step 11)**: 원칙은 "원자료만 저장, 규칙을 바꾸면 전부 다시 채점". 점수·계산값·지표·요소는 항상 저장된 원자료(키 입력 시각, 소리 시각, 전사 글)에서 **다시 만든 태그**와 사용 중인 기준값으로 계산한다(`src/designer/retag.js`). 기록 당시 태그는 `data.units`에 그대로 남지만 감사용이며 점수에 쓰지 않는다. 원자료가 없는 기록은 기록 당시 태그를 그대로 쓰고 표시한다.
-- **기준값 두 종류**: 판정 기준(저장된 기록에도 다시 적용: 판정 창 시작·끝, HIT 창, 중복 입력 무시 등)과 진행 설정(새 세션부터: 반응 창이 열려 있는 시간, 답변 제한 시간 등). 목록과 이유는 `docs/retagging-plan.md`.
-- 활동 점수 표의 오류 태그 칸에서 0은 "감점 최대"(가중치가 클수록 감점이 줄어듦), 다른 표의 0은 "관계 없음", 빈칸은 항상 "미정".
-
-## 예시값과 개인화 배정 (코드 준비, 숫자 값은 아직 아무것도 정해지지 않음)
-- **예시(starter) 표식**: 설계자 설정 문서에 선택 키 `exampleCells`(`{표 ID: {행: {열: true}}}`)가 있다. 숫자가 든 칸에만 붙고, 칸을 고치면 표식이 사라진다. 화면에 "예시" 배지(툴팁), JSON·CSV(`0.5*`)로 내보내고 가져올 때 표식이 유지된다. 결과 카드·상담가 화면·재채점 미리보기는 예시값이 쓰였을 수 있을 때 "예시 가중치로 계산됨"을 보인다(보수적: 그 활동의 점수 관련 표에 표식이 하나라도 있으면).
-- **프리셋**: `src/config/designerPreset.json`(설계자 설정 문서와 같은 형식, 지금은 **비어 있음**). 설계자 설정이 하나도 없고 프리셋에 값이 있으면 첫 실행에 버전 1로 심는다(숫자는 모두 예시 표시, `allExamples: true`). 비어 있으면 아무것도 하지 않는다 = 이전과 똑같이 동작. 사람이 숫자를 줄 때는 이 파일을 채우거나 같은 형식의 JSON/CSV를 가져오면 된다. "예시값으로 되돌리기"(표별·전체)는 새 버전을 만들고 기록은 지우지 않는다.
-- **개인화 배정**(설계자 메뉴 "개인화 배정", `doc.personalization`, 순수 엔진 `src/designer/allocation.js`): 요소 점수가 낮은 순으로 5개 주요 요소(정보처리속도 제외)에 순위를 매기고 `rankRatios`(기본 6,5,4,3,3)를 목표 노출 비율로 삼아, 활동 노출(= 분 × 연결 가중치)의 누적 비율과 목표의 L1 거리가 가장 많이 줄어드는 활동을 하루 N개 고른다. λ(`activityScoreInfluence`)는 같은 요소를 맡은 활동 중 점수가 낮은 활동을 선호하게 한다(0 = 끔). 정확도(rate)형 요소 점수만 순위에 들어가고 ms형은 들어가지 않는다. 연결표·점수가 비었거나 시작 기간(`startupDays`)이면 순환(로테이션)으로 대신한다. `daySchedule`(날짜별 일정)은 비어 있으면 쓰지 않는다. 선택 결과의 스냅샷은 일일 기록(flow 기록)의 `data.allocation`에 저장된다(옛 기록은 그대로 유효).
-- 훅: `src/modes/personalization.js`의 `createAllocatingPersonalization`(main.js에서 사용). 설계자 설정에 개인화 값이 있고 연결표가 완전할 때만 배정하고, 아니면 이전 스텁 그대로다.
-- 활동–요소 연결 화면은 행 합계(주요 요소 5개 합 ≠ 1이면 경고), 요소별 합계, "활동 하나에만 연결된 요소"·"0.4 이상인 요소가 없는 활동" 경고를 보인다(저장은 막지 않는다).
-- 사실 문서: `docs/activity_specs.md`(활동 8개), `docs/designer_tables_inventory.md`(표·값 목록, 798/744 재집계).
-- **개인화 배정 보완**: `recomputePolicy` 기본은 `once`(순위를 처음 배정하는 날 정해 계속 씀). `activityScoreWindowDays`(기본 7): 활동 점수와 누적 노출은 배정 날짜 직전 n일 기록만 쓴다(n일 전 포함, n+1일 전 제외). 순위용 요소 점수는 다른 곳에 보이는 요소 점수와 같은 코드(`evaluateWithSettings` + `aggregateOverTime`)로 만들고 정확도(rate)형만 쓴다. 최소 노출: `minExposure`(활동별, 기본 1 = 기간 안 한 번, 0 = 보장 없음), `minExposureWindowDays`(기본 7), `minExposureMode` `reserve`(기본: 매일 한 칸을 모자란 활동 중 활동 점수가 가장 낮은 것에) | `end`(고정 블록 끝에 남은 칸 ≤ 모자란 활동 수가 되면 강제). 스냅샷의 `chosen[].rule`과 `minExposure.filledSlots`에 기록된다. 정보처리속도 연결 칸은 참고용이라 행 합계·"연결표 완전" 검사에서 뺀다.
-
-- **시행 단위 비율·시간 값**(①→② 메뉴): `unit_ratio`(분자 조건 ∧ 분모 조건 시행 수 ÷ 분모 조건 시행 수, 조건 all/any/none, 분모 0이면 자료 부족, 분자⊂분모 검증)와 `time:mean|median|sd`(rt_ms)를 계산값 종류로 쓸 수 있다. 기존 가중평균 방식은 그대로다. 시간 값은 정보처리속도 요소에만, 비율과 섞지 않는다. 예시 프리셋(`designerPreset.json`)에 전부 들어 있고 기준값 18개는 미정이다. 자세한 내용은 `docs/designer-mode-plan.md` 끝부분.
-
-- **서버(1단계, `server/`)**: Node + Fastify + 내장 SQLite. 계정은 불변 코드(A-/D-/C-/S-0001)로 연구 자료에 쓰고, 로그인 아이디(소문자로 바꿔 저장)는 기록·내보내기·감사에 넣지 않는다. 역할·범위 규칙(설계자=자기 참가자, 상담가=현재 연결된 참가자, 관리자=전체)은 서버가 정한다. 설정 적용 순서는 `src/designer/resolveSettings.js`(담당 설계자 사용 중 → SYSTEM 사용 중 → 내장 config). 8888/9999는 서버 권한 모델에 없다(클라이언트 제거는 2단계). 문서: `docs/server-api.md`, `docs/server-policy.md`(열린 결정), `docs/server-phase-b-plan.md`. 서버 데이터(`server/data/`, `*.sqlite`)는 git에 올리지 않는다.
-
-- **개발자 진입(`src/dev/devEntry.js`)**: `npm run dev`에서만 쓰는 문. 시작 화면의 참가자 코드 칸이나 테스트 모드 코드 칸에 `7777`을 넣으면 "개발자 메뉴"(일반 / 테스트 0000 / 시연 0001 / 점검 0002 / 상담가 화면 / 설계자 모드)가 뜬다. 서버·로그인·역할이 생겨도 로컬에서 예전 코드 방식으로 모든 화면을 써 보려는 용도다.
-- 버튼은 기존 코드(0000·0001·0002·8888·9999)가 부르는 같은 앱 함수를 부를 뿐이라 동작이 달라지지 않는다. 기록은 이 브라우저 로컬 저장소(IndexedDB)에만 들어가고(일반 모드 userId `DEV`) 어디에도 올리지 않으며, 모든 화면 위에 "개발자 버전 - 서버와 무관, 로컬 저장" 띠와 메뉴로 돌아가는 버튼이 보인다.
-- **운영 빌드에서 뺀다**: `app.js`가 이 모듈을 `if (import.meta.env.DEV)` 안에서만 쓰므로 `npm run build`가 코드·코드 번호·문구를 번들에서 통째로 지운다(숨기는 게 아니라 없앤다). `node tools/checkNoDevEntry.mjs dist`(빌드 뒤)와 `tests/dev/noDevEntryInBuild.test.js`(NODE_ENV=production으로 따로 빌드해 검사)가 흔적이 보이면 실패한다. 참가자가 7777 같은 코드로 개발자 화면에 들어갈 수 없게 하려는 것이다.
-- 2단계(로그인·역할)에서는 이 파일과 `app.js`의 `DEV ENTRY` 표시 세 곳을 지우거나 그대로 둘 수 있고, 활동 코드는 이 모듈을 부르지 않는다. "서버 연결" 스위치 자리(`DEV_SERVER_CONNECT`, 항상 꺼짐, 서버 코드 없음)만 미리 만들어 뒀다.
-
-- **로그인·저장·업로드(Phase B1)**: 앱은 서버 로그인으로 시작한다(`src/auth/sessionManager.js`가 사용자·저장소 전환·설정 저장소를 관리, 화면은 `src/auth/screens.js`, 계정 관리는 `src/accounts/screens.js`). 역할별 진입: 참가자 = 활동, 설계자·관리자 = 관리 화면(+ 테스트/시연/점검 버튼, 0000/0001/0002 코드 입력은 없어졌다), 역할이 여럿이면 선택 화면. 상담가 읽기 화면은 B2.
-- **local-first 업로드**: 기록은 항상 먼저 이 기기(IndexedDB)에 저장하고, 최종 기록만 `POST /records`(안정적인 `clientRecordId` = 기록 id)로 큐에 올린다(`src/storage/uploadQueue.js`, `syncedStorage.js`). 201/200 완료, 409 `conflict`·422/403 `invalid`(이 기기 기록은 그대로, 안내 표시), 네트워크·5xx 백오프 재시도(앱 시작 때도), 401은 로그인할 때까지 멈춤(큐는 유지). 큐에는 id와 상태만 저장(내용·음원 없음). 진행 중 flow 기록(`status: in_progress`)은 올리지 않는다. 로그인하면 `GET /my/records`를 로컬과 합친다(새 기기에서도 개인화 배정이 동작).
+## 6. 서버와 로그인·저장·업로드
+- **서버(`server/`)**: Node + Fastify + `node:sqlite`. 계정은 불변 코드(A-/D-/C-/S-0001)로 식별하고, 로그인 아이디(소문자로 바꿔 저장)는 기록·내보내기·감사에 넣지 않는다. 역할·범위 규칙(설계자 = 자기 참가자, 상담가 = 현재 연결된 참가자, 관리자 = 전체)은 서버가 정한다. 관리자 계정은 화면이 아니라 명령(`npm run server:create-admin`)으로만 만든다. 설정 적용 순서는 `src/designer/resolveSettings.js`(담당 설계자 사용 중 → SYSTEM 사용 중 → 내장 config). 문서: `docs/server-api.md`, `docs/server-policy.md`(열린 결정), `docs/server-phase-b-plan.md`, 배포 `docs/deploy.md`, 로컬 실행 `docs/run-locally.md`.
+- **로그인**: 앱은 서버 로그인으로 시작한다(`src/auth/sessionManager.js`가 사용자·저장소 전환·설정 저장소를 관리, 화면은 `src/auth/screens.js`, 계정 관리는 `src/accounts/screens.js`). 역할별 진입: 참가자 = 활동, 설계자·관리자 = 관리 화면(+ 테스트/시연/점검 버튼), 상담가 = 연결된 참가자의 읽기 화면, 역할이 여럿이면 선택 화면.
+- **local-first 업로드**: 기록은 항상 먼저 이 기기(IndexedDB)에 저장하고, 최종 기록만 `POST /records`(안정적인 `clientRecordId` = 기록 id)로 큐에 올린다(`src/storage/uploadQueue.js`, `syncedStorage.js`). 201/200 완료, 409 `conflict`·422/403 `invalid`(이 기기 기록은 그대로, 안내 표시), 네트워크·5xx 백오프 재시도(앱 시작 때도), 401은 로그인할 때까지 멈춤(큐는 유지). 큐에는 id와 상태만 저장한다(내용·음원 없음). 진행 중 flow 기록(`status: in_progress`)은 올리지 않는다. 로그인하면 `GET /my/records`를 로컬과 합친다.
 - **설정**: 참가자는 `GET /my/settings`(실패하면 같은 사용자의 마지막 캐시 → 내장 config), 기록에는 실제로 쓴 `settingsUsed`가 붙는다. 설계자·관리자는 서버 설정 버전 API(`src/storage/serverDesignerStore.js`; 설계자 = 자기 버전, 관리자 = SYSTEM 버전)로 저장·목록·사용 지정하고 JSON 가져오기·내보내기는 그대로다.
-- 네트워크(`fetch`)는 `src/storage/serverApi.js`에만, `localStorage`는 업로드 큐 목록(`uploadQueue.js`)에만 쓴다(`tests/storage/boundary.test.js`).
-- DEV 전용: 주소에 `?legacy-start`를 붙이면 로그인 없는 옛 시작 화면(브라우저 테스트용, 운영 빌드에서는 코드째 빠지고 `checkNoDevEntry`가 검사). 개발자 진입 7777은 로그인 화면의 아이디 칸에 넣으면 같은 메뉴가 뜬다.
-- 브라우저 점검: `node e2e/login.mjs [--skip-flow]`(운영 빌드 + 실제 서버 + 임시 DB로 로그인·계정 만들기·참가자 하루 활동·업로드를 확인).
+- **참가자 결과 탭**: `src/results/`(순수 `visibleResults.js`의 `getVisibleResults`/`getVisibleTrend`가 유일한 공개 판단 함수, 화면 `screens.js`, 차트 `charts.js`). 점수는 하루 활동을 모두 마친 뒤에만, 설계자 설정 `resultVisibility`(기본 활동 점수만, 잠정)로 범위를 정한다. 저장하지 않고 원자료에서 계산하며 하루 끝 카드도 같은 함수를 쓴다.
 
-- **참가자 결과 탭(R2)**: `src/results/`(순수 `visibleResults.js`의 `getVisibleResults`/`getVisibleTrend`가 유일한 공개 판단 함수, 화면 `screens.js`, 차트 `charts.js`). 점수는 하루 활동을 모두 마친 뒤에만, 설계자 설정 `resultVisibility`(기본 활동 점수만, 잠정)로 범위를 정한다. 저장하지 않고 원자료에서 계산하며, 하루 끝 카드도 같은 함수를 쓴다. 서버 `resultDisclosure`는 참가자 본인 점수 보기를 막지 않는다.
+## 7. 개발자 진입 (개발 서버 전용)
+- `npm run dev`에서만 쓰는 개발자 메뉴(`src/dev/devEntry.js`)가 있다. 서버·로그인 없이 로컬에서 모든 화면을 써 보려는 용도이며, 기록은 이 브라우저의 로컬 저장소에만 들어가고 어디에도 올리지 않는다. 화면 위에 "개발자 버전 - 서버와 무관, 로컬 저장" 띠가 보인다. 들어가는 코드는 이 문서에 적지 않는다(`src/dev/devEntry.js`).
+- 주소에 `?legacy-start`를 붙이면 로그인 없는 옛 시작 화면이 열린다(브라우저 테스트용, 개발 서버 전용).
+- **운영 빌드에서는 코드째 없어진다**: `src/ui/app.js`가 이 모듈을 `if (import.meta.env.DEV)` 안에서만 쓰므로 `npm run build`가 코드와 문구를 번들에서 지운다(숨기는 게 아니라 없앤다). `npm run check:dev-entry`(= `node tools/checkNoDevEntry.mjs dist`)와 `tests/dev/noDevEntryInBuild.test.js`(운영 모드로 따로 빌드해 검사)가 흔적이 보이면 실패한다. 참가자가 개발자 화면에 들어갈 수 없게 하려는 것이다.
+- 활동 코드는 이 모듈을 부르지 않는다. 운영 빌드 대상 코드에는 `DEV ENTRY` 표시가 붙은 부분만 개발자 진입과 닿아 있다.
+- 개발용 서버·시드(`npm run server:start-dev`, `npm run server:seed-dev`)는 `NODE_ENV=production`에서 실행을 거부한다. 개발용 계정은 `docs/run-locally.md`에 있고 로컬 개발 전용이다.
+
+## 8. 확인 명령
+- 단위 테스트: `npm test`(= `vitest run`). 테스트는 실제 기록이나 서버 데이터를 건드리지 않는다.
+- 빌드: `npm run build`(앱), `npm run server:build`(서버). 빌드 뒤 `npm run check:dev-entry`.
+- 검사 도구: `tools/checkPrivacy.mjs`, `tools/checkForbiddenWords.mjs`, `tools/checkBrowserBindings.mjs`, `tools/findUnused.mjs`(대부분 테스트가 함께 돌린다).
+- 브라우저 점검(실제 서버 + 임시 DB): `node e2e/login.mjs [--skip-flow]` 등 `e2e/` 아래 스크립트. 전체 묶음은 `npm run e2e`.
+- 음원 도구: `tools/audio/`(`copy_audio.mjs`, `build_tts_texts.mjs`, `generate_tts.py`, `build_manifests.mjs`). 음원은 `public/audio/<활동>/manifest.web.json`으로 찾고 `src/stimuli/provider.js`만 거친다.

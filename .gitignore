@@ -23,6 +23,10 @@ __pycache__/
 *.log
 npm-debug.log*
 
+# ===== 개인 작업 지침 (이 컴퓨터 전용, 올리지 않는다) =====
+# Claude Code가 CLAUDE.md 다음에 자동으로 함께 읽는 개인용 파일
+CLAUDE.local.md
+
 # ===== 시스템 / 편집기 파일 =====
 .DS_Store
 Thumbs.db
