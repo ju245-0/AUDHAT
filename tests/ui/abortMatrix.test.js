@@ -152,7 +152,7 @@ describe('the 2-second watchdog: an activity that ignores the abort is forced aw
       expect(q('.debug-line')).toBeNull(); // (the start screen has no bar)
     });
   }
-  it('regular mode: 처음으로 with a stuck activity also gets out (no partial record there)', async () => {
+  it('regular mode: 중단 with a stuck activity also gets out; the partial record is now kept (it is continued later)', async () => {
     const root = document.createElement('div');
     document.body.replaceChildren(root);
     const storage = createMemoryStorage();
@@ -167,8 +167,11 @@ describe('the 2-second watchdog: an activity that ignores the abort is forced aw
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok')); click('.guide-ok');
     await sleep(30);
-    click('.go-start');
+    expect(q('.go-start').hidden).toBe(true); // 처음으로 is hidden while the day runs; 중단 is the way out
+    click('.abort-day');
     await until(() => q('#participant-code'), 'start screen', 1000);
-    expect(await storage.getRecords({ kind: 'session' })).toEqual([]);
+    const saved = await storage.getRecords({ kind: 'session' });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ partial: true, data: { status: 'aborted', abortForced: true } });
   });
 });

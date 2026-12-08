@@ -9,6 +9,7 @@ import { hasExample } from './example.js';
 import { retagRecord } from './retag.js';
 import { MAIN_ELEMENT_IDS } from './allocation.js';
 import { aggregateOverTime } from '../scoring_v3/index.js';
+import { dropSuperseded } from '../flow/resume.js';
 
 const KST_OFFSET_MINUTES = 540;
 export const dayOfRecord = (recordedAt, offsetMinutes = KST_OFFSET_MINUTES) => {
@@ -66,7 +67,8 @@ const shiftDay = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days *
  *   date               today; ACTIVITY scores come only from the last `windowDays` days before it (day date-windowDays included, one day earlier excluded)
  * No record in the window -> that activity has no score (the λ factor is then ignored).
  */
-export function allocationInputs({ designer, sessionRecords, beforeDate, date = null, windowDays = 7, offsetMinutes = KST_OFFSET_MINUTES }) {
+export function allocationInputs({ designer, sessionRecords: allSessionRecords, beforeDate, date = null, windowDays = 7, offsetMinutes = KST_OFFSET_MINUTES }) {
+  const sessionRecords = dropSuperseded(allSessionRecords); // a continued activity counts once (the cut-off record is left out)
   const { elementScores, usesExample: exElem } = elementScoresFromRecords(designer, sessionRecords, { beforeDate, offsetMinutes });
   const fromDate = date ? shiftDay(date, -windowDays) : null;
   const byActivity = new Map();

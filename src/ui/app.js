@@ -2,14 +2,15 @@
 // test / demo: settings screen; check: pick ONE activity -> run -> done.
 import { budget } from '../activities/budgetConfig.js';
 import { ACTIVITY_MODULES, hasModule } from '../activities/registry.js';
-import { SessionAbortError } from '../activities/framework/clock.js';
+import { SessionAbortError, raceAbort } from '../activities/framework/clock.js';
 import { defaultVolume } from '../activities/defaultVolume.js';
 import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
-import { FLOW_KIND, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
+import { FLOW_KIND, USER_ABORT_REASON, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
+import { planRestore } from '../flow/resume.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
@@ -94,8 +95,9 @@ export function createApp({ root, services }) {
   const goBackButton = barButton('back go-back', '← 이전 화면', () => { pageBack?.click(); });
   const goStartButton = barButton('go-start', '처음으로', () => requestStart());
   const goHomeButton = barButton('go-home', '홈', () => showHome()); // only on the 오늘의 활동 screen, where 처음으로 would sit
+  const abortDayButton = barButton('abort-day', '중단', () => requestAbortDay()); // regular mode, from the first activity start screen until the day ends: the ONE way out (처음으로 is hidden then)
   const logoutButton = barButton('logout', '로그아웃', () => afterLogin(null));
-  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, goHomeButton, logoutButton);
+  const header = h('header', { class: 'app-header', hidden: true }, goBackButton, goStartButton, goHomeButton, abortDayButton, logoutButton);
   const screen = h('div', { class: 'screen' });
   // DEV ENTRY (local development only; removed from production builds, see src/dev/devEntry.js). `services.devEntry === false` switches it off in tests.
   const dev = import.meta.env.DEV && services.devEntry !== false
@@ -136,7 +138,9 @@ export function createApp({ root, services }) {
     const loggedIn = Boolean(session?.user);
     const busy = Boolean(state.flow || state.run); // during an activity or a running day only 처음으로 (with its question) leaves
     header.hidden = Boolean(screen.querySelector('.login-form, .activate-form')) || (state.atStart && !loggedIn);
-    goStartButton.hidden = state.atStart || state.todayView !== null; // not on the 오늘의 활동 screen (any of its three states)
+    const inDay = Boolean(state.flow) && state.mode === 'regular' && state.todayView === null; // the day's activities have started (every screen from the first start screen on)
+    goStartButton.hidden = state.atStart || state.todayView !== null || (Boolean(state.flow) && state.mode === 'regular'); // not on the 오늘의 활동 screen (any of its three states), not while the day runs
+    abortDayButton.hidden = !inDay;
     goHomeButton.hidden = state.todayView !== 'full'; // 홈 there, except while only 이어서 하기 is offered
     goBackButton.disabled = !pageBack || busy;
     logoutButton.hidden = !loggedIn; logoutButton.disabled = busy;
@@ -211,9 +215,21 @@ export function createApp({ root, services }) {
     }
     showStart();
   }
+  /** 중단 (regular mode, while the day runs): one question, then the day ends like any abort: what was recorded is kept (an activity that is running saves its partial record) and the 오늘의 활동 screen offers 이어서 하기. */
+  let askingAbort = false;
+  async function requestAbortDay() {
+    if (!state.flow || askingAbort) return;
+    askingAbort = true;
+    try {
+      if (!(await confirmFn('오늘 활동을 중단할까요? 지금까지 한 것은 저장되고, 나중에 이어서 할 수 있어요.'))) return;
+      if (!state.flow) return; // it ended while the question was open
+      state.flow.abort();
+      armWatchdog('중단');
+    } finally { askingAbort = false; }
+  }
   // Browser back must not leave the app by accident: one history entry is pushed when the start screen is left, and every back press
-  // pushes it again and goes through the same "처음으로" question.
-  const onPop = () => { if (state.atStart) return; history.pushState({ audhat: true }, ''); requestStart(); };
+  // pushes it again and goes through the same "처음으로" question. While a regular-mode day runs it does nothing (the 중단 button is the way out).
+  const onPop = () => { if (state.atStart) return; history.pushState({ audhat: true }, ''); if (state.flow && state.mode === 'regular') return; requestStart(); };
   if (history && services.win?.addEventListener) services.win.addEventListener('popstate', onPop);
 
   /** Wrap a screen with the mode banner: full-width for test, small corner label for demo. */
@@ -301,7 +317,7 @@ export function createApp({ root, services }) {
     if (today.state === 'resume') { // 2: cut off midway: one button; the same day record is opened again and runs from the cut-off activity (no extra buttons)
       const plan = today.record.data.plan;
       pendingTodayView = 'resume';
-      frame(h('p', { class: 'resume-name' }, `${nameOf(today.next.activityId)}부터 이어서 해요.`),
+      frame(h('p', { class: 'resume-name' }, today.next ? `${nameOf(today.next.activityId)}부터 이어서 해요.` : '하루를 마무리해요.'),
         h('button', { type: 'button', class: 'resume-today', onclick: () => runPlan(plan.map((p) => ({ activityId: p.activityId, ...(p.plannedBlocks >= 1 ? { volume: { blocks: p.plannedBlocks, itemsPerBlock: p.plannedItemsPerBlock } } : {}) })), 'regular', userId, null, today.record) }, '이어서 하기'));
       return;
     }
@@ -432,7 +448,7 @@ export function createApp({ root, services }) {
         const playing = ref ? sounds.play(ref) : null;
         try { return await entryState.screen.showBlockEnd({ ...info, enableAfterMs }); } finally { (await playing)?.stop(); }
       },
-      askParticipation: (info) => entryState.screen.askParticipation(info),
+      askParticipation: (info, signal) => raceAbort(entryState.screen.askParticipation(info), signal), // 중단 works on this question too
       askDailyEvaluation: () => flowScreens.dailyEvaluation(),
       showResultsReady: () => flowScreens.resultsReady(),
       showResults: (cards, _signal, visible) => flowScreens.results(cards, visible),
@@ -486,7 +502,7 @@ export function createApp({ root, services }) {
     if (state.watchdog !== null) { timers.clear(state.watchdog); state.watchdog = null; }
     state.flow = null;
     if (state.returnToStart) { state.returnToStart = false; showStart(); return; }
-    if (outcome.aborted) flowScreens.sessionEnd({}, showStart);
+    if (outcome.aborted) { if (mode === 'regular') showToday(); else flowScreens.sessionEnd({}, showStart); } // regular: 중단 -> the 오늘의 활동 screen (이어서 하기)
     else if (behaviors.endsAt === 'home') showHome(userId);
     else showStart();
   }
@@ -499,10 +515,27 @@ export function createApp({ root, services }) {
     if (unlockError) {
       return { aborted: true, failed: true, error: new Error(`소리를 재생할 수 없어요. 브라우저의 소리 허용을 확인한 뒤 다시 시도해 주세요. (${unlockError.message})`) };
     }
-    const { provider, mod, material, volume } = prepared;
+    const { provider, mod, material } = prepared;
     const sounds = createFlowSounds({ provider, audio });
     entryState.sounds = sounds;
-    const settings = mod.settings();
+    // regular mode: an activity that was cut off (hooks.resumeOf = its session) continues from its interrupted block; what cannot be continued starts over as a new record
+    const stimulusVersion = await provider.stimulusSetVersion(entry.activityId);
+    let restore = null; let resumeInfo = null;
+    if (hooks.resumeOf && mode === 'regular') {
+      const prev = (await services.storage.getRecords({ userId, mode, kind: 'session' })).find((r) => r.sessionId === hooks.resumeOf);
+      if (prev) {
+        const plan = planRestore(prev, { stimulusSetVersion: stimulusVersion });
+        const at = (services.now ? services.now() : new Date());
+        const interruptedAt = prev.data?.endedAt ?? prev.recordedAt ?? null;
+        const gap = interruptedAt ? at.getTime() - new Date(interruptedAt).getTime() : NaN;
+        resumeInfo = { of: prev.sessionId, resumedAt: at.toISOString(), interruptedAt, gapMs: Number.isFinite(gap) ? Math.max(0, gap) : null,
+          reason: prev.data?.interruptedReason ?? (prev.data?.status === 'aborted' ? USER_ABORT_REASON : null), supersededTrialIds: plan.supersededTrialIds, supersededCounts: plan.supersededCounts,
+          fromBlock: plan.ok ? plan.fromBlock : 1, ...(plan.ok ? (plan.fromScratch ? { fromScratch: true } : {}) : { fallback: plan.fallback }) };
+        if (plan.ok) restore = plan;
+      }
+    }
+    const volume = restore ? restore.volume : prepared.volume; // the same volume and seed as the cut-off session: the same items come again
+    const settings = restore ? restore.settings : mod.settings(); // and the settings it ran with
     // step 7: how the answer is entered (decided once per session; cloud recognition is never an option)
     let inputArgs = {};
     if (mod.textInput) {
@@ -532,6 +565,7 @@ export function createApp({ root, services }) {
     refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait, ...inputArgs,
+      ...(restore ? { seed: restore.seed, noiseStart: restore.noiseStart } : {}),
       ui: {
         // the guide is spoken when the guide screen appears and stops when it is left (the 확인 button stays; no auto-start)
         showGuide: async (text, opts) => {
@@ -554,9 +588,10 @@ export function createApp({ root, services }) {
     try {
       return await runActivity({
         activity, services: { clock: services.clock, audio, storage: services.storage, ui: { waitForResume: runUi.waitForResume, blockEnd: hooks.blockEnd }, doc: services.doc, win: services.win },
-        identity: { userId, mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(entry.activityId),
-        signal: hooks.signal, extraData: hooks.extraData, captureFailure: true,
-        shouldSave: ({ aborted }) => b.abortAllowed || !aborted, // regular mode: 처음으로 ends the session without a partial record
+        identity: { userId, mode }, settings, stimulusSetVersion: stimulusVersion,
+        signal: hooks.signal, extraData: resumeInfo ? { ...hooks.extraData, resume: resumeInfo } : hooks.extraData, captureFailure: true,
+        ...(mode === 'regular' ? { volume, resume: restore ? { fromBlock: restore.fromBlock, restore: restore.restore, restorePoints: restore.restorePoints, skipPractice: restore.skipPractice } : null } : {}), // regular mode: what a later "continue" needs is saved
+        shouldSave: ({ aborted }) => mode === 'regular' || b.abortAllowed || !aborted, // regular mode: a stopped activity keeps its partial record (it is continued later)
         getCheckNotes: () => controls.getCheckNotes(), onContext: (c) => { ctxHolder = c; },
         // the participation rating (if the mode has it), then check mode: the tester finishes the ONE note before the record is saved
         beforeSave: async ({ aborted }) => {
@@ -655,7 +690,7 @@ export function createApp({ root, services }) {
   }
   async function showResultsTab(userId) {
     state.mode = 'regular';
-    const records = await myRecords(userId);
+    const records = foldRecords(await myRecords(userId)); // a continued day is one day; superseded (continued) sessions are left out
     const settings = getActiveDesigner();
     const today = new Date((services.now ? services.now() : new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 10);
     const days = completedDays(records);

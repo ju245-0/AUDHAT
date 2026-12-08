@@ -10,6 +10,7 @@ import { ALLOCATION_VERSION, allocateDay, dayIndexOf, linksComplete, personaliza
 import { allocationInputs, dayOfRecord } from '../designer/allocationInputs.js';
 import { hasPersonalizationExample } from '../designer/example.js';
 import { getActiveDesigner } from '../designer/active.js';
+import { foldDays } from '../flow/resume.js';
 
 export function createPersonalizationStub({ todaysActivities = personalizationStubActivities(), count = dailyActivityCount(), onSelected } = {}) {
   todaysActivities = todaysActivities.slice(0, count); // ASSUMPTION: the first N of the configured list, in that order (src/config/dailyActivities.json)
@@ -39,7 +40,7 @@ export const allocationDefaults = () => ({ activitiesPerDay: dailyActivityCount(
 
 const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 /** One entry per finished day: { date, activities: [completed activity ids] } (a day with nothing completed does not count). */
-const historyOf = (flows) => flows.filter((r) => r.data?.plan).map((r) => ({ date: r.data.day, activities: r.data.plan.filter((x) => x.status === 'completed').map((x) => x.activityId) })).filter((h) => h.activities.length);
+const historyOf = (flows) => foldDays(flows).filter((r) => r.data?.plan).map((r) => ({ date: r.data.day, activities: r.data.plan.filter((x) => x.status === 'completed').map((x) => x.activityId) })).filter((h) => h.activities.length);
 const hasAny = (v) => (Array.isArray(v) ? v.some(hasAny) : (v !== null && typeof v === 'object' ? Object.values(v).some(hasAny) : (v !== null && v !== undefined && v !== '' && v !== false)));
 
 /**

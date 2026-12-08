@@ -9,13 +9,14 @@ import { describeTimes, elementResults, evaluateSession } from '../report/buildR
 import { scoredCards } from '../flow/resultCards.js';
 import { STATUS, aggregateOverTime } from '../scoring_v3/index.js';
 import { RESULT_TEXTS, trendTabVisible, visibilityFor } from './visibility.js';
+import { foldRecords } from '../flow/resume.js';
 
 const isDayDone = (dayRecord) => dayRecord?.kind === 'flow' && dayRecord.data?.status === 'completed';
 const sessionsOfDay = (dayRecord, records) => records.filter((r) => r.kind === 'session' && r.data?.flow?.dailySessionId === dayRecord.id);
 
 /** Completed day records of the regular mode, newest first: [{ id, day }]. */
 export function completedDays(records) {
-  return records.filter((r) => r.kind === 'flow' && (r.mode ?? 'regular') === 'regular' && isDayDone(r))
+  return foldRecords(records).filter((r) => r.kind === 'flow' && (r.mode ?? 'regular') === 'regular' && isDayDone(r))
     .map((r) => ({ id: r.id, day: r.data.day, startedAt: r.data.startedAt ?? r.recordedAt })).sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }
 /** True when `day` (YYYY-MM-DD) has no completed day record yet: the participant is told to finish today's activities (no numbers). */
@@ -50,7 +51,8 @@ function computeDay(dayRecord, daySessions, settings, vis, useProvisional) {
  * @param {{dayRecord: object, records: Array, settings: object|null, mode?: string}} o  `records` holds the day's session records (others are ignored)
  * @returns {{complete: boolean, message?: string, day?, sections?, footnote?}}   complete=false -> nothing else is present
  */
-export function getVisibleResults({ dayRecord, records = [], settings = null, mode = 'regular', useProvisional }) {
+export function getVisibleResults({ dayRecord, records: allRecords = [], settings = null, mode = 'regular', useProvisional }) {
+  const records = foldRecords(allRecords); // a continued day is one day; sessions that were continued are left out
   if (!isDayDone(dayRecord)) return { complete: false, message: RESULT_TEXTS.incompleteToday };
   const vis = visibilityFor(mode, settings);
   const daySessions = sessionsOfDay(dayRecord, records);
@@ -64,7 +66,8 @@ export function getVisibleResults({ dayRecord, records = [], settings = null, mo
  * Day-by-day series over the completed days; null unless `trend` is on. Only the kinds that are themselves visible get a series;
  * processing speed is a separate series. null when there is no completed day or no visible kind.
  */
-export function getVisibleTrend({ records = [], settings = null, mode = 'regular' }) {
+export function getVisibleTrend({ records: allRecords = [], settings = null, mode = 'regular' }) {
+  const records = foldRecords(allRecords);
   const vis = visibilityFor(mode, settings);
   if (!trendTabVisible(mode, settings)) return null;
   const days = completedDays(records).reverse(); // oldest first

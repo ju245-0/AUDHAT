@@ -1,4 +1,6 @@
 // CSV text for the counselor's export (B2a). PURE. Only the participant CODE appears (never a login id). Excel-friendly: BOM + CRLF.
+import { foldRecords } from '../flow/resume.js';
+
 const cell = (v) => {
   let s = v === null || v === undefined ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`; // spreadsheet formula guard
@@ -22,7 +24,7 @@ export function scoresCsv(model, { basis = '' } = {}) {
 export function rawCsv(records, { range = null, excludedRecordIds = [], nameOf = (id) => id } = {}) {
   const skip = new Set(excludedRecordIds);
   const rows = [['참가자 코드', '기록 번호', '세션 번호', '활동', '기록 시각(UTC)', '모드', '리포트에서 제외', '단위', '태그', '반응시간(ms)', '측정값', '속성']];
-  for (const r of records) {
+  for (const r of foldRecords(records)) {
     if (r.kind !== 'session') continue;
     if (range && (r.recordedAt < range.from || r.recordedAt > range.to)) continue;
     for (const u of r.data?.units ?? []) {

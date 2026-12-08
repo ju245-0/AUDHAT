@@ -81,11 +81,17 @@ export function watchAway({ doc = globalThis.document, win = globalThis.window, 
  *                                         with data.status 'failed', data.errorOccurred true, data.error (message) and the result has failed: true
  * @param {object} [options.extraData]    plain fields added to data (the daily flow adds data.flow = { dailySessionId, order }); never derived scores
  * @param {Function} [options.onContext]  called once with ctx (the mode controls use it to skip / interrupt / abort)
+ * @param {{blocks:number, itemsPerBlock:number}} [options.volume]  the volume this session runs with; when given, every record carries data.volume, data.clockOrigin and
+ *                                         data.resumeState = { version: 1, blockCount, currentBlock (0 = guide / practice / between), blocksCompleted,
+ *                                         restorePoints[] (counts: [0] = when block 1 started, [j] = when block j ended), practiceTrialIds[], blockTrialIds{ "1": [...] } }
+ *                                         so that an interrupted block can be run again from its start (src/flow/resume.js)
+ * @param {object} [options.resume]       continue an interrupted session: { fromBlock (1-based, the first block to run), restore: { units, raw, presented, completedTrials } | null
+ *                                         (what the earlier session recorded up to that block; recorded again here as a copy), restorePoints[], skipPractice }
  * @param {boolean} [options.save=true]
  * @returns {Promise<{record, aborted, recordId}>}
  */
 export async function runActivity({
-  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, captureFailure = false, save = true, shouldSave,
+  activity, services, identity, settings = {}, stimulusSetVersion, signal, getCheckNotes, onContext, beforeSave, extraData, captureFailure = false, save = true, shouldSave, volume, resume = null,
 }) {
   const sessionAbort = new AbortController();
   const outer = signal;
@@ -93,6 +99,7 @@ export async function runActivity({
   if (outer?.aborted) onOuterAbort(); else outer?.addEventListener('abort', onOuterAbort, { once: true });
 
   const recorder = createRecorder();
+  if (resume?.restore) recorder.restore(resume.restore); // what the earlier session recorded before the block that is run again (a copy)
   const sessionId = newSessionId();
   let attemptAbort = null;
   let currentTrialId = null;
@@ -102,13 +109,22 @@ export async function runActivity({
   const checkpointOn = Boolean(save && services.storage && identity.mode === 'regular');
   const recordId = checkpointOn ? `rec-${sessionId}` : undefined;
   let ckptChain = Promise.resolve(); let finalSaved = false; let envCache = null;
+  // what "resume from the interrupted block" needs (only when the caller gave the volume)
+  let blocksTotal = null; let inBlock = 0; let blocksCompleted = resume ? Math.max(0, (resume.fromBlock ?? 1) - 1) : 0;
+  const restorePoints = resume?.restorePoints ? resume.restorePoints.map((p) => ({ ...p })) : [];
+  const practiceTrialIds = new Set(); const blockTrialIds = new Map();
+  const stateData = () => (volume ? {
+    volume, clockOrigin: globalThis.performance?.timeOrigin ?? null,
+    resumeState: { version: 1, blockCount: blocksTotal, currentBlock: inBlock, blocksCompleted, restorePoints: restorePoints.map((p) => ({ ...p })),
+      practiceTrialIds: [...practiceTrialIds], blockTrialIds: Object.fromEntries([...blockTrialIds].map(([k, v]) => [String(k), [...v]])) },
+  } : {});
   const checkpoint = (why) => {
     if (!checkpointOn || finalSaved) return ckptChain;
     ckptChain = ckptChain.then(async () => {
       if (finalSaved) return;
       envCache ??= collectEnv({ audio: services.audio, now: services.clock.now });
       const record = buildSessionRecord({ activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder, env: envCache, settings, inProgress: true, id: recordId,
-        extraData: { ...extraData, checkpointReason: why } });
+        extraData: { ...extraData, ...stateData(), checkpointReason: why } });
       await services.storage.saveRecord(record);
     }).catch(() => {}); // a failed checkpoint must never stop the activity
     return ckptChain;
@@ -129,6 +145,7 @@ export async function runActivity({
      *  Returns {skipped:true} when the problem was skipped. */
     async runProblem(trialId, fn) {
       currentTrialId = trialId;
+      if (inBlock === 0) practiceTrialIds.add(trialId); else { if (!blockTrialIds.has(inBlock)) blockTrialIds.set(inBlock, new Set()); blockTrialIds.get(inBlock).add(trialId); }
       for (let attempt = 1; ; attempt += 1) {
         ctx.checkpoint();
         attemptAbort = new AbortController();
@@ -164,7 +181,7 @@ export async function runActivity({
     const record = buildSessionRecord({
       activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
       env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted: true,
-      checkNotes: getCheckNotes ? getCheckNotes() : undefined, extraData: { ...extraData, abortForced: true }, id: recordId,
+      checkNotes: getCheckNotes ? getCheckNotes() : undefined, extraData: { ...extraData, ...stateData(), abortForced: true }, id: recordId,
     });
     const mustSave = save && (shouldSave ? shouldSave({ aborted: true, failed: false }) : true);
     finalSaved = true; await ckptChain;
@@ -196,13 +213,17 @@ export async function runActivity({
   try {
     await activity.load?.(ctx);
     ctx.checkpoint();
+    if (volume) { blocksTotal = activity.blockCount(ctx); await checkpoint('loaded'); } // from here on an interruption can be resumed (nothing was recorded before)
     await activity.intro?.(ctx);
     ctx.checkpoint();
-    await activity.practice?.(ctx);
+    if (!resume?.skipPractice) await activity.practice?.(ctx);
     const blocks = activity.blockCount(ctx);
-    for (let b = 0; b < blocks; b += 1) {
+    for (let b = resume ? Math.max(0, (resume.fromBlock ?? 1) - 1) : 0; b < blocks; b += 1) {
       ctx.checkpoint();
+      inBlock = b + 1;
+      if (b === 0 && restorePoints.length === 0) restorePoints.push(recorder.counts()); // [0]: when block 1 started (guide and practice are in front of it)
       await activity.runBlock(ctx, b);
+      restorePoints[b + 1] = recorder.counts(); blocksCompleted = b + 1; inBlock = 0; // [j]: when block j ended
       checkpoint('block_end');
       await raceAbort(services.ui?.blockEnd?.({ completed: b + 1, total: blocks, last: b + 1 === blocks }, sessionAbort.signal), sessionAbort.signal);
     }
@@ -220,11 +241,13 @@ export async function runActivity({
   }
 
   if (forced) return forced; // the watchdog already saved the partial record
-  const before = await beforeSave?.({ aborted: aborted || Boolean(failure), failed: Boolean(failure) }); // (not cancellable: the session is over)
+  let before;
+  try { before = await beforeSave?.({ aborted: aborted || Boolean(failure), failed: Boolean(failure) }); } // (the question after the activity can be left with 중단: then the session counts as aborted, all its blocks are kept)
+  catch (error) { if (!(error instanceof SessionAbortError)) throw error; aborted = true; }
   const record = buildSessionRecord({
     activityId: activity.id, userId: identity.userId, mode: identity.mode, sessionId, stimulusSetVersion, recorder,
     env: collectEnv({ audio: services.audio, now: services.clock.now }), settings, aborted, failure,
-    checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData, id: recordId,
+    checkNotes: getCheckNotes ? getCheckNotes() : undefined, evaluation: before?.evaluation, extraData: { ...extraData, ...stateData() }, id: recordId,
   });
   const mustSave = save && (shouldSave ? shouldSave({ aborted, failed: Boolean(failure) }) : true);
   finalSaved = true; await ckptChain; // no checkpoint may overwrite the final record

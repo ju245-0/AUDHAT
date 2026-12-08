@@ -34,10 +34,11 @@ const pickQuestion = (q) => ({
  * @param {object} o.speech      createSpeechInput() object ({ createRecognizer })
  * @param {string} o.inputMode   'speech' | 'keyboard' (decided before the session)
  * @param {object} o.inputInfo   { setting, reason, availability } saved in the record
+ * @param {number} [o.noiseStart=0]  resume: how many noises the cut-off session already made, so that every playback still gets a NEW noise
  */
 export function createStoryActivity({
   activityId, guideText, material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window,
-  onJudgment, speech, inputMode, inputInfo = {}, maxAnswerMs,
+  onJudgment, speech, inputMode, inputInfo = {}, maxAnswerMs, noiseStart = 0,
 }) {
   const input = createInputSession({ mode: inputMode, inputInfo }); // the input of THIS session: may fall back to the keyboard
   const total = volume.blocks * volume.itemsPerBlock;
@@ -49,7 +50,7 @@ export function createStoryActivity({
     return buffers.get(clipId);
   };
   const answerMs = maxAnswerMs ?? settings.answerWindowS * 1000;
-  let noiseCounter = 0;
+  let noiseCounter = noiseStart;
 
   return {
     id: activityId,

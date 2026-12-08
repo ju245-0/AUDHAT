@@ -12,6 +12,7 @@ import { EXAMPLE_NOTE, evaluateWithSettings } from '../designer/evaluate.js';
 import { hasExample } from '../designer/example.js';
 import { retagRecord } from '../designer/retag.js';
 import { PERIOD_PRESETS, STATUS, aggregateOverTime, isExcluded, parseTag, resolvePeriod } from '../scoring_v3/index.js';
+import { foldRecords } from '../flow/resume.js';
 
 export const REPORT_VERSION = 1;
 const OFFSET_MIN = 540; // days are cut in Korea time (same as the counselor screens)
@@ -265,7 +266,7 @@ function buildSummary({ userId, evals, flows, progress, errorTypes, dataQuality,
 export function buildReport({ records = [], settings = null, range = null, now, userId = null, excludedRecordIds = [] } = {}) {
   if (typeof now !== 'string' || Number.isNaN(Date.parse(now))) throw new TypeError('buildReport: now must be an ISO date-time string');
   const inRange = (r) => !range || (r.recordedAt >= range.from && r.recordedAt <= range.to);
-  const mine = records.filter((r) => regular(r) && inRange(r));
+  const mine = foldRecords(records).filter((r) => regular(r) && inRange(r)); // a continued day is one day; superseded (continued) sessions are left out
   const skip = new Set(excludedRecordIds);
   const corrected = mine.filter((r) => r.kind === 'session' && skip.has(r.id)).map((r) => r.id);
   const sessions = mine.filter((r) => r.kind === 'session' && !skip.has(r.id));

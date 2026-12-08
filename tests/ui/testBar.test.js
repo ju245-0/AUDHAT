@@ -228,20 +228,41 @@ describe('처음으로 (header) and the browser back button', () => {
     expect((await storage.getRecords({ kind: 'flow' }))[0].data.status).toBe('aborted');
   });
 
-  it('regular mode: the session just ends (no partial activity record is saved)', async () => {
+  it('regular mode: 중단 ends the day, KEEPS the partial activity record, and the 오늘의 활동 screen then offers 이어서 하기', async () => {
     makeApp();
     typeInto('#participant-code', 'P1'); click('.start');
     await until(() => q('input[name="preferred"]'));
     q('input[name="preferred"]').click(); click('.start-today');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok'));
-    click('.go-start');
-    await until(() => q('#participant-code'), 'start screen');
-    expect(await storage.getRecords({ kind: 'session' })).toEqual([]);
-    expect((await storage.getRecords({ kind: 'flow' }))[0].data.status).toBe('aborted');
+    expect(q('.go-start').hidden).toBe(true); expect(q('.abort-day').hidden).toBe(false);
+    click('.abort-day');
+    await until(() => q('.resume-today'), '이어서 하기');
+    const sessions = await storage.getRecords({ kind: 'session' });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ partial: true, data: { status: 'aborted' } });
+    expect(sessions[0].data.resumeState).toMatchObject({ version: 1, currentBlock: 0 }); // cut off in the guide: nothing but the guide had happened
+    expect((await storage.getRecords({ kind: 'flow' }))[0].data).toMatchObject({ status: 'aborted', interruptedReason: 'user_abort', abortedBy: 'user' });
+    expect(q('.abort-day').hidden).toBe(true); // not a day running any more
   });
 
-  it('browser back: an entry is pushed when the start screen is left; back asks the same question and puts the entry back', async () => {
+  it('regular mode: 중단 asks first; "no" changes nothing', async () => {
+    makeApp();
+    typeInto('#participant-code', 'P1'); click('.start');
+    await until(() => q('input[name="preferred"]'));
+    q('input[name="preferred"]').click(); click('.start-today');
+    await until(() => q('.begin')); click('.begin');
+    await until(() => q('.guide-ok'));
+    confirmAnswers.push(false);
+    click('.abort-day');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(confirmAsked).toHaveLength(1);
+    expect(q('.guide-ok')).not.toBeNull();
+    expect(await storage.getRecords({ kind: 'session' })).toHaveLength(1); // only the checkpoint saved after the load, still in progress
+    expect((await storage.getRecords({ kind: 'session' }))[0].data.status).toBe('in_progress');
+  });
+
+  it('browser back: an entry is pushed when the start screen is left; while the day runs back does NOTHING (no question, the entry is put back)', async () => {
     const pushed = vi.spyOn(window.history, 'pushState');
     makeApp();
     typeInto('#participant-code', 'P1'); click('.start');
@@ -250,14 +271,14 @@ describe('처음으로 (header) and the browser back button', () => {
     q('input[name="preferred"]').click(); click('.start-today');
     await until(() => q('.begin')); click('.begin');
     await until(() => q('.guide-ok'));
-    confirmAnswers.push(false);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await Promise.resolve();
     expect(pushed).toHaveBeenCalledTimes(2); // the entry is back, so the next back is caught too
-    expect(confirmAsked).toHaveLength(1);
+    expect(confirmAsked).toHaveLength(0);
     expect(q('.guide-ok')).not.toBeNull();
-    confirmAnswers.push(true);
     window.dispatchEvent(new PopStateEvent('popstate'));
-    await until(() => q('#participant-code'), 'start screen');
+    await Promise.resolve();
+    expect(pushed).toHaveBeenCalledTimes(3);
+    expect(q('.guide-ok')).not.toBeNull();
   });
 });

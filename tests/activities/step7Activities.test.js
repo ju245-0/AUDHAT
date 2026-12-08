@@ -9,6 +9,7 @@ import { tagSentence } from '../../src/activities/dictation/tagging.js';
 import { ACTIVITY_MODULES } from '../../src/activities/registry.js';
 import { validateUnit } from '../../src/scoring_v3/tags.js';
 import { createStimulusProvider } from '../../src/stimuli/provider.js';
+import { planRestore } from '../../src/flow/resume.js';
 import { createAudioPlayback, runActivity } from '../../src/activities/framework/index.js';
 import { createMemoryStorage } from '../../src/storage/index.js';
 import { fakeAudioContext, fakeClock, fakeTarget, keyEvent } from './fakes.js';
@@ -36,7 +37,7 @@ const ANSWER_WINDOWS = new Set([10000, 20000]);
  * answers: (index, item) => text   item = the sentence (dictation) or the question (recall / noise); returning null = let the answer window time out.
  * inputMode 'keyboard': the text is typed into the fake field (with keydown / input times), then Enter. 'speech': the fake recognizer says it, then Enter.
  */
-async function run({ activityId, inputMode = 'keyboard', mode = 'regular', volume = { blocks: 1, itemsPerBlock: 2 }, answers, seed = 7, onJudgment, uiExtra = {}, speechOptions = {} }) {
+async function run({ activityId, inputMode = 'keyboard', mode = 'regular', volume = { blocks: 1, itemsPerBlock: 2 }, answers, seed = 7, onJudgment, uiExtra = {}, speechOptions = {}, runOptions = {}, createExtra = {} }) {
   const mod = ACTIVITY_MODULES[activityId];
   const provider = createStimulusProvider({ loader: audioLoader, mode });
   const material = await mod.load(provider);
@@ -100,11 +101,11 @@ async function run({ activityId, inputMode = 'keyboard', mode = 'regular', volum
   };
   activity = CREATE[activityId]({
     material, provider, volume, settings: mod.settings(), seed, keyTarget, wait, ui, onJudgment, speech, inputMode,
-    inputInfo: { setting: 'auto', reason: 'test', availabilityState: 'available' },
+    inputInfo: { setting: 'auto', reason: 'test', availabilityState: 'available' }, ...createExtra,
   });
   const result = await runActivity({
     activity, services: { clock, audio, storage, ui: {}, doc: fakeTarget({ visibilityState: 'visible' }), win: fakeTarget() },
-    identity: { userId: mode === 'regular' ? 'P001' : mode.toUpperCase(), mode }, settings: mod.settings(), stimulusSetVersion: await provider.stimulusSetVersion(activityId),
+    identity: { userId: mode === 'regular' ? 'P001' : mode.toUpperCase(), mode }, settings: mod.settings(), stimulusSetVersion: await provider.stimulusSetVersion(activityId), ...runOptions,
   });
   return { ...result, activity, audioContext, storage, items, speech, material, clock };
 }
@@ -297,4 +298,34 @@ describe('no audio of the participant in any record', () => {
       expect(stored).toHaveLength(1);
     }
   });
+});
+
+describe('resume: a story task cut off in block 2 plays the story again and asks both questions again (same story, same questions)', () => {
+  const clips = (r) => r.data.presented.map((p) => p.clipId);
+  const trials = (r) => r.data.raw.filter((x) => x.type === 'trial' || x.type === 'answer').map((x) => x.trialId);
+  for (const activityId of ['recall_answer', 'listening_in_noise', 'dictation']) {
+    it(activityId, async () => {
+      const volume = activityId === 'dictation' ? { blocks: 2, itemsPerBlock: 2 } : { blocks: 2, itemsPerBlock: 1 };
+      const cutAt = activityId === 'dictation' ? 3 : 2; // the answer that is open when it is cut off: the second sentence of block 2 / the first question of block 2
+      const answers = () => '네';
+      const whole = await run({ activityId, volume, answers, seed: 7, runOptions: { volume } });
+      const stop = new AbortController();
+      const part = await run({ activityId, volume, answers: (i) => { if (i === cutAt) stop.abort(); return '네'; }, seed: 7, runOptions: { volume, signal: stop.signal } }); // cut off while an answer of block 2 is open
+      expect(part.aborted).toBe(true);
+      const s1 = { ...part.record, id: part.recordId };
+      const plan = planRestore(s1, { stimulusSetVersion: s1.stimulusSetVersion });
+      expect(plan).toMatchObject({ ok: true, fromBlock: 2, skipPractice: true });
+      expect(plan.supersededTrialIds.every((id) => id.startsWith('b2'))).toBe(true);
+      const again = await run({ activityId, volume: plan.volume, answers, seed: plan.seed, runOptions: { volume: plan.volume, resume: plan }, createExtra: { noiseStart: plan.noiseStart } });
+      expect(again.record.data.status).toBe('completed');
+      expect(clips(again.record)).toEqual(clips(whole.record)); // the same story clips and question clips in the same order
+      expect(again.record.data.units.map((u) => u.id)).toEqual(whole.record.data.units.map((u) => u.id)); // both questions again, none twice
+      expect(again.record.completedTrials).toBe(whole.record.completedTrials);
+      if (activityId === 'listening_in_noise') {
+        const noiseOf = (r, id) => r.data.raw.filter((x) => x.type === 'noise' && x.trialId.startsWith(id)).map((x) => x.noiseSeed);
+        expect(noiseOf(s1, 'b2').length).toBeGreaterThan(0); expect(noiseOf(again.record, 'b2').length).toBeGreaterThan(0);
+        expect(noiseOf(again.record, 'b2')).not.toEqual(noiseOf(s1, 'b2')); // a NEW noise for the story that is played again
+      }
+    });
+  }
 });

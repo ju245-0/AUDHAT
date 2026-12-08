@@ -94,18 +94,19 @@ describe('오늘의 활동: three states', () => {
     expect(document.body.textContent).not.toContain('마음에 드는 활동');
   });
 
-  it('2 -> running: 이어서 하기 reopens the same day record, keeps the completed activity, and starts at the interrupted one', async () => {
+  it('2 -> running: 이어서 하기 writes a NEW day record that continues the interrupted one, keeps the completed activity, and starts at the interrupted one', async () => {
     const storage = await open([dayRec('F1', 'interrupted', [row(1, TODAYS[0], 'completed', 'S1'), row(2, TODAYS[1], 'aborted', 'S2')], { endedAt: NOW().toISOString(), interruptedReason: INTERRUPTED_REASON })]);
     q('.resume-today').click();
     await until(() => !q('.resume-today') && q('.screen')?.textContent.includes('instruction_key')); // the start screen of the cut-off activity (the first one is not run again)
     const days = await storage.getRecords({ userId: 'P1', mode: 'regular', kind: 'flow' });
-    expect(days).toHaveLength(1);
-    expect(days[0].id).toBe('F1');
-    expect(days[0].data.status).toBe('in_progress');
-    expect(days[0].data.interruptedReason).toBeUndefined();
-    expect(days[0].data.plan.map((p) => p.status)).toEqual(['completed', 'pending']);
-    expect(days[0].data.plan[0].sessionId).toBe('S1');
-    expect(days[0].data.resumes).toHaveLength(1);
+    expect(days).toHaveLength(2); // F1 stays as it was; the continued day is a new record
+    expect(days.find((d) => d.id === 'F1').data.status).toBe('interrupted');
+    const f2 = days.find((d) => d.id !== 'F1');
+    expect(f2.data).toMatchObject({ status: 'in_progress', continues: 'F1', rootId: 'F1' });
+    expect(f2.data.interruptedReason).toBeUndefined();
+    expect(f2.data.plan.map((p) => p.status)).toEqual(['completed', 'pending']);
+    expect(f2.data.plan[0].sessionId).toBe('S1');
+    expect(f2.data.resumes).toHaveLength(1);
   });
 
   it('a tab that was closed mid-activity (day still in_progress with a session checkpoint) is recovered on opening the screen and shows 이어서 하기', async () => {

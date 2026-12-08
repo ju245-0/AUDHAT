@@ -23,7 +23,7 @@ export const PAD_CODE = { bu: 'Digit4', bd: 'Digit1', t: 'Digit5', s: 'Digit2', 
  * @param {(info:{sources:any[], call:number, press:(key:string, perfMs:number)=>void, activity:object})=>void} [o.onPlay]
  *        called at every long wait() in which new audio was scheduled
  */
-export async function runWith({ activityId, folders, loadMaterial, create, settings, volume, onPlay, mode = 'regular', seed = 5, extra = {}, minWaitMs = 1000 }) {
+export async function runWith({ activityId, folders, loadMaterial, create, settings, volume, onPlay, mode = 'regular', seed = 5, extra = {}, minWaitMs = 1000, runOptions = {} }) {
   const loader = stubLoader(folders);
   const provider = createStimulusProvider({ loader, mode });
   const material = await loadMaterial(provider);
@@ -48,7 +48,7 @@ export async function runWith({ activityId, folders, loadMaterial, create, setti
   activity = create({ material, provider, volume, settings, seed, keyTarget, wait, ui: {}, ...extra });
   const result = await runActivity({
     activity, services: { clock, audio, storage, ui: {}, doc: fakeTarget({ visibilityState: 'visible' }), win: fakeTarget() },
-    identity: { userId: mode === 'regular' ? 'P001' : mode.toUpperCase(), mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(activityId),
+    identity: { userId: mode === 'regular' ? 'P001' : mode.toUpperCase(), mode }, settings, stimulusSetVersion: await provider.stimulusSetVersion(activityId), ...runOptions,
   });
   return { ...result, activity, audioContext, storage, material };
 }

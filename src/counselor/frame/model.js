@@ -8,6 +8,7 @@ import { hasExample } from '../../designer/example.js';
 import { describeTimes, elementResults, evaluateSession, isCompleted, sessionFacts, tagLabel } from '../../report/buildReport.js';
 import { parseTag } from '../../scoring_v3/index.js';
 import { trialDetails } from '../data.js';
+import { foldRecords } from '../../flow/resume.js';
 
 export const OFFSET_MIN = 540;
 export const STATUS_LABEL = Object.freeze({ completed: '완료', interrupted: '중단', in_progress: '진행 중' });
@@ -27,7 +28,7 @@ const isCorrect = (u) => u.tags.some((t) => CORRECT.has(parseTag(t).code));
  * label = "MM/DD-n" (n = which one of that day). status: completed | interrupted | in_progress. partial = not everything was completed.
  */
 export function groupDaySessions(records) {
-  const reg = records.filter((r) => (r.mode ?? 'regular') === 'regular');
+  const reg = foldRecords(records).filter((r) => (r.mode ?? 'regular') === 'regular'); // a continued day is one day; superseded sessions are left out
   const flows = reg.filter((r) => r.kind === 'flow');
   const sess = reg.filter((r) => r.kind === 'session');
   const bySession = new Map();

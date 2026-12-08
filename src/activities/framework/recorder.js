@@ -10,7 +10,9 @@
 //   settings:  the settings the session ran with (windows etc.)
 //   checkNotes?: string   (check mode only: one free-text note for the whole session)
 //   evaluation?: { participation: 1-5 }   (daily flow: the participant's own raw answer after the activity; never a score)
-//   flow?: { dailySessionId, order }      (daily flow: which day-session the record belongs to)
+//   flow?: { dailySessionId, order }      (daily flow: which day-session the record belongs to; dailySessionId = the FIRST day record of the day)
+//   volume?: { blocks, itemsPerBlock }, clockOrigin?, resumeState?   (regular mode: what "resume from the interrupted block" needs, see runner.js)
+//   resume?: { of, fromBlock, ... }       (a session that continues an interrupted one; src/flow/resume.js)
 // }
 
 /** Smallest visible step of performance.now(), measured over a few reads (null when it cannot be measured). */
@@ -44,6 +46,13 @@ export function createRecorder() {
     set(key, value) { state.extra[key] = value; },
     get completedTrials() { return state.completedTrials; },
     snapshot() { return JSON.parse(JSON.stringify(state)); },
+    /** How many units / raw events / presented clips / completed trials exist now (the arrays only ever grow: used to cut a session into blocks). */
+    counts() { return { units: state.units.length, raw: state.raw.length, presented: state.presented.length, completedTrials: state.completedTrials }; },
+    /** Resume: start with what an earlier session had recorded up to a block boundary (copies; see src/flow/resume.js). Call before anything else is recorded. */
+    restore(prefix) {
+      state.units = JSON.parse(JSON.stringify(prefix.units ?? [])); state.raw = JSON.parse(JSON.stringify(prefix.raw ?? []));
+      state.presented = JSON.parse(JSON.stringify(prefix.presented ?? [])); state.completedTrials = prefix.completedTrials ?? 0;
+    },
   };
 }
 

@@ -9,7 +9,11 @@
 //          preference: { todays: [...], chosen } | null,        regular mode only
 //          allocation?: { snapshot of the personalization allocation (src/designer/allocation.js) }   only when the allocation chose today's activities (older records do not have it)
 //          dailyEvaluation: { text, answeredAt } | null,         the participant's own free text, raw
-//          resultsViewedAt: string | null }
+//          resultsViewedAt: string | null,
+//          interruptedReason?: 'tab_closed_or_crashed' | 'user_abort',  abortedBy?: 'user'      why a day that is not completed stopped
+//          continues?: <id of the day record this one continues>, rootId?: <id of the first day record of the day>, resumes?: [...]   only on a day that was continued (see src/flow/resume.js) }
+import { foldDays } from './resume.js';
+
 export const FLOW_KIND = 'flow';
 export const FLOW_ACTIVITY_ID = 'daily_flow';
 
@@ -30,6 +34,10 @@ export function newFlowRecord({ id, userId, mode, now = new Date(), plan, prefer
 
 /** Why a day or session was cut off when nobody closed it properly: the page was closed or crashed (the app cannot tell which). */
 export const INTERRUPTED_REASON = 'tab_closed_or_crashed';
+/** A day or activity the participant stopped on purpose with the 중단 button. */
+export const USER_ABORT_REASON = 'user_abort';
+/** Reasons after which the 오늘의 활동 screen offers 이어서 하기. */
+export const RESUMABLE_REASONS = [INTERRUPTED_REASON, USER_ABORT_REASON];
 
 /**
  * Mark day-sessions of this user that are still 'in_progress' (and are not the one running now) as 'interrupted' with a reason, and do the same
@@ -40,21 +48,23 @@ export const INTERRUPTED_REASON = 'tab_closed_or_crashed';
 export async function recoverAbandoned(storage, userId, mode, { exceptId = null, now = new Date(), isLive = null } = {}) {
   const at = now.toISOString();
   const rows = await storage.getRecords({ userId, mode, kind: FLOW_KIND });
-  const cut = new Map(); // dayId -> [{ order, sessionId }]
+  const rootOf = (r) => r.data?.rootId ?? r.id; // a continued day has several day records; the sessions of the day point at the FIRST one
+  const isExcept = (r) => exceptId !== null && (r.id === exceptId || rootOf(r) === exceptId);
+  const cut = new Map(); // root id -> [{ order, sessionId }]
   let n = 0;
   for (const s of await storage.getRecords({ userId, mode, kind: 'session' })) {
     if (s.data?.status !== 'in_progress') continue;
     const dayId = s.data.flow?.dailySessionId ?? null;
     if (exceptId !== null && dayId === exceptId) continue;
-    if (isLive && dayId && rows.some((r) => r.id === dayId && r.data.status === 'in_progress' && isLive(r))) continue; // its day is alive in another tab
+    if (isLive && dayId && rows.some((r) => rootOf(r) === dayId && r.data.status === 'in_progress' && isLive(r))) continue; // its day is alive in another tab
     await storage.saveRecord({ ...s, partial: true, data: { ...s.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, recovered: true } });
     if (dayId) cut.set(dayId, [...(cut.get(dayId) ?? []), { order: s.data.flow.order, sessionId: s.sessionId }]);
     n += 1;
   }
   for (const r of rows) {
-    if (r.id === exceptId || r.data.status !== 'in_progress') continue;
+    if (isExcept(r) || r.data.status !== 'in_progress') continue;
     if (isLive?.(r)) continue; // alive in another tab (fresh heartbeat or the lock is held): never touched
-    const links = cut.get(r.id) ?? [];
+    const links = cut.get(rootOf(r)) ?? [];
     const plan = r.data.plan.map((p) => { const l = links.find((x) => x.order === p.order); if (l) return { ...p, status: 'aborted', sessionId: l.sessionId }; return p.status === 'pending' ? { ...p, status: 'not_run' } : p; });
     await storage.saveRecord({ ...r, data: { ...r.data, status: 'interrupted', endedAt: at, interruptedReason: INTERRUPTED_REASON, plan } });
     n += 1;
@@ -65,20 +75,22 @@ export async function recoverAbandoned(storage, userId, mode, { exceptId = null,
 /**
  * Which of the three states the 오늘의 활동 screen is in (PURE; `day` = the participant's local day, YYYY-MM-DD):
  *   { state: 'done' }                       a day record of that day is 'completed' (same rule as the 결과 tab gate)
- *   { state: 'resume', record, next }       the NEWEST day record of that day was cut off by a closed / crashed tab (interruptedReason), at least one
- *                                           activity of it was completed or cut off midway, and `next` = the first plan row still to do
- *   { state: 'normal' }                     anything else (nothing started, a deliberate 처음으로/중단 = no interruptedReason, nothing left)
+ *   { state: 'resume', record, next }       the NEWEST day record of that day stopped without being completed: a closed / crashed tab or the 중단 button
+ *                                           (interruptedReason), at least one activity of it was completed or cut off, and `next` = the first plan row still to do.
+ *                                           `next` is null when every activity was done and only the day's closing (evaluation) is left.
+ *                                           `record` is the real newest day record (the continued day record is a NEW one that points at it).
+ *   { state: 'normal' }                     anything else (nothing started, a day left before any activity began, nothing resumable)
  * An interrupted activity is never counted as completed; a failed activity counts as tried (it is not run again).
  */
 export function todayState(flowRecords, day) {
   const mine = flowRecords.filter((r) => r.kind === FLOW_KIND && r.data?.day === day);
   if (mine.some((r) => r.data.status === 'completed')) return { state: 'done' };
   const last = [...mine].sort((a, b) => (a.data.startedAt < b.data.startedAt ? 1 : -1))[0];
-  if (last?.data.status !== 'interrupted' || last.data.interruptedReason !== INTERRUPTED_REASON) return { state: 'normal' };
+  if (!['interrupted', 'aborted'].includes(last?.data.status) || !RESUMABLE_REASONS.includes(last.data.interruptedReason)) return { state: 'normal' };
   const plan = last.data.plan ?? [];
-  const next = plan.find((p) => p.status !== 'completed' && p.status !== 'failed');
+  const next = plan.find((p) => p.status !== 'completed' && p.status !== 'failed') ?? null;
   const progressed = plan.some((p) => p.status === 'completed' || p.status === 'aborted');
-  return next && progressed ? { state: 'resume', record: last, next } : { state: 'normal' };
+  return next === null || progressed ? { state: 'resume', record: last, next } : { state: 'normal' };
 }
 
 const addDays = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return dayOf(d); };
@@ -90,7 +102,7 @@ const addDays = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d
  */
 export function homeSummary(flowRecords, today = dayOf()) {
   const completedByDay = new Map();
-  for (const r of flowRecords) {
+  for (const r of foldDays(flowRecords)) { // a continued day is ONE day
     const n = r.data.plan.filter((p) => p.status === 'completed').length;
     if (n > 0) completedByDay.set(r.data.day, (completedByDay.get(r.data.day) ?? 0) + n);
   }
@@ -104,7 +116,7 @@ export function homeSummary(flowRecords, today = dayOf()) {
 
 /** The "내 기록" list: one row per day-session, newest first (no scores). */
 export function recordsList(flowRecords) {
-  return flowRecords
+  return foldDays(flowRecords)
     .map((r) => ({ day: r.data.day, status: r.data.status, completed: r.data.plan.filter((p) => p.status === 'completed').length, id: r.id, startedAt: r.data.startedAt }))
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }

@@ -15,6 +15,7 @@ import { classifyTrialErrors, sentenceMeaningScore } from '../activities/dictati
 import { matchResult } from '../activities/qa/tagging.js';
 import { EXAMPLE_NOTE, scoreActivityUnits, scoreUsesExample } from '../designer/evaluate.js';
 import { CANNOT_RETAG_TEXT, retagRecord, unitsForScoring } from '../designer/retag.js';
+import { foldRecords } from '../flow/resume.js';
 
 export const KST_OFFSET_MINUTES = DEFAULT_SETTINGS.utcOffsetMinutes; // days are cut in Korea time (UTC+9)
 export const SESSION_KIND = 'session';
@@ -61,7 +62,7 @@ export const inPeriod = (records, range) => records.filter((r) => r.recordedAt >
 // ---------------------------------------------------------------- rows
 /** One row per activity session record (kind 'session'), oldest first. */
 export function sessionRows(records, offsetMinutes = KST_OFFSET_MINUTES) {
-  return records.filter((r) => r.kind === SESSION_KIND).map((r) => ({
+  return foldRecords(records).filter((r) => r.kind === SESSION_KIND).map((r) => ({
     id: r.id, userId: r.userId, sessionId: r.sessionId ?? null, activityId: r.activityId, mode: r.mode ?? 'regular',
     recordedAt: r.recordedAt, day: dayOfInstant(r.recordedAt, offsetMinutes),
     status: r.data?.status ?? (r.partial ? 'aborted' : 'completed'), partial: Boolean(r.partial), completedTrials: r.completedTrials ?? 0,
@@ -72,7 +73,7 @@ export function sessionRows(records, offsetMinutes = KST_OFFSET_MINUTES) {
 
 /** One row per day-session (kind 'flow'): the plan with statuses, the participation ratings and the free daily evaluation text. */
 export function flowRows(records, offsetMinutes = KST_OFFSET_MINUTES) {
-  return records.filter((r) => r.kind === FLOW_KIND).map((r) => ({
+  return foldRecords(records).filter((r) => r.kind === FLOW_KIND).map((r) => ({
     id: r.id, userId: r.userId, mode: r.mode ?? 'regular', startedAt: r.data.startedAt, day: dayOfInstant(r.data.startedAt ?? r.recordedAt, offsetMinutes),
     status: r.data.status, plan: r.data.plan.map((p) => ({ order: p.order, activityId: p.activityId, name: p.name, status: p.status, participation: p.participation ?? null })),
     dailyEvaluation: r.data.dailyEvaluation?.text ?? null, preferenceChosen: r.data.preference?.chosen ?? null,
@@ -220,11 +221,11 @@ export function createCounselorData(storage, { offsetMinutes = KST_OFFSET_MINUTE
     },
     /** All records (with data) of one participant in the included modes. */
     async recordsOf(userId, includeModes = ['regular']) {
-      return selectRecordsForAggregation(await read({ userId }), { includeModes });
+      return foldRecords(selectRecordsForAggregation(await read({ userId }), { includeModes }));
     },
     /** All records of the included modes (memo list, export of everything). */
     async allRecords(includeModes = ['regular']) {
-      return selectRecordsForAggregation(await read({}), { includeModes });
+      return foldRecords(selectRecordsForAggregation(await read({}), { includeModes }));
     },
     async recordById(id) { const [r] = await read({ ids: [id] }); return r ?? null; },
     /** Export document text of one participant (or everyone) for the included modes: the existing export module, filtered by mode. */
