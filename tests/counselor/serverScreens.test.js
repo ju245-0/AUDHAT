@@ -28,6 +28,7 @@ function fakeApi({ subjects, records = [], notes = [] }) {
       if (path === '/subjects') return res({ subjects });
       if (path.includes('/raw-records')) return res({ records: records.map((r) => ({ clientRecordId: r.id, record: r })), nextCursor: null, total: records.length });
       if (path.includes('/settings')) return res({ active: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 2 }, used: [{ ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1, records: 1 }, { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 2, records: 1 }], selected: { settingsUsed: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 2 }, document: null } });
+      if (path.endsWith('/consultations')) return res({ code: 'S-0001', versions: [], current: [] });
       if (path.endsWith('/notes')) return res(log());
       return res({}, 404);
     },
@@ -43,9 +44,9 @@ afterEach(() => { root?.remove(); root = null; });
 function setup(api, extra = {}) {
   root = document.createElement('div'); document.body.append(root);
   const frame = (...c) => mount(root, h('main', { class: 'wrap' }, ...c));
-  const downloads = []; let printed = 0;
-  const screens = createServerCounselorScreens({ frame, data: createServerCounselorData({ api }), nameOf: (id) => id, download: (t, n) => downloads.push([n, t]), print: () => { printed += 1; }, now: () => NOW, ...extra });
-  return { screens, downloads, printed: () => printed };
+  let printed = 0;
+  const screens = createServerCounselorScreens({ frame, data: createServerCounselorData({ api }), print: () => { printed += 1; }, now: () => NOW, ...extra });
+  return { screens, printed: () => printed };
 }
 const SUBJ = [{ code: 'S-0001', recordCount: 2, lastRecordAt: '2026-12-02T01:00:00.000Z', settingsSource: { ownerType: 'DESIGNER', version: 2 } }];
 
@@ -86,16 +87,17 @@ describe('screens', () => {
     const api = fakeApi({ subjects: SUBJ, records: [sess('r1'), sess('r2')] });
     const { screens } = setup(api); screens.showList();
     await until(() => q('.participant'), 'list');
-    expect(q('.participant').textContent).toContain('기록 2개'); expect(q('.participant').textContent).toContain('설계자 설정 버전 2');
+    expect(q('h2').textContent).toBe('Results'); expect(document.body.textContent).not.toContain('연결된 참가자의 기록을 읽기만');
     q('.participant-open').click();
-    await until(() => q('.settings-used'), 'subject');
-    expect(q('.settings-used').textContent).toContain('설계자 설정 버전 2');
-    expect(qa('.settings-select option').map((o) => o.value)).toEqual(['active', 'DESIGNER:1', 'DESIGNER:2']);
-    expect(qa('.session-item')).toHaveLength(2); expect(q('.top-test').disabled).toBe(true); expect(q('.top-demo').disabled).toBe(true);
+    await until(() => q('.top-detail'), 'subject');
+    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['Brief Report', '상세 기록']);
+    expect(q('.settings-used')).toBeNull(); expect(q('.settings-select')).toBeNull(); expect(document.body.textContent).not.toMatch(/점수 계산에 쓸 설정|정정 \d+건 반영|내장 기본값으로 계산/);
+    q('.top-detail').click(); await sleep(0);
+    expect(qa('.cx-day-select option').length).toBeGreaterThan(0);
   });
   it('exclusion needs a reason, is sent to the server, and the row is marked; unexclude sends a revoke', async () => {
     const api = fakeApi({ subjects: SUBJ, records: [sess('r1')] });
-    const { screens } = setup(api); await screens.showSubject('S-0001');
+    const { screens } = setup(api); await screens.showSubject('S-0001'); q('.top-detail').click(); await sleep(0);
     q('.exclude').click();
     await until(() => q('.exclude-confirm'), 'form');
     q('.exclude-confirm').click();
@@ -107,26 +109,19 @@ describe('screens', () => {
     await until(() => !q('.is-excluded') && api.calls.filter((c) => c[0] === 'POST').length === 2, 'revoked');
     expect(api.calls.filter((c) => c[0] === 'POST')[1][2]).toMatchObject({ entryType: 'exclusion_revoked', recordId: 'r1' });
   });
-  it('adds a note; the report shows "정정 N건 반영", the settings line and a toggle that changes the count', async () => {
-    const notes = [{ id: 1, entryType: 'exclusion', text: 'x', recordId: 'r1', reason: 'x', createdAt: '2026-12-03T00:00:00.000Z' }];
-    const api = fakeApi({ subjects: SUBJ, records: [sess('r1'), sess('r2', { recordedAt: '2026-12-02T02:00:00.000Z' })], notes });
-    const { screens, downloads, printed } = setup(api); await screens.showSubject('S-0001');
+  it('adds a note on the 상세 기록 tab; the removed report buttons are gone', async () => {
+    const api = fakeApi({ subjects: SUBJ, records: [sess('r1')], notes: [] });
+    const { screens } = setup(api); await screens.showSubject('S-0001'); q('.top-detail').click(); await sleep(0);
     q('.note-input').value = '관찰 메모'; q('.note-save').click();
     await until(() => api.calls.some((c) => c[0] === 'POST' && c[2].text === '관찰 메모'), 'note');
     await until(() => q('.note-row'), 'note shown');
-    q('.open-report').click();
-    await until(() => q('.report-settings-used'), 'report');
-    expect(q('.report-corrections').textContent).toContain('정정 1건 반영');
-    expect(q('.report-settings-used').textContent).toContain('설계자 설정 버전 2');
-    q('.toggle-exclusions').click();
-    await until(() => !q('.report-corrections').textContent.includes('정정 1건 반영'), 'toggled');
-    q('.export-raw').click(); q('.print-page').click();
-    expect(downloads[0][0]).toBe('S-0001_raw.csv'); expect(downloads[0][1]).toContain('S-0001'); expect(printed()).toBe(1);
+    for (const sel of ['.open-report', '.export-scores', '.export-raw', '.print-page']) expect(q(sel)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/상세 리포트|점수 CSV|원자료 CSV|인쇄/);
   });
   it('an exclusion made by another counselor is shown with author, time and reason, and can be revoked by this one', async () => {
     const notes = [{ id: 1, entryType: 'exclusion', text: '졸음', recordId: 'r1', reason: '졸음', counselorCode: 'C-0002', createdAt: '2026-12-03T00:00:00.000Z' }];
     const api = fakeApi({ subjects: SUBJ, records: [sess('r1')], notes });
-    const { screens } = setup(api); await screens.showSubject('S-0001');
+    const { screens } = setup(api); await screens.showSubject('S-0001'); q('.top-detail').click(); await sleep(0);
     expect(q('.excluded-badge').textContent).toContain('C-0002'); expect(q('.excluded-badge').textContent).toContain('졸음');
     q('.unexclude').click(); await until(() => api.calls.some((c) => c[0] === 'POST' && c[2].entryType === 'exclusion_revoked'), 'revoke');
   });

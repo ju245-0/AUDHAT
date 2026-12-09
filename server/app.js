@@ -106,7 +106,7 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
     reply.clearCookie(COOKIE, { path: '/' });
     return { ok: true };
   });
-  app.post('/auth/activate', { config: { public: true }, preHandler: limit, schema: body({ code: str(100), loginId: str(64), password: str(256) }) }, async (req) => svc.activate(req.body));
+  app.post('/auth/activate', { config: { public: true }, preHandler: limit, schema: body({ code: str(100), loginId: str(64), password: str(256), name: str(200, 0), birthDate: str(20, 0) }, ['code', 'loginId', 'password']) }, async (req) => svc.activate(req.body));
   app.post('/auth/reset', { config: { public: true }, preHandler: limit, schema: body({ code: str(100), password: str(256) }) }, async (req) => svc.resetPassword(req.body));
   app.get('/me', { onRequest: auth(ANY_ROLE) }, async (req) => svc.me(req.user));
 
@@ -143,7 +143,7 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   });
 
   // ================================================================ subjects, records, notes
-  app.post('/subjects', { onRequest: auth(['admin']), schema: body({ ownerDesignerCode: CODE }, []) }, async (req, reply) => reply.code(201).send(svc.createUser(req.user, { roles: ['subject'], ownerDesignerCode: req.body?.ownerDesignerCode })));
+  app.post('/subjects', { onRequest: auth(['admin']), schema: body({ ownerDesignerCode: CODE, name: str(200, 0), birthDate: str(20, 0) }, []) }, async (req, reply) => reply.code(201).send(svc.createUser(req.user, { roles: ['subject'], ownerDesignerCode: req.body?.ownerDesignerCode, name: req.body?.name ?? null, birthDate: req.body?.birthDate ?? null })));
   app.post('/subjects/:code/reset-code', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => {
     const s = svc.subjectOrThrow(req.params.code);
     if (!s) throw new HttpError(403, 'forbidden', '권한이 없어요');
@@ -160,6 +160,11 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   app.get('/subjects/:code/settings', { onRequest: auth(['admin', 'designer', 'counselor']), schema: { ...params({ code: CODE }), querystring: { type: 'object', additionalProperties: false, properties: { version: { type: 'string', pattern: '^[0-9]{1,9}$' }, owner: { type: 'string', enum: ['designer', 'system'] } } } } },
     async (req) => svc.readSubjectSettings(req.user, req.params.code, req.query.version ? { version: Number(req.query.version), owner: req.query.owner ?? 'designer' } : null));
   app.get('/subjects/:code/counselors', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.listLinks(req.user, req.params.code));
+  // ---- participant profile (이름·생년월일) and consultation records: admin and LINKED counselors only (the service checks the link); designers and participants are refused
+  app.get('/subjects/:code/profile', { onRequest: auth(['admin', 'counselor']), schema: params({ code: CODE }) }, async (req) => svc.readProfile(req.user, req.params.code));
+  app.put('/subjects/:code/profile', { onRequest: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ name: str(200, 0), birthDate: str(20, 0) }) } }, async (req) => svc.setProfile(req.user, req.params.code, req.body));
+  app.get('/subjects/:code/consultations', { onRequest: auth(['admin', 'counselor']), schema: params({ code: CODE }) }, async (req) => svc.readConsultations(req.user, req.params.code));
+  app.post('/subjects/:code/consultations', { onRequest: auth(['counselor']), schema: { ...params({ code: CODE }), ...body({ consultDate: str(20, 0), story: str(20000, 0), opinion: str(20000, 0), prescription: str(20000, 0) }, ['consultDate']) } }, async (req, reply) => reply.code(201).send(svc.saveConsultation(req.user, req.params.code, req.body)));
   app.get('/subjects/:code/notes', { onRequest: auth(['admin', 'designer', 'counselor']), schema: params({ code: CODE }) }, async (req) => svc.readLog(req.user, req.params.code));
   app.post('/subjects/:code/notes', { onRequest: auth(['counselor']), schema: { ...params({ code: CODE }), ...body({ text: str(5000, 0), entryType: { type: 'string', enum: ['note', 'exclusion', 'exclusion_revoked'] }, recordId: str(200, 0), reason: str(1000, 0) }, []) } },
     async (req, reply) => reply.code(201).send(svc.addNote(req.user, req.params.code, req.body.text, null, { entryType: req.body.entryType ?? 'note', recordId: req.body.recordId ?? null, reason: req.body.reason ?? null })));

@@ -93,30 +93,45 @@ export function createAccountScreens({ frame, api, copyText, back, now = () => n
       if (!r.ok) { say(messageOf(r, '목록을 불러오지 못했어요'), true); return; }
       const reissue = (s) => askConfirm(confirmSlot, `${s.code}의 ${s.status === 'invited' ? '활성화' : '비밀번호 재설정'} 코드를 새로 만들까요? 이전에 만든 코드는 바로 쓸 수 없게 돼요. 코드를 받는 사람이 맞는지 먼저 확인해 주세요.`, '코드 만들기',
         () => run(api.post(`/subjects/${s.code}/reset-code`), '새 코드를 만들었어요.', (x) => { showCode(onceSlot, `${s.code} ${x.body.purpose === 'activation' ? '활성화' : '재설정'} 코드`, codeFrom(x), x.body.expiresAt); }));
+      const editProfile = (s) => {
+        const nm = h('input', { type: 'text', maxlength: '40', value: s.profile?.name ?? '', 'aria-label': '이름', class: 'profile-name-input' });
+        const bd = h('input', { type: 'date', value: s.profile?.birthDate ?? '', max: new Date(now().getTime() - now().getTimezoneOffset() * 60000).toISOString().slice(0, 10), 'aria-label': '생년월일', class: 'profile-birth-input' });
+        confirmSlot.replaceChildren(h('div', { class: 'confirm-box card', role: 'group', 'aria-label': `${s.code} 이름·생년월일` },
+          h('p', { class: 'confirm-text' }, `${s.code}의 이름과 생년월일을 고쳐요. 두 칸 모두 적어 주세요.`), nm, bd,
+          h('button', { type: 'button', class: 'profile-save', onclick: async () => { const r = await run(api.put(`/subjects/${s.code}/profile`, { name: nm.value.trim(), birthDate: bd.value }), `${s.code}의 이름·생년월일을 저장했어요.`); if (r) { confirmSlot.replaceChildren(); await refresh(); } } }, '저장'),
+          h('button', { type: 'button', class: 'confirm-no link', onclick: () => confirmSlot.replaceChildren() }, '취소')));
+      };
       const reassign = (s, v) => askConfirm(confirmSlot, `${s.code}의 담당 설계자를 ${v === 'none' ? '"담당 없음"' : v}(으)로 바꿀까요? 이 참가자에게 적용되는 설정이 바로 바뀌어요. 이미 쌓인 기록은 그대로예요.`, '바꾸기',
         async () => { await run(api.put(`/subjects/${s.code}/designer`, { designerCode: v === 'none' ? null : v }), `${s.code}의 담당 설계자를 바꿨어요.`); await refresh(); }, refresh);
       list.replaceChildren(r.body.subjects.length === 0 ? h('p', {}, '아직 참가자가 없어요.') : h('div', { class: 'table-wrap' }, h('table', { class: 'subjects' },
         h('caption', {}, admin ? '전체 참가자' : '내 참가자'),
-        h('thead', {}, h('tr', {}, ['코드', '담당 설계자', '상태', '결과 공개', '적용 설정', admin ? '' : null].filter((t) => t !== null).map((t) => h('th', { scope: 'col' }, t)))),
+        h('thead', {}, h('tr', {}, ['코드', admin ? '이름' : null, admin ? '생년월일' : null, '담당 설계자', '상태', '결과 공개', '적용 설정', admin ? '' : null].filter((t) => t !== null).map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, r.body.subjects.map((s) => h('tr', { 'data-code': s.code },
           h('th', { scope: 'row' }, s.code),
+          admin ? h('td', { class: 'profile-name' }, s.profile?.name ?? '-') : null, admin ? h('td', { class: 'profile-birth' }, s.profile?.birthDate ?? '-') : null,
           h('td', {}, admin ? ownerSelect(s.ownerDesignerCode ?? 'none', `owner-${s.code}`, (e) => { const v = e.target.value; if (v === '') { refresh(); return; } if (v === (s.ownerDesignerCode ?? 'none')) return; reassign(s, v); }) : (s.ownerDesignerCode ?? '-')),
           h('td', {}, STATUS_LABEL[s.status] ?? s.status),
           h('td', {}, h('label', {}, h('input', { type: 'checkbox', class: 'disclosure', checked: s.resultDisclosure, onchange: (e) => run(api.put(`/subjects/${s.code}/disclosure`, { resultDisclosure: e.target.checked }), '결과 공개 설정을 바꿨어요.', refresh) }), ' 결과 공개 표시(기록용)')),
           h('td', {}, settingsText(s)),
           admin ? h('td', { class: 'row-actions' }, h('button', { type: 'button', class: 'reset-code', onclick: () => reissue(s) }, s.status === 'invited' ? '활성화 코드 다시 만들기' : '비밀번호 재설정 코드'),
-            h('button', { type: 'button', class: 'manage-links', 'data-code': s.code, onclick: () => showLinks(s.code, { admin }) }, '상담가 연결')) : null))))));
+            h('button', { type: 'button', class: 'manage-links', 'data-code': s.code, onclick: () => showLinks(s.code, { admin }) }, '상담가 연결'),
+            h('button', { type: 'button', class: 'edit-profile', 'data-code': s.code, onclick: () => editProfile(s) }, '이름·생년월일 고치기')) : null))))));
     }
     // create form (admin): the designer is chosen on purpose, or "none" is chosen on purpose
     const createForm = () => {
       const pick = h('div', { class: 'field' }, h('label', { for: 'new-subject-owner' }, '담당 설계자'), ownerSelect('', 'new-subject-owner'));
       const err = h('p', { class: 'error', role: 'alert' }, '');
+      const newName = h('input', { type: 'text', id: 'new-subject-name', maxlength: '40', 'aria-label': '이름 (선택)' });
+      const newBirth = h('input', { type: 'date', id: 'new-subject-birth', 'aria-label': '생년월일 (선택)', max: new Date(now().getTime() - now().getTimezoneOffset() * 60000).toISOString().slice(0, 10) });
       return h('form', { class: 'create-subject-form', novalidate: true, onsubmit: (e) => {
         e.preventDefault(); err.textContent = '';
         const v = pick.querySelector('select').value;
         if (v === '') { err.textContent = '담당 설계자를 고르거나 "담당 없음"을 골라 주세요.'; return; }
-        run(api.post('/subjects', v === 'none' ? {} : { ownerDesignerCode: v }), '참가자 계정을 만들었어요.', (r) => { showCode(onceSlot, `${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt); return refresh(); });
+        const n = newName.value.trim(); const b = newBirth.value;
+        if ((n && !b) || (!n && b)) { err.textContent = '이름과 생년월일은 둘 다 적거나 둘 다 비워 두세요. (참가자가 회원가입 때 직접 적어도 돼요.)'; return; }
+        run(api.post('/subjects', { ...(v === 'none' ? {} : { ownerDesignerCode: v }), ...(n ? { name: n, birthDate: b } : {}) }), '참가자 계정을 만들었어요.', (r) => { showCode(onceSlot, `${r.body.code} 활성화 코드`, codeFrom(r), r.body.expiresAt); return refresh(); });
       } }, h('h3', {}, '참가자 계정 만들기'), pick,
+      h('div', { class: 'field' }, h('label', { for: 'new-subject-name' }, '이름 (선택)'), newName), h('div', { class: 'field' }, h('label', { for: 'new-subject-birth' }, '생년월일 (선택)'), newBirth),
       h('p', { class: 'hint' }, '"담당 없음"이면 설정은 전체 기본 설정을 따르고, 코드 재발급과 연결은 관리자만 해요. 코드는 만든 뒤 한 번만 보여요.'),
       h('button', { type: 'submit', class: 'create-subject' }, '참가자 만들기'), err);
     };

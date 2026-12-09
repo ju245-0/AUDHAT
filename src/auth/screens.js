@@ -75,17 +75,21 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
     const id = field('act-login-id', '아이디', { type: 'text', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', 'aria-describedby': 'act-id-hint' });
     const pw = passwordField('act-password', '비밀번호', { autocomplete: 'new-password', 'aria-describedby': 'act-pw-hint' });
     const pw2 = passwordField('act-password2', '비밀번호 한 번 더', { autocomplete: 'new-password' });
+    const personName = field('act-name', '이름', { type: 'text', maxlength: '40', autocomplete: 'name' });
+    const birth = field('act-birth', '생년월일', { type: 'date', max: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), autocomplete: 'bday' });
     const submit = h('button', { type: 'submit', class: 'activate-submit' }, '계정 만들기');
     const form = h('form', { class: 'activate-form', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); error.textContent = '';
-      if (!code.input.value.trim() || !id.input.value.trim() || !pw.input.value) { error.textContent = '빈 칸을 모두 채워 주세요.'; return; }
+      if (!code.input.value.trim() || !id.input.value.trim() || !pw.input.value || !personName.input.value.trim() || !birth.input.value) { error.textContent = '빈 칸을 모두 채워 주세요.'; return; }
+      if (personName.input.value.trim().length > 40) { error.textContent = '이름은 40자까지 적을 수 있어요.'; return; }
+      if (birth.input.value > birth.input.max) { error.textContent = '생년월일은 오늘 이후일 수 없어요.'; return; }
       if (pw.input.value.length < PASSWORD_MIN) { error.textContent = `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`; return; }
       if (pw.input.value !== pw2.input.value) { error.textContent = '비밀번호가 서로 달라요.'; return; }
       submit.disabled = true;
-      const r = await session.activate(code.input.value, id.input.value, pw.input.value);
+      const r = await session.activate(code.input.value, id.input.value, pw.input.value, { name: personName.input.value, birthDate: birth.input.value });
       submit.disabled = false;
       if (r.ok) showLogin('계정이 만들어졌어요. 방금 정한 아이디와 비밀번호로 로그인해 주세요.'); else error.textContent = r.message;
-    } }, code.row, id.row, h('p', { class: 'hint', id: 'act-id-hint' }, '아이디는 4~32자, 영문 소문자·숫자와 . _ - 만 써요. 대문자로 쓰면 소문자로 바뀌어요.'),
+    } }, code.row, personName.row, birth.row, id.row, h('p', { class: 'hint', id: 'act-id-hint' }, '아이디는 4~32자, 영문 소문자·숫자와 . _ - 만 써요. 대문자로 쓰면 소문자로 바뀌어요.'),
     pw.row, h('p', { class: 'hint', id: 'act-pw-hint' }, `비밀번호는 ${PASSWORD_MIN}자 이상이에요.`), pw2.row, submit, error);
     frame(h('h2', {}, '계정 만들기'), form, h('button', { type: 'button', class: 'back link', onclick: () => showLogin() }, '로그인으로 돌아가기'));
   }

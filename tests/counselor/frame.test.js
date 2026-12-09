@@ -27,6 +27,7 @@ function fakeApi() {
       if (path === '/subjects') return res({ subjects: SUBJ });
       if (path.includes('/raw-records')) return res({ records: RECORDS.map((r) => ({ clientRecordId: r.id, record: r })), nextCursor: null, total: RECORDS.length });
       if (path.includes('/settings')) return res({ active: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, used: [], selected: { settingsUsed: { ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1 }, document: DOC } });
+      if (path.endsWith('/consultations')) return res({ code: 'S-0001', versions: [], current: [] });
       if (path.endsWith('/notes')) return res({ notes: [], excludedRecordIds: [] });
       return res({}, 404);
     },
@@ -37,31 +38,32 @@ let root;
 afterEach(() => { root?.remove(); root = null; DOC = { ...preset, exampleCells: { activityScoreWeights: { cheongbaek_flags: { COR: true } } } }; });
 async function open() {
   root = document.createElement('div'); document.body.append(root);
-  const screens = createServerCounselorScreens({ frame: (...c) => mount(root, h('main', { class: 'wrap' }, ...c)), data: createServerCounselorData({ api: fakeApi() }), nameOf: (id) => id, download: () => {}, print: () => {}, now: () => '2026-12-03T03:00:00.000Z' });
+  const screens = createServerCounselorScreens({ frame: (...c) => mount(root, h('main', { class: 'wrap' }, ...c)), data: createServerCounselorData({ api: fakeApi() }), print: () => {}, now: () => '2026-12-03T03:00:00.000Z' });
   await screens.showSubject('S-0001');
+  await click('.top-detail');
 }
+const pickDay = async (i) => { const sel = q('.cx-day-select'); sel.value = sel.options[i].value; sel.dispatchEvent(new Event('change')); await sleep(0); };
 
 describe('frame: top tabs, left lists, right tabs', () => {
-  it('top tabs keep 테스트/시연 기록 as disabled with the real reason (no 준비 중); the right tabs are in the old order', async () => {
+  it('two top tabs only (Brief Report, 상세 기록); no test/demo tabs; the right tabs are in the old order', async () => {
     await open();
-    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['일반 기록', '테스트 기록', '시연 기록']);
-    expect(qa('.top-tab').map((b) => b.disabled)).toEqual([false, true, true]);
-    expect(q('.top-test').title).toBe('테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.'); expect(q('.top-demo').title).toBe(q('.top-test').title); expect(q('.frame-top-why').textContent).toContain('이 기기에만 저장되며 서버에 올라가지 않습니다.'); expect(q('.frame-root').textContent).not.toMatch(/(테스트|시연) 기록 \(준비 중\)/);
+    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['Brief Report', '상세 기록']);
+    expect(q('.frame-top-why')).toBeNull(); expect(document.body.textContent).not.toMatch(/테스트 기록|시연 기록|일반 기록/);
     expect(qa('.right-tab').map((b) => b.textContent)).toEqual(['세션 기록', '활동별 결과', '추이']);
   });
-  it('left lists: linked subjects and day sessions newest first; an interrupted one is marked [중단] and red', async () => {
+  it('날짜 선택: one full-width select, one option per day, newest first, with start time, minutes and status', async () => {
     await open();
-    expect(qa('.subject-item').map((b) => b.textContent)).toEqual(['S-0001', 'S-0002']);
-    const items = qa('.session-item'); expect(items).toHaveLength(2);
-    expect(items[0].textContent).toContain('[중단]'); expect(items[0].classList.contains('is-interrupted')).toBe(true); expect(items[1].textContent).toContain('[완료]');
-    expect(qa('.frame-session-select option')).toHaveLength(2); // the narrow-screen select mirrors the list
+    expect(q('label[for="cx-day-select"]').textContent).toBe('날짜 선택');
+    const opts = qa('.cx-day-select option').map((o) => o.textContent); expect(opts).toHaveLength(2);
+    expect(opts[0]).toMatch(/^2026-11-30 \d\d:\d\d · .+ · 중단$/); expect(opts[1]).toMatch(/^2026-11-29 \d\d:\d\d · .+ · 완료$/);
+    expect(q('.session-item')).toBeNull(); expect(q('.subject-item')).toBeNull();
   });
   it('세션 기록 shows the raw trial table (9 columns), the participation line and the daily evaluation', async () => {
     await open();
     expect(qa('.raw-trials thead th').map((t) => t.textContent)).toEqual(['번호', '블록', '자극', '응답', '반응시간(ms)', '결과', '값', '태그', '비고']);
     expect(q('.frame-participation').textContent).toContain('참여도 평가: 4 / 5');
     expect(q('.frame-daily-eval').textContent).toContain('재미있었어요');
-    await click('.session-item', 1);
+    await pickDay(1);
     expect(qa('.frame-activity-rec h3')[0].textContent).toContain('청기백기');
   });
 });
@@ -69,7 +71,7 @@ describe('frame: top tabs, left lists, right tabs', () => {
 describe('frame: 활동별 결과', () => {
   it('activity pills and the sidebar keep every old section; unsupported ones are listed as 준비 중 with a reason', async () => {
     await open(); await click('.right-results');
-    expect(q('.save-pdf').textContent).toBe('리포트 저장 (PDF)');
+    
     const pills = qa('.frame-pill').map((b) => b.textContent); expect(pills[0]).toBe('전체'); expect(pills).toContain('가중치 현황'); expect(qa('.frame-pill').find((b) => b.textContent === '가중치 현황').disabled).toBe(false); expect(pills).toContain('지시키 누르기'); expect(pills).toHaveLength(10);
     expect(q('.pill-weights').disabled).toBe(false);
     expect(q('.frame-all').textContent).toContain('합산하거나 순위를 매기지 않아요');
@@ -88,7 +90,7 @@ describe('frame: 활동별 결과', () => {
     await click('.pill-song_word'); expect(q('.frame-no-record').textContent).toBe('노래 속 단어 찾기: 기록 없음');
   });
   it('sections draw from the record: list, detail, blocks, errors, draft; every chart has a table toggle', async () => {
-    await open(); await click('.session-item', 1); await click('.right-results'); await click('.pill-cheongbaek_flags');
+    await open(); await pickDay(1); await click('.right-results'); await click('.pill-cheongbaek_flags');
     await click('.side-list'); expect(qa('.frame-section tbody tr')).toHaveLength(4);
     await click('.side-detail'); expect(q('.trial-select')).toBeTruthy();
     await click('.side-blocks'); expect(q('.frame-section').textContent).toContain('블록 번호가 없어');
@@ -127,7 +129,7 @@ describe('frame: 추이', () => {
   });
 });
 
-describe('frame: 가중치 현황 (read-only), 문항 수 경고 기준, 테스트·시연 안내', () => {
+describe('frame: 가중치 현황 (read-only), 문항 수 경고 기준', () => {
   it('the weights tab replaces the 준비 중 placeholder: shows the three versions, weights, links, windows and report settings, with no edit controls', async () => {
     await open(); await click('.right-results'); await click('.pill-weights');
     const w = q('.frame-weights'); expect(w).toBeTruthy();
@@ -167,12 +169,4 @@ describe('frame: 가중치 현황 (read-only), 문항 수 경고 기준, 테스�
     await open(); await click('.right-results'); await click('.pill-weights');
     const row = qa('.weights-report tbody tr').find((r) => r.textContent.includes('문항 수 경고 기준')); expect(row.textContent).toContain('7문항 미만'); expect(row.textContent).not.toContain('임시 기본값');
   });
-  it('테스트·시연 기록 tabs give the real reason, in the tab title and in the line below', async () => {
-    await open();
-    const why = '테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.';
-    expect(q('.top-test').title).toBe(why); expect(q('.top-demo').title).toBe(why);
-    expect(q('.frame-top-why').textContent).toContain(why);
-    expect(qa('.top-tab').every((b) => !b.textContent.includes('준비 중'))).toBe(true);
-  });
 });
-

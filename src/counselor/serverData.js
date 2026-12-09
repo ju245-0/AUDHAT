@@ -36,6 +36,10 @@ export function createServerCounselorData({ api }) {
     async addNote(code, text) { return need(await api.post(`/subjects/${encodeURIComponent(code)}/notes`, { text }), '메모를 저장하지 못했어요'); },
     async exclude(code, recordId, reason) { return need(await api.post(`/subjects/${encodeURIComponent(code)}/notes`, { entryType: 'exclusion', recordId, reason }), '제외 표시를 저장하지 못했어요'); },
     async revoke(code, recordId, reason = '') { return need(await api.post(`/subjects/${encodeURIComponent(code)}/notes`, { entryType: 'exclusion_revoked', recordId, ...(reason ? { reason } : {}) }), '제외를 취소하지 못했어요'); },
+    /** { versions, current }: every saved version of the consultation records and the latest version of each consult date. */
+    async consultations(code) { return need(await api.get(`/subjects/${encodeURIComponent(code)}/consultations`), '상담 기록을 불러오지 못했어요'); },
+    /** Saves a NEW version (the server never overwrites). payload = { consultDate, story, opinion, prescription }. */
+    async saveConsultation(code, payload) { return need(await api.post(`/subjects/${encodeURIComponent(code)}/consultations`, payload), '상담 메모를 저장하지 못했어요'); },
     forget() { cache.clear(); },
   };
 }

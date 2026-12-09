@@ -42,6 +42,21 @@ export function createServices({ db, now = () => new Date() }) {
   /** The only role of an account, or null when it has several (a login does not choose one). */
   const soleRole = (u) => (u.roles.length === 1 ? u.roles[0] : null);
 
+  // ------------------------------------------------------------ participant profile (이름·생년월일): its OWN table, never in records / settings / logs / exports
+  const KST_MS = 9 * 3600 * 1000;
+  const todayKst = () => new Date(now().getTime() + KST_MS).toISOString().slice(0, 10);
+  const isRealDate = (text) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(text ?? '')) return false; const d = new Date(`${text}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text; };
+  /** { name, birthDate } checked. The error messages never repeat what was typed. */
+  function checkProfile({ name, birthDate } = {}) {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (n.length < 1 || n.length > 40) fail(422, 'bad_profile', '이름은 1~40자로 적어 주세요');
+    if (!isRealDate(birthDate) || birthDate < '1900-01-01') fail(422, 'bad_profile', '생년월일은 YYYY-MM-DD 형식의 올바른 날짜로 적어 주세요');
+    if (birthDate > todayKst()) fail(422, 'bad_profile', '생년월일은 오늘 이후일 수 없어요');
+    return { name: n, birthDate };
+  }
+  const storeProfile = (subjectId, p) => run('INSERT INTO subject_profiles(subjectId, name, birthDate, updatedAt) VALUES (?,?,?,?) ON CONFLICT(subjectId) DO UPDATE SET name = excluded.name, birthDate = excluded.birthDate, updatedAt = excluded.updatedAt', subjectId, p.name, p.birthDate, at());
+  const profileOf = (subjectId) => { const r = one('SELECT name, birthDate FROM subject_profiles WHERE subjectId = ?', subjectId); return r ? { name: r.name, birthDate: r.birthDate } : null; };
+
   function nextCode(prefix) {
     run('INSERT INTO code_counters(prefix, n) VALUES (?, 1) ON CONFLICT(prefix) DO UPDATE SET n = n + 1', prefix);
     return `${prefix}-${String(one('SELECT n FROM code_counters WHERE prefix = ?', prefix).n).padStart(4, '0')}`;
@@ -57,12 +72,15 @@ export function createServices({ db, now = () => new Date() }) {
   }
 
   /** Create an account (invited, no loginId yet). Returns { code, activationCode, expiresAt }. actor = the creating user. */
-  function createUser(actor, { roles, ownerDesignerCode = null }) {
+  function createUser(actor, { roles, ownerDesignerCode = null, name = null, birthDate = null }) {
     if (!Array.isArray(roles) || roles.length === 0 || new Set(roles).size !== roles.length || roles.some((r) => !ROLES.includes(r))) fail(422, 'bad_roles', '역할이 올바르지 않아요');
     if (roles.includes('admin')) fail(403, 'admin_cli_only', '관리자 계정은 서버 명령(CLI)으로만 만들 수 있어요');
     if (roles.includes('subject') && roles.length > 1) fail(422, 'subject_single_role', '참가자 계정은 다른 역할과 함께 만들 수 없어요');
     const isSubject = roles.includes('subject');
     if (!isAdmin(actor)) fail(403, 'forbidden', '권한이 없어요'); // accounts of every kind (participants included) are created by an admin only
+    const given = (name !== null && name !== undefined) || (birthDate !== null && birthDate !== undefined);
+    if (given && !isSubject) fail(422, 'profile_only_subjects', '이름·생년월일은 참가자에게만 정해요');
+    const profile = given ? checkProfile({ name, birthDate }) : null; // optional here: both or neither
     return tx(db, () => {
       let owner = null;
       if (isSubject) {
@@ -76,6 +94,7 @@ export function createServices({ db, now = () => new Date() }) {
       const info = run('INSERT INTO users(code, status, ownerDesignerId, createdBy, createdAt) VALUES (?,?,?,?,?)', code, 'invited', owner, actor.id, at());
       const id = Number(info.lastInsertRowid);
       for (const r of roles) run('INSERT INTO user_roles(userId, role) VALUES (?,?)', id, r);
+      if (profile) { storeProfile(id, profile); audit(actor.code, 'profile.set', code, 'admin'); } // the audit row names the account only, never the values
       const inv = issueInvite(id, 'activation');
       audit(actor.code, 'account.create', code, 'admin');
       return { code, roles, activationCode: inv.code, expiresAt: inv.expiresAt };
@@ -139,12 +158,13 @@ export function createServices({ db, now = () => new Date() }) {
     return inv;
   }
 
-  function activate({ code, loginId, password }) {
+  function activate({ code, loginId, password, name, birthDate }) {
     return tx(db, () => {
       const inv = findInvite(code, 'activation');
       if (!inv) fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
       const user = userById(inv.userId);
       if (!user || user.status !== 'invited') fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
+      const profile = user.roles.includes('subject') ? checkProfile({ name, birthDate }) : null; // a new participant must give both; other accounts have none
       const id = checkLoginId(loginId);
       if (!id.ok) fail(422, 'bad_login_id', id.error);
       const pw = checkPassword(password, id.loginId);
@@ -152,6 +172,7 @@ export function createServices({ db, now = () => new Date() }) {
       if (one('SELECT 1 AS x FROM users WHERE loginId = ?', id.loginId)) fail(409, 'login_id_taken', '이미 쓰는 아이디예요. 다른 아이디를 정해 주세요');
       run("UPDATE users SET loginId = ?, passwordHash = ?, status = 'active', passwordChangedAt = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?", id.loginId, hashPassword(password), at(), user.id);
       run('UPDATE invites SET usedAt = ? WHERE id = ?', at(), inv.id);
+      if (profile) storeProfile(user.id, profile);
       audit(user.code, 'account.activate', user.code, soleRole(user));
       return { code: user.code, loginId: id.loginId };
     });
@@ -228,9 +249,61 @@ export function createServices({ db, now = () => new Date() }) {
   const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null, settingsSource: settingsSourceOf(s) });
 
   const recordStats = (s) => { const r = one("SELECT COUNT(*) AS n, MAX(json_extract(raw, '$.recordedAt')) AS last FROM records WHERE subjectId = ?", s.id); return { recordCount: r.n, lastRecordAt: r.last ?? null }; };
+  /** Who may read a participant's name / birth date / consultation records: the admin, and a counselor linked to that participant. NOT designers, participants (not even their own), anyone else. */
+  const canReadProfile = (u, s) => isAdmin(u) || (u.roles.includes('counselor') && activeLink(u.id, s.id));
+  const lastConsultOf = (s) => one('SELECT MAX(consultDate) AS d FROM consultations WHERE subjectId = ? AND consultDate <= ?', s.id, todayKst())?.d ?? null;
   function listSubjects(u) {
     const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'subject' ORDER BY u.code").map(hydrate);
-    return rows.filter((s) => canReadSubject(u, s)).map((s) => ({ ...subjectView(s), ...recordStats(s) }));
+    return rows.filter((s) => canReadSubject(u, s)).map((s) => ({ ...subjectView(s), ...recordStats(s), ...(canReadProfile(u, s) ? { profile: profileOf(s.id), lastConsultDate: lastConsultOf(s) } : {}) }));
+  }
+  /** One participant's profile: admin and linked counselors only. { code, profile: {name, birthDate} | null } */
+  function readProfile(actor, code) {
+    const s = subjectOrThrow(code);
+    if (!s || !canReadProfile(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    return { code: s.code, profile: profileOf(s.id) };
+  }
+  /** Admin only: set or correct a participant's name / birth date (an existing account without a profile gets one here). The audit row names the account, not the values. */
+  function setProfile(actor, code, input) {
+    const s = subjectOrThrow(code);
+    if (!isAdmin(actor) || !s) fail(403, 'forbidden', '권한이 없어요');
+    const p = checkProfile(input);
+    tx(db, () => { storeProfile(s.id, p); audit(actor.code, 'profile.set', s.code, 'admin'); });
+    return { code: s.code, profile: p };
+  }
+
+  // ------------------------------------------------------------ consultation records (append-only): counselor redesign stage 2
+  const MEMO_MAX = 5000;
+  const consultView = (r, version) => ({ id: r.id, consultDate: r.consultDate, memo: { story: r.story, opinion: r.opinion, prescription: r.prescription }, savedAt: r.savedAt, authorCode: codeOf(r.counselorId), version });
+  function consultRows(s) {
+    const rows = all('SELECT * FROM consultations WHERE subjectId = ? ORDER BY id', s.id);
+    const n = new Map();
+    return rows.map((r) => { const v = (n.get(r.consultDate) ?? 0) + 1; n.set(r.consultDate, v); return consultView(r, v); });
+  }
+  /** Every saved version (oldest first) and `current` = the latest version of each consult date. Admin (read) and linked counselors. */
+  function readConsultations(actor, code) {
+    const s = subjectOrThrow(code);
+    if (!s || !canReadProfile(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    const versions = consultRows(s);
+    const latest = new Map(); for (const v of versions) latest.set(v.consultDate, v);
+    audit(actor.code, 'consult.read', s.code, isAdmin(actor) ? 'admin' : 'counselor');
+    return { code: s.code, versions, current: [...latest.values()].sort((a, b) => (a.consultDate < b.consultDate ? -1 : a.consultDate > b.consultDate ? 1 : 0)) };
+  }
+  /** Save a NEW version of the consultation of one date (linked counselors only). Saving the same content again stores nothing. Nothing is edited or deleted. */
+  function saveConsultation(actor, code, { consultDate, story = '', opinion = '', prescription = '' } = {}) {
+    const s = subjectOrThrow(code);
+    if (!s || !actor.roles.includes('counselor') || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
+    if (!isRealDate(consultDate)) fail(422, 'bad_consult', '상담일은 YYYY-MM-DD 형식의 올바른 날짜로 적어 주세요');
+    const fields = { story, opinion, prescription };
+    for (const v of Object.values(fields)) if (typeof v !== 'string' || v.length > MEMO_MAX) fail(422, 'bad_consult', `메모는 ${MEMO_MAX}자까지 쓸 수 있어요`);
+    return tx(db, () => {
+      const prev = one('SELECT * FROM consultations WHERE subjectId = ? AND consultDate = ? ORDER BY id DESC LIMIT 1', s.id, consultDate);
+      if (prev && prev.story === story && prev.opinion === opinion && prev.prescription === prescription) {
+        return { saved: false, ...consultRows(s).filter((v) => v.id === prev.id)[0] };
+      }
+      const info = run('INSERT INTO consultations(subjectId, counselorId, consultDate, story, opinion, prescription, savedAt) VALUES (?,?,?,?,?,?,?)', s.id, actor.id, consultDate, story, opinion, prescription, at());
+      audit(actor.code, 'consult.save', s.code, 'counselor'); // account code only: no date text, no memo text
+      return { saved: true, ...consultRows(s).filter((v) => v.id === Number(info.lastInsertRowid))[0] };
+    });
   }
 
   /** Counselor links and the owner designer of a subject are managed by an admin only. */
@@ -479,7 +552,7 @@ export function createServices({ db, now = () => new Date() }) {
 
   // ------------------------------------------------------------ admin lists
   const userView = (u, forAdmin) => ({ code: u.code, roles: u.roles, status: u.status, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, createdAt: u.createdAt, ...(forAdmin ? { loginId: u.loginId } : {}) });
-  const listUsers = () => all('SELECT * FROM users ORDER BY code').map(hydrate).map((u) => userView(u, true));
+  const listUsers = () => all('SELECT * FROM users ORDER BY code').map(hydrate).map((u) => ({ ...userView(u, true), ...(u.roles.includes('subject') ? { profile: profileOf(u.id) } : {}) }));
   const me = (u) => ({ code: u.code, roles: u.roles, loginId: u.loginId, status: u.status, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, allowedModes: allowedModes(u) });
   const allowedModes = (u) => [...new Set([...(u.roles.includes('subject') ? ['regular'] : []), ...(isAdmin(u) || u.roles.includes('designer') ? ['test', 'demo', 'check'] : [])])];
 
@@ -506,7 +579,7 @@ export function createServices({ db, now = () => new Date() }) {
 
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
-    listSubjects, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
+    listSubjects, readProfile, setProfile, readConsultations, saveConsultation, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
     uploadRecord, listLinks, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

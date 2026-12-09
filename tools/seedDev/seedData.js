@@ -33,9 +33,10 @@ export function seedDev({ db, now = () => new Date() }) {
   const admin = svc.createAdmin(DEV_ACCOUNTS.admin);
   const adminUser = svc.userByCode(admin.code);
   out.push({ role: '관리자', code: admin.code, ...DEV_ACCOUNTS.admin });
+  const FICTIONAL = { kid1: { name: '가상 참가자 하나', birthDate: '2015-03-05' }, kid2: { name: '가상 참가자 둘', birthDate: '2014-11-20' } }; // obviously made-up names, local development only
   const make = (actor, roles, key, label, ownerDesignerCode = undefined) => {
     const made = svc.createUser(actor, { roles, ownerDesignerCode });
-    svc.activate({ code: made.activationCode, loginId: DEV_ACCOUNTS[key].loginId, password: DEV_ACCOUNTS[key].password });
+    svc.activate({ code: made.activationCode, loginId: DEV_ACCOUNTS[key].loginId, password: DEV_ACCOUNTS[key].password, ...(FICTIONAL[key] ?? {}) });
     out.push({ role: label, code: made.code, ...DEV_ACCOUNTS[key] });
     return svc.userByCode(made.code);
   };

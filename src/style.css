@@ -529,3 +529,47 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 }
 .results-trend .legend-title + .chart-legend { margin-top: 0; }
 .results-trend-body .chart-large { max-height: max(220px, calc(100vh - 398px)); } /* a big drawing that still leaves the heading, legend and axis on one screen (it narrows, keeping its left edge) */
+
+/* ---- counselor mode (Results / Brief Report / Today Memo): existing tokens only ---- */
+.cx-search { font: inherit; width: 100%; max-width: 420px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); margin: 4px 0 12px; }
+.cx-list td, .cx-list th { text-align: left; }
+.cx-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cx-top .cx-name { margin: 0; }
+.cx-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.cx-main { min-width: 0; }
+.cx-memo { position: sticky; top: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.cx-memo h3 { margin: 0; }
+.cx-memo .field { display: flex; flex-direction: column; gap: 4px; }
+.cx-memo textarea, .cx-memo input[type='date'] { font: inherit; width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.cx-memo textarea { resize: vertical; min-height: 5.5em; }
+.memo-status { min-height: 1.4em; color: var(--muted); font-size: 0.9rem; }
+.cx-section { margin: 14px 0 22px; }
+.cx-section h3 { margin: 0 0 8px; }
+.cx-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.cx-facts dt { color: var(--muted); font-size: 0.85rem; }
+.cx-facts dd { margin: 0; font-weight: 700; }
+.cx-memo-read dt { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+.cx-memo-read dd { margin: 2px 0 0; white-space: pre-wrap; }
+.cx-bar { display: flex; flex-direction: column; gap: 6px; }
+.cx-bar-row { display: grid; gap: 4px; }
+.cx-seg { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 4px; font-size: 0.8rem; text-align: center; min-width: 0; }
+.cx-seg-date { font-weight: 700; }
+.cx-seg-status { overflow-wrap: anywhere; }
+.cx-seg-done { background: color-mix(in srgb, var(--accent) 30%, var(--card)); border-color: var(--accent); }
+.cx-seg-resumed { background: color-mix(in srgb, var(--accent) 12%, var(--card)); border: 1px dashed var(--accent); }
+.cx-seg-aborted { background: repeating-linear-gradient(135deg, var(--card) 0 5px, var(--line) 5px 7px); }
+.cx-seg-none { background: var(--card); color: var(--muted); }
+.cx-m-of-n { margin: 6px 0 0; font-weight: 700; }
+.cx-picker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.cx-picker input[type='date'] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.cx-trend { text-align: left; }
+.cx-chart { width: 100%; max-width: 980px; text-align: left; }
+.cx-chart svg { max-width: 100%; height: auto; }
+.cx-day-pick { display: block; width: 100%; }
+.cx-day-select { width: 100%; display: block; }
+.cx-score-table th, .cx-score-table td { white-space: nowrap; }
+@media (max-width: 900px) {
+  .cx-layout { grid-template-columns: minmax(0, 1fr); }
+  .cx-memo { position: static; }
+  .cx-seg-status { writing-mode: vertical-rl; margin: 0 auto; }
+}

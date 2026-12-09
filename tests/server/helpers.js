@@ -25,7 +25,7 @@ export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}
     const r = subject ? await creator.post('/subjects', ownerDesignerCode ? { ownerDesignerCode } : {}) : await creator.post('/users', { roles });
     if (r.status !== 201) throw new Error(`create failed ${r.status} ${JSON.stringify(r.body)}`);
     const c = client();
-    const a = await c.post('/auth/activate', { code: r.body.activationCode, loginId, password });
+    const a = await c.post('/auth/activate', { code: r.body.activationCode, loginId, password, ...(subject ? { name: '가상참가자', birthDate: '2000-01-01' } : {}) });
     if (a.status !== 200) throw new Error(`activate failed ${a.status} ${JSON.stringify(a.body)}`);
     const l = await c.post('/auth/login', { loginId, password });
     if (l.status !== 200) throw new Error(`login failed ${l.status}`);

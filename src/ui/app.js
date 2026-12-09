@@ -632,7 +632,7 @@ export function createApp({ root, services }) {
     if (!u) { syncSlot.hidden = true; syncSlot.replaceChildren(); return; }
     const participant = participantView();
     const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null; // null = nothing to say (normal state)
-    mount(syncSlot, line, participant ? null : h('span', { class: 'who' }, u.code));
+    mount(syncSlot, line, participant || state.area === 'counselor' ? null : h('span', { class: 'who' }, u.code));
     syncSlot.hidden = Boolean(state.run) || syncSlot.childElementCount === 0; // nothing in it = no space reserved
   }
   session?.onSyncChange(syncRefresh);
@@ -653,13 +653,12 @@ export function createApp({ root, services }) {
   function enterArea(area) {
     state.mode = 'regular'; state.area = area;
     if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
-    if (area === 'counselor') { serverCounselor.showList(); return; }
+    if (area === 'counselor') { syncRefresh(); serverCounselor.showList(); return; }
     showStaffHome(area);
   }
   // B2a: the counselor area reads the linked subjects from the server (read-only; notes and exclusion marks are the only writes)
   const serverCounselor = session ? createServerCounselorScreens({
-    frame, data: createServerCounselorData({ api: session.api }), nameOf, now: () => (services.now ? services.now() : new Date()).toISOString(),
-    download: (text, name) => (services.download ?? ((t, n) => downloadJson(t, n, { type: 'text/csv;charset=utf-8' })))(text, name),
+    frame, data: createServerCounselorData({ api: session.api }), now: () => (services.now ? services.now() : new Date()).toISOString(),
     print: () => (services.print ?? (() => globalThis.print()))(),
     back: () => showAreaHome(), hasBack: () => session.route().kind === 'chooser',
   }) : null;

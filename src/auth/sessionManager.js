@@ -74,9 +74,9 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
         return { ok: false, message: failure(r) ?? MESSAGES.badLogin }; // never says whether the id exists
       } catch (e) { if (e instanceof ApiNetworkError) return { ok: false, message: MESSAGES.offline }; throw e; }
     },
-    async activate(code, loginId, password) {
+    async activate(code, loginId, password, profile = null) {
       try {
-        const r = await api.post('/auth/activate', { code: String(code ?? '').trim(), loginId: String(loginId ?? '').trim(), password: String(password ?? '') }, { anonymous: true });
+        const r = await api.post('/auth/activate', { code: String(code ?? '').trim(), loginId: String(loginId ?? '').trim(), password: String(password ?? ''), ...(profile ? { name: String(profile.name ?? '').trim(), birthDate: String(profile.birthDate ?? '').trim() } : {}) }, { anonymous: true });
         return r.ok ? { ok: true } : { ok: false, message: failure(r) ?? messageOf(r, '코드나 입력한 내용을 확인해 주세요.') };
       } catch (e) { if (e instanceof ApiNetworkError) return { ok: false, message: MESSAGES.offline }; throw e; }
     },

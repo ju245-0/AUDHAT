@@ -91,7 +91,24 @@ CREATE TABLE IF NOT EXISTS audit_log (
   at TEXT NOT NULL,
   role TEXT
 );
-${['settings_versions', 'counselor_notes', 'audit_log', 'records'].map((t) => `
+CREATE TABLE IF NOT EXISTS subject_profiles (
+  subjectId INTEGER PRIMARY KEY REFERENCES users(id),
+  name TEXT NOT NULL,
+  birthDate TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS consultations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subjectId INTEGER NOT NULL REFERENCES users(id),
+  counselorId INTEGER NOT NULL REFERENCES users(id),
+  consultDate TEXT NOT NULL,
+  story TEXT NOT NULL DEFAULT '',
+  opinion TEXT NOT NULL DEFAULT '',
+  prescription TEXT NOT NULL DEFAULT '',
+  savedAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_consult_subject ON consultations(subjectId, consultDate);
+${['settings_versions', 'counselor_notes', 'audit_log', 'records', 'consultations'].map((t) => `
 CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} rows are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} rows are immutable'); END;`).join('')}
 CREATE TRIGGER IF NOT EXISTS users_no_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'accounts are never deleted, only disabled'); END;
@@ -123,6 +140,17 @@ export const MIGRATIONS = [
     // Roles plan step 4: the role the actor acted as (admin | designer | counselor | subject), chosen by the server. Old rows stay NULL. The append-only triggers only block UPDATE / DELETE, so ADD COLUMN is allowed.
     const have = new Set(db.prepare('PRAGMA table_info(audit_log)').all().map((c) => c.name));
     if (!have.has('role')) db.exec('ALTER TABLE audit_log ADD COLUMN role TEXT');
+  } },
+  { id: '2026-12-subject-profiles', up(db) {
+    // Counselor redesign stage 1: name + birth date in their OWN table (never in records / settings / logs). Readable by the admin and the linked counselors only (services.js).
+    db.exec('CREATE TABLE IF NOT EXISTS subject_profiles (subjectId INTEGER PRIMARY KEY REFERENCES users(id), name TEXT NOT NULL, birthDate TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+  } },
+  { id: '2026-12-consultations', up(db) {
+    // Counselor redesign stage 2: append-only consultation records (one row per saved version of a consult date). Rows are immutable (triggers).
+    db.exec(`CREATE TABLE IF NOT EXISTS consultations (id INTEGER PRIMARY KEY AUTOINCREMENT, subjectId INTEGER NOT NULL REFERENCES users(id), counselorId INTEGER NOT NULL REFERENCES users(id), consultDate TEXT NOT NULL, story TEXT NOT NULL DEFAULT '', opinion TEXT NOT NULL DEFAULT '', prescription TEXT NOT NULL DEFAULT '', savedAt TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_consult_subject ON consultations(subjectId, consultDate);
+CREATE TRIGGER IF NOT EXISTS consultations_no_update BEFORE UPDATE ON consultations BEGIN SELECT RAISE(ABORT, 'consultations rows are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS consultations_no_delete BEFORE DELETE ON consultations BEGIN SELECT RAISE(ABORT, 'consultations rows are immutable'); END;`);
   } },
 ];
 

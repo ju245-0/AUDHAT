@@ -7,18 +7,13 @@ import { ACTIVITY_NAMES } from '../../designer/dictionary.js';
 import { EXAMPLE_NOTE } from '../../designer/evaluate.js';
 import { barChart, lineChart } from '../../results/charts.js';
 import { participationText } from '../data.js';
-import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, groupTitle, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
+import { dayOptionText } from '../consult/model.js';
+import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
 import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
-export const TEST_DEMO_WHY = '테스트·시연 기록은 이 기기에만 저장되며 서버에 올라가지 않습니다.';
-export const TOP_TABS = Object.freeze([
-  { id: 'regular', label: '일반 기록', ready: true },
-  { id: 'test', label: '테스트 기록', ready: false, why: TEST_DEMO_WHY },
-  { id: 'demo', label: '시연 기록', ready: false, why: TEST_DEMO_WHY },
-]);
 export const RIGHT_TABS = Object.freeze([{ id: 'records', label: '세션 기록' }, { id: 'results', label: '활동별 결과' }, { id: 'trend', label: '추이' }]);
 /** The 활동별 결과 sidebar (old order). `ready:false` sections stay in the list with the reason. */
 export const SIDEBAR = Object.freeze([
@@ -62,12 +57,11 @@ export function chartWithTable({ chart, head, rows, caption, cls = '' }) {
 }
 
 /**
- * @param {object} o
- * @param {Function} o.frame
- * @param {object} o.data
- * @param {object} o.deps  { st, code, subjects, load(), again(), settingsPicker, onSelectSubject(code), onList(), onReport(), exports, notes, exclusion } supplied by serverScreens
+ * 상세 기록: the old detail view of one participant (세션 기록 | 활동별 결과 | 추이), now ONE tab of the counselor screen. It has no participant list, no test / demo tabs and no settings picker:
+ * the day is chosen in the 「날짜 선택」 box (one option per DAY) and the scores use the settings in force. Returns the root element (the caller mounts it).
+ * @param {object} o  { code, bundle: {records, log, settings}, st, ui, hooks: { again, print, exclude, revoke, addNote, settingsLabel } }
  */
-export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks }) {
+export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   const { records, log, settings } = bundle;
   const groups = groupDaySessions(records);
   const excludedIds = st.applyExclusions ? log.excludedRecordIds : [];
@@ -85,23 +79,14 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
   const excludedSet = new Set(log.excludedRecordIds);
 
   const root = h('div', { class: 'frame-root' });
-  const topTabs = h('div', { class: 'frame-top-tabs', role: 'tablist', 'aria-label': '기록 종류' }, TOP_TABS.map((t) => h('button', {
-    type: 'button', class: `frame-tab top-tab top-${t.id}`, role: 'tab', 'aria-selected': String(t.id === 'regular'), disabled: !t.ready, title: t.ready ? null : t.why, onclick: () => {},
-  }, t.label)));
-  const topWhy = h('p', { class: 'note frame-top-why' }, `${TOP_TABS[1].label}·${TOP_TABS[2].label}: ${TEST_DEMO_WHY}`);
 
-  // ---- left: subject + session lists (wide) and the matching selects (narrow)
-  const left = h('nav', { class: 'frame-left', 'aria-label': '참가자와 세션' });
+  // ---- 날짜 선택: ONE full-width select, one option per DAY (a day with resumed parts is one option); newest first
+  const left = h('div', { class: 'cx-day-pick' });
   function drawLeft() {
-    const subjSelect = h('select', { class: 'frame-subject-select frame-narrow', 'aria-label': '참가자', onchange: (e) => hooks.openSubject(e.target.value) }, subjects.map((s) => h('option', { value: s.code, selected: s.code === code }, s.code)));
-    const subjList = h('ul', { class: 'frame-list frame-subjects frame-wide' }, subjects.map((s) => h('li', {}, h('button', { type: 'button', class: 'frame-item subject-item', 'data-code': s.code, 'aria-current': String(s.code === code), onclick: () => hooks.openSubject(s.code) }, s.code))));
     const rev = egroups.slice().reverse();
-    const sessSelect = h('select', { class: 'frame-session-select frame-narrow', 'aria-label': '세션(날짜순)', onchange: (e) => { ui.groupId = e.target.value; drawAll(); } },
-      rev.length ? rev.map((g) => h('option', { value: g.id, selected: g.id === ui.groupId }, groupTitle(g))) : h('option', { value: '' }, '(세션 없음)'));
-    const sessList = h('ul', { class: 'frame-list frame-sessions frame-wide' }, rev.length ? rev.map((g) => h('li', {}, h('button', {
-      type: 'button', class: `frame-item session-item${g.status === 'interrupted' ? ' is-interrupted' : ''}`, 'data-id': g.id, 'aria-current': String(g.id === ui.groupId), onclick: () => { ui.groupId = g.id; drawAll(); },
-    }, groupTitle(g)))) : h('li', { class: 'empty' }, '(세션 없음)'));
-    left.replaceChildren(h('div', { class: 'frame-col' }, h('h3', {}, '참가자'), subjSelect, subjList), h('div', { class: 'frame-col' }, h('h3', {}, '세션 (날짜순)'), sessSelect, sessList));
+    const sessSelect = h('select', { id: 'cx-day-select', class: 'frame-session-select cx-day-select', onchange: (e) => { ui.groupId = e.target.value; drawAll(); } },
+      rev.length ? rev.map((g) => h('option', { value: g.id, selected: g.id === ui.groupId }, dayOptionText(records, g))) : h('option', { value: '' }, '(기록 없음)'));
+    left.replaceChildren(h('label', { for: 'cx-day-select' }, '날짜 선택'), sessSelect);
   }
 
   // ---- right
@@ -129,7 +114,7 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
     const all = g.sessions;
     const evals = new Map(g.evals.map((s) => [s.record.id, s]));
     return h('div', { class: 'frame-records' },
-      h('p', { class: 'frame-session-head' }, `${code} · ${g.startedAt?.replace('T', ' ').slice(0, 16) ?? '-'} · ${STATUS_LABEL[g.status]}`),
+      h('p', { class: 'frame-session-head' }, dayOptionText(records, g)),
       g.corrected ? h('p', { class: 'note' }, `정정 ${g.excluded.length}건 반영: 제외 표시한 활동은 아래 표에는 보이지만 점수에는 들어가지 않아요.`) : null,
       all.length === 0 ? h('p', { class: 'empty' }, '이 세션에는 활동 기록이 없어요.') : all.map((r, i) => {
         const s = evals.get(r.id) ?? { record: r };
@@ -442,16 +427,9 @@ export function showSubjectFrame({ frame, code, subjects, bundle, st, ui, hooks 
   }
   function drawAll() { ensure(); drawLeft(); drawRightTabs(); drawBody(); }
 
-  const topbar = h('div', { class: 'frame-topbar no-print' },
-    h('button', { type: 'button', class: 'back link', onclick: hooks.toList }, '← 참가자 목록'), h('h2', {}, code),
-    h('div', { class: 'small-row' },
-      h('button', { type: 'button', class: 'open-report', onclick: hooks.report }, '상세 리포트'),
-      h('button', { type: 'button', class: 'export-scores', onclick: hooks.exportScores }, '점수 CSV'),
-      h('button', { type: 'button', class: 'export-raw', onclick: hooks.exportRaw }, '원자료 CSV'),
-      h('button', { type: 'button', class: 'print-page', onclick: () => hooks.print() }, '인쇄 / PDF로 저장')),
-    h('label', { class: 'toggle' }, h('input', { type: 'checkbox', class: 'toggle-exclusions', checked: st.applyExclusions, onchange: (e) => { st.applyExclusions = e.target.checked; hooks.again(); } }), ' 제외 표시 반영하기'),
-    hooks.settingsPicker, h('p', { class: 'report-corrections note', role: 'status' }, st.applyExclusions ? `정정 ${log.excludedRecordIds.length}건 반영` : `제외 표시를 반영하지 않은 값 (제외 표시 ${log.excludedRecordIds.length}건)`));
-  root.append(topbar, topTabs, topWhy, h('div', { class: 'frame-main' }, left, h('div', { class: 'frame-right' }, rightTabs, body)));
+  // 제외 표시 반영하기 stays (the counselor's own control); everything else of the old top bar (report / CSV / print buttons, settings picker, 정정 line) is gone
+  const exclusionToggle = h('label', { class: 'toggle no-print' }, h('input', { type: 'checkbox', class: 'toggle-exclusions', checked: st.applyExclusions, onchange: (e) => { st.applyExclusions = e.target.checked; hooks.again(); } }), ' 제외 표시 반영하기');
+  root.append(exclusionToggle, h('div', { class: 'frame-main cx-detail-main' }, left, h('div', { class: 'frame-right' }, rightTabs, body)));
   drawAll();
-  frame(root);
+  return root;
 }

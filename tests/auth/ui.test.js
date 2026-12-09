@@ -75,7 +75,12 @@ describe('activation screen', () => {
     const { server } = open(); await until(() => q('.to-activate'), 'link'); q('.to-activate').click();
     await until(() => q('.activate-form'), 'activate form');
     expect(text()).toContain('비밀번호는 8자 이상이에요'); expect(text()).toContain('대문자로 쓰면 소문자로 바뀌어요');
-    type('#act-code', 'BAD'); type('#act-login-id', 'New.Person'); type('#act-password', 'short'); type('#act-password2', 'short'); submit('.activate-form');
+    expect(q('label[for="act-name"]').textContent).toBe('이름'); expect(q('label[for="act-birth"]').textContent).toBe('생년월일'); expect(q('#act-birth').type).toBe('date');
+    type('#act-code', 'BAD'); type('#act-login-id', 'New.Person'); type('#act-password', 'long-enough-1'); type('#act-password2', 'long-enough-1'); submit('.activate-form');
+    expect(q('.error').textContent).toMatch(/빈 칸/); // name and birth date are required too
+    type('#act-name', '가상 이름'); type('#act-birth', '2999-01-01'); submit('.activate-form');
+    expect(q('.error').textContent).toMatch(/오늘 이후/);
+    type('#act-birth', '2012-05-05'); type('#act-password', 'short'); type('#act-password2', 'short'); submit('.activate-form');
     expect(q('.error').textContent).toMatch(/8자 이상/);
     type('#act-password', 'long-enough-1'); type('#act-password2', 'different-1'); submit('.activate-form');
     expect(q('.error').textContent).toMatch(/서로 달라요/);
@@ -84,6 +89,8 @@ describe('activation screen', () => {
     await until(() => q('.error').textContent.includes('활성화 코드를 확인'), 'server message');
     type('#act-code', 'GOOD-CODE'); submit('.activate-form');
     await until(() => q('.login-form'), 'back to login'); expect(text()).toContain('계정이 만들어졌어요');
+    const sent = server.state.calls.filter((c) => c.url === '/auth/activate').at(-1);
+    expect(JSON.stringify(sent.body ?? sent)).toContain('2012-05-05');
   });
 });
 
@@ -323,6 +330,6 @@ describe('participant UI text round: login keyboard, sync notice, account code',
     q('.logout').click(); await until(() => q('.login-form'), 'login');
     await login('des.one'); await until(() => q('.go-subjects'), 'designer home'); expect(q('.who').textContent).toBe('D-0001');
     q('.logout').click(); await until(() => q('.login-form'), 'login');
-    await login('couns.one'); await until(() => q('.who') || q('.participants') || q('.frame-root'), 'counselor'); expect(text()).toContain('C-0001');
+    await login('couns.one'); await until(() => text().includes('Results'), 'counselor'); expect(text()).toContain('Results'); expect(q('.who')).toBeNull(); expect(text()).not.toContain('C-0001'); // the counselor list no longer shows the account code
   });
 });
