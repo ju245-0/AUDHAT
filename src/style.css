@@ -588,3 +588,8 @@ table.matrix-table { border-collapse: collapse; }
 table.matrix-table th, table.matrix-table td { border: 1px solid var(--line, #d0d5dd); padding: 2px 4px; font-size: 0.85rem; white-space: nowrap; text-align: center; }
 table.matrix-table tbody th { text-align: left; }
 .wrap:has(.matrix-table) { max-width: 1200px; }
+.score-in { width: 4.5em; text-align: right; padding: 2px 4px; min-height: 36px; }
+.score-group { margin: 10px 0; }
+table.score-errors, table.score-combos { border-collapse: collapse; }
+table.score-errors th, table.score-errors td, table.score-combos th, table.score-combos td { border: 1px solid var(--line, #d0d5dd); padding: 2px 6px; font-size: 0.85rem; text-align: left; }
+.score-pairs summary { cursor: pointer; font-weight: 700; margin: 6px 0; }

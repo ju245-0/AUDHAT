@@ -15,15 +15,21 @@ import {
 } from './io.js';
 import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
+import { createIndividualPage } from './individualScreen.js';
+import { DIFFICULTY_MAX, DIFFICULTY_MIN, DIFFICULTY_SCALE } from './difficulty.js';
+import { BAND_LABEL, combinationRows, exampleScore, scoreTabView } from './scoreTab.js';
 import { LINK, LINK_LABEL, LINK_SYMBOL, NO_DEN_RULE_TEXT, SAMPLE_NOTE, WEIGHT_RULE_TEXT, disconnectUnset, linkState, matrixView, nextLink, resultOf, setLink, setWeight, weightLines } from './matrix.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
 import { DEFAULT_MIN_ITEMS, DEFAULT_PAIRS, MAX_PAIRS, MIN_ITEMS_RANGE, minItemCountError, reportSettingsOf } from './reportSettings.js';
-import { VISIBILITY_KEYS, VISIBILITY_LABELS, VISIBILITY_PROVISIONAL, resultVisibilityOf } from '../results/visibility.js';
+import { GUARDIAN_BASE_TEXT, VISIBILITY_KEYS, VISIBILITY_LABELS, VISIBILITY_PROVISIONAL, guardianVisibilityOf, resultVisibilityOf } from '../results/visibility.js';
 import { DEFAULT_RANK_RATIOS, MAIN_ELEMENT_IDS, MIN_EXPOSURE_LOAD_LIMIT, MIN_EXPOSURE_MODES, RECOMPUTE_POLICIES, SCHEDULE_MODES, minExposureReport, personalizationOf } from './allocation.js';
 
+/** The two parts of the designer mode. 「공통 설계」 = every menu of NAV (settings versions: system structure, weights, connection map, schedule, visibility, thresholds, report); 「개별 설계」 = per participant. */
+export const PARTS = Object.freeze([['common', '공통 설계'], ['individual', '개별 설계']]);
+const SAMPLE_SCORE_NOTE = '예시 자료라 실제 참가자 점수가 아니에요. 값은 저장하지 않고 그때그때 계산해요.';
 export const NAV = Object.freeze([
-  ['score', '활동 점수 가중치'], ['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['links', '활동–요소 연결'],
+  ['weights', '활동별 가중치·연결'], ['links', '활동–요소 연결'], ['difficulty', '활동 난이도'],
   ['thresholds', '태그 기준값'], ['allocation', '개인화 배정'], ['visibility', '결과 공개 범위'], ['report', '리포트 설정'], ['history', '버전 기록'], ['io', '내보내기·가져오기'], ['preview', '재채점 미리보기'],
 ]);
 const STATE_CLASS = { [CELL.UNSET]: 'cell-unset', [CELL.ZERO]: 'cell-zero', [CELL.VALUE]: 'cell-value' };
@@ -41,9 +47,9 @@ const exampleBadge = () => h('span', { class: 'example-badge', title: EXAMPLE_TI
 
 export function createDesignerScreens({
   frame, store, recordsStorage, download, readFile, now = () => new Date(), onActiveChanged = () => {}, goHome = () => {},
-  preset = null, defaults = { activitiesPerDay: 3, minutes: () => 5 },
+  preset = null, defaults = { activitiesPerDay: 3, minutes: () => 5 }, planStore = null, canWritePlans = () => true,
 }) {
-  const view = { page: 'score', activity: ACTIVITY_IDS[0], tab: 'num' };
+  const view = { part: 'common', page: 'weights', stage: 'score', activity: ACTIVITY_IDS[0], tab: 'num' };
   let base = createEmptySettings(); // the ACTIVE version (what the app uses); the empty document when nothing was saved
   let draft = createEmptySettings(); // what is being edited
   let activeVersion = null; // the version IN USE (what participants get)
@@ -89,14 +95,18 @@ export function createDesignerScreens({
         activeLabel, unsavedMark),
       scopeText ? h('p', { class: 'settings-scope', role: 'status' }, scopeText) : null,
       exampleCount(draft) > 0 ? h('p', { class: 'example-note', role: 'status' }, `예시 가중치로 계산됨 — 이 설정에는 확정 전 예시값 ${exampleCount(draft)}칸이 들어 있어요. 확정된 값이 아니에요.`) : null,
-      h('div', { class: 'designer-layout' }, h('label', { class: 'designer-nav-select-wrap' }, h('span', { class: 'vh' }, '설계자 메뉴'), h('select', { class: 'designer-nav-select', 'aria-label': '설계자 메뉴', onchange: (e) => go(e.target.value) }, NAV.map(([id, label]) => h('option', { value: id, selected: view.page === id }, label)))), nav, h('section', { class: 'designer-page' }, content)));
+      h('div', { class: 'frame-top-tabs designer-parts', role: 'tablist', 'aria-label': '설계자 모드 구분' }, PARTS.map(([id, label]) => h('button', {
+        type: 'button', class: `frame-tab designer-part part-${id}`, role: 'tab', 'aria-selected': String(view.part === id), onclick: () => { if (view.part !== id) { view.part = id; show(); } },
+      }, label))),
+      view.part === 'individual' ? h('section', { class: 'designer-page designer-individual' }, content)
+      : h('div', { class: 'designer-layout' }, h('label', { class: 'designer-nav-select-wrap' }, h('span', { class: 'vh' }, '설계자 메뉴'), h('select', { class: 'designer-nav-select', 'aria-label': '설계자 메뉴', onchange: (e) => go(e.target.value) }, NAV.map(([id, label]) => h('option', { value: id, selected: view.page === id }, label)))), nav, h('section', { class: 'designer-page' }, content)));
   }
   const go = (page) => { view.page = page; show(); };
 
   async function show() {
-    const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, report: pageReport, history: pageHistory, io: pageIo, preview: pagePreview };
+    const pages = { weights: pageWeights, links: pageLinks, difficulty: pageDifficulty, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, report: pageReport, history: pageHistory, io: pageIo, preview: pagePreview };
     view.afterCell = null;
-    const content = await pages[view.page]();
+    const content = view.part === 'individual' ? await pageIndividual() : await pages[view.page]();
     shell(content);
     refreshChrome(view.tables ?? null);
   }
@@ -164,7 +174,7 @@ export function createDesignerScreens({
     input.parentElement?.querySelector('.example-badge')?.remove();
     input.className = `cell ${STATE_CLASS[cellState(value)]}`;
     if (id === TABLE_LINKS) linksCheckRender?.();
-    view.afterCell?.(); // a cell typed in the (folded) table: the matrix and weight lines follow
+    view.afterCell?.(input); // a cell typed in the (folded) table: the matrix and weight lines follow
     input.title = cellTitle(id, col, value);
     refreshChrome(view.tables ?? [id]);
   }
@@ -196,12 +206,54 @@ export function createDesignerScreens({
   const legend = (scoreTable = false) => h('p', { class: 'legend note' }, h('span', { class: 'chip cell-unset' }, '빈칸 = 미정'), ' ', h('span', { class: 'chip cell-zero' }, scoreTable ? '0 = 감점 최대 (오류 태그 칸)' : '0 = 관계 없음'), ' ', h('span', { class: 'chip cell-value' }, '숫자 = 값'), ' · 미정은 0이 아니에요. 미정이 남으면 그 부분은 계산하지 않고 "가중치 미설정"으로 보여요.');
 
   // ---------------------------------------------------------------- pages
-  async function pageScore() {
-    view.tables = [TABLE_SCORE];
-    return withFooter(h('h2', {}, '활동 점수 가중치'), h('div', { class: 'formula' }, ACTIVITY_SCORE_FORMULA.map((l) => h('p', {}, l)), h('p', { class: 'note' }, '※ 오류 태그 칸에서는 가중치가 클수록 감점이 줄어요. 0 = 감점 최대(맞음 가중치만큼 깎임). 행마다 "맞음(공통)" 한 칸과 그 활동의 오류 태그 칸이 있어요. 겹침 규칙 [잠정]: 감점을 모두 더함.')), legend(true), tableEditor(TABLE_SCORE));
+  const individual = createIndividualPage({ planStore, getSettings: () => draft, canWrite: () => canWritePlans(), rerender: () => show() });
+  async function pageIndividual() {
+    view.tables = [];
+    return individual.render();
   }
 
-  const pageMaps = (kind) => async () => {
+  /** 활동 점수 탭: the activity's tag weights in the groups the scoring uses (정답 / 오류 / 보조), number inputs only (0 = 감점 최대, so NO 1/0 toggles), the per-combination list and the example score. */
+  function scoreStage() {
+    view.tables = [TABLE_SCORE];
+    const act = view.activity;
+    const box = h('section', { class: 'score-tab', 'data-activity': act });
+    const fold = h('div', { class: 'score-fold-body' });
+    const drawFold = () => fold.replaceChildren(tableEditor(TABLE_SCORE));
+    const scoreInput = (col, value) => {
+      const input = h('input', { type: 'text', inputmode: 'decimal', class: `score-in ${STATE_CLASS[cellState(value)]}`, value: cellToText(value), placeholder: '미정', 'aria-label': `${ACTIVITY_NAMES[act]} ${col} 가중치`, 'data-row': act, 'data-col': col, title: cellTitle(TABLE_SCORE, col, value) });
+      const label = h('span', { class: 'cell-label' }, value === 0 ? zeroLabel(TABLE_SCORE, col) : '');
+      input.addEventListener('change', () => { onCell(TABLE_SCORE, act, col, input); drawGroups(); drawFold(); });
+      const marked = typeof value === 'number' && getTable(draft, TABLE_SCORE).marks?.[act]?.[col] === true;
+      return h('span', { class: 'score-cell' }, input, marked ? exampleBadge() : null, label);
+    };
+    function drawGroups() {
+      const v = scoreTabView(draft, act); const combos = combinationRows(draft, act); const ex = exampleScore(draft, act);
+      const list = (rows) => h('table', { class: 'score-combos' }, h('thead', {}, h('tr', {}, ['태그 조합', '한 시행만 있다면'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, rows.map((r) => h('tr', { 'data-combo': r.tags.join('+') }, h('th', { scope: 'row' }, r.label), h('td', {}, r.text)))));
+      box.replaceChildren(
+        h('div', { class: 'formula' }, ACTIVITY_SCORE_FORMULA.map((l) => h('p', {}, l))),
+        h('p', { class: 'note' }, '이 탭에서는 0이 "관계 없음"이 아니라 "감점 최대"예요(맞음 가중치만큼 깎여요). 그래서 1/0 토글 대신 숫자 칸을 써요. 빈칸은 미정이고, 미정은 0이 아니에요.'),
+        legend(true),
+        h('section', { class: 'score-group group-correct' }, h('h3', {}, `${v.correct.label} (${v.correct.tags.join(', ')})`), h('p', { class: 'note' }, v.correct.note),
+          h('p', {}, '맞음(공통) ', scoreInput('correct', v.correct.value), ' ', h('span', { class: 'note' }, v.correct.tags.map((t) => `${t}: ${v.correct.value === null ? '미정' : v.correct.value}`).join(' · ')))),
+        h('section', { class: 'score-group group-errors' }, h('h3', {}, v.errors.label), h('p', { class: 'note' }, '가중치가 클수록 감점이 줄어요. 맞음 가중치와 같으면 감점이 없고, 0이면 감점이 가장 커요.'),
+          h('table', { class: 'score-errors' }, h('thead', {}, h('tr', {}, ['태그', '뜻', '가중치', '지금 상태'].map((t) => h('th', {}, t)))),
+            h('tbody', {}, v.errors.rows.map((r) => h('tr', { 'data-tag': r.tag, 'data-band': r.band }, h('th', { scope: 'row' }, r.tag), h('td', {}, r.meaning), h('td', {}, scoreInput(r.tag, r.value)), h('td', { class: 'band' }, BAND_LABEL[r.band])))))),
+        v.bands.length ? h('section', { class: 'score-bands' }, h('h3', {}, '지금 값으로 나눈 묶음'), h('ul', {}, v.bands.map((g) => h('li', { 'data-band': g.band }, h('strong', {}, g.label), `: ${g.tags.join(', ')}`)))) : null,
+        h('section', { class: 'score-group group-aux' }, h('h3', {}, `${v.aux.label}${v.aux.tags.length ? '' : ' (이 활동에는 없어요)'}`), v.aux.tags.length ? h('p', { class: 'note' }, `${v.aux.tags.map((t) => `${t.tag} ${t.meaning}`).join(' · ')} — ${v.aux.note}`) : null),
+        h('section', { class: 'score-combos-wrap' }, h('h3', {}, '태그 조합별 계산 (시행 하나만 있다면)'),
+          h('p', { class: 'note' }, '미정인 태그가 들어 있으면 점수를 계산하지 않고 "가중치 미설정"으로 보여요. 오류 태그가 겹치면 감점을 더해요 [잠정].'),
+          list([combos.correct, ...combos.singles]),
+          h('details', { class: 'score-pairs' }, h('summary', {}, '두 오류 태그가 겹친 경우'), list(combos.pairs))),
+        h('section', { class: 'score-example' }, h('h3', {}, '예시 자료로 계산한 활동 점수'),
+          h('p', { class: 'score-example-result', role: 'status' }, `내장 예시 자료(가짜 시행 ${ex.n}개: ${ex.tags.join(', ')}) → ${ex.text}`), h('p', { class: 'note' }, SAMPLE_SCORE_NOTE)));
+    }
+    drawGroups(); drawFold();
+    view.afterCell = (input) => { drawGroups(); if (!input?.closest?.('.mx-fold')) drawFold(); };
+    return [box, h('details', { class: 'mx-fold' }, h('summary', {}, '표로 보기 (모든 활동의 점수 가중치 표)'), fold)];
+  }
+
+  const mapsStage = (kind) => {
     const parts = ['num', 'den'];
     view.tables = parts.map((p) => `${kind}/${view.activity}/${p}`);
     const titles = { calcValueMaps: '① 태그 → ② 계산값', indicatorMaps: '② 계산값 → 지표', elementMaps: '② 계산값 → 요소' };
@@ -210,17 +262,25 @@ export function createDesignerScreens({
     const remover = kind === 'elementMaps' ? null : h('div', { class: 'remove-rows' }, Object.keys(draft[kind][view.activity] ?? {}).map((rid) => h('button', { type: 'button', class: 'link remove-row', onclick: () => { draft = removeRow(draft, kind, view.activity, rid); show(); } }, `${rid} 지우기`)));
     const note = kind === 'elementMaps' ? '요소는 6개로 정해져 있어요. 열은 ① 표에서 만든 ② 계산값입니다. 먼저 "활동–요소 연결"에서 이 활동이 그 요소로 가는지 정하세요.'
       : (kind === 'indicatorMaps' ? '열은 ① 표에서 만든 ② 계산값입니다.' : '열은 이 활동의 태그와 trial_count(유효 시행 수)입니다. 분모를 쓰면 비율(분자·분모 가중치 각각 합 1), 안 쓰면 합계(가중치 그대로)예요. "종류"에서 unit_ratio를 고르면 가중치가 아니라 시행 단위 비율이에요: 분자·분모 표에서 태그 칸에 1을 넣은 태그가 조건이 되고(any = 그 태그가 하나라도 있는 시행, none = 하나도 없는 시행, all = 모든 유효 시행), 값 = 분자 조건과 분모 조건을 모두 만족하는 시행 수 ÷ 분모 조건을 만족하는 시행 수예요(한 시행은 한 번만 세요, 분자 시행은 분모 시행의 일부여야 해요, 분모 시행이 0이면 자료 부족). time:mean / median / sd는 반응시간(rt_ms)의 평균 / 중앙값 / 표준편차(ms)예요: 비율 값과 섞을 수 없고 정보처리속도 요소에만 연결해요(음성 입력 활동은 대략값).');
-    if (kind === 'indicatorMaps') return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover,
-      h('h3', {}, '분자'), tableEditor(view.tables[0]), h('h3', {}, '분모 (비우면 합계/개수 방식)'), tableEditor(view.tables[1]));
     // ①→② and ②→요소: the connection matrix + weight lines on top; the two old tables stay below, folded ("표로 보기"), and follow every change
     const tables = h('div', { class: 'mx-tables' });
     const drawTables = () => tables.replaceChildren(h('h3', {}, '분자'), tableEditor(view.tables[0]), h('h3', {}, '분모 (비우면 합계/개수 방식)'), tableEditor(view.tables[1]));
     drawTables();
     const matrix = matrixSection(kind, { onChange: drawTables });
     view.afterCell = () => matrix.redraw();
-    return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover, matrix,
-      h('details', { class: 'mx-fold' }, h('summary', {}, '표로 보기 (분자·분모 표)'), tables));
+    return [h('h3', {}, titles[kind]), h('p', { class: 'note' }, note), legend(), adder, remover, matrix,
+      h('details', { class: 'mx-fold' }, h('summary', {}, '표로 보기 (분자·분모 표)'), tables)];
   };
+
+  const STAGES = [['values', '① → ② 계산값'], ['indicators', '② → 지표'], ['elements', '② → 요소'], ['score', '활동 점수']];
+  /** 활동 먼저, 그 안에서 단계 탭. The data keys are per activity already, so this is only the view state (view.activity / view.stage). */
+  async function pageWeights() {
+    const body = { values: () => mapsStage('calcValueMaps'), indicators: () => mapsStage('indicatorMaps'), elements: () => mapsStage('elementMaps'), score: scoreStage }[view.stage]();
+    const tabs = h('div', { class: 'frame-right-tabs designer-stages', role: 'tablist', 'aria-label': '단계' }, STAGES.map(([id, label]) => h('button', {
+      type: 'button', class: `frame-tab designer-stage stage-${id}`, role: 'tab', 'aria-selected': String(view.stage === id), onclick: () => { if (view.stage !== id) { view.stage = id; show(); } },
+    }, label)));
+    return withFooter(h('h2', {}, '활동별 가중치·연결'), activityPicker(), tabs, ...body);
+  }
 
   /** Connection matrix (toggle per cell) + weight lines for the connected cells only + one result line per target. No new stored keys: cells are the only data. */
   function matrixSection(kind, { onChange }) {
@@ -242,9 +302,9 @@ export function createDesignerScreens({
       };
       const matrixRows = mv.rows.filter((r) => r.hasRow || kind === 'elementMaps');
       const table = matrixRows.length === 0 || mv.cols.length === 0
-        ? h('p', { class: 'empty matrix-empty' }, kind === 'calcValueMaps' ? '계산값 행이 아직 없어요. 위의 "행 추가"로 만들어 주세요.' : '이 활동에는 연결할 ② 계산값이 아직 없어요. 먼저 ① → ② 에서 계산값을 만들어 주세요.')
+        ? h('p', { class: 'empty matrix-empty' }, kind === 'calcValueMaps' ? '계산값 행이 아직 없어요. 위의 "행 추가"로 만들어 주세요.' : kind === 'indicatorMaps' ? '지표 행이 아직 없어요. 위의 "행 추가"로 만들어 주세요(열은 ① 표의 ② 계산값이에요).' : '이 활동에는 연결할 ② 계산값이 아직 없어요. 먼저 ① → ② 에서 계산값을 만들어 주세요.')
         : h('div', { class: 'table-wrap' }, h('table', { class: 'matrix-table' },
-          h('thead', {}, h('tr', {}, h('th', { rowspan: 2 }, kind === 'calcValueMaps' ? '② 계산값' : '요소'), mv.cols.map((c) => h('th', { colspan: 2 }, c.label)), h('th', { rowspan: 2 }, '')),
+          h('thead', {}, h('tr', {}, h('th', { rowspan: 2 }, kind === 'calcValueMaps' ? '② 계산값' : (kind === 'indicatorMaps' ? '지표' : '요소')), mv.cols.map((c) => h('th', { colspan: 2 }, c.label)), h('th', { rowspan: 2 }, '')),
             h('tr', {}, mv.cols.flatMap(() => [h('th', {}, '분자'), h('th', {}, '분모')]))),
           h('tbody', {}, matrixRows.map((r) => h('tr', { 'data-row': r.id },
             h('th', { scope: 'row' }, r.label, r.mode === 'map' ? null : h('small', {}, r.mode === 'unit_ratio' ? ' (시행 집합)' : ' (시간 값)')),
@@ -293,7 +353,10 @@ export function createDesignerScreens({
         ? [h('p', { class: 'wpass' }, `${w.num[0].col} 하나뿐이라 그대로 사용 (입력란 없음)`)]
         : [h('p', { class: 'wnum' }, '분자: ', side('num', w.num)), w.den.length ? h('p', { class: 'wden' }, '분모: ', side('den', w.den)) : null];
       const warn = [w.numUnset ? `분자 미정 ${w.numUnset}칸 — 미정이 남은 행은 계산하지 않아요` : null, w.denUnset ? `분모를 쓰려면 모든 칸을 채우세요(미정 ${w.denUnset}칸, 관계 없으면 0)` : null].filter(Boolean);
-      return h('div', { class: `wline wline-map${w.passThrough ? ' wline-pass' : ''}`, 'data-row': r.id }, head, body, warn.length ? h('p', { class: 'msg-warn wwarn' }, `△ ${warn.join(' / ')}`) : null, result);
+      const dir = kind !== 'indicatorMaps' ? null : h('label', { class: 'wdir' }, '방향 ', h('select', { class: 'row-dir', 'data-row': r.id, 'aria-label': `${r.label} 방향`, onchange: (e) => {
+        const t = `indicatorMaps/${act}/num`; draft = applyTable(draft, t, { cells: { [r.id]: getTable(draft, t).cells[r.id] }, attrs: { [r.id]: e.target.value } }); refreshResults(); onChange(); refreshChrome(view.tables ?? null);
+      } }, ['higher', 'lower'].map((o) => h('option', { value: o, selected: (draft.indicatorMaps?.[act]?.[r.id]?.direction ?? 'higher') === o }, o === 'higher' ? '높을수록 좋음 (그대로)' : '낮을수록 좋음 (1 − 값)'))));
+      return h('div', { class: `wline wline-map${w.passThrough ? ' wline-pass' : ''}`, 'data-row': r.id }, head, dir, body, warn.length ? h('p', { class: 'msg-warn wwarn' }, `△ ${warn.join(' / ')}`) : null, result);
     }
     const marked = (part, rowId, col) => getTable(draft, `${kind}/${view.activity}/${part}`).marks?.[rowId]?.[col] === true;
     box.redraw = draw;
@@ -469,16 +532,44 @@ export function createDesignerScreens({
 
   // ---------------------------------------------------------------- 개인화 배정 (personalization allocation settings)
   // ---------------------------------------------------------------- 결과 공개 범위 (Phase R2): what a participant sees, after ALL activities of the day are done
+  /** 활동 난이도: one optional number per activity (1~5, one decimal; empty = 미정). Used only by the 개별 설계 rule; nothing else reads it. */
+  async function pageDifficulty() {
+    view.tables = [];
+    const cur = () => draft.activityDifficulty ?? {};
+    const setDiff = (a, text) => {
+      const next = { ...cur() };
+      const t = String(text).trim();
+      if (t === '') delete next[a]; else { const n = Math.round(Number(t) * 10) / 10; next[a] = Number.isFinite(n) ? n : t; }
+      draft = { ...draft };
+      if (Object.keys(next).length) draft.activityDifficulty = next; else delete draft.activityDifficulty;
+      refreshChrome(null);
+    };
+    return withFooter(h('h2', {}, '활동 난이도'),
+      h('p', { class: 'note' }, `활동마다 1~5(소수 한 자리까지)로 적어요. 빈칸은 미정이에요. 개별 설계의 「난이도 규칙」이 같은 주 요소를 쓰는 활동끼리 비교할 때만 써요. 점수 계산에는 쓰지 않아요. 눈금: ${Object.entries(DIFFICULTY_SCALE).map(([k, t]) => `${k} = ${t}`).join(' / ')}`),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'difficulty-table' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, '활동'), h('th', { scope: 'col' }, '난이도'))),
+        h('tbody', {}, ACTIVITY_IDS.map((a) => h('tr', { 'data-act': a }, h('th', { scope: 'row' }, ACTIVITY_NAMES[a]),
+          h('td', {}, h('input', { type: 'number', class: 'diff-in cell-' + (cur()[a] === undefined ? 'unset' : 'value'), 'data-act': a, min: String(DIFFICULTY_MIN), max: String(DIFFICULTY_MAX), step: '0.1', value: cur()[a] === undefined ? '' : String(cur()[a]),
+            'aria-label': `${ACTIVITY_NAMES[a]} 난이도`, placeholder: '미정', onchange: (e) => setDiff(a, e.target.value) }))))))));
+  }
+
   async function pageVisibility() {
     view.tables = [];
     const cur = () => resultVisibilityOf(draft);
     const set = (key, value) => { draft = { ...draft, resultVisibility: { ...cur(), [key]: value } }; refreshChrome([]); };
+    const gcur = () => guardianVisibilityOf(draft);
+    const gset = (key, value) => { draft = { ...draft, guardianVisibility: { ...gcur(), [key]: value } }; refreshChrome(null); };
+    const guardian = h('section', { class: 'guardian-visibility', 'data-field': 'guardianVisibility' }, h('h3', {}, '보호자 열람 범위'),
+      h('p', { class: 'note' }, '보호자 화면은 아직 없어요. 지금은 설정만 저장하고, 버전 기록에 남아요. 설정이 없으면 가장 좁은 범위(날짜별 참여 여부만, 점수 없음)예요.'),
+      h('p', { class: 'guardian-base' }, h('strong', {}, '항상 보임: '), GUARDIAN_BASE_TEXT),
+      ...VISIBILITY_KEYS.map((key) => h('div', { class: 'visibility-field', 'data-field': `guardian-${key}` }, h('label', {}, h('input', { type: 'checkbox', class: `gvis-${key}`, checked: gcur()[key], onchange: (e) => gset(key, e.target.checked) }), ` ${VISIBILITY_LABELS[key]}`),
+        key === 'processingSpeedMs' ? h('small', { class: 'note' }, ' 점수와 섞이지 않고 따로 보여요.') : null,
+        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null)));
     return withFooter(h('div', { class: 'visibility-page' }, h('h2', {}, '결과 공개 범위'),
       h('p', { class: 'note' }, '참가자는 그날의 활동을 모두 마친 뒤에만 결과를 볼 수 있어요. 아래에서 무엇을 보여 줄지 정해요. 저장하면 새 설정 버전이 돼요.'),
       VISIBILITY_PROVISIONAL ? h('p', { class: 'provisional-note', role: 'note' }, h('span', { class: 'provisional-badge' }, '잠정'), ' 기본값은 활동 점수와 날짜별 변화(추이)가 켜져 있어요. 추이 탭은 활동 점수나 요소 점수 중 하나라도 켜져 있어야 보여요. 확정 전 값이에요.') : null,
       ...VISIBILITY_KEYS.map((key) => h('div', { class: 'visibility-field', 'data-field': key }, h('label', {}, h('input', { type: 'checkbox', class: `vis-${key}`, checked: cur()[key], onchange: (e) => set(key, e.target.checked) }), ` ${VISIBILITY_LABELS[key]}`),
         key === 'processingSpeedMs' ? h('small', { class: 'note' }, ' 점수와 섞이지 않고 따로 보여요.') : null,
-        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null))));
+        key === 'trend' ? h('small', { class: 'note' }, ' 켜져 있는 종류만 날짜별로 이어서 보여요.') : null)), guardian));
   }
 
   // ---------------------------------------------------------------- 리포트 설정 (B2b): report.pairs and report.gapThreshold, versioned with the rest
@@ -627,7 +718,11 @@ export function createDesignerScreens({
   return {
     NAV,
     state: view,
-    async showHome(page = 'score') { await load(); view.page = page; await show(); },
+    async showHome(page = 'weights') { // old page ids (values / indicators / elements / score) now mean a stage tab inside 활동별 가중치·연결
+      await load(); view.part = 'common';
+      if (STAGES.some(([id]) => id === page)) { view.page = 'weights'; view.stage = page; } else view.page = page;
+      await show();
+    },
     get draft() { return draft; },
     isEmpty: () => isAllUnset(draft),
   };

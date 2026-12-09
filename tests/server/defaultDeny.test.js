@@ -18,7 +18,8 @@ const EXPECTED = {
   'POST /subjects/:code/counselors': ['admin'], 'DELETE /subjects/:code/counselors': ['admin'], 'GET /subjects/:code/counselors': ['admin'],
   'GET /subjects': ['admin', 'designer', 'counselor'], 'GET /subjects/:code/records': ['admin', 'designer', 'counselor'], 'GET /subjects/:code/raw-records': ['admin', 'designer', 'counselor'],
   'GET /subjects/:code/settings': ['admin', 'designer', 'counselor'], 'GET /subjects/:code/notes': ['admin', 'designer', 'counselor'],
-  'GET /subjects/:code/profile': ['admin', 'counselor'], 'PUT /subjects/:code/profile': ['admin'], 'GET /subjects/:code/consultations': ['admin', 'counselor'], 'POST /subjects/:code/consultations': ['counselor'],
+  'GET /subjects/:code/profile': ['admin', 'counselor'], 'PUT /subjects/:code/profile': ['admin'], 'GET /subjects/:code/plan/versions': ['admin', 'designer'], 'POST /subjects/:code/plan/versions': ['designer'], 'GET /subjects/:code/plan/versions/:v': ['admin', 'designer'], 'POST /subjects/:code/plan/versions/:v/activate': ['designer'], 'GET /subjects/:code/plan': ['admin', 'designer'], 'GET /my/plan': ['subject'],
+  'GET /subjects/:code/consultations': ['admin', 'counselor'], 'POST /subjects/:code/consultations': ['counselor'],
   'POST /subjects/:code/notes': ['counselor'], 'POST /notes/:id/correct': ['counselor'],
   'POST /records': ['subject', 'admin', 'designer'], 'GET /my/records': ['subject'], 'GET /my/settings': ['subject'],
 };

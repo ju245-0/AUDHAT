@@ -86,3 +86,12 @@ settings_versions·records·counselor_notes·audit_log는 트리거로 수정·�
 - `POST /settings/versions`(설계자) · `POST /settings/system/versions`(관리자)는 **새 불변 버전만 만들고 사용 중인 버전은 바꾸지 않는다.** 사용 지정은 별도 `POST …/versions/:v/activate`(포인터만 바꿈; 설계자는 자기 버전만, 관리자는 SYSTEM만. 그 밖은 403/404).
 - 버전 목록 항목: `{version, savedAt, note, active, authorCode}`. `authorCode`는 만든 계정 **코드**(감사 기록 `settings.create`에서 읽음, 로그인 아이디 아님).
 - 앱 화면은 "저장"에서 활성화를 부르지 않고, "버전 기록"의 "사용 지정"(확인창: 새로 쓸 버전·적용되는 참가자 수·경고)에서만 부른다. 참가자 쪽 설정 해석(사용 중 → 캐시 → 내장 기본값)은 그대로다.
+
+## 개별 설계: 참가자별 활동 선택 (`subject_plans`)
+- 설계자가 **자기 참가자**마다 "받을 활동"을 고른다(후보 풀을 줄이는 필터; 배정 엔진은 그대로). 덧붙이기만 하는 표 `subject_plans`(트리거로 수정·삭제 금지) + 사용 중 버전 표.
+- 문서: `{schemaVersion: 1, activities: [활동 ID…], rule: "none" | "difficulty"}` (서버가 `planVersion`·`savedAt`을 더함). 난이도 규칙은 같은 주 요소 묶음의 모든 활동에 난이도(`activityDifficulty`)가 있을 때만 적용된다.
+- 경로(기본 거부; 허용 역할은 `tests/server/defaultDeny.test.js`):
+  - `GET /subjects/:code/plan/versions`, `GET /subjects/:code/plan/versions/:v`, `GET /subjects/:code/plan` — 관리자·설계자(자기 참가자만).
+  - `POST /subjects/:code/plan/versions`, `POST /subjects/:code/plan/versions/:v/activate` — **설계자만**(자기 참가자만). 관리자는 읽기만.
+  - `GET /my/plan` — 참가자 본인. 선택이 없으면 `{version: null, document: null}`.
+- 상담가는 읽을 수 없다. 감사 기록에는 계정 코드와 버전 번호만 남는다(`plan.create`, `plan.activate`). 선택 내용은 일일 기록의 `data.allocation.planUsed`(버전)로만 흔적이 남는다.

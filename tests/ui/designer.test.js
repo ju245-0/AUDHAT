@@ -207,8 +207,8 @@ describe('pages', () => {
     expect(getActiveDesigner().resultVisibility).toEqual({ activityScores: true, elementScores: true, processingSpeedMs: false, trend: true });
   });
   it('① → ②: add a calculated value row, fill cells (blank = 미정, 0 = 관계 없음), the bottom bar and nav stay', async () => {
-    open(); await enter(); await until(() => q('.nav-values'));
-    q('.nav-values').click(); await until(() => q('.add-row'));
+    open(); await enter(); await until(() => q('.nav-weights'));
+    q('.nav-weights').click(); await until(() => q('.stage-values')); q('.stage-values').click(); await until(() => q('.add-row'));
     q('.activity-select').value = 'song_word'; q('.activity-select').dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 30)); // the page is drawn again after the activity changed
     await until(() => q('.activity-select').value === 'song_word' && q('.add-row input[name="rowid"]'));
@@ -271,7 +271,7 @@ describe('pages', () => {
     await until(() => q('.import-preview .diff-table'), 'preview');
     expect(q('.import-preview').textContent).toContain('바뀐 칸 1개');
     q('.apply-import').click();
-    q('.nav-score').click(); await until(() => q(cell('song_word', 'correct')));
+    q('.nav-weights').click(); await until(() => q('.stage-score')); q('.stage-score').click(); { const sel = q('.activity-select'); sel.value = 'song_word'; sel.dispatchEvent(new Event('change', { bubbles: true })); } await until(() => q(cell('song_word', 'correct')));
     expect(q(cell('song_word', 'correct')).value).toBe('2');
     // a broken JSON is explained, not applied
     q('.nav-io').click(); await until(() => q('.import-file'));

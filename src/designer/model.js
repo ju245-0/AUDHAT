@@ -18,7 +18,8 @@ import { THRESHOLD_CATALOG, thresholdKey } from './thresholds.js';
 import { MAIN_ELEMENT_IDS, validatePersonalization } from './allocation.js';
 import { marksOf, withTableMarks } from './example.js';
 import { predicateIsSubset } from '../scoring_v3/tags.js';
-import { validateResultVisibility } from '../results/visibility.js';
+import { validateGuardianVisibility, validateResultVisibility } from '../results/visibility.js';
+import { validateActivityDifficulty } from './difficulty.js';
 import { validateReportSettings } from './reportSettings.js';
 
 export const CELL = Object.freeze({ UNSET: 'unset', ZERO: 'zero', VALUE: 'value' });
@@ -285,6 +286,8 @@ export function validateSettings(settings) {
     if (!ok) put('document', 'e', 'exampleCells는 { 표: { 행: { 열: true } } } 모양이어야 해요');
   }
   for (const e of validateResultVisibility(settings.resultVisibility)) put('document', 'e', e);
+  { const g = validateGuardianVisibility(settings.guardianVisibility, settings); for (const e of g.errors) put('document', 'e', e); for (const w of g.warnings) put('document', 'w', w); }
+  for (const e of validateActivityDifficulty(settings.activityDifficulty)) put('document', 'e', e);
   for (const e of validateReportSettings(settings.report)) put('document', 'e', e);
   const pv = validatePersonalization(settings.personalization);
   for (const e of pv.errors) put('personalization', 'e', e);

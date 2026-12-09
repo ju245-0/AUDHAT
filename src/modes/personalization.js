@@ -10,6 +10,8 @@ import { ALLOCATION_VERSION, allocateDay, dayIndexOf, linksComplete, personaliza
 import { allocationInputs, dayOfRecord } from '../designer/allocationInputs.js';
 import { hasPersonalizationExample } from '../designer/example.js';
 import { getActiveDesigner } from '../designer/active.js';
+import { getActivePlan } from '../designer/activePlan.js';
+import { poolWithPlan } from '../designer/individual.js';
 import { foldDays } from '../flow/resume.js';
 
 export function createPersonalizationStub({ todaysActivities = personalizationStubActivities(), count = dailyActivityCount(), onSelected } = {}) {
@@ -48,10 +50,23 @@ const hasAny = (v) => (Array.isArray(v) ? v.some(hasAny) : (v !== null && typeof
  * otherwise exactly the stub (nothing changes while the designer has not filled anything in). `storage` is the storage object (records are read only
  * through getRecords). The snapshot of the last choice is kept for the flow record (data.allocation) and returned by lastAllocation().
  */
-export function createAllocatingPersonalization({ stub = createPersonalizationStub(), storage, getDesigner = getActiveDesigner, now = () => new Date(), pool = personalizationStubActivities(), defaults = allocationDefaults(), builtinSchedule = builtinDaySchedule() } = {}) {
+export function createAllocatingPersonalization({ stub = createPersonalizationStub(), storage, getDesigner = getActiveDesigner, now = () => new Date(), getPlan = getActivePlan, pool = personalizationStubActivities(), defaults = allocationDefaults(), builtinSchedule = builtinDaySchedule() } = {}) {
   let last = null;
   let shown = null; // the list the participant was actually shown (the allocated one, or the stub's)
   const list = (ids) => { shown = [...ids]; return [...ids]; };
+  /**
+   * The candidate pool of one day. With no individual selection (nothing active) it is the pool as it is: today's behavior. With one, the selection narrows the pool
+   * (and its difficulty rule picks one activity per same-element group); a schedule day of mode "all" (the first day) ignores it. The engine only receives the pool.
+   */
+  function poolFor(p, designer, history, date) {
+    const plan = getPlan();
+    if (!plan?.document) return { pool, planUsed: null };
+    const eff = resolveAllocationSettings(p, defaults);
+    const dayIndex = dayIndexOf(history, date);
+    const row = eff.daySchedule.find((r) => dayIndex >= r.fromDay && dayIndex <= r.toDay) ?? null;
+    if (row?.mode === 'all') return { pool, planUsed: null };
+    return { pool: poolWithPlan(pool, plan.document, designer, { dayIndex, startupDays: eff.startupDays }), planUsed: { version: plan.version ?? null } };
+  }
   /**
    * No usable designer settings (none at all, no personalization values, or an incomplete connection table): the BUILT-IN day schedule
    * (src/config/defaultDaySchedule.json: day 1 = every activity). It needs no connection table (mode 'all' never reads it). A day the schedule does not
@@ -64,8 +79,9 @@ export function createAllocatingPersonalization({ stub = createPersonalizationSt
     const history = historyOf(await storage.getRecords({ userId, mode: 'regular', kind: 'flow' }));
     const dayIndex = dayIndexOf(history, date);
     if (!resolveAllocationSettings(settings, defaults).daySchedule.some((r) => dayIndex >= r.fromDay && dayIndex <= r.toDay)) return stub.getTodaysActivities(userId);
-    const result = allocateDay(settings, null, {}, {}, history, date, { defaults, settingsVersion: null, pool });
-    last = { ...result.snapshot, usesExample: false };
+    const picked = poolFor(settings, getDesigner(), history, date);
+    const result = allocateDay(settings, null, {}, {}, history, date, { defaults, settingsVersion: null, pool: picked.pool });
+    last = { ...result.snapshot, usesExample: false, ...(picked.planUsed ? { planUsed: picked.planUsed } : {}) };
     return result.activities;
   }
   return {
@@ -91,8 +107,9 @@ export function createAllocatingPersonalization({ stub = createPersonalizationSt
       const firstData = sessions.map((r) => dayOfRecord(r.recordedAt)).filter(Boolean).sort()[0] ?? null;
       const beforeDate = scoresCutoff(eff.recomputePolicy, history, date, eff.startupDays, firstData);
       const inputs = allocationInputs({ designer, sessionRecords: sessions, beforeDate, date, windowDays: eff.activityScoreWindowDays });
-      const result = allocateDay(p, designer.activityElementLinks, inputs.elementScores, inputs.activityScores, history, date, { defaults, settingsVersion: designer.settingsVersion ?? null, pool });
-      last = { ...result.snapshot, usesExample: inputs.usesExample || hasPersonalizationExample(designer) };
+      const picked = poolFor(p, designer, history, date);
+      const result = allocateDay(p, designer.activityElementLinks, inputs.elementScores, inputs.activityScores, history, date, { defaults, settingsVersion: designer.settingsVersion ?? null, pool: picked.pool });
+      last = { ...result.snapshot, usesExample: inputs.usesExample || hasPersonalizationExample(designer), ...(picked.planUsed ? { planUsed: picked.planUsed } : {}) };
       return list(result.activities);
     },
   };

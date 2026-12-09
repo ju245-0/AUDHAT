@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDesignerScreens } from '../../src/designer/screens.js';
 import { addRow, applyTable, createEmptySettings } from '../../src/designer/model.js';
 import { tagsOf } from '../../src/designer/dictionary.js';
-import { WEIGHT_RULE_TEXT, disconnectUnset } from '../../src/designer/matrix.js';
+import { LINK, WEIGHT_RULE_TEXT, disconnectUnset, setLink } from '../../src/designer/matrix.js';
 import { createMemoryDesignerStore, createMemoryStorage } from '../../src/storage/index.js';
 import { h, mount } from '../../src/ui/dom.js';
 
@@ -103,7 +103,70 @@ describe('②→요소 matrix', () => {
     expect(q('.wline[data-row="inhibition"] .wresult').textContent).toBe('결과: 가중치 미설정'); // no 활동–요소 연결 for 억제 -> gate (the existing rule)
     expect(q('.weight-rule').textContent).toContain(WEIGHT_RULE_TEXT);
   });
-  it('indicator tables and the activity score page are left as they were (no matrix there)', async () => {
-    await open(doc(), 'indicators'); expect(q('.matrix-section')).toBeNull(); expect(q('table[data-table^="indicatorMaps"]')).toBeTruthy();
+  it('the activity score stage has no matrix and no 1/0 toggles (0 means maximum deduction there)', async () => {
+    await open(doc(), 'score'); expect(q('.matrix-section')).toBeNull(); expect(q('.mx-toggle')).toBeNull();
+  });
+});
+
+describe('활동 먼저, 단계 탭', () => {
+  it('the activity picker is first, then the four stage tabs; switching a stage keeps the activity; 활동–요소 연결 stays a separate menu', async () => {
+    await open(baseDoc(), 'values');
+    expect(q('.designer-page h2').textContent).toBe('활동별 가중치·연결');
+    const order = [...q('.designer-page').children[0].parentElement.querySelectorAll('.picker, .designer-stages')].map((e) => e.className.split(' ')[0]); expect(order).toEqual(['picker', 'frame-right-tabs']);
+    expect(qa('.designer-stage').map((b) => b.textContent)).toEqual(['① → ② 계산값', '② → 지표', '② → 요소', '활동 점수']);
+    expect(q('.stage-values').getAttribute('aria-selected')).toBe('true'); expect(q('.activity-select').value).toBe(ACT);
+    q('.stage-indicators').click(); await sleep(5); expect(q('.stage-indicators').getAttribute('aria-selected')).toBe('true'); expect(q('.activity-select').value).toBe(ACT);
+    expect(q('.nav-links')).toBeTruthy(); expect(q('.mx-fold summary').textContent).toContain('표로 보기');
+  });
+});
+
+describe('②→지표 matrix', () => {
+  const doc = () => {
+    let s = setLink(baseDoc(), 'calcValueMaps', ACT, 'hit', 'num', T1, LINK.ON); s = disconnectUnset(s, 'calcValueMaps', ACT, 'hit');
+    s = setLink(addRow(s, 'calcValueMaps', ACT, 'miss'), 'calcValueMaps', ACT, 'miss', 'num', T2, LINK.ON); s = disconnectUnset(s, 'calcValueMaps', ACT, 'miss');
+    return addRow(s, 'indicatorMaps', ACT, 'ind1');
+  };
+  it('rows = indicators, columns = values; toggle derived from the cells; single connection as is; result line; direction select; fold follows', async () => {
+    await open(doc(), 'indicators');
+    expect(q('.matrix-section[data-kind="indicatorMaps"]')).toBeTruthy(); expect(q('.matrix-table thead th').textContent).toBe('지표');
+    expect(tog('ind1', 'hit').dataset.state).toBe('unset'); expect(qa('.wline')).toHaveLength(0);
+    await click(tog('ind1', 'hit')); expect(tog('ind1', 'hit').dataset.state).toBe('on');
+    expect(q(`table[data-table="indicatorMaps/${ACT}/num"] input.cell[data-row="ind1"][data-col="hit"]`).value).toBe('1'); // the folded table shows the same cell
+    expect(q('.wline-pass').textContent).toContain('hit 하나뿐이라 그대로 사용 (입력란 없음)'); expect(qa('.wline .wt-input')).toHaveLength(0);
+    expect(q('.wline .wresult').textContent).toBe('결과: 가중치 미설정'); // 'miss' is still 미정
+    await click(q('.mx-fill-off[data-row="ind1"]')); expect(q('.wline .wresult').textContent).toMatch(/^결과: [\d.]+$/);
+    const direct = Number(q('.wline .wresult').textContent.replace('결과: ', ''));
+    const sel = q('.row-dir[data-row="ind1"]'); sel.value = 'lower'; sel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(0);
+    expect(screens.draft.indicatorMaps[ACT].ind1.direction).toBe('lower'); expect(Number(q('.wline .wresult').textContent.replace('결과: ', ''))).toBeCloseTo(1 - direct, 6);
+    await click(tog('ind1', 'miss')); expect(qa('.wline .wt-input').map((i) => i.dataset.col)).toEqual(['hit', 'miss']);
+    expect(q('.weight-rule').textContent).toContain(WEIGHT_RULE_TEXT);
+  });
+  it('an old document (no direction key on the row) opens with 높을수록 좋음 and the saving format has no new keys', async () => {
+    const d = doc(); delete d.indicatorMaps[ACT].ind1.direction;
+    await open(d, 'indicators'); await click(tog('ind1', 'hit'));
+    expect(q('.row-dir').value).toBe('higher'); expect(Object.keys(screens.draft).sort()).toEqual(Object.keys(createEmptySettings()).sort());
+  });
+});
+
+describe('활동 점수 stage', () => {
+  it('groups with number inputs (no 1/0 toggles), a zero says 감점 최대, the combination list and the example score follow the inputs, the table stays folded below', async () => {
+    await open(createEmptySettings(), 'score');
+    expect(q('.mx-toggle')).toBeNull(); expect(q('.group-correct')).toBeTruthy(); expect(q('.group-errors')).toBeTruthy(); expect(q('.group-aux')).toBeTruthy();
+    const input = (col) => q(`input.score-in[data-col="${col}"]`);
+    expect(input('correct').placeholder).toBe('미정'); expect(q('.score-example-result').textContent).toMatch(/가중치 미설정|자료 부족/);
+    await typeIn(input('correct'), '1'); await typeIn(input('OMI'), '0');
+    expect(q('.group-correct .cell-label').textContent).toBe(''); // correct = 1: no zero label
+    expect(q('tr[data-tag="OMI"] .cell-label').textContent).toBe('0 (감점 최대)'); expect(q('tr[data-tag="OMI"] .band').textContent).toBe('감점 최대(0)');
+    expect(q('tr[data-combo="OMI"] td').textContent).toMatch(/^0점/);
+    await typeIn(input('COM'), '0.5'); expect(q('tr[data-combo="COM"] td').textContent).toMatch(/^50점/); expect(q('tr[data-tag="COM"]').dataset.band).toBe('partial');
+    expect(q(`.mx-fold table[data-table="activityScoreWeights"] input.cell[data-row="${ACT}"][data-col="COM"]`).value).toBe('0.5'); // the folded table follows
+    const fold = q(`.mx-fold input.cell[data-row="${ACT}"][data-col="LAT"]`); await typeIn(fold, '1'); expect(q('input.score-in[data-col="LAT"]').value).toBe('1'); // and the other way round
+    expect(screens.draft.activityScoreWeights[ACT]).toMatchObject({ correct: 1, errors: { OMI: 0, COM: 0.5, LAT: 1 } });
+    expect(q('.score-example-result').textContent).toMatch(/→ \d/); // the tags that occur in the example data are still 미정 for some tags, or a number once all are set
+  });
+  it('a weight above the correct weight is shown as an error band and the saving format is unchanged', async () => {
+    await open(createEmptySettings(), 'score'); await typeIn(q('input.score-in[data-col="correct"]'), '1'); await typeIn(q('input.score-in[data-col="LAT"]'), '3');
+    expect(q('tr[data-tag="LAT"] .band').textContent).toBe('가중치 오류(맞음보다 큼)');
+    expect(Object.keys(screens.draft).sort()).toEqual(Object.keys(createEmptySettings()).sort());
   });
 });

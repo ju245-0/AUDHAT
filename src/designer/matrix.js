@@ -12,7 +12,7 @@ export const LINK_LABEL = Object.freeze({ unset: '미정', on: '연결', off: '�
 export const WEIGHT_RULE_TEXT = '분모가 있으면 분자와 분모의 가중치는 각각 합 1로 환산돼요.';
 export const NO_DEN_RULE_TEXT = '분모가 없으면 입력값 그대로 더해요.';
 export const SAMPLE_NOTE = '결과는 내장 예시 자료(가짜 시행 10개)로 계산해요. 일부 칸은 값이 안 나올 수 있어요.';
-export const MATRIX_KINDS = Object.freeze(['calcValueMaps', 'elementMaps']);
+export const MATRIX_KINDS = Object.freeze(['calcValueMaps', 'indicatorMaps', 'elementMaps']);
 
 export const linkState = (v) => (v === null || v === undefined ? LINK.UNSET : (v > 0 ? LINK.ON : LINK.OFF));
 /** Click order: 미정 -> ● -> ○ -> ● ... (going back to 미정 is the separate Shift+click). */
@@ -90,6 +90,6 @@ export function disconnectUnset(settings, kind, act, rowId) {
 /** The result of one target with the (draft) settings on the built-in sample units. Pure; nothing is stored. */
 export function resultOf(settings, kind, act, rowId, units = sampleUnits(act)) {
   const r = evaluateWithSettings(settings, act, units);
-  return (kind === 'elementMaps' ? r.elements : r.values)[rowId] ?? null;
+  return ({ elementMaps: r.elements, indicatorMaps: r.indicators, calcValueMaps: r.values })[kind][rowId] ?? null;
 }
 export { ELEMENT_IDS, tagsOf };

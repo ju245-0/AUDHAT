@@ -106,7 +106,7 @@ export function parseSettingsJson(text) {
     if (settings[key] === undefined) settings[key] = {};
     else if (settings[key] === null || typeof settings[key] !== 'object' || Array.isArray(settings[key])) return { settings: null, errors: [`${key}는 객체여야 해요`], warnings: [] };
   }
-  for (const key of ['exampleCells', 'personalization', 'resultVisibility', 'report']) {
+  for (const key of ['exampleCells', 'personalization', 'resultVisibility', 'guardianVisibility', 'activityDifficulty', 'report']) {
     if (settings[key] !== undefined && (settings[key] === null || typeof settings[key] !== 'object' || Array.isArray(settings[key]))) return { settings: null, errors: [`${key}는 객체여야 해요`], warnings: [] };
   }
   settings.note = typeof settings.note === 'string' ? settings.note : '';
@@ -139,7 +139,7 @@ export function diffSettings(a, b) {
     }
   }
   // keys that are not tables: personalization / resultVisibility / report (B2b: a version compare must show them too)
-  for (const key of ['personalization', 'resultVisibility', 'report']) {
+  for (const key of ['personalization', 'resultVisibility', 'guardianVisibility', 'activityDifficulty', 'report']) {
     const x = flatten(a?.[key]); const y = flatten(b?.[key]);
     for (const path of new Set([...Object.keys(x), ...Object.keys(y)])) if (x[path] !== y[path]) out.push({ table: key, row: path, col: '', before: x[path] ?? null, after: y[path] ?? null });
   }

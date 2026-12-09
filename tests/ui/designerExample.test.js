@@ -38,7 +38,11 @@ function open(designerPreset = EMPTY_PRESET) {
 }
 const EMPTY_PRESET = { format: 'audhat-designer-settings', schemaVersion: 1, settingsVersion: 0, savedAt: null, note: '', activityScoreWeights: {}, calcValueMaps: {}, indicatorMaps: {}, elementMaps: {}, activityElementLinks: {}, tagThresholds: {}, personalization: {} };
 const enter = async () => { q('.designer-toggle').click(); await until(() => q('table.designer-table') || q('.designer-nav'), 'designer'); };
-const nav = async (id) => { q(`.nav-${id}`).click(); await until(() => q(`.nav-${id}.current`), id); };
+const STAGE_IDS = ['values', 'indicators', 'elements', 'score'];
+const nav = async (id) => { // the four weight pages are now stage tabs inside 활동별 가중치·연결
+  if (STAGE_IDS.includes(id)) { q('.nav-weights').click(); await until(() => q('.nav-weights.current'), 'weights'); q(`.stage-${id}`).click(); await until(() => q(`.stage-${id}[aria-selected="true"]`), id); return; }
+  q(`.nav-${id}`).click(); await until(() => q(`.nav-${id}.current`), id);
+};
 const saveOnly = async (note = '메모') => { q('.save-note').value = note; q('.save').click(); await until(() => /저장했어요/.test(q('.save-status').textContent), 'saved'); };
 /** Since B2b saving only creates a version; this uses the newest one through the history page (with the confirmation) and returns to the page the test was on. */
 const useLatest = async () => {

@@ -79,6 +79,7 @@ export function createApp({ root, services }) {
   const designer = createDesignerScreens({
     frame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
     readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
+    planStore: session?.planStore ?? null, canWritePlans: () => Boolean(session?.user?.roles?.includes('designer')),
   });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;

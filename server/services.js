@@ -4,6 +4,7 @@ import { tx } from './db.js';
 import { canonicalJson, checkLoginId, checkPassword, hashPassword, newToken, tokenHash, verifyPassword, DUMMY_HASH } from './security.js';
 import { normalizeRecord, RECORD_MODES } from '../src/storage/interface.js';
 import { parseSettingsJson } from '../src/designer/io.js';
+import { validatePlan } from '../src/designer/individual.js';
 import { resolveSettings } from '../src/designer/resolveSettings.js';
 import { retagRecord } from '../src/designer/retag.js';
 import { evaluateWithSettings } from '../src/designer/evaluate.js';
@@ -306,6 +307,53 @@ export function createServices({ db, now = () => new Date() }) {
     });
   }
 
+  // ------------------------------------------------------------ individual design (개별 설계): per-participant activity selection, append-only versions
+  // Written ONLY by the designer who owns the participant; read by that designer and the admin; the participant reads their own active one (the app filters the candidate pool with it).
+  // Counselors, other designers and everyone else get nothing (403, same answer as an unknown code). Rows are immutable (triggers); "use" moves a pointer.
+  const canWritePlan = (u, s) => Boolean(s) && u.roles.includes('designer') && s.ownerDesignerId === u.id;
+  const canReadPlan = (u, s) => Boolean(s) && (canWritePlan(u, s) || isAdmin(u));
+  const planActiveOf = (s) => one('SELECT version FROM subject_plan_active WHERE subjectId = ?', s.id)?.version ?? null;
+  const planAuthor = (s, version) => one("SELECT actor FROM audit_log WHERE action = 'plan.create' AND target = ? ORDER BY id LIMIT 1", `${s.code}#${version}`)?.actor ?? null;
+  const planView = (s, r, active) => ({ version: r.version, savedAt: r.savedAt, note: r.note, active: r.version === active, authorCode: planAuthor(s, r.version) });
+  const planSubject = (actor, code, mode) => { const s = subjectOrThrow(code); if (!(mode === 'write' ? canWritePlan(actor, s) : canReadPlan(actor, s))) fail(403, 'forbidden', '권한이 없어요'); return s; };
+  function listPlanVersions(actor, code) {
+    const s = planSubject(actor, code, 'read'); const active = planActiveOf(s);
+    return { code: s.code, versions: all('SELECT version, savedAt, note FROM subject_plans WHERE subjectId = ? ORDER BY version', s.id).map((r) => planView(s, r, active)) };
+  }
+  function getPlanVersion(actor, code, version) {
+    const s = planSubject(actor, code, 'read');
+    const r = one('SELECT * FROM subject_plans WHERE subjectId = ? AND version = ?', s.id, version);
+    return r ? { ...planView(s, r, planActiveOf(s)), document: JSON.parse(r.document) } : null;
+  }
+  function createPlanVersion(actor, code, { document, note = '' } = {}) {
+    const s = planSubject(actor, code, 'write');
+    const v = validatePlan(document ?? null);
+    if (!v.document) fail(422, 'bad_plan', v.errors.join(' / '));
+    if (typeof note !== 'string' || note.length > 200) fail(422, 'bad_plan', 'note는 200자 이하의 글이어야 해요');
+    return tx(db, () => {
+      const version = (one('SELECT MAX(version) AS v FROM subject_plans WHERE subjectId = ?', s.id).v ?? 0) + 1; const savedAt = at();
+      run('INSERT INTO subject_plans(subjectId, version, document, savedAt, note) VALUES (?,?,?,?,?)', s.id, version, JSON.stringify({ ...v.document, planVersion: version, savedAt }), savedAt, note);
+      audit(actor.code, 'plan.create', `${s.code}#${version}`, 'designer'); // codes only: no activity list, no note text
+      return { version, savedAt, note };
+    });
+  }
+  function activatePlanVersion(actor, code, version) {
+    const s = planSubject(actor, code, 'write');
+    return tx(db, () => {
+      if (!one('SELECT 1 AS x FROM subject_plans WHERE subjectId = ? AND version = ?', s.id, version)) fail(404, 'not_found');
+      run('INSERT INTO subject_plan_active(subjectId, version) VALUES (?,?) ON CONFLICT(subjectId) DO UPDATE SET version = excluded.version', s.id, version);
+      audit(actor.code, 'plan.activate', `${s.code}#${version}`, 'designer');
+      return { version, active: true };
+    });
+  }
+  /** The plan in use ({ version, document }) or { version: null, document: null } — nothing selected = today's behavior. */
+  const activePlanOf = (s) => { const v = planActiveOf(s); if (v === null) return { version: null, document: null }; const r = one('SELECT document FROM subject_plans WHERE subjectId = ? AND version = ?', s.id, v); return { version: v, document: JSON.parse(r.document) }; };
+  function readActivePlan(actor, code) { const s = planSubject(actor, code, 'read'); return { code: s.code, ...activePlanOf(s) }; }
+  function myPlan(user) {
+    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    return activePlanOf(user);
+  }
+
   /** Counselor links and the owner designer of a subject are managed by an admin only. */
   function link(actor, counselorCode, subjectCode) {
     const s = subjectOrThrow(subjectCode); const c = userByCode(counselorCode);
@@ -579,7 +627,7 @@ export function createServices({ db, now = () => new Date() }) {
 
   return {
     audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
-    listSubjects, readProfile, setProfile, readConsultations, saveConsultation, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
+    listSubjects, readProfile, setProfile, readConsultations, saveConsultation, listPlanVersions, getPlanVersion, createPlanVersion, activatePlanVersion, readActivePlan, myPlan, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
     uploadRecord, listLinks, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };
 }

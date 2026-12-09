@@ -4,7 +4,8 @@
 //   logged-in subject     : local storage + upload queue (createSyncedStorage); settings from GET /my/settings
 //   designer / admin      : designer settings through the server settings-version API
 import { setActiveDesigner } from '../designer/active.js';
-import { createApiClient, ApiNetworkError, createLocalKv, createServerDesignerStore, createSettingsLoader, createSwitchableStorage, createSyncedStorage, exportRecords, exportToJson, messageOf } from '../storage/index.js';
+import { setActivePlan } from '../designer/activePlan.js';
+import { createApiClient, ApiNetworkError, createLocalKv, createPlanLoader, createServerDesignerStore, createServerPlanStore, createSettingsLoader, createSwitchableStorage, createSyncedStorage, exportRecords, exportToJson, messageOf } from '../storage/index.js';
 import { routeFor } from './roles.js';
 
 export const MESSAGES = Object.freeze({
@@ -25,10 +26,11 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
   const designerStore = new Proxy({}, { get: (_o, name) => { const t = serverDesigner ?? localDesigner; const v = t[name]; return typeof v === 'function' ? (...a) => v.apply(t, a) : v; } });
 
   async function setUser(u) {
-    user = u; synced = null; loader = null; serverDesigner = null;
+    user = u; synced = null; loader = null; serverDesigner = null; setActivePlan(null);
     if (u.roles.includes('subject')) {
       loader = createSettingsLoader({ api, kv, userCode: u.code, apply });
       await loader.load();
+      try { await createPlanLoader({ api, kv, userCode: u.code }).load(); } catch { setActivePlan(null); } // the individual selection (nothing selected = the whole pool)
       synced = createSyncedStorage({ inner: local, api, userCode: u.code, kv, now, timers, stamp: () => loader.stamp() });
       synced.queue.onChange(emit);
       try { await synced.mergeFromServer(); } catch { /* offline: the local copy is what we have */ }
@@ -48,13 +50,13 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
   function sessionLost() {
     if (!user) return;
     synced?.queue.pause(); // the queue stays on this device (it is stored); it goes on after the next login
-    user = null; synced = null; loader = null; serverDesigner = null; apply(null); emit();
+    user = null; synced = null; loader = null; serverDesigner = null; apply(null); setActivePlan(null); emit();
     onSessionLost(MESSAGES.expired);
   }
 
   const failure = (res) => (res.status === 429 ? MESSAGES.tooMany : null);
   return {
-    api, storage, designerStore, useDesignerScope,
+    api, storage, designerStore, useDesignerScope, planStore: createServerPlanStore({ api }),
     get user() { return user; },
     get designerScope() { return designerScope; },
     route: () => routeFor(user),
@@ -90,7 +92,7 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
     async logout() {
       synced?.queue.pause();
       try { await api.post('/auth/logout', {}, { anonymous: true }); } catch { /* the cookie is cleared by the server when it can be reached; here we just forget the user */ }
-      user = null; synced = null; loader = null; serverDesigner = null; apply(null); emit();
+      user = null; synced = null; loader = null; serverDesigner = null; apply(null); setActivePlan(null); emit();
     },
     /** The participant's own records from the server (null when offline / not a subject): merged with the local ones by the results tab, server wins. */
     async myRecords() {

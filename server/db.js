@@ -108,7 +108,20 @@ CREATE TABLE IF NOT EXISTS consultations (
   savedAt TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_consult_subject ON consultations(subjectId, consultDate);
-${['settings_versions', 'counselor_notes', 'audit_log', 'records', 'consultations'].map((t) => `
+CREATE TABLE IF NOT EXISTS subject_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subjectId INTEGER NOT NULL REFERENCES users(id),
+  version INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  savedAt TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  UNIQUE (subjectId, version)
+);
+CREATE TABLE IF NOT EXISTS subject_plan_active (
+  subjectId INTEGER PRIMARY KEY REFERENCES users(id),
+  version INTEGER NOT NULL
+);
+${['settings_versions', 'counselor_notes', 'audit_log', 'records', 'consultations', 'subject_plans'].map((t) => `
 CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} rows are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT RAISE(ABORT, '${t} rows are immutable'); END;`).join('')}
 CREATE TRIGGER IF NOT EXISTS users_no_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'accounts are never deleted, only disabled'); END;
@@ -151,6 +164,13 @@ export const MIGRATIONS = [
 CREATE INDEX IF NOT EXISTS idx_consult_subject ON consultations(subjectId, consultDate);
 CREATE TRIGGER IF NOT EXISTS consultations_no_update BEFORE UPDATE ON consultations BEGIN SELECT RAISE(ABORT, 'consultations rows are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS consultations_no_delete BEFORE DELETE ON consultations BEGIN SELECT RAISE(ABORT, 'consultations rows are immutable'); END;`);
+  } },
+  { id: '2026-12-subject-plans', up(db) {
+    // Designer mode, individual design: per-participant activity selection, append-only versions (immutable rows) plus a pointer to the one in use.
+    db.exec(`CREATE TABLE IF NOT EXISTS subject_plans (id INTEGER PRIMARY KEY AUTOINCREMENT, subjectId INTEGER NOT NULL REFERENCES users(id), version INTEGER NOT NULL, document TEXT NOT NULL, savedAt TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', UNIQUE (subjectId, version));
+CREATE TABLE IF NOT EXISTS subject_plan_active (subjectId INTEGER PRIMARY KEY REFERENCES users(id), version INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS subject_plans_no_update BEFORE UPDATE ON subject_plans BEGIN SELECT RAISE(ABORT, 'subject_plans rows are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS subject_plans_no_delete BEFORE DELETE ON subject_plans BEGIN SELECT RAISE(ABORT, 'subject_plans rows are immutable'); END;`);
   } },
 ];
 
