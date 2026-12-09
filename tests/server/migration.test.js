@@ -83,7 +83,7 @@ describe('opening a pre-B2a database', () => {
     const admin = s.client('10.0.0.8');
     expect((await admin.post('/auth/login', { loginId: 'mig.admin', password: PW })).status).toBe(200);
     const issued = await admin.post(`/users/${ids.counselor}/reset-code`);
-    const c = s.client('10.0.0.7');
+    const c = s.client('10.0.0.7'); c.mode = 'counselor';
     expect((await c.post('/auth/reset', { code: issued.body.resetCode ?? issued.body.code, password: PW })).status).toBe(200);
     expect((await c.post('/auth/login', { loginId: 'mig.counselor', password: PW })).status).toBe(200);
     const log = (await c.get(`/subjects/${ids.subject}/notes`)).body;

@@ -20,7 +20,7 @@ let app = null;
 // DEV ONLY (removed from production builds): ?legacy-start opens the old start screen without a login, so the browser test harness (e2e/run.mjs) can keep driving the activities.
 const legacyStart = import.meta.env.DEV && new URLSearchParams(window.location.search).has('legacy-start');
 const local = createStorage();
-const session = legacyStart ? null : createSessionManager({ local, localDesigner: createDesignerStorage(), onSessionLost: (message) => app?.sessionLost(message) });
+const session = legacyStart ? null : createSessionManager({ local, localDesigner: createDesignerStorage(), onSessionLost: (message) => app?.sessionLost(message), onAccountChanged: () => app?.accountChanged() });
 const storage = session ? session.storage : local;
 app = createApp({
   root: document.querySelector('#app'),

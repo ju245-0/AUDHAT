@@ -10,7 +10,8 @@ const NAME = '가상참가자'; const BIRTH = '2000-01-01';
 beforeAll(async () => { w = await buildWorld(); }, 60000);
 afterAll(async () => { await w?.s.close(); });
 const activateSubject = async (extra, loginId = 'prof.test') => {
-  const made = await w.A.c.post('/subjects', { ownerDesignerCode: w.D1.code });
+  const issued = await w.D1.c.call('POST', '/clients', {}, { headers: { 'x-audhat-mode': 'issuer' } });
+  const made = { body: { code: issued.body.client.code, activationCode: issued.body.client.activationCode, caregiver: issued.body.caregiver } };
   const c = w.s.client();
   const res = await c.post('/auth/activate', { code: made.body.activationCode, loginId, password: PW, ...extra });
   return { made, res };
@@ -29,9 +30,14 @@ describe('sign-up (activation) of a participant needs the name and the birth dat
     const { made, res } = await activateSubject({ name: `  ${NAME} `, birthDate: BIRTH }, 'good.profile');
     expect(res.status).toBe(200);
     expect((await w.A.c.get(`/subjects/${made.body.code}/profile`)).body).toEqual({ code: made.body.code, profile: { name: NAME, birthDate: BIRTH } });
-    const staff = await w.A.c.post('/users', { roles: ['counselor'] });
+    const staff = await w.A.c.post('/experts', {});
     expect((await w.s.client().post('/auth/activate', { code: staff.body.activationCode, loginId: 'staff.noprofile', password: PW })).status).toBe(200);
     expect(w.s.db.prepare('SELECT COUNT(*) AS n FROM subject_profiles WHERE subjectId = (SELECT id FROM users WHERE code = ?)').get(staff.body.code).n).toBe(0);
+    // a caregiver (or an expert) gives no name or birth date: sending one is refused
+    const issued = await w.D1.c.call('POST', '/clients', {}, { headers: { 'x-audhat-mode': 'issuer' } });
+    const cg = await w.s.client().post('/auth/activate', { code: issued.body.caregiver.activationCode, loginId: 'cg.with.name', password: PW, name: NAME, birthDate: BIRTH });
+    expect(cg.status).toBe(422); expect(cg.body.error).toBe('profile_only_clients');
+    expect((await w.s.client().post('/auth/activate', { code: issued.body.caregiver.activationCode, loginId: 'cg.plain', password: PW })).status).toBe(200);
   });
 });
 
@@ -41,7 +47,9 @@ describe('who can read it (default deny)', () => {
     const url = `/subjects/${w.S1.code}/profile`;
     expect((await w.A.c.get(url)).body.profile).toEqual({ name: NAME, birthDate: BIRTH });
     expect((await w.C1.c.get(url)).body.profile).toEqual({ name: NAME, birthDate: BIRTH });
-    for (const who of ['C2', 'D1', 'D2', 'S1', 'S2']) expect((await w[who].c.get(url)).status, who).toBe(403);
+    for (const who of ['C2', 'D1', 'D2', 'S1', 'S2']) expect((await w[who].c.get(url)).status, who).toBe(403); // D1 = the owner, in designer mode
+    expect((await w.D1.c.call('GET', url, undefined, { headers: { 'x-audhat-mode': 'issuer' } })).status).toBe(403); // the route is for admin / counselor mode only (issuer mode gets names through GET /clients)
+    expect((await w.D1.c.call('GET', url, undefined, { headers: { 'x-audhat-mode': 'counselor' } })).status).toBe(200); // D1 is also the counselor of its own client
     expect((await w.anon.c.get(url)).status).toBe(401);
     // a participant that sends a name to the profile route is refused too
     expect((await w.S1.c.put(url, { name: 'x', birthDate: BIRTH })).status).toBe(403);
@@ -63,14 +71,13 @@ describe('who can read it (default deny)', () => {
   });
 });
 
-describe('admin: optional profile at creation, correction through the admin screen route', () => {
-  it('creates a participant with both fields, or neither; a half-filled pair is refused; staff accounts take none', async () => {
-    expect((await w.A.c.post('/subjects', { ownerDesignerCode: w.D1.code, name: NAME })).status).toBe(422);
-    const ok = await w.A.c.post('/subjects', { ownerDesignerCode: w.D1.code, name: NAME, birthDate: BIRTH });
-    expect(ok.status).toBe(201);
-    expect((await w.A.c.get(`/subjects/${ok.body.code}/profile`)).body.profile.name).toBe(NAME);
-    expect((await w.A.c.post('/users', { roles: ['counselor'], name: NAME })).status).toBe(422); // schema: no such field for /users
-    expect((await w.A.c.put(`/subjects/${w.S1.code}/profile`, { name: NAME, birthDate: '2999-01-01' })).status).toBe(422);
+describe('admin: correction through the admin screen route', () => {
+  it('the admin corrects a name / birth date; a half-filled pair or a future date is refused; nobody else may', async () => {
+    const url = `/subjects/${w.S1.code}/profile`;
+    expect((await w.A.c.put(url, { name: NAME })).status).toBe(422);
+    expect((await w.A.c.put(url, { name: NAME, birthDate: '2999-01-01' })).status).toBe(422);
+    expect((await w.A.c.put(url, { name: NAME, birthDate: BIRTH })).status).toBe(200);
+    expect((await w.D1.c.call('PUT', url, { name: 'x', birthDate: BIRTH }, { headers: { 'x-audhat-mode': 'issuer' } })).status).toBe(403);
   });
 });
 

@@ -21,7 +21,7 @@ describe('audit_log.role on a database made before the column existed', () => {
   it('the old shape has no role column; opening it adds the column once, keeps every row (role NULL) and the append-only triggers', async () => {
     const s = makeServer({ dbPath: path });
     const admin = await s.admin('old.admin');
-    await admin.post('/users', { roles: ['counselor'] });
+    await admin.post('/experts', {});
     await s.close(); s.db.close();
     // make the file look like the version before this change: audit_log without `role`, and the migration not yet recorded
     const raw = new DatabaseSync(path);
@@ -53,7 +53,7 @@ describe('audit_log.role on a database made before the column existed', () => {
     const s = makeServer({ dbPath: path });
     const admin = s.client('10.0.0.5');
     expect((await admin.post('/auth/login', { loginId: 'old.admin', password: PW })).status).toBe(200);
-    expect((await admin.post('/users', { roles: ['designer'] })).status).toBe(201);
+    expect((await admin.post('/experts', {})).status).toBe(201);
     const all = s.db.prepare('SELECT id, action, role FROM audit_log ORDER BY id').all();
     expect(all.filter((r) => r.id <= oldRows.at(-1).id).every((r) => r.role === null)).toBe(true);
     expect(all.at(-1)).toMatchObject({ action: 'account.create', role: 'admin' });
@@ -67,9 +67,9 @@ describe('which role is written', () => {
   afterAll(async () => { await w?.s.close(); });
 
   it('account and link management, reset codes, SYSTEM settings = admin', async () => {
-    await w.A.c.post('/users', { roles: ['counselor'] });
+    await w.A.c.post('/experts', {});
     expect(last(w, 'account.create').role).toBe('admin');
-    const spare = (await w.A.c.post('/users', { roles: ['counselor'] })).body.code;
+    const spare = (await w.A.c.post('/experts', {})).body.code;
     await w.A.c.post(`/users/${spare}/reset-code`);
     expect(last(w, 'account.activation-code')).toMatchObject({ actor: w.A.code, role: 'admin' }); // never activated: an activation code
     await w.A.c.post(`/links/counselor-subject`, { counselorCode: w.C2.code, subjectCode: w.S1.code });
@@ -100,24 +100,38 @@ describe('which role is written', () => {
     await w.C1.c.get(`/subjects/${w.S1.code}/settings`); expect(last(w, 'settings.read')).toMatchObject({ role: 'counselor' });
     await w.D1.c.get(`/subjects/${w.S1.code}/notes`); expect(last(w, 'notes.read')).toMatchObject({ actor: w.D1.code, role: 'designer' });
   });
-  it('a designer + counselor account: S3 (its own subject) is read as designer, S2 (linked) as counselor, and as designer when both apply', async () => {
-    await w.M.c.get(`/subjects/${w.S3.code}/records`); expect(last(w, 'records.read')).toMatchObject({ actor: w.M.code, target: w.S3.code, role: 'designer' });
-    await w.M.c.get(`/subjects/${w.S2.code}/raw-records`); expect(last(w, 'records.read')).toMatchObject({ actor: w.M.code, target: w.S2.code, role: 'counselor' });
-    await w.A.c.post('/links/counselor-subject', { counselorCode: w.M.code, subjectCode: w.S3.code }); // now M is owner AND linked counselor of S3
-    await w.M.c.get(`/subjects/${w.S3.code}/records`); expect(last(w, 'records.read')).toMatchObject({ target: w.S3.code, role: 'designer' }); // fixed order: admin > designer > counselor
-    await w.M.c.post(`/subjects/${w.S3.code}/notes`, { text: 'as counselor' }); expect(last(w, 'note.add')).toMatchObject({ actor: w.M.code, role: 'counselor' }); // the route is counselor-only
+  it('an expert acts in ONE mode per request: the audit row names that mode (no fixed order between designer and counselor)', async () => {
+    const as = (c, m, url) => c.call('GET', url, undefined, { headers: { 'x-audhat-mode': m } });
+    await as(w.M.c, 'designer', `/subjects/${w.S3.code}/records`); expect(last(w, 'records.read')).toMatchObject({ actor: w.M.code, target: w.S3.code, role: 'designer' });
+    await as(w.M.c, 'counselor', `/subjects/${w.S2.code}/raw-records`); expect(last(w, 'records.read')).toMatchObject({ actor: w.M.code, target: w.S2.code, role: 'counselor' });
+    // S3 is owned by M AND M is its counselor (auto-linked at issue): the mode of the request decides, nothing is merged
+    await as(w.M.c, 'counselor', `/subjects/${w.S3.code}/records`); expect(last(w, 'records.read')).toMatchObject({ target: w.S3.code, role: 'counselor' });
+    await as(w.M.c, 'designer', `/subjects/${w.S3.code}/records`); expect(last(w, 'records.read')).toMatchObject({ target: w.S3.code, role: 'designer' });
+    // S2 is only linked: in designer mode it is NOT readable (no union with the counselor link)
+    expect((await as(w.M.c, 'designer', `/subjects/${w.S2.code}/records`)).status).toBe(403);
+    await w.M.c.call('POST', `/subjects/${w.S3.code}/notes`, { text: 'as counselor' }, { headers: { 'x-audhat-mode': 'counselor' } }); expect(last(w, 'note.add')).toMatchObject({ actor: w.M.code, role: 'counselor' });
   });
-  it('a login has no chosen role: single-role accounts record their role, a two-role account records none; failures none', async () => {
-    const d = w.s.client('10.9.9.1');
-    await d.post('/auth/login', { loginId: 'designer.one', password: PW });
-    expect(last(w, 'login.success')).toMatchObject({ actor: w.D1.code, role: 'designer' });
+  it('a login has no chosen mode: admin / client record their only mode, an expert (three modes) records none; failures none', async () => {
+    await w.s.client('10.9.9.1').post('/auth/login', { loginId: 'root.admin', password: PW });
+    expect(last(w, 'login.success')).toMatchObject({ actor: w.A.code, role: 'admin' });
+    await w.s.client('10.9.9.4').post('/auth/login', { loginId: 'subject.one', password: PW });
+    expect(last(w, 'login.success')).toMatchObject({ actor: w.S1.code, role: 'client' });
     await w.s.client('10.9.9.2').post('/auth/login', { loginId: 'multi.role', password: PW });
     expect(last(w, 'login.success')).toMatchObject({ actor: w.M.code, role: null });
     await w.s.client('10.9.9.3').post('/auth/login', { loginId: 'designer.one', password: 'wrong-password-1' });
     expect(last(w, 'login.failure').role).toBeNull();
   });
-  it('the role is never taken from the request (a header or body field is ignored)', async () => {
-    await w.D1.c.call('GET', `/subjects/${w.S1.code}/records`, undefined, { headers: { 'x-audhat-role': 'admin' } });
-    expect(last(w, 'records.read')).toMatchObject({ actor: w.D1.code, role: 'designer' });
+  it('the X-Audhat-Mode header IS the input, and the server checks it on every request: a mode the account type does not hold, an unknown mode, or a mode the route does not allow = 403', async () => {
+    const url = `/subjects/${w.S1.code}/records`;
+    const send = (c, m) => c.call('GET', url, undefined, { headers: m === undefined ? {} : { 'x-audhat-mode': m } });
+    expect((await send(w.D1.c, 'designer')).status).toBe(200); expect(last(w, 'records.read')).toMatchObject({ actor: w.D1.code, role: 'designer' });
+    expect((await send(w.D1.c, 'counselor')).status).toBe(200); expect(last(w, 'records.read')).toMatchObject({ actor: w.D1.code, role: 'counselor' }); // D1 issued S1, so it is also linked
+    expect((await send(w.D1.c, 'admin')).status).toBe(403); // an expert never holds admin
+    expect((await send(w.D1.c, 'issuer')).status).toBe(403); // the route does not allow issuer mode
+    expect((await send(w.D1.c, 'designerr')).status).toBe(403);
+    expect((await send(w.A.c, 'counselor')).status).toBe(403); // an admin account does not hold expert modes
+    const noHeader = w.s.client('10.9.9.7'); await noHeader.post('/auth/login', { loginId: 'designer.one', password: PW });
+    const r = await noHeader.call('GET', url); expect(r.status).toBe(400); expect(r.body.error).toBe('mode_required'); // an expert must say which mode it works in
+    expect((await noHeader.call('GET', '/me')).status).toBe(200); // /me and logout need no mode
   });
 });

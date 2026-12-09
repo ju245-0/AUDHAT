@@ -9,8 +9,15 @@ import { resolveSettings } from '../src/designer/resolveSettings.js';
 import { retagRecord } from '../src/designer/retag.js';
 import { evaluateWithSettings } from '../src/designer/evaluate.js';
 
-export const ROLES = Object.freeze(['admin', 'designer', 'counselor', 'subject']);
-const PREFIX = { admin: 'A', designer: 'D', counselor: 'C', subject: 'S' };
+// Account types (one per account, `user_roles.role`) and the MODES a request can act in. An expert holds a FIXED bundle of three modes (no per-mode granting).
+export const ACCOUNT_TYPES = Object.freeze(['admin', 'expert', 'client', 'caregiver']);
+export const MODES_OF = Object.freeze({ admin: Object.freeze(['admin']), expert: Object.freeze(['issuer', 'designer', 'counselor']), client: Object.freeze(['client']), caregiver: Object.freeze(['caregiver']) });
+export const MODES = Object.freeze(['admin', 'issuer', 'designer', 'counselor', 'client', 'caregiver']);
+export const ROLES = MODES; // kept name: the list of things a route can allow
+export const PREFIX = Object.freeze({ admin: 'A', expert: 'E', client: 'C', caregiver: 'CG' });
+/** Valid account code: A- / E- / C- / CG- and 4+ digits. Old formats (S-, D-, the old staff C-) are not valid here; what a code IS comes from the database. */
+export const CODE_PATTERN = '^(A|E|C|CG)-[0-9]{4,}$';
+export const MODE_HEADER = 'x-audhat-mode';
 export const INVITE_MS = 7 * 24 * 3600 * 1000; // activation code
 export const RESET_MS = 24 * 3600 * 1000; // password reset code (shorter: it opens an account that already exists)
 export const SESSION_MS = 12 * 3600 * 1000;
@@ -29,19 +36,20 @@ export function createServices({ db, now = () => new Date() }) {
   const all = (sql, ...p) => db.prepare(sql).all(...p);
   const run = (sql, ...p) => db.prepare(sql).run(...p);
   const at = () => iso(now());
-  const isAdmin = (u) => u.roles.includes('admin');
+  const isAdmin = (u) => (u.mode ?? u.type) === 'admin';
 
   // ------------------------------------------------------------ users
-  const rolesOf = (userId) => all('SELECT role FROM user_roles WHERE userId = ? ORDER BY role', userId).map((r) => r.role);
-  const hydrate = (row) => (row ? { ...row, roles: rolesOf(row.id), resultDisclosure: Boolean(row.resultDisclosure) } : null);
+  const typeOf = (userId) => one('SELECT role FROM user_roles WHERE userId = ?', userId)?.role ?? null;
+  const hydrate = (row) => { if (!row) return null; const type = typeOf(row.id); return { ...row, type, modes: MODES_OF[type] ?? [], resultDisclosure: Boolean(row.resultDisclosure) }; };
   const userById = (id) => hydrate(one('SELECT * FROM users WHERE id = ?', id));
   const userByCode = (code) => hydrate(one('SELECT * FROM users WHERE code = ?', code));
   const codeOf = (id) => one('SELECT code FROM users WHERE id = ?', id)?.code ?? null;
 
-  /** `role` = the role the actor acted as (decided by the server, never sent by the client); null when there is no single answer (e.g. a login of a two-role account). */
+  /** `role` = the MODE the actor acted as (decided by the server from the verified request mode); null when there is none (a login of an expert has not chosen a mode yet). */
   const audit = (actor, action, target = null, role = null) => { run('INSERT INTO audit_log(actor, action, target, at, role) VALUES (?,?,?,?,?)', actor ?? 'anonymous', action, target, at(), role); };
-  /** The only role of an account, or null when it has several (a login does not choose one). */
-  const soleRole = (u) => (u.roles.length === 1 ? u.roles[0] : null);
+  /** The mode of this request; for a login / sign-up (no mode chosen yet) the only mode of the account, or null when it has several (experts). */
+  const soleRole = (u) => u.mode ?? (u.modes.length === 1 ? u.modes[0] : null);
+  const isExpert = (a) => a?.type === 'expert' && a.status !== 'disabled';
 
   // ------------------------------------------------------------ participant profile (이름·생년월일): its OWN table, never in records / settings / logs / exports
   const KST_MS = 9 * 3600 * 1000;
@@ -62,7 +70,6 @@ export function createServices({ db, now = () => new Date() }) {
     run('INSERT INTO code_counters(prefix, n) VALUES (?, 1) ON CONFLICT(prefix) DO UPDATE SET n = n + 1', prefix);
     return `${prefix}-${String(one('SELECT n FROM code_counters WHERE prefix = ?', prefix).n).padStart(4, '0')}`;
   }
-  const primaryPrefix = (roles) => PREFIX[ROLES.find((r) => roles.includes(r))];
 
   function issueInvite(userId, purpose) {
     run('UPDATE invites SET usedAt = ? WHERE userId = ? AND usedAt IS NULL', at(), userId); // an older unused code is superseded
@@ -72,83 +79,117 @@ export function createServices({ db, now = () => new Date() }) {
     return { code: token, expiresAt };
   }
 
-  /** Create an account (invited, no loginId yet). Returns { code, activationCode, expiresAt }. actor = the creating user. */
-  function createUser(actor, { roles, ownerDesignerCode = null, name = null, birthDate = null }) {
-    if (!Array.isArray(roles) || roles.length === 0 || new Set(roles).size !== roles.length || roles.some((r) => !ROLES.includes(r))) fail(422, 'bad_roles', '역할이 올바르지 않아요');
-    if (roles.includes('admin')) fail(403, 'admin_cli_only', '관리자 계정은 서버 명령(CLI)으로만 만들 수 있어요');
-    if (roles.includes('subject') && roles.length > 1) fail(422, 'subject_single_role', '참가자 계정은 다른 역할과 함께 만들 수 없어요');
-    const isSubject = roles.includes('subject');
-    if (!isAdmin(actor)) fail(403, 'forbidden', '권한이 없어요'); // accounts of every kind (participants included) are created by an admin only
-    const given = (name !== null && name !== undefined) || (birthDate !== null && birthDate !== undefined);
-    if (given && !isSubject) fail(422, 'profile_only_subjects', '이름·생년월일은 참가자에게만 정해요');
-    const profile = given ? checkProfile({ name, birthDate }) : null; // optional here: both or neither
+  // ------------------------------------------------------------ accounts: the admin creates experts; an expert (issuer mode) issues a client code, which also creates the caregiver code (1:1)
+  /** A new invited account of `type` (no loginId yet) + its activation code. Runs inside the caller's transaction. */
+  function newAccount(type, { ownerId = null, createdBy = null } = {}) {
+    const code = nextCode(PREFIX[type]);
+    const info = run('INSERT INTO users(code, status, ownerDesignerId, createdBy, createdAt) VALUES (?,?,?,?,?)', code, 'invited', ownerId, createdBy, at());
+    const id = Number(info.lastInsertRowid);
+    run('INSERT INTO user_roles(userId, role) VALUES (?,?)', id, type);
+    const inv = issueInvite(id, 'activation');
+    return { id, code, activationCode: inv.code, expiresAt: inv.expiresAt };
+  }
+  const shown = (a) => ({ code: a.code, activationCode: a.activationCode, expiresAt: a.expiresAt });
+  /** Admin only: an expert account (code E-). The expert signs up with the activation code and chooses a login id and password. */
+  function createExpert(actor) {
+    if (!isAdmin(actor)) fail(403, 'forbidden', '권한이 없어요');
     return tx(db, () => {
-      let owner = null;
-      if (isSubject) {
-        if (ownerDesignerCode) {
-          const d = userByCode(ownerDesignerCode);
-          if (!d || !d.roles.includes('designer') || d.status === 'disabled') fail(422, 'bad_owner', '담당 설계자를 찾을 수 없어요');
-          owner = d.id;
-        }
-      } else if (ownerDesignerCode) fail(422, 'owner_only_subjects', '담당 설계자는 참가자에게만 정해요');
-      const code = nextCode(primaryPrefix(roles));
-      const info = run('INSERT INTO users(code, status, ownerDesignerId, createdBy, createdAt) VALUES (?,?,?,?,?)', code, 'invited', owner, actor.id, at());
-      const id = Number(info.lastInsertRowid);
-      for (const r of roles) run('INSERT INTO user_roles(userId, role) VALUES (?,?)', id, r);
-      if (profile) { storeProfile(id, profile); audit(actor.code, 'profile.set', code, 'admin'); } // the audit row names the account only, never the values
-      const inv = issueInvite(id, 'activation');
-      audit(actor.code, 'account.create', code, 'admin');
-      return { code, roles, activationCode: inv.code, expiresAt: inv.expiresAt };
+      const e = newAccount('expert', { createdBy: actor.id });
+      audit(actor.code, 'account.create', e.code, 'admin');
+      return { type: 'expert', ...shown(e) };
     });
   }
-
-  function addRole(actor, code, role) {
-    if (!['designer', 'counselor'].includes(role)) fail(422, 'bad_roles', '더할 수 있는 역할은 설계자·상담가예요');
-    const u = userByCode(code);
-    if (!u) fail(404, 'not_found');
-    if (u.roles.includes('subject')) fail(422, 'subject_single_role', '참가자 계정에는 역할을 더할 수 없어요');
-    run('INSERT OR IGNORE INTO user_roles(userId, role) VALUES (?,?)', u.id, role);
-    audit(actor.code, `account.role.add:${role}`, code, 'admin');
-    return { code, roles: rolesOf(u.id) };
+  const caregiverOf = (clientId) => one('SELECT caregiverId FROM client_caregivers WHERE clientId = ? AND unlinkedAt IS NULL', clientId)?.caregiverId ?? null;
+  const clientOfCaregiver = (caregiverId) => one('SELECT clientId FROM client_caregivers WHERE caregiverId = ? AND unlinkedAt IS NULL', caregiverId)?.clientId ?? null;
+  /** The caregiver of a new or existing client; runs inside the caller's transaction. */
+  function addCaregiver(actor, client) {
+    const g = newAccount('caregiver', { createdBy: actor.id });
+    run('INSERT INTO client_caregivers(clientId, caregiverId, linkedAt) VALUES (?,?,?)', client.id, g.id, at());
+    audit(actor.code, 'caregiver.issue', `${g.code}>${client.code}`, actor.mode);
+    return g;
+  }
+  /** Issuer mode: a client code and its caregiver code. The issuing expert becomes the designer-owner and the counselor of the client. Returns both activation codes (shown once). */
+  function issueClient(actor) {
+    if (actor.mode !== 'issuer') fail(403, 'forbidden', '권한이 없어요');
+    return tx(db, () => {
+      const c = newAccount('client', { ownerId: actor.id, createdBy: actor.id });
+      run('INSERT INTO counselor_subjects(counselorId, subjectId, linkedAt) VALUES (?,?,?)', actor.id, c.id, at());
+      audit(actor.code, 'client.issue', c.code, 'issuer');
+      audit(actor.code, 'link.add', `${actor.code}>${c.code}`, 'issuer');
+      const g = addCaregiver(actor, c);
+      return { client: shown(c), caregiver: shown(g) };
+    });
+  }
+  /** A client that has no caregiver yet (a client made before caregivers existed): the issuing (owner) expert or the admin makes the caregiver code. */
+  function issueCaregiver(actor, clientCode) {
+    const s = subjectOrThrow(clientCode);
+    if (!s || !canManageAccount(actor, s)) fail(403, 'forbidden', '권한이 없어요');
+    if (caregiverOf(s.id) !== null) fail(409, 'caregiver_exists', '이미 보호자 코드가 있어요');
+    return tx(db, () => ({ caregiver: shown(addCaregiver(actor, s)) }));
   }
 
-  function disableUser(actor, code) {
+  // Who may manage an account (deactivate, reissue its code, reset its password): the admin (any account), or the expert in issuer mode for the clients it is responsible for (the designer-owner)
+  // and those clients' caregivers. Authority follows the responsible expert: when the owner changes, it moves to the new owner.
+  const ownsAccount = (actor, u) => {
+    if (actor.mode !== 'issuer') return false;
+    if (u.type === 'client') return u.ownerDesignerId === actor.id;
+    if (u.type === 'caregiver') { const c = clientOfCaregiver(u.id); return c !== null && userById(c)?.ownerDesignerId === actor.id; }
+    return false;
+  };
+  const canManageAccount = (actor, u) => isAdmin(actor) || ownsAccount(actor, u);
+  /** Unknown code and not-allowed look the same to an expert (403); the admin gets 404 for an unknown code. */
+  function manageable(actor, code) {
     const u = userByCode(code);
-    if (!u) fail(404, 'not_found');
+    if (!u) { if (isAdmin(actor)) fail(404, 'not_found'); fail(403, 'forbidden', '권한이 없어요'); }
+    if (!canManageAccount(actor, u)) fail(403, 'forbidden', '권한이 없어요');
+    return u;
+  }
+  const activeAdminCount = () => one("SELECT COUNT(*) AS n FROM users u JOIN user_roles r ON r.userId = u.id WHERE r.role = 'admin' AND u.status = 'active'").n;
+
+  function disableOne(actor, u) {
+    run("UPDATE users SET status = 'disabled' WHERE id = ?", u.id);
+    run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), u.id);
+    run('UPDATE invites SET usedAt = ? WHERE userId = ? AND usedAt IS NULL', at(), u.id);
+    audit(actor.code, 'account.disable', u.code, actor.mode);
+  }
+  /** Deactivate an account. A client takes its caregiver along. The last active admin can never be deactivated. */
+  function disableUser(actor, code) {
+    const u = manageable(actor, code);
     if (u.id === actor.id) fail(422, 'cannot_disable_self', '자기 자신은 비활성화할 수 없어요');
+    if (u.type === 'admin' && u.status === 'active' && activeAdminCount() <= 1) fail(409, 'last_admin', '마지막 남은 관리자는 비활성화할 수 없어요');
     tx(db, () => {
-      run("UPDATE users SET status = 'disabled' WHERE id = ?", u.id);
-      run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), u.id);
-      run('UPDATE invites SET usedAt = ? WHERE userId = ? AND usedAt IS NULL', at(), u.id);
-      audit(actor.code, 'account.disable', code, 'admin');
+      if (u.status !== 'disabled') disableOne(actor, u);
+      if (u.type === 'client') { const g = caregiverOf(u.id); const gu = g === null ? null : userById(g); if (gu && gu.status !== 'disabled') disableOne(actor, gu); }
     });
     return { code, status: 'disabled' };
   }
 
-  /** admin: bring a disabled account back (sessions stay revoked: the user logs in again). A never-activated account goes back to 'invited' (issue a code). */
+  function enableOne(actor, u) {
+    const status = u.passwordHash ? 'active' : 'invited';
+    run('UPDATE users SET status = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', status, u.id);
+    audit(actor.code, 'account.enable', u.code, actor.mode);
+    return status;
+  }
+  /** Bring a disabled account back (sessions stay revoked: the user logs in again). A never-activated account goes back to 'invited' (issue a code). A client takes its caregiver along. */
   function enableUser(actor, code) {
-    const u = userByCode(code);
-    if (!u) fail(404, 'not_found');
+    const u = manageable(actor, code);
     if (u.status !== 'disabled') fail(409, 'not_disabled', '비활성화된 계정이 아니에요');
     return tx(db, () => {
-      const status = u.passwordHash ? 'active' : 'invited';
-      run('UPDATE users SET status = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', status, u.id);
-      audit(actor.code, 'account.enable', code, 'admin');
+      const status = enableOne(actor, u);
+      if (u.type === 'client') { const g = caregiverOf(u.id); const gu = g === null ? null : userById(g); if (gu && gu.status === 'disabled') enableOne(actor, gu); }
       return { code, status };
     });
   }
 
-  /** admin only: any non-admin account. A never-activated account gets a new activation code instead. */
+  /** A new activation code (never-activated account) or a password reset code (active account). Admin: any non-admin account. Issuer mode: only its OWN clients and their caregivers. */
   function issueResetCode(actor, code) {
-    if (!isAdmin(actor)) fail(403, 'forbidden', '권한이 없어요');
-    const u = userByCode(code);
-    if (!u) fail(404, 'not_found');
-    if (u.roles.includes('admin')) fail(403, 'admin_cli_only', '관리자 비밀번호는 서버 명령(CLI)으로만 바꿔요');
+    const u = manageable(actor, code);
+    if (u.type === 'admin') fail(403, 'admin_cli_only', '관리자 비밀번호는 서버 명령(CLI)으로만 바꿔요');
     if (u.status === 'disabled') fail(409, 'disabled', '비활성화된 계정이에요');
     return tx(db, () => {
       const purpose = u.status === 'invited' ? 'activation' : 'reset';
       const inv = issueInvite(u.id, purpose);
-      audit(actor.code, purpose === 'reset' ? 'password.reset-code' : 'account.activation-code', code, 'admin');
+      audit(actor.code, purpose === 'reset' ? 'password.reset-code' : 'account.activation-code', code, actor.mode);
       return { code, purpose, resetCode: inv.code, activationCode: purpose === 'activation' ? inv.code : undefined, expiresAt: inv.expiresAt };
     });
   }
@@ -165,7 +206,9 @@ export function createServices({ db, now = () => new Date() }) {
       if (!inv) fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
       const user = userById(inv.userId);
       if (!user || user.status !== 'invited') fail(400, 'invalid_code', '코드가 맞지 않거나 이미 썼거나 기간이 지났어요');
-      const profile = user.roles.includes('subject') ? checkProfile({ name, birthDate }) : null; // a new participant must give both; other accounts have none
+      const given = (name !== undefined && name !== null && name !== '') || (birthDate !== undefined && birthDate !== null && birthDate !== '');
+      if (user.type !== 'client' && given) fail(422, 'profile_only_clients', '이름·생년월일은 내담자만 적어요');
+      const profile = user.type === 'client' ? checkProfile({ name, birthDate }) : null; // a new client must give both; other accounts have none
       const id = checkLoginId(loginId);
       if (!id.ok) fail(422, 'bad_login_id', id.error);
       const pw = checkPassword(password, id.loginId);
@@ -232,14 +275,14 @@ export function createServices({ db, now = () => new Date() }) {
 
   // ------------------------------------------------------------ subjects, scope, links
   const activeLink = (counselorId, subjectId) => Boolean(one('SELECT 1 AS x FROM counselor_subjects WHERE counselorId = ? AND subjectId = ? AND unlinkedAt IS NULL', counselorId, subjectId));
-  /** Data scope, checked per relationship (never widened by another role of the same account). */
-  const canReadSubject = (u, s) => isAdmin(u) || (u.roles.includes('designer') && s.ownerDesignerId === u.id) || (u.roles.includes('counselor') && activeLink(u.id, s.id));
-  /** Which role gave this actor the right to read this subject (admin, then the owning designer, then a linked counselor). Chosen by the server for the audit log. */
-  const accessVia = (u, s) => (isAdmin(u) ? 'admin' : (u.roles.includes('designer') && s.ownerDesignerId === u.id ? 'designer' : (u.roles.includes('counselor') && activeLink(u.id, s.id) ? 'counselor' : null)));
-  const canManageSubject = (u, s) => isAdmin(u) || (u.roles.includes('designer') && s.ownerDesignerId === u.id);
+  /** Data scope, judged by the MODE of this request and one relationship (admin: all; designer mode: the clients it is the owner of; counselor mode: the clients linked to it). No union. */
+  const canReadSubject = (u, s) => isAdmin(u) || (u.mode === 'designer' && s.ownerDesignerId === u.id) || (u.mode === 'counselor' && activeLink(u.id, s.id));
+  /** The mode that gave this actor the right to read this subject = the mode of the request (null when not allowed). Chosen by the server for the audit log. */
+  const accessVia = (u, s) => (canReadSubject(u, s) ? u.mode : null);
+  const canManageSubject = (u, s) => isAdmin(u) || (u.mode === 'designer' && s.ownerDesignerId === u.id);
   function subjectOrThrow(code) { // unknown code and not-allowed look the same to the caller (no enumeration)
     const s = userByCode(code);
-    return s && s.roles.includes('subject') ? s : null;
+    return s && s.type === 'client' ? s : null;
   }
   const settingsSourceOf = (s) => {
     const d = s.ownerDesignerId ? activeVersionOf('DESIGNER', s.ownerDesignerId) : null;
@@ -250,11 +293,12 @@ export function createServices({ db, now = () => new Date() }) {
   const subjectView = (s) => ({ code: s.code, status: s.status, resultDisclosure: s.resultDisclosure, ownerDesignerCode: s.ownerDesignerId ? codeOf(s.ownerDesignerId) : null, settingsSource: settingsSourceOf(s) });
 
   const recordStats = (s) => { const r = one("SELECT COUNT(*) AS n, MAX(json_extract(raw, '$.recordedAt')) AS last FROM records WHERE subjectId = ?", s.id); return { recordCount: r.n, lastRecordAt: r.last ?? null }; };
-  /** Who may read a participant's name / birth date / consultation records: the admin, and a counselor linked to that participant. NOT designers, participants (not even their own), anyone else. */
-  const canReadProfile = (u, s) => isAdmin(u) || (u.roles.includes('counselor') && activeLink(u.id, s.id));
+  /** Who may read a client's name / birth date / consultation records: the admin; an expert in counselor mode for a client linked to it; an expert in issuer mode for its OWN client that it is also linked to
+   *  (the same expert is that client's counselor; the name prevents resetting the wrong person's password). NOT designer mode, clients (not even their own), caregivers, anyone else. */
+  const canReadProfile = (u, s) => isAdmin(u) || (u.mode === 'counselor' && activeLink(u.id, s.id)) || (u.mode === 'issuer' && s.ownerDesignerId === u.id && activeLink(u.id, s.id));
   const lastConsultOf = (s) => one('SELECT MAX(consultDate) AS d FROM consultations WHERE subjectId = ? AND consultDate <= ?', s.id, todayKst())?.d ?? null;
   function listSubjects(u) {
-    const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'subject' ORDER BY u.code").map(hydrate);
+    const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'client' ORDER BY u.code").map(hydrate);
     return rows.filter((s) => canReadSubject(u, s)).map((s) => ({ ...subjectView(s), ...recordStats(s), ...(canReadProfile(u, s) ? { profile: profileOf(s.id), lastConsultDate: lastConsultOf(s) } : {}) }));
   }
   /** One participant's profile: admin and linked counselors only. { code, profile: {name, birthDate} | null } */
@@ -286,13 +330,13 @@ export function createServices({ db, now = () => new Date() }) {
     if (!s || !canReadProfile(actor, s)) fail(403, 'forbidden', '권한이 없어요');
     const versions = consultRows(s);
     const latest = new Map(); for (const v of versions) latest.set(v.consultDate, v);
-    audit(actor.code, 'consult.read', s.code, isAdmin(actor) ? 'admin' : 'counselor');
+    audit(actor.code, 'consult.read', s.code, actor.mode);
     return { code: s.code, versions, current: [...latest.values()].sort((a, b) => (a.consultDate < b.consultDate ? -1 : a.consultDate > b.consultDate ? 1 : 0)) };
   }
   /** Save a NEW version of the consultation of one date (linked counselors only). Saving the same content again stores nothing. Nothing is edited or deleted. */
   function saveConsultation(actor, code, { consultDate, story = '', opinion = '', prescription = '' } = {}) {
     const s = subjectOrThrow(code);
-    if (!s || !actor.roles.includes('counselor') || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
+    if (!s || actor.mode !== 'counselor' || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
     if (!isRealDate(consultDate)) fail(422, 'bad_consult', '상담일은 YYYY-MM-DD 형식의 올바른 날짜로 적어 주세요');
     const fields = { story, opinion, prescription };
     for (const v of Object.values(fields)) if (typeof v !== 'string' || v.length > MEMO_MAX) fail(422, 'bad_consult', `메모는 ${MEMO_MAX}자까지 쓸 수 있어요`);
@@ -310,7 +354,7 @@ export function createServices({ db, now = () => new Date() }) {
   // ------------------------------------------------------------ individual design (개별 설계): per-participant activity selection, append-only versions
   // Written ONLY by the designer who owns the participant; read by that designer and the admin; the participant reads their own active one (the app filters the candidate pool with it).
   // Counselors, other designers and everyone else get nothing (403, same answer as an unknown code). Rows are immutable (triggers); "use" moves a pointer.
-  const canWritePlan = (u, s) => Boolean(s) && u.roles.includes('designer') && s.ownerDesignerId === u.id;
+  const canWritePlan = (u, s) => Boolean(s) && u.mode === 'designer' && s.ownerDesignerId === u.id;
   const canReadPlan = (u, s) => Boolean(s) && (canWritePlan(u, s) || isAdmin(u));
   const planActiveOf = (s) => one('SELECT version FROM subject_plan_active WHERE subjectId = ?', s.id)?.version ?? null;
   const planAuthor = (s, version) => one("SELECT actor FROM audit_log WHERE action = 'plan.create' AND target = ? ORDER BY id LIMIT 1", `${s.code}#${version}`)?.actor ?? null;
@@ -350,15 +394,15 @@ export function createServices({ db, now = () => new Date() }) {
   const activePlanOf = (s) => { const v = planActiveOf(s); if (v === null) return { version: null, document: null }; const r = one('SELECT document FROM subject_plans WHERE subjectId = ? AND version = ?', s.id, v); return { version: v, document: JSON.parse(r.document) }; };
   function readActivePlan(actor, code) { const s = planSubject(actor, code, 'read'); return { code: s.code, ...activePlanOf(s) }; }
   function myPlan(user) {
-    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    if (user.mode !== 'client') fail(403, 'forbidden', '내담자만 볼 수 있어요');
     return activePlanOf(user);
   }
 
-  /** Counselor links and the owner designer of a subject are managed by an admin only. */
+  /** Extra counselor links and the responsible (owner) expert of a client are managed by the admin only. */
   function link(actor, counselorCode, subjectCode) {
     const s = subjectOrThrow(subjectCode); const c = userByCode(counselorCode);
     if (!isAdmin(actor) || !s) fail(403, 'forbidden', '권한이 없어요');
-    if (!c || !c.roles.includes('counselor') || c.status === 'disabled') fail(422, 'bad_counselor', '상담가를 찾을 수 없어요');
+    if (!isExpert(c)) fail(422, 'bad_counselor', '전문가를 찾을 수 없어요');
     return tx(db, () => {
       if (!activeLink(c.id, s.id)) run('INSERT INTO counselor_subjects(counselorId, subjectId, linkedAt) VALUES (?,?,?)', c.id, s.id, at());
       audit(actor.code, 'link.add', `${c.code}>${s.code}`, 'admin');
@@ -384,20 +428,25 @@ export function createServices({ db, now = () => new Date() }) {
   function setDisclosure(actor, subjectCode, value) {
     const s = subjectOrThrow(subjectCode);
     if (!s || !canManageSubject(actor, s)) fail(403, 'forbidden', '권한이 없어요');
-    tx(db, () => { run('UPDATE users SET resultDisclosure = ? WHERE id = ?', value ? 1 : 0, s.id); audit(actor.code, `disclosure.${value ? 'on' : 'off'}`, s.code, isAdmin(actor) ? 'admin' : 'designer'); });
+    tx(db, () => { run('UPDATE users SET resultDisclosure = ? WHERE id = ?', value ? 1 : 0, s.id); audit(actor.code, `disclosure.${value ? 'on' : 'off'}`, s.code, actor.mode); });
     return { code: s.code, resultDisclosure: Boolean(value) };
   }
-  /** admin only: hand a subject to a designer (or to nobody: null = managed by the admin, settings come from SYSTEM). Records, links and history stay as they are. */
+  /** admin only: hand a client to another responsible expert (or to nobody: null = managed by the admin, settings come from SYSTEM). The issuing authority moves with it, and the new
+   *  expert is linked as a counselor too (so it can read the client's name). Records, old links and history stay as they are. */
   function setOwnerDesigner(actor, subjectCode, designerCode) {
     const s = subjectOrThrow(subjectCode);
     if (!isAdmin(actor) || !s) fail(403, 'forbidden', '권한이 없어요');
     let owner = null;
     if (designerCode !== null && designerCode !== undefined) {
       const d = userByCode(designerCode);
-      if (!d || !d.roles.includes('designer') || d.status === 'disabled') fail(422, 'bad_owner', '담당 설계자를 찾을 수 없어요');
+      if (!isExpert(d)) fail(422, 'bad_owner', '담당 전문가를 찾을 수 없어요');
       owner = d.id;
     }
-    tx(db, () => { run('UPDATE users SET ownerDesignerId = ? WHERE id = ?', owner, s.id); audit(actor.code, 'subject.designer.set', `${s.code}>${owner === null ? '-' : designerCode}`, 'admin'); });
+    tx(db, () => {
+      run('UPDATE users SET ownerDesignerId = ? WHERE id = ?', owner, s.id);
+      if (owner !== null && !activeLink(owner, s.id)) { run('INSERT INTO counselor_subjects(counselorId, subjectId, linkedAt) VALUES (?,?,?)', owner, s.id, at()); audit(actor.code, 'link.add', `${designerCode}>${s.code}`, 'admin'); }
+      audit(actor.code, 'subject.designer.set', `${s.code}>${owner === null ? '-' : designerCode}`, 'admin');
+    });
     return { code: s.code, ownerDesignerCode: owner === null ? null : designerCode };
   }
 
@@ -461,10 +510,10 @@ export function createServices({ db, now = () => new Date() }) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) fail(422, 'bad_record', 'record가 필요해요');
     const mode = raw.mode ?? REGULAR_MODE;
     if (!RECORD_MODES.includes(mode)) fail(422, 'bad_record', `record.mode must be one of ${RECORD_MODES.join(', ')}`);
-    const subjectRole = user.roles.includes('subject');
-    const staff = isAdmin(user) || user.roles.includes('designer');
-    if (mode === REGULAR_MODE && !subjectRole) fail(403, 'mode_not_allowed', '정규 기록은 참가자 계정만 올릴 수 있어요');
-    if (mode !== REGULAR_MODE && !staff) fail(403, 'mode_not_allowed', '테스트·시연·점검 모드 기록은 로그인한 설계자·관리자만 올릴 수 있어요');
+    const clientMode = user.mode === 'client';
+    const staff = isAdmin(user) || user.mode === 'designer';
+    if (mode === REGULAR_MODE && !clientMode) fail(403, 'mode_not_allowed', '정규 기록은 내담자 계정만 올릴 수 있어요');
+    if (mode !== REGULAR_MODE && !staff) fail(403, 'mode_not_allowed', '테스트·시연·점검 모드 기록은 로그인한 설계자 모드·관리자만 올릴 수 있어요');
     if (typeof raw.id !== 'string' || raw.id === '') fail(422, 'bad_record', 'record.id(기기에서 만든 기록 번호)가 필요해요');
     let record;
     try { record = normalizeRecord({ ...raw, userId: user.code }); } catch (e) { fail(422, 'bad_record', e.message); }
@@ -527,12 +576,12 @@ export function createServices({ db, now = () => new Date() }) {
   }
   /** The subject's own raw records (no scores), for local history / allocation. Not tied to resultDisclosure. */
   function myRecords(user) {
-    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    if (user.mode !== 'client') fail(403, 'forbidden', '내담자만 볼 수 있어요');
     return { subject: { code: user.code }, records: all('SELECT clientRecordId, uploadedAt, raw FROM records WHERE subjectId = ? ORDER BY id', user.id).map((r) => ({ clientRecordId: r.clientRecordId, uploadedAt: r.uploadedAt, record: JSON.parse(r.raw) })) };
   }
   /** The settings that apply to this subject (document + settingsUsed). */
   function mySettings(user) {
-    if (!user.roles.includes('subject')) fail(403, 'forbidden', '참가자만 볼 수 있어요');
+    if (user.mode !== 'client') fail(403, 'forbidden', '내담자만 볼 수 있어요');
     const { document, settingsUsed } = settingsFor(user);
     return { settingsUsed: publicSettingsUsed(settingsUsed), document };
   }
@@ -550,7 +599,7 @@ export function createServices({ db, now = () => new Date() }) {
    */
   function addNote(actor, code, text, correctionOf = null, { entryType = 'note', recordId = null, reason = null } = {}) {
     const s = subjectOrThrow(code);
-    if (!s || !actor.roles.includes('counselor') || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
+    if (!s || actor.mode !== 'counselor' || !activeLink(actor.id, s.id)) fail(403, 'forbidden', '권한이 없어요');
     if (!ENTRY_TYPES.includes(entryType)) fail(422, 'bad_entry', '알 수 없는 종류예요');
     const trimmed = typeof text === 'string' ? text.trim() : '';
     const why = typeof reason === 'string' ? reason.trim() : '';
@@ -599,10 +648,21 @@ export function createServices({ db, now = () => new Date() }) {
   }
 
   // ------------------------------------------------------------ admin lists
-  const userView = (u, forAdmin) => ({ code: u.code, roles: u.roles, status: u.status, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, createdAt: u.createdAt, ...(forAdmin ? { loginId: u.loginId } : {}) });
-  const listUsers = () => all('SELECT * FROM users ORDER BY code').map(hydrate).map((u) => ({ ...userView(u, true), ...(u.roles.includes('subject') ? { profile: profileOf(u.id) } : {}) }));
-  const me = (u) => ({ code: u.code, roles: u.roles, loginId: u.loginId, status: u.status, resultDisclosure: u.roles.includes('subject') ? u.resultDisclosure : undefined, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, allowedModes: allowedModes(u) });
-  const allowedModes = (u) => [...new Set([...(u.roles.includes('subject') ? ['regular'] : []), ...(isAdmin(u) || u.roles.includes('designer') ? ['test', 'demo', 'check'] : [])])];
+  const relationCodes = (u) => {
+    if (u.type === 'client') { const g = caregiverOf(u.id); return { caregiverCode: g === null ? null : codeOf(g) }; }
+    if (u.type === 'caregiver') { const c = clientOfCaregiver(u.id); return { clientCode: c === null ? null : codeOf(c) }; }
+    return {};
+  };
+  const userView = (u, forAdmin) => ({ code: u.code, type: u.type, modes: u.modes, status: u.status, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, resultDisclosure: u.type === 'client' ? u.resultDisclosure : undefined, createdAt: u.createdAt, issuedByCode: u.createdBy ? codeOf(u.createdBy) : null, ...(forAdmin ? { loginId: u.loginId } : {}) });
+  const listUsers = () => all('SELECT * FROM users ORDER BY code').map(hydrate).map((u) => ({ ...userView(u, true), ...relationCodes(u), ...(u.type === 'client' ? { profile: profileOf(u.id) } : {}) }));
+  /** Issuer mode: the clients this expert is responsible for, with the caregiver code and status. The name and birth date come only for a client the expert is also linked to (see canReadProfile). */
+  function listOwnClients(actor) {
+    if (actor.mode !== 'issuer') fail(403, 'forbidden', '권한이 없어요');
+    const rows = all("SELECT u.* FROM users u JOIN user_roles r ON r.userId = u.id AND r.role = 'client' WHERE u.ownerDesignerId = ? ORDER BY u.code", actor.id).map(hydrate);
+    return { clients: rows.map((c) => { const gid = caregiverOf(c.id); const g = gid === null ? null : userById(gid); return { code: c.code, status: c.status, createdAt: c.createdAt, caregiver: g ? { code: g.code, status: g.status } : null, ...(canReadProfile(actor, c) ? { profile: profileOf(c.id) } : {}) }; }) };
+  }
+  const me = (u) => ({ code: u.code, type: u.type, modes: u.modes, loginId: u.loginId, status: u.status, resultDisclosure: u.type === 'client' ? u.resultDisclosure : undefined, ownerDesignerCode: u.ownerDesignerId ? codeOf(u.ownerDesignerId) : null, recordModes: recordModesOf(u) });
+  const recordModesOf = (u) => [...new Set([...(u.type === 'client' ? ['regular'] : []), ...(u.type === 'admin' || u.type === 'expert' ? ['test', 'demo', 'check'] : [])])];
 
   /** CLI: create or reset the first admin. Not reachable through HTTP. */
   function createAdmin({ loginId, password }) {
@@ -611,7 +671,7 @@ export function createServices({ db, now = () => new Date() }) {
     return tx(db, () => {
       const existing = one('SELECT * FROM users WHERE loginId = ?', id.loginId);
       if (existing) {
-        if (!rolesOf(existing.id).includes('admin')) throw new Error('이미 쓰는 아이디예요');
+        if (typeOf(existing.id) !== 'admin') throw new Error('이미 쓰는 아이디예요');
         run('UPDATE users SET passwordHash = ?, passwordChangedAt = ?, failedAttempts = 0, lockedUntil = NULL WHERE id = ?', hashPassword(password), at(), existing.id);
         run('UPDATE sessions SET revokedAt = ? WHERE userId = ? AND revokedAt IS NULL', at(), existing.id);
         audit(existing.code, 'password.reset-cli', existing.code, 'admin');
@@ -626,7 +686,7 @@ export function createServices({ db, now = () => new Date() }) {
   }
 
   return {
-    audit, userByCode, userById, createUser, addRole, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
+    audit, userByCode, userById, createExpert, issueClient, issueCaregiver, listOwnClients, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, readProfile, setProfile, readConsultations, saveConsultation, listPlanVersions, getPlanVersion, createPlanVersion, activatePlanVersion, readActivePlan, myPlan, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
     uploadRecord, listLinks, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
   };

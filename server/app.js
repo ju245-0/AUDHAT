@@ -2,12 +2,12 @@
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import { existsSync } from 'node:fs';
-import { createServices, HttpError, ROLES, SESSION_MS } from './services.js';
+import { createServices, HttpError, CODE_PATTERN, MODES, MODE_HEADER, SESSION_MS } from './services.js';
 import { hstsEnabled, HSTS_VALUE, isDevMode } from './config.js';
 
 export const COOKIE = 'audhat_sid';
 export const CSRF_HEADER = 'x-audhat-csrf';
-const CODE = { type: 'string', minLength: 3, maxLength: 16, pattern: '^[ADCS]-[0-9]{4,}$' };
+const CODE = { type: 'string', minLength: 3, maxLength: 16, pattern: CODE_PATTERN };
 const str = (max, min = 1) => ({ type: 'string', minLength: min, maxLength: max });
 const body = (properties, required = Object.keys(properties)) => ({ body: { type: 'object', additionalProperties: false, properties, required } });
 const params = (properties) => ({ params: { type: 'object', additionalProperties: false, properties, required: Object.keys(properties) } });
@@ -56,20 +56,33 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   };
   const limit = async (req, reply) => { if (limited(req)) return reply.code(429).send({ error: 'rate_limited', message: '잠시 뒤에 다시 시도해 주세요' }); return undefined; };
 
-  // ---- auth: DEFAULT DENY. Every route is either public (config: { public: true }) or declares the roles allowed to call it. auth() without a role list does not exist:
+  // ---- auth: DEFAULT DENY. Every route is either public (config: { public: true }) or declares the MODES allowed to call it. auth() without a mode list does not exist:
   // it throws while the routes are being defined, and the route table below is checked once all routes are registered. The check runs in onRequest, i.e. BEFORE the body is parsed or validated,
-  // so a guest or a wrong role gets 401 / 403 whatever it sends.
-  const ANY_ROLE = Object.freeze([...ROLES]); // "any logged-in account" is written out on purpose, never implied
-  const auth = (roles) => {
-    if (!Array.isArray(roles) || roles.length === 0 || roles.some((r) => !ROLES.includes(r))) throw new Error('auth(): list the allowed roles explicitly');
+  // so a guest or a wrong mode gets 401 / 403 whatever it sends.
+  // A request acts in ONE mode (header X-Audhat-Mode). The account is read from the database on every request (nothing about roles is kept in the session), the mode must be one the account type
+  // holds, and the route must allow that mode: there is no union of permissions. An account with a single mode (admin, client, caregiver) needs no header; an expert (three modes) must send one.
+  const ANY_MODE = Object.freeze([...MODES]); // "any logged-in account" is written out on purpose, never implied; the only list for which the mode header is optional
+  const auth = (modes) => {
+    if (!Array.isArray(modes) || modes.length === 0 || modes.some((r) => !MODES.includes(r))) throw new Error('auth(): list the allowed modes explicitly');
+    const anyMode = modes === ANY_MODE;
     const handler = async (req, reply) => {
       const user = svc.userForSession(req.cookies?.[COOKIE]);
       if (!user) return reply.code(401).send({ error: 'unauthenticated', message: '로그인이 필요해요' });
-      if (!roles.some((r) => user.roles.includes(r))) return reply.code(403).send({ error: 'forbidden', message: '권한이 없어요' });
-      req.user = user;
+      const asked = req.headers[MODE_HEADER];
+      let mode;
+      if (asked === undefined) {
+        if (user.modes.length === 1) [mode] = user.modes;
+        else if (anyMode) mode = null;
+        else return reply.code(400).send({ error: 'mode_required', message: '어떤 모드로 일하는지 알려 주세요' });
+      } else {
+        if (typeof asked !== 'string' || !user.modes.includes(asked)) return reply.code(403).send({ error: 'forbidden', message: '권한이 없어요' }); // a mode this account type does not hold
+        mode = asked;
+      }
+      if (!anyMode && !modes.includes(mode)) return reply.code(403).send({ error: 'forbidden', message: '권한이 없어요' });
+      req.user = { ...user, mode };
       return undefined;
     };
-    handler.allowedRoles = Object.freeze([...roles]);
+    handler.allowedRoles = Object.freeze([...modes]);
     return handler;
   };
   const routeTable = []; // { method, url, roles | null, public }
@@ -101,22 +114,36 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
     reply.setCookie(COOKIE, token, cookieOpts());
     return svc.me(user);
   });
-  app.post('/auth/logout', { onRequest: auth(ANY_ROLE) }, async (req, reply) => {
+  app.post('/auth/logout', { onRequest: auth(ANY_MODE) }, async (req, reply) => {
     svc.logout(req.cookies[COOKIE], req.user);
     reply.clearCookie(COOKIE, { path: '/' });
     return { ok: true };
   });
   app.post('/auth/activate', { config: { public: true }, preHandler: limit, schema: body({ code: str(100), loginId: str(64), password: str(256), name: str(200, 0), birthDate: str(20, 0) }, ['code', 'loginId', 'password']) }, async (req) => svc.activate(req.body));
   app.post('/auth/reset', { config: { public: true }, preHandler: limit, schema: body({ code: str(100), password: str(256) }) }, async (req) => svc.resetPassword(req.body));
-  app.get('/me', { onRequest: auth(ANY_ROLE) }, async (req) => svc.me(req.user));
+  app.get('/me', { onRequest: auth(ANY_MODE) }, async (req) => svc.me(req.user));
 
   // ================================================================ admin
-  app.post('/users', { onRequest: auth(['admin']), schema: body({ roles: { type: 'array', items: str(20), minItems: 1, maxItems: 4 }, ownerDesignerCode: CODE }, ['roles']) }, async (req, reply) => reply.code(201).send(svc.createUser(req.user, req.body)));
+  // accounts: the admin creates experts (clients and caregivers are issued by an expert in issuer mode, see below) and manages any account; admin accounts exist only through the CLI
+  app.post('/experts', { onRequest: auth(['admin']), schema: body({}, []) }, async (req, reply) => reply.code(201).send(svc.createExpert(req.user)));
   app.get('/users', { onRequest: auth(['admin']) }, async () => ({ users: svc.listUsers() }));
   app.post('/users/:code/disable', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.disableUser(req.user, req.params.code));
   app.post('/users/:code/reset-code', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.issueResetCode(req.user, req.params.code));
   app.post('/users/:code/enable', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => svc.enableUser(req.user, req.params.code));
-  app.post('/users/:code/roles', { onRequest: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ role: str(20) }) } }, async (req) => svc.addRole(req.user, req.params.code, req.body.role));
+  // issuer mode (계정 발급): an expert issues client codes (each with its caregiver code) and looks after ITS OWN clients and their caregivers only (the service checks the ownership)
+  app.post('/clients', { onRequest: auth(['issuer']), schema: body({}, []) }, async (req, reply) => reply.code(201).send(svc.issueClient(req.user)));
+  app.get('/clients', { onRequest: auth(['issuer']) }, async (req) => svc.listOwnClients(req.user));
+  app.post('/clients/:code/reset-code', { onRequest: auth(['admin', 'issuer']), schema: params({ code: CODE }) }, async (req) => {
+    if (!svc.subjectOrThrow(req.params.code)) throw new HttpError(403, 'forbidden', '권한이 없어요');
+    return svc.issueResetCode(req.user, req.params.code);
+  });
+  app.post('/caregivers/:code/reset-code', { onRequest: auth(['admin', 'issuer']), schema: params({ code: CODE }) }, async (req) => {
+    if (svc.userByCode(req.params.code)?.type !== 'caregiver') throw new HttpError(403, 'forbidden', '권한이 없어요');
+    return svc.issueResetCode(req.user, req.params.code);
+  });
+  app.post('/clients/:code/disable', { onRequest: auth(['admin', 'issuer']), schema: params({ code: CODE }) }, async (req) => { if (!svc.subjectOrThrow(req.params.code)) throw new HttpError(403, 'forbidden', '권한이 없어요'); return svc.disableUser(req.user, req.params.code); });
+  app.post('/clients/:code/enable', { onRequest: auth(['admin', 'issuer']), schema: params({ code: CODE }) }, async (req) => { if (!svc.subjectOrThrow(req.params.code)) throw new HttpError(403, 'forbidden', '권한이 없어요'); return svc.enableUser(req.user, req.params.code); });
+  app.post('/clients/:code/caregiver', { onRequest: auth(['admin', 'issuer']), schema: params({ code: CODE }) }, async (req, reply) => reply.code(201).send(svc.issueCaregiver(req.user, req.params.code)));
   app.put('/subjects/:code/disclosure', { onRequest: auth(['admin', 'designer']), schema: { ...params({ code: CODE }), ...body({ resultDisclosure: { type: 'boolean' } }) } }, async (req) => svc.setDisclosure(req.user, req.params.code, req.body.resultDisclosure));
   const linkBody = body({ counselorCode: CODE, subjectCode: CODE });
   app.post('/links/counselor-subject', { onRequest: auth(['admin']), schema: linkBody }, async (req, reply) => reply.code(201).send(svc.link(req.user, req.body.counselorCode, req.body.subjectCode)));
@@ -137,18 +164,12 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   // ---- the settings that apply to a staff account (designer: own active -> SYSTEM -> config; admin: SYSTEM -> config). A participant's app reads GET /my/settings; a counselor reads a linked
   // subject's settings through GET /subjects/:code/settings. Nobody else gets the document (it holds the weights and the activity-element connection map).
   app.get('/settings/resolved', { onRequest: auth(['admin', 'designer']) }, async (req) => {
-    const subject = { ownerDesignerId: req.user.roles.includes('designer') ? req.user.id : null };
+    const subject = { ownerDesignerId: req.user.mode === 'designer' ? req.user.id : null };
     const { document, settingsUsed } = svc.settingsFor(subject);
     return { settingsUsed: svc.publicUsed(settingsUsed), document };
   });
 
   // ================================================================ subjects, records, notes
-  app.post('/subjects', { onRequest: auth(['admin']), schema: body({ ownerDesignerCode: CODE, name: str(200, 0), birthDate: str(20, 0) }, []) }, async (req, reply) => reply.code(201).send(svc.createUser(req.user, { roles: ['subject'], ownerDesignerCode: req.body?.ownerDesignerCode, name: req.body?.name ?? null, birthDate: req.body?.birthDate ?? null })));
-  app.post('/subjects/:code/reset-code', { onRequest: auth(['admin']), schema: params({ code: CODE }) }, async (req) => {
-    const s = svc.subjectOrThrow(req.params.code);
-    if (!s) throw new HttpError(403, 'forbidden', '권한이 없어요');
-    return svc.issueResetCode(req.user, req.params.code);
-  });
   app.put('/subjects/:code/designer', { onRequest: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ designerCode: { anyOf: [CODE, { type: 'null' }] } }) } }, async (req) => svc.setOwnerDesigner(req.user, req.params.code, req.body.designerCode));
   app.post('/subjects/:code/counselors', { onRequest: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ counselorCode: CODE }) } }, async (req, reply) => reply.code(201).send(svc.link(req.user, req.body.counselorCode, req.params.code)));
   app.delete('/subjects/:code/counselors', { onRequest: auth(['admin']), schema: { ...params({ code: CODE }), ...body({ counselorCode: CODE }) } }, async (req) => svc.unlink(req.user, req.body.counselorCode, req.params.code));
@@ -169,16 +190,16 @@ export function buildApp({ db, now = () => new Date(), env = process.env, static
   app.get('/subjects/:code/plan/versions/:v', { onRequest: auth(['admin', 'designer']), schema: params({ code: CODE, v: { type: 'string', pattern: '^[0-9]{1,6}$' } }) }, async (req) => svc.getPlanVersion(req.user, req.params.code, Number(req.params.v)) ?? notFound());
   app.post('/subjects/:code/plan/versions/:v/activate', { onRequest: auth(['designer']), schema: params({ code: CODE, v: { type: 'string', pattern: '^[0-9]{1,6}$' } }) }, async (req) => svc.activatePlanVersion(req.user, req.params.code, Number(req.params.v)));
   app.get('/subjects/:code/plan', { onRequest: auth(['admin', 'designer']), schema: params({ code: CODE }) }, async (req) => svc.readActivePlan(req.user, req.params.code));
-  app.get('/my/plan', { onRequest: auth(['subject']) }, async (req) => svc.myPlan(req.user));
+  app.get('/my/plan', { onRequest: auth(['client']) }, async (req) => svc.myPlan(req.user));
   app.get('/subjects/:code/consultations', { onRequest: auth(['admin', 'counselor']), schema: params({ code: CODE }) }, async (req) => svc.readConsultations(req.user, req.params.code));
   app.post('/subjects/:code/consultations', { onRequest: auth(['counselor']), schema: { ...params({ code: CODE }), ...body({ consultDate: str(20, 0), story: str(20000, 0), opinion: str(20000, 0), prescription: str(20000, 0) }, ['consultDate']) } }, async (req, reply) => reply.code(201).send(svc.saveConsultation(req.user, req.params.code, req.body)));
   app.get('/subjects/:code/notes', { onRequest: auth(['admin', 'designer', 'counselor']), schema: params({ code: CODE }) }, async (req) => svc.readLog(req.user, req.params.code));
   app.post('/subjects/:code/notes', { onRequest: auth(['counselor']), schema: { ...params({ code: CODE }), ...body({ text: str(5000, 0), entryType: { type: 'string', enum: ['note', 'exclusion', 'exclusion_revoked'] }, recordId: str(200, 0), reason: str(1000, 0) }, []) } },
     async (req, reply) => reply.code(201).send(svc.addNote(req.user, req.params.code, req.body.text, null, { entryType: req.body.entryType ?? 'note', recordId: req.body.recordId ?? null, reason: req.body.reason ?? null })));
   app.post('/notes/:id/correct', { onRequest: auth(['counselor']), schema: { ...params({ id: { type: 'string', pattern: '^[0-9]{1,9}$' } }), ...body({ text: str(5000) }) } }, async (req, reply) => reply.code(201).send(svc.correctNote(req.user, Number(req.params.id), req.body.text)));
-  app.post('/records', { onRequest: auth(['subject', 'admin', 'designer']), schema: body({ record: { type: 'object' } }) }, async (req, reply) => { const r = svc.uploadRecord(req.user, req.body); return reply.code(r.status).send(r.body); });
-  app.get('/my/records', { onRequest: auth(['subject']) }, async (req) => svc.myRecords(req.user));
-  app.get('/my/settings', { onRequest: auth(['subject']) }, async (req) => svc.mySettings(req.user));
+  app.post('/records', { onRequest: auth(['client', 'admin', 'designer']), schema: body({ record: { type: 'object' } }) }, async (req, reply) => { const r = svc.uploadRecord(req.user, req.body); return reply.code(r.status).send(r.body); });
+  app.get('/my/records', { onRequest: auth(['client']) }, async (req) => svc.myRecords(req.user));
+  app.get('/my/settings', { onRequest: auth(['client']) }, async (req) => svc.mySettings(req.user));
 
   const notFound = () => { throw new HttpError(404, 'not_found', '없는 항목이에요'); };
 

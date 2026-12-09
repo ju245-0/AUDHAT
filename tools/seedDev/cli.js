@@ -20,6 +20,6 @@ try { result = seedDev({ db }); } catch (e) {
 }
 db.close();
 console.log(`개발용 데이터베이스를 만들었어요: ${DEV_DB}`);
-console.log(`합성 기록 ${result.recordCount}개(참가자 1), 설계자 D-0001의 설정 버전 ${result.settingsVersion}(예시 프리셋)을 저장하고 사용 중으로 지정했어요. 아래 계정은 이 컴퓨터에서만 쓰는 연습용이에요.\n`);
-for (const a of result.accounts) console.log(`${a.role.padEnd(26)} ${a.code}   아이디: ${a.loginId}   비밀번호: ${a.password}`);
+console.log(`합성 기록 ${result.recordCount}개(내담자 1), 전문가 E-0001의 설정 버전 ${result.settingsVersion}(예시 프리셋)을 저장하고 사용 중으로 지정했어요. 아래 계정은 이 컴퓨터에서만 쓰는 연습용이에요.\n`);
+for (const a of result.accounts) console.log(`${a.role.padEnd(26)} ${a.code.padEnd(8)} 아이디: ${a.loginId}   비밀번호: ${a.password}${a.activationCode ? `   활성화 코드: ${a.activationCode}` : ''}`);
 console.log('\n서버 시작: npm.cmd run server:start-dev   →   브라우저에서 http://localhost:3000/ 을 여세요.');

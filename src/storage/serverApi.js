@@ -9,21 +9,25 @@ export class ApiNetworkError extends Error {
  * @param {Function} [o.fetchFn] (url, init) => Promise<Response>; default = the browser fetch (called through an arrow, never stored bare)
  * @param {string} [o.baseUrl]
  * @param {Function} [o.onUnauthorized] called on a 401 of a call that needed the session
+ * @param {Function} [o.getMode] () => the acting mode of this page (X-Audhat-Mode) or null; the server judges every request by it
+ * @param {Function} [o.onForbidden] called on a 403 of a call that needed the session (the account or its mode may have changed)
  */
-export function createApiClient({ fetchFn = (url, init) => globalThis.fetch(url, init), baseUrl = '', onUnauthorized = () => {} } = {}) {
+export function createApiClient({ fetchFn = (url, init) => globalThis.fetch(url, init), baseUrl = '', onUnauthorized = () => {}, getMode = () => null, onForbidden = () => {} } = {}) {
   async function call(method, path, body, { anonymous = false } = {}) {
     const write = method !== 'GET';
+    const mode = anonymous ? null : getMode();
     let res;
     try {
       res = await fetchFn(baseUrl + path, {
         method, credentials: 'same-origin', cache: 'no-store',
-        headers: write ? { 'X-Audhat-Csrf': '1', 'Content-Type': 'application/json' } : { Accept: 'application/json' },
+        headers: { ...(write ? { 'X-Audhat-Csrf': '1', 'Content-Type': 'application/json' } : { Accept: 'application/json' }), ...(mode ? { 'X-Audhat-Mode': mode } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch { throw new ApiNetworkError(); }
     let json = null;
     try { json = await res.json(); } catch { json = null; }
     if (res.status === 401 && !anonymous) onUnauthorized();
+    if (res.status === 403 && !anonymous) onForbidden();
     return { status: res.status, ok: res.status >= 200 && res.status < 300, body: json };
   }
   return {

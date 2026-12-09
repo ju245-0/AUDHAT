@@ -25,7 +25,7 @@ function open({ devEntry = false, ...serverOpts } = {}) {
   const server = createFakeServer({ users: USERS, ...serverOpts });
   const local = createMemoryStorage();
   const copied = [];
-  const session = createSessionManager({ fetchFn: server, local, localDesigner: createMemoryDesignerStore(), apply: () => {}, timers: { set: () => 0, clear: () => {} }, onSessionLost: (m) => app.sessionLost(m) });
+  const session = createSessionManager({ fetchFn: server, local, localDesigner: createMemoryDesignerStore(), apply: () => {}, timers: { set: () => 0, clear: () => {} }, onSessionLost: (m) => app.sessionLost(m), onAccountChanged: () => app.accountChanged() });
   const root = document.createElement('div'); document.body.replaceChildren(root);
   app = createApp({ root, services: {
     session, storage: session.storage, personalization: createPersonalizationStub(), getAudioContext: () => fakeAudioContext({ state: 'suspended' }),
@@ -76,8 +76,9 @@ describe('activation screen', () => {
     await until(() => q('.activate-form'), 'activate form');
     expect(text()).toContain('비밀번호는 8자 이상이에요'); expect(text()).toContain('대문자로 쓰면 소문자로 바뀌어요');
     expect(q('label[for="act-name"]').textContent).toBe('이름'); expect(q('label[for="act-birth"]').textContent).toBe('생년월일'); expect(q('#act-birth').type).toBe('date');
+    expect(q('#act-kind').value).toBe('client'); // a client is the default: name and birth date are asked
     type('#act-code', 'BAD'); type('#act-login-id', 'New.Person'); type('#act-password', 'long-enough-1'); type('#act-password2', 'long-enough-1'); submit('.activate-form');
-    expect(q('.error').textContent).toMatch(/빈 칸/); // name and birth date are required too
+    expect(q('.error').textContent).toMatch(/빈 칸/); // name and birth date are required for a client
     type('#act-name', '가상 이름'); type('#act-birth', '2999-01-01'); submit('.activate-form');
     expect(q('.error').textContent).toMatch(/오늘 이후/);
     type('#act-birth', '2012-05-05'); type('#act-password', 'short'); type('#act-password2', 'short'); submit('.activate-form');
@@ -92,16 +93,29 @@ describe('activation screen', () => {
     const sent = server.state.calls.filter((c) => c.url === '/auth/activate').at(-1);
     expect(JSON.stringify(sent.body ?? sent)).toContain('2012-05-05');
   });
+  it('an expert or a caregiver signs up with the code, an id and a password only: no name and no birth date are asked or sent', async () => {
+    const { server } = open(); await until(() => q('.to-activate'), 'link'); q('.to-activate').click(); await until(() => q('.activate-form'), 'form');
+    for (const kind of ['expert', 'caregiver']) {
+      q('#act-kind').value = kind; q('#act-kind').dispatchEvent(new Event('change', { bubbles: true }));
+      expect(q('#act-name').closest('.field').hidden).toBe(true); expect(q('#act-birth').closest('.field').hidden).toBe(true);
+      type('#act-code', 'GOOD-CODE'); type('#act-login-id', `new.${kind}`); type('#act-password', 'long-enough-1'); type('#act-password2', 'long-enough-1'); submit('.activate-form');
+      await until(() => q('.login-form'), `login after ${kind}`);
+      const sent = server.state.calls.filter((c) => c.url === '/auth/activate').at(-1).body;
+      expect(sent).toEqual({ code: 'GOOD-CODE', loginId: `new.${kind}`, password: 'long-enough-1' });
+      q('.to-activate').click(); await until(() => q('.activate-form'), 'form again');
+    }
+  });
 });
 
-describe('role routing on screen', () => {
-  it('a subject goes straight to the activity flow with a logout button, and sees no sync line or account code while all is well', async () => {
+describe('screens by account type and the expert tabs', () => {
+  it('a client goes straight to the activity flow with a logout button, and sees no sync line or account code while all is well', async () => {
     open(); await login('kid.one');
     await until(() => q('input[name="preferred"]'), 'today');
     expect(text()).toContain('오늘의 활동'); expect(q('.app-header .logout').hidden).toBe(false);
-    expect(q('.sync-slot').hidden).toBe(true); expect(text()).not.toContain('모든 기록이 서버에 보내졌어요'); expect(q('.who')).toBeNull(); expect(text()).not.toMatch(/S-\d{4}/); // participant: no sync line, no account code, no reserved space
+    expect(q('.sync-slot').hidden).toBe(true); expect(text()).not.toContain('모든 기록이 서버에 보내졌어요'); expect(q('.who')).toBeNull(); expect(text()).not.toMatch(/(?:CG|[ACE])-\d{4}/); // client: no sync line, no account code, no reserved space
+    expect(q('.expert-tabs')).toBeNull();
   });
-  it('G: the participant home has no export button (raw records stay with the counselor / designer)', async () => {
+  it('G: the client home has no export button (raw records stay with the counselor / designer)', async () => {
     open(); await login('kid.one');
     await until(() => q('input[name="preferred"]'), 'today');
     await until(() => q('.go-home') && !q('.go-home').hidden, 'home button in the header'); q('.go-home').click();
@@ -109,111 +123,152 @@ describe('role routing on screen', () => {
     expect(q('.export')).toBeNull(); expect(text()).not.toContain('기록 내보내기');
     expect(q('.tab-results')).not.toBeNull(); // the results tab stays
   });
+  it('a caregiver gets only a notice that the caregiver screen opens soon (no client code, no data)', async () => {
+    const { server } = open(); await login('care.one'); await until(() => q('.caregiver-pending'), 'notice');
+    expect(q('.caregiver-pending').textContent).toMatch(/곧 열려요/); expect(text()).not.toMatch(/C-\d{4}/); expect(q('.expert-tabs')).toBeNull();
+    expect(server.state.calls.filter((c) => c.url !== '/auth/login' && c.url !== '/me')).toEqual([]); // nothing is read
+  });
   it('the fixed header carries ← 이전 화면 / 처음으로 / 로그아웃; screens have no back link or logout of their own; the header is absent on the login screen', async () => {
     open(); await until(() => q('.login-form'), 'login');
     expect(q('.app-header').hidden).toBe(true);
-    await login('multi.one'); await until(() => q('.area-designer'), 'chooser');
-    expect(q('.app-header').hidden).toBe(false); expect(q('.go-back').disabled).toBe(true); expect(q('.app-header .logout').hidden).toBe(false);
+    await login('exp.one'); await until(() => q('.counselor-empty'), 'counselor tab');
+    expect(q('.app-header').hidden).toBe(false); expect(q('.app-header .logout').hidden).toBe(false);
     expect(document.querySelectorAll('.logout').length).toBe(1);
-    q('.area-counselor').click(); await until(() => q('.counselor-empty'), 'counselor list');
-    expect(q('.screen .back')).toBeNull(); expect(q('.go-back').disabled).toBe(false);
-    q('.go-back').click(); await until(() => q('.area-designer'), 'chooser again');
+    expect(q('.screen .back')).toBeNull();
   });
   it('logout returns to the login screen', async () => {
     open(); await login('kid.one'); await until(() => q('.app-header .logout'), 'logout'); q('.app-header .logout').click();
     await until(() => q('.login-form'), 'login again');
   });
-  it('a person with two roles gets a chooser and can reach each area', async () => {
-    open(); await login('multi.one');
-    await until(() => q('.area-designer'), 'chooser'); expect(q('.area-counselor')).not.toBeNull(); expect(q('.area-admin')).toBeNull();
-    q('.area-counselor').click(); await until(() => q('.counselor-empty'), 'counselor list');
-    q('.back').click(); await until(() => q('.area-designer'), 'chooser again'); q('.area-designer').click();
-    await until(() => q('.go-subjects'), 'designer home');
+  it('an expert lands on 상담자 and sees the three tabs 상담자 · 설계자 · 계정 발급 in that order, every request carrying the mode of the tab', async () => {
+    const { server } = open(); await login('exp.one'); await until(() => q('.counselor-empty'), 'counselor tab');
+    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담자', '설계자', '계정 발급']);
+    expect(q('.tab-counselor').getAttribute('aria-selected')).toBe('true'); expect(q('.area-designer')).toBeNull(); // no chooser any more
+    expect(server.state.calls.filter((c) => c.url === '/subjects').every((c) => c.mode === 'counselor')).toBe(true);
+    q('.tab-designer').click(); await until(() => q('.go-designer'), 'designer tab');
+    expect(q('.tab-designer').getAttribute('aria-selected')).toBe('true'); expect(q('.go-subjects')).not.toBeNull(); expect(q('.go-accounts')).toBeNull(); expect(q('.go-links')).toBeNull(); expect(q('.go-test')).not.toBeNull();
+    expect(server.state.calls.some((c) => c.url === '/settings/versions' && c.mode === 'designer')).toBe(true);
+    q('.tab-issuer').click(); await until(() => q('.create-client'), 'issue tab');
+    expect(server.state.calls.filter((c) => c.url === '/clients').every((c) => c.mode === 'issuer')).toBe(true);
+    q('.tab-counselor').click(); await until(() => q('.counselor-empty'), 'back on the counselor tab');
   });
-  it('a designer sees the designer area: own subjects, designer mode, test modes; admin sees accounts and shared settings', async () => {
-    open(); await login('des.one'); await until(() => q('.go-designer'), 'designer home');
-    expect(q('.go-subjects')).not.toBeNull(); expect(q('.go-accounts')).toBeNull(); expect(q('.go-links')).toBeNull(); expect(q('.go-test')).not.toBeNull();
+  it('landing rule: the tab used last in this page comes back when 처음으로 goes home; a new login starts on 상담자 again', async () => {
+    open(); await login('exp.one'); await until(() => q('.tab-issuer'), 'tabs');
+    q('.tab-issuer').click(); await until(() => q('.create-client'), 'issue tab');
+    q('.go-start').click(); await until(() => q('.tab-issuer') && q('.tab-issuer').getAttribute('aria-selected') === 'true' && q('.create-client'), 'back on the last tab');
     q('.app-header .logout').click(); await until(() => q('.login-form'), 'login');
-    await login('admin.one'); await until(() => q('.go-accounts'), 'admin home'); expect(q('.go-subjects')).toBeNull(); expect(q('.go-links')).not.toBeNull();
+    await login('exp.one'); await until(() => q('.counselor-empty'), 'counselor again'); expect(q('.tab-counselor').getAttribute('aria-selected')).toBe('true');
+  });
+  it('admin sees the accounts and shared settings, with no tabs; the expert designer tab shows its own account code', async () => {
+    open(); await login('exp.one'); await until(() => q('.tab-designer'), 'expert'); q('.tab-designer').click(); await until(() => q('.go-subjects'), 'designer tab'); expect(q('.who').textContent).toBe('E-0001');
+    q('.app-header .logout').click(); await until(() => q('.login-form'), 'login');
+    await login('admin.one'); await until(() => q('.go-accounts'), 'admin home'); expect(q('.go-subjects')).toBeNull(); expect(q('.go-links')).not.toBeNull(); expect(q('.expert-tabs')).toBeNull();
   });
   it('the designer screens run on the server store and say which version is in use and who it reaches', async () => {
-    const { server } = open(); await login('des.one'); await until(() => q('.go-designer'), 'home'); q('.go-designer').click();
+    const { server } = open(); await login('exp.one'); await until(() => q('.tab-designer'), 'tabs'); q('.tab-designer').click(); await until(() => q('.go-designer'), 'home'); q('.go-designer').click();
     await until(() => q('.banner-designer'), 'designer screen');
     await until(() => q('.settings-scope'), 'scope line'); expect(q('.settings-scope').textContent).toMatch(/사용 중인 버전이 없어요|사용 중인 버전/);
     expect(server.state.calls.some((c) => c.url === '/settings/versions')).toBe(true);
   });
+  it('a stale mode in an open tab: after the server refuses a mode the account is read again and the tabs follow what the account holds now', async () => {
+    const { server } = open(); await login('exp.one'); await until(() => q('.tab-designer'), 'tabs'); q('.tab-designer').click(); await until(() => q('.go-designer'), 'designer tab');
+    server.state.users['E-0001'] = { ...server.state.users['E-0001'], modes: ['counselor'] }; server.state.refuseMode = 'designer'; // changed behind the page
+    q('.go-designer').click(); // the next request in the designer mode is refused (403)
+    await until(() => !q('.tab-designer') && q('.counselor-empty'), 'tabs follow the account');
+    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담자']);
+  });
 });
 
 describe('management screens', () => {
-  it('admin: lists accounts with loginId, creates a designer (code shown once with a copy button), disables and enables', async () => {
+  it('admin: lists accounts with type and loginId, creates an expert (code shown once with a copy button), disables and enables', async () => {
     const { server, copied } = open(); await login('admin.one'); await until(() => q('.go-accounts'), 'home'); q('.go-accounts').click();
     await until(() => q('table.users'), 'users');
-    expect(q('tr[data-code="S-0001"]').textContent).toContain('kid.one');
-    q('.create-designer').click(); await until(() => q('.once-code'), 'code box');
-    expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-DESIGNER-CODE'); expect(q('.once-code .warn').textContent).toMatch(/한 번만/);
-    q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toEqual(['ONE-TIME-DESIGNER-CODE']);
-    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable');
-    expect(q('.confirm-text').textContent).toContain('S-0001'); expect(server.state.calls.some((c) => c.url === '/users/S-0001/disable')).toBe(false); // nothing happens before 예
-    q('.confirm-no').click(); expect(q('.confirm-yes')).toBeNull(); expect(server.state.calls.some((c) => c.url === '/users/S-0001/disable')).toBe(false);
-    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable again'); q('.confirm-yes').click(); await until(() => q('tr[data-code="S-0001"] .enable'), 'disabled');
-    q('tr[data-code="S-0001"] .enable').click(); await until(() => q('tr[data-code="S-0001"] .disable'), 'enabled');
-    expect(server.state.calls.some((c) => c.url === '/users/S-0001/enable')).toBe(true);
+    expect(q('tr[data-code="C-0001"]').textContent).toContain('kid.one'); expect(q('tr[data-code="C-0001"]').textContent).toContain('내담자'); expect(q('tr[data-code="E-0001"]').textContent).toContain('전문가');
+    expect(q('.create-designer')).toBeNull(); expect(q('.create-counselor')).toBeNull(); // no per-role buttons any more
+    q('.create-expert').click(); await until(() => q('.once-code'), 'code box');
+    expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-EXPERT-CODE'); expect(q('.once-code .warn').textContent).toMatch(/한 번만/);
+    q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toEqual(['ONE-TIME-EXPERT-CODE']);
+    q('tr[data-code="C-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable');
+    expect(q('.confirm-text').textContent).toContain('C-0001'); expect(q('.confirm-text').textContent).toContain('보호자'); expect(server.state.calls.some((c) => c.url === '/users/C-0001/disable')).toBe(false); // nothing happens before 예
+    q('.confirm-no').click(); expect(q('.confirm-yes')).toBeNull(); expect(server.state.calls.some((c) => c.url === '/users/C-0001/disable')).toBe(false);
+    q('tr[data-code="C-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'confirm disable again'); q('.confirm-yes').click(); await until(() => q('tr[data-code="C-0001"] .enable'), 'disabled');
+    q('tr[data-code="C-0001"] .enable').click(); await until(() => q('tr[data-code="C-0001"] .disable'), 'enabled');
+    expect(server.state.calls.some((c) => c.url === '/users/C-0001/enable')).toBe(true);
     expect(q('tr[data-code="A-0001"] .disable')).toBeNull(); // the admin account has no buttons here
   });
   it('admin: reissues a reset code only after a confirm dialog; the code box stays until it is closed and several codes can be open at once', async () => {
     const { server, copied } = open(); await login('admin.one'); await until(() => q('.go-accounts'), 'home'); q('.go-accounts').click(); await until(() => q('table.users'), 'users');
-    q('tr[data-code="S-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm reissue');
+    q('tr[data-code="C-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm reissue');
     expect(q('.confirm-text').textContent).toMatch(/비밀번호 재설정 코드/); expect(q('.confirm-text').textContent).toMatch(/로그인은 모두 풀려요/);
-    expect(server.state.calls.some((c) => c.url === '/users/S-0001/reset-code')).toBe(false);
-    q('.confirm-no').click(); expect(server.state.calls.some((c) => c.url === '/users/S-0001/reset-code')).toBe(false);
-    q('tr[data-code="S-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click();
+    expect(server.state.calls.some((c) => c.url === '/users/C-0001/reset-code')).toBe(false);
+    q('.confirm-no').click(); expect(server.state.calls.some((c) => c.url === '/users/C-0001/reset-code')).toBe(false);
+    q('tr[data-code="C-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click();
     await until(() => q('.once-code'), 'code box'); expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-RESET-ISSUED'); expect(q('.once-code h3').textContent).toContain('재설정');
-    q('.create-designer').click(); await until(() => qa('.once-code').length === 2, 'second box'); // the first one was NOT replaced
-    expect(qa('.once-code .code-value').map((x) => x.textContent).sort()).toEqual(['ONE-TIME-DESIGNER-CODE', 'ONE-TIME-RESET-ISSUED']);
-    q('tr[data-code="S-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'disable confirm'); q('.confirm-no').click();
+    q('.create-expert').click(); await until(() => qa('.once-code').length === 2, 'second box'); // the first one was NOT replaced
+    expect(qa('.once-code .code-value').map((x) => x.textContent).sort()).toEqual(['ONE-TIME-EXPERT-CODE', 'ONE-TIME-RESET-ISSUED']);
+    q('tr[data-code="C-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'disable confirm'); q('.confirm-no').click();
     expect(qa('.once-code')).toHaveLength(2); // other actions do not clear the boxes
     qa('.dismiss-code')[0].click(); expect(qa('.once-code')).toHaveLength(1);
     q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toHaveLength(1);
-    q('.back').click(); await until(() => q('.go-accounts'), 'home again'); expect(text()).not.toMatch(/ONE-TIME-(RESET|DESIGNER)/); // leaving the screen drops the codes
+    q('.back').click(); await until(() => q('.go-accounts'), 'home again'); expect(text()).not.toMatch(/ONE-TIME-(RESET|EXPERT)/); // leaving the screen drops the codes
   });
-  it('admin: creates a participant with a designer chosen on purpose (or "none"), sees the code once, assigns another designer after a confirm', async () => {
-    const { server } = open(); await login('admin.one'); await until(() => q('.go-links'), 'home'); q('.go-links').click();
-    await until(() => q('.create-subject-form'), 'participants screen');
-    expect(q('.create-subject-form select').textContent).toContain('D-0001'); expect(q('.create-subject-form select').textContent).toContain('담당 없음');
-    q('.create-subject').click(); expect(q('.create-subject-form .error').textContent).toMatch(/담당 설계자를 고르거나/); // nothing is chosen by default
-    expect(server.state.calls.some((c) => c.method === 'POST' && c.url === '/subjects')).toBe(false);
-    const sel = q('.create-subject-form select'); sel.value = 'D-0001'; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    submit('.create-subject-form');
-    await until(() => q('.once-code'), 'code'); expect(q('.once-code .code-value').textContent).toBe('ONE-TIME-SUBJECT-CODE');
-    expect(server.state.calls.find((c) => c.method === 'POST' && c.url === '/subjects').body).toEqual({ ownerDesignerCode: 'D-0001' });
-    await until(() => q('tr[data-code="S-0001"]'), 'row'); expect(q('tr[data-code="S-0001"] .owner-select').value).toBe('D-0001');
+  it('admin 내담자 관리: no create form (only an expert issues clients), the responsible expert is changed after a confirm, extra experts are linked and unlinked', async () => {
+    const { server } = open({ });
+    server.state.subjects = [{ code: 'C-0001', status: 'active', resultDisclosure: false, ownerDesignerCode: 'E-0001', settingsSource: { ownerType: 'DESIGNER', version: 1 } }];
+    await login('admin.one'); await until(() => q('.go-links'), 'home'); q('.go-links').click();
+    await until(() => q('tr[data-code="C-0001"]'), 'clients screen');
+    expect(q('.create-subject-form')).toBeNull(); expect(q('.create-subject')).toBeNull(); expect(text()).toContain('내담자 관리');
+    expect(q('tr[data-code="C-0001"] .owner-select').textContent).toContain('E-0001'); expect(q('tr[data-code="C-0001"] .owner-select').textContent).toContain('담당 없음');
     expect(q('table.subjects').textContent).not.toMatch(/kid\.one|loginId/);
-    const sel2 = q('.create-subject-form select'); sel2.value = 'none'; sel2.dispatchEvent(new Event('change', { bubbles: true })); submit('.create-subject-form');
-    await until(() => server.state.subjects?.length === 2, 'second participant');
-    expect(server.state.calls.filter((c) => c.method === 'POST' && c.url === '/subjects').at(-1).body).toEqual({}); // "none" = no designer
-    // assigning another designer: a confirm first, cancel puts the select back
-    const row = () => q('tr[data-code="S-0001"] .owner-select');
-    row().value = 'none'; row().dispatchEvent(new Event('change', { bubbles: true })); await until(() => q('.confirm-yes'), 'confirm designer');
-    expect(server.state.calls.some((c) => c.url === '/subjects/S-0001/designer')).toBe(false);
-    q('.confirm-no').click(); await until(() => row().value === 'D-0001', 'select restored');
+    const row = () => q('tr[data-code="C-0001"] .owner-select');
+    row().value = 'none'; row().dispatchEvent(new Event('change', { bubbles: true })); await until(() => q('.confirm-yes'), 'confirm expert');
+    expect(q('.confirm-text').textContent).toMatch(/코드 발급 권한/); expect(server.state.calls.some((c) => c.url === '/subjects/C-0001/designer')).toBe(false);
+    q('.confirm-no').click(); await until(() => row().value === 'E-0001', 'select restored');
     row().value = 'none'; row().dispatchEvent(new Event('change', { bubbles: true })); await until(() => q('.confirm-yes'), 'confirm again'); q('.confirm-yes').click();
-    await until(() => server.state.subjects[0].ownerDesignerCode === null, 'designer cleared');
-    // reissue and links stay on this admin screen
-    q('tr[data-code="S-0001"] .manage-links').click(); await until(() => q('.link-add'), 'links screen'); expect(q('.linked-empty')).not.toBeNull();
-    q('#link-code-input').value = 'C-0001'; q('.link-counselor').click(); await until(() => q('.confirm-yes'), 'confirm link'); expect(q('.confirm-text').textContent).toContain('C-0001');
-    q('.confirm-yes').click(); await until(() => q('.linked-row[data-counselor="C-0001"]'), 'linked');
+    await until(() => server.state.subjects[0].ownerDesignerCode === null, 'expert cleared');
+    q('tr[data-code="C-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'reissue confirm'); q('.confirm-yes').click();
+    await until(() => q('.once-code'), 'code'); expect(server.state.calls.some((c) => c.url === '/clients/C-0001/reset-code' && c.mode === 'admin')).toBe(true);
+    q('tr[data-code="C-0001"] .manage-links').click(); await until(() => q('.link-add'), 'links screen'); expect(q('.linked-empty')).not.toBeNull();
+    expect(q('#link-code-input').placeholder).toBe('E-0001');
+    q('#link-code-input').value = 'E-0002'; q('.link-counselor').click(); await until(() => q('.confirm-yes'), 'confirm link'); expect(q('.confirm-text').textContent).toContain('E-0002');
+    q('.confirm-yes').click(); await until(() => q('.linked-row[data-counselor="E-0002"]'), 'linked');
     q('.unlink').click(); await until(() => q('.confirm-yes'), 'confirm unlink'); expect(q('.confirm-text').textContent).toContain('지워지지 않아요'); q('.confirm-no').click(); expect(q('.linked-row')).not.toBeNull();
     q('.unlink').click(); await until(() => q('.confirm-yes'), 'again'); q('.confirm-yes').click(); await until(() => q('.linked-empty') && q('.former'), 'unlinked');
   });
-  it('designer: only a read-only list of own participants and the disclosure switch (no create, no codes, no links)', async () => {
+  it('expert, 계정 발급: one click makes a client code AND a caregiver code (both shown once), the own clients are listed with name and birth date, codes are reissued after a confirm in the issuer mode', async () => {
+    const { server, copied } = open();
+    server.state.clients = [{ code: 'C-0001', status: 'active', createdAt: 'x', caregiver: { code: 'CG-0001', status: 'invited' }, profile: { name: '가상 내담자 하나', birthDate: '2015-03-04' } },
+      { code: 'C-0005', status: 'active', createdAt: 'x', caregiver: null, profile: null }];
+    await login('exp.one'); await until(() => q('.tab-issuer'), 'tabs'); q('.tab-issuer').click(); await until(() => q('table.clients'), 'own clients');
+    expect(q('tr[data-code="C-0001"] .profile-name').textContent).toBe('가상 내담자 하나'); expect(q('tr[data-code="C-0001"] .profile-birth').textContent).toBe('2015-03-04');
+    expect(q('tr[data-code="C-0001"] .caregiver-code').textContent).toBe('CG-0001'); expect(q('table.clients').textContent).not.toMatch(/kid\.one|loginId/);
+    q('.create-client').click(); await until(() => qa('.once-code').length === 2, 'two code boxes');
+    expect(qa('.once-code .code-value').map((x) => x.textContent).sort()).toEqual(['ONE-TIME-CAREGIVER-CODE', 'ONE-TIME-CLIENT-CODE']);
+    expect(qa('.once-code h3').map((x) => x.textContent).join(' ')).toMatch(/내담자 C-0004/); expect(qa('.once-code h3').map((x) => x.textContent).join(' ')).toMatch(/보호자 CG-0004/);
+    expect(server.state.calls.find((c) => c.method === 'POST' && c.url === '/clients').mode).toBe('issuer');
+    await until(() => q('tr[data-code="C-0004"]'), 'new row');
+    // a reset needs a confirm that names the person (name + code) and goes to the client route
+    q('tr[data-code="C-0001"] .reset-code').click(); await until(() => q('.confirm-yes'), 'confirm'); expect(q('.confirm-text').textContent).toContain('가상 내담자 하나'); expect(q('.confirm-text').textContent).toMatch(/이름과 생년월일을 확인/);
+    expect(server.state.calls.some((c) => c.url === '/clients/C-0001/reset-code')).toBe(false); q('.confirm-yes').click();
+    await until(() => server.state.calls.some((c) => c.url === '/clients/C-0001/reset-code' && c.mode === 'issuer'), 'client reset sent');
+    q('tr[data-code="C-0001"] .reset-caregiver-code').click(); await until(() => q('.confirm-yes'), 'confirm caregiver'); q('.confirm-yes').click();
+    await until(() => server.state.calls.some((c) => c.url === '/caregivers/CG-0001/reset-code' && c.mode === 'issuer'), 'caregiver reset sent');
+    // deactivate takes the caregiver along; a client without a caregiver can get one
+    q('tr[data-code="C-0001"] .disable').click(); await until(() => q('.confirm-yes'), 'disable confirm'); expect(q('.confirm-text').textContent).toMatch(/보호자도|보호자는|보호자/); q('.confirm-yes').click();
+    await until(() => q('tr[data-code="C-0001"] .enable'), 'disabled'); expect(server.state.clients[0].caregiver.status).toBe('disabled');
+    q('tr[data-code="C-0005"] .make-caregiver').click(); await until(() => q('tr[data-code="C-0005"] .caregiver-code').textContent === 'CG-0099', 'caregiver made');
+    expect(qa('.once-code .code-value').map((x) => x.textContent)).toContain('ONE-TIME-NEW-CAREGIVER-CODE');
+    q('.copy-code').click(); await until(() => q('.copied').textContent, 'copied'); expect(copied).toHaveLength(1);
+  });
+  it('expert, 설계자 tab: only a read-only list of own participants and the disclosure switch (no create, no codes, no links)', async () => {
     const { server } = open();
-    server.state.subjects = [{ code: 'S-0001', status: 'active', resultDisclosure: false, ownerDesignerCode: 'D-0001', settingsSource: { ownerType: 'DESIGNER', version: 1 } }];
-    await login('des.one'); await until(() => q('.go-subjects'), 'home'); q('.go-subjects').click();
-    await until(() => q('tr[data-code="S-0001"]'), 'subjects');
+    server.state.subjects = [{ code: 'C-0001', status: 'active', resultDisclosure: false, ownerDesignerCode: 'E-0001', settingsSource: { ownerType: 'DESIGNER', version: 1 } }];
+    await login('exp.one'); await until(() => q('.tab-designer'), 'tabs'); q('.tab-designer').click(); await until(() => q('.go-subjects'), 'home'); q('.go-subjects').click();
+    await until(() => q('tr[data-code="C-0001"]'), 'subjects');
     expect(q('.create-subject')).toBeNull(); expect(q('.create-subject-form')).toBeNull(); expect(q('.reset-code')).toBeNull(); expect(q('.manage-links')).toBeNull(); expect(q('.owner-select')).toBeNull();
-    expect(text()).toContain('관리자가 해요');
+    expect(text()).toContain('「계정 발급」');
     expect(q('table.subjects').textContent).not.toMatch(/kid\.one|loginId/);
-    q('tr[data-code="S-0001"] .disclosure').click(); await until(() => server.state.subjects[0].resultDisclosure === true, 'disclosure');
+    q('tr[data-code="C-0001"] .disclosure').click(); await until(() => server.state.subjects[0].resultDisclosure === true, 'disclosure');
     expect(server.state.calls.some((c) => /reset-code|counselors|\/designer$/.test(c.url) || (c.method === 'POST' && c.url === '/subjects'))).toBe(false);
   });
 });
@@ -314,7 +369,7 @@ describe('participant UI text round: login keyboard, sync notice, account code',
       session.syncStatus = () => status;
       await redraw(); // any screen draws the slot again
       await until(() => !q('.sync-slot').hidden && q('.sync-slot').textContent.includes(expected[name]), `notice ${name}`);
-      expect(q('.sync-slot').hidden, name).toBe(false); expect(q('.sync-slot').textContent, name).toContain(expected[name]); expect(q('.who'), name).toBeNull(); expect(text(), name).not.toMatch(/S-\d{4}/);
+      expect(q('.sync-slot').hidden, name).toBe(false); expect(q('.sync-slot').textContent, name).toContain(expected[name]); expect(q('.who'), name).toBeNull(); expect(text(), name).not.toMatch(/(?:CG|[ACE])-\d{4}/);
     }
     for (const status of [normal, sending]) {
       session.syncStatus = () => status;
@@ -324,12 +379,11 @@ describe('participant UI text round: login keyboard, sync notice, account code',
     session.syncStatus = original;
   });
 
-  it('staff screens keep the account code (admin, designer, counselor)', async () => {
+  it('staff screens keep the account code (admin, expert designer tab); the counselor tab list does not show it', async () => {
     open(); await login('admin.one'); await until(() => q('.go-accounts'), 'admin home');
     expect(q('.who').textContent).toBe('A-0001'); expect(q('.sync-slot').hidden).toBe(false);
     q('.logout').click(); await until(() => q('.login-form'), 'login');
-    await login('des.one'); await until(() => q('.go-subjects'), 'designer home'); expect(q('.who').textContent).toBe('D-0001');
-    q('.logout').click(); await until(() => q('.login-form'), 'login');
-    await login('couns.one'); await until(() => text().includes('Results'), 'counselor'); expect(text()).toContain('Results'); expect(q('.who')).toBeNull(); expect(text()).not.toContain('C-0001'); // the counselor list no longer shows the account code
+    await login('exp.one'); await until(() => text().includes('Results'), 'counselor tab'); expect(q('.who')).toBeNull(); expect(text()).not.toContain('E-0001'); // the counselor list no longer shows the account code
+    q('.tab-designer').click(); await until(() => q('.go-subjects'), 'designer tab'); expect(q('.who').textContent).toBe('E-0001');
   });
 });

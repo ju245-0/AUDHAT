@@ -1,6 +1,5 @@
 // Login, activation, password reset, role chooser and the small sync line. Korean, plain, keyboard friendly (real <form>, labels, role="alert" errors, no emoji).
 import { h } from '../ui/dom.js';
-import { AREAS } from './roles.js';
 
 const PASSWORD_MIN = 8;
 
@@ -78,18 +77,23 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
     const personName = field('act-name', '이름', { type: 'text', maxlength: '40', autocomplete: 'name' });
     const birth = field('act-birth', '생년월일', { type: 'date', max: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), autocomplete: 'bday' });
     const submit = h('button', { type: 'submit', class: 'activate-submit' }, '계정 만들기');
+    // Who signs up decides what is asked: only a client gives a name and a birth date (an expert or a caregiver has none; the server refuses them).
+    const kind = h('select', { id: 'act-kind', class: 'act-kind', 'aria-label': '가입하는 사람', onchange: () => { const c = kind.value === 'client'; personName.row.hidden = !c; birth.row.hidden = !c; } },
+      h('option', { value: 'client' }, '내담자'), h('option', { value: 'expert' }, '전문가'), h('option', { value: 'caregiver' }, '보호자'));
+    const kindRow = h('div', { class: 'field' }, h('label', { for: 'act-kind' }, '가입하는 사람'), kind);
     const form = h('form', { class: 'activate-form', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); error.textContent = '';
-      if (!code.input.value.trim() || !id.input.value.trim() || !pw.input.value || !personName.input.value.trim() || !birth.input.value) { error.textContent = '빈 칸을 모두 채워 주세요.'; return; }
-      if (personName.input.value.trim().length > 40) { error.textContent = '이름은 40자까지 적을 수 있어요.'; return; }
-      if (birth.input.value > birth.input.max) { error.textContent = '생년월일은 오늘 이후일 수 없어요.'; return; }
+      const isClient = kind.value === 'client';
+      if (!code.input.value.trim() || !id.input.value.trim() || !pw.input.value || (isClient && (!personName.input.value.trim() || !birth.input.value))) { error.textContent = '빈 칸을 모두 채워 주세요.'; return; }
+      if (isClient && personName.input.value.trim().length > 40) { error.textContent = '이름은 40자까지 적을 수 있어요.'; return; }
+      if (isClient && birth.input.value > birth.input.max) { error.textContent = '생년월일은 오늘 이후일 수 없어요.'; return; }
       if (pw.input.value.length < PASSWORD_MIN) { error.textContent = `비밀번호는 ${PASSWORD_MIN}자 이상이어야 해요.`; return; }
       if (pw.input.value !== pw2.input.value) { error.textContent = '비밀번호가 서로 달라요.'; return; }
       submit.disabled = true;
-      const r = await session.activate(code.input.value, id.input.value, pw.input.value, { name: personName.input.value, birthDate: birth.input.value });
+      const r = await session.activate(code.input.value, id.input.value, pw.input.value, isClient ? { name: personName.input.value, birthDate: birth.input.value } : null);
       submit.disabled = false;
       if (r.ok) showLogin('계정이 만들어졌어요. 방금 정한 아이디와 비밀번호로 로그인해 주세요.'); else error.textContent = r.message;
-    } }, code.row, personName.row, birth.row, id.row, h('p', { class: 'hint', id: 'act-id-hint' }, '아이디는 4~32자, 영문 소문자·숫자와 . _ - 만 써요. 대문자로 쓰면 소문자로 바뀌어요.'),
+    } }, kindRow, code.row, personName.row, birth.row, id.row, h('p', { class: 'hint', id: 'act-id-hint' }, '아이디는 4~32자, 영문 소문자·숫자와 . _ - 만 써요. 대문자로 쓰면 소문자로 바뀌어요.'),
     pw.row, h('p', { class: 'hint', id: 'act-pw-hint' }, `비밀번호는 ${PASSWORD_MIN}자 이상이에요.`), pw2.row, submit, error);
     frame(h('h2', {}, '계정 만들기'), form, h('button', { type: 'button', class: 'back link', onclick: () => showLogin() }, '로그인으로 돌아가기'));
   }
@@ -110,14 +114,8 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
       const r = await session.reset(code.input.value, pw.input.value);
       submit.disabled = false;
       if (r.ok) showLogin('비밀번호를 바꿨어요. 다른 기기의 로그인은 모두 풀렸어요. 새 비밀번호로 로그인해 주세요.'); else error.textContent = r.message;
-    } }, code.row, pw.row, h('p', { class: 'hint', id: 'reset-pw-hint' }, `비밀번호는 ${PASSWORD_MIN}자 이상이에요. 재설정 코드는 관리자에게 받고, 만든 지 24시간 안에 한 번만 쓸 수 있어요.`), pw2.row, submit, error);
+    } }, code.row, pw.row, h('p', { class: 'hint', id: 'reset-pw-hint' }, `비밀번호는 ${PASSWORD_MIN}자 이상이에요. 재설정 코드는 코드를 발급한 전문가(또는 관리자)에게 받고, 만든 지 24시간 안에 한 번만 쓸 수 있어요.`), pw2.row, submit, error);
     frame(h('h2', {}, '비밀번호 바꾸기'), form, h('button', { type: 'button', class: 'back link', onclick: () => showLogin() }, '로그인으로 돌아가기'));
-  }
-
-  /** More than one role: pick where to go. */
-  function showChooser(user, areas, go) {
-    frame(h('h2', {}, '어디로 갈까요?'),
-      h('ul', { class: 'list' }, areas.map((a) => h('li', { class: 'card' }, h('button', { type: 'button', class: `area area-${a}`, onclick: () => go(a) }, AREAS[a])))));
   }
 
   /**
@@ -139,5 +137,5 @@ export function createAuthScreens({ frame, session, onLoggedIn, download, interc
     if (bits.length === 0) return null;
     return h('p', { class: `sync-line${status.conflict || status.invalid ? ' sync-warn' : ''}`, role: 'status' }, bits.join(' · '));
   }
-  return { showLogin, showActivate, showReset, showChooser, syncLine, backup };
+  return { showLogin, showActivate, showReset, syncLine, backup };
 }

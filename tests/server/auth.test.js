@@ -10,7 +10,7 @@ const DAY = 24 * 3600 * 1000;
 describe('loginId normalization', () => {
   it('trims and lowercases before validation; stored and shown in lowercase; login works in any case', async () => {
     s = makeServer(); const admin = await s.admin();
-    const created = await admin.post('/users', { roles: ['counselor'] });
+    const created = await admin.post('/experts', {});
     const c = s.client();
     const a = await c.post('/auth/activate', { code: created.body.activationCode, loginId: '  Claude09 ', password: PW });
     expect(a.status).toBe(200); expect(a.body.loginId).toBe('claude09');
@@ -21,7 +21,7 @@ describe('loginId normalization', () => {
   it('"Claude09" then "claude09" -> the second is rejected as a duplicate and its code is NOT used up', async () => {
     s = makeServer(); const admin = await s.admin();
     await s.account(admin, ['counselor'], 'Claude09');
-    const second = await admin.post('/users', { roles: ['counselor'] });
+    const second = await admin.post('/experts', {});
     const r = await s.client().post('/auth/activate', { code: second.body.activationCode, loginId: 'claude09', password: PW });
     expect(r.status).toBe(409); expect(r.body.error).toBe('login_id_taken');
     const ok = await s.client().post('/auth/activate', { code: second.body.activationCode, loginId: 'claude10', password: PW });
@@ -31,11 +31,11 @@ describe('loginId normalization', () => {
     s = makeServer(); const admin = await s.admin();
     const bad = ['abc', 'a'.repeat(33), 'has space', '한글아이디', 'semi;colon', 'at@sign', ''];
     for (const id of bad) {
-      const created = await admin.post('/users', { roles: ['counselor'] });
+      const created = await admin.post('/experts', {});
       const r = await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: id, password: PW });
       expect([422], id).toContain(r.status);
     }
-    const created = await admin.post('/users', { roles: ['counselor'] });
+    const created = await admin.post('/experts', {});
     expect((await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: 'a.b_c-d', password: PW })).status).toBe(200);
   });
 });
@@ -43,7 +43,7 @@ describe('loginId normalization', () => {
 describe('password rules', () => {
   it('7 chars rejected, 8 accepted; equal to loginId in any case rejected; common list rejected; case-sensitive', async () => {
     s = makeServer(); const admin = await s.admin();
-    const tryPw = async (loginId, password) => { const c = await admin.post('/users', { roles: ['counselor'] }); return s.client().post('/auth/activate', { code: c.body.activationCode, loginId, password }); };
+    const tryPw = async (loginId, password) => { const c = await admin.post('/experts', {}); return s.client().post('/auth/activate', { code: c.body.activationCode, loginId, password }); };
     expect((await tryPw('pwtest01', 'x7Kp!m2')).status).toBe(422);
     expect((await tryPw('pwtest02', 'x7Kp!m2Q')).status).toBe(200);
     expect((await tryPw('claude09', 'CLAUDE09')).status).toBe(422);
@@ -73,35 +73,44 @@ describe('password rules', () => {
 describe('activation codes', () => {
   it('single use, expiry after 7 days, unknown code', async () => {
     s = makeServer(); const admin = await s.admin();
-    const created = await admin.post('/users', { roles: ['designer'] });
-    expect(created.body.code).toBe('D-0001');
+    const created = await admin.post('/experts', {});
+    expect(created.body.code).toBe('E-0001');
     const ok = await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: 'first.try', password: PW });
     expect(ok.status).toBe(200);
     expect((await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: 'second.try', password: PW })).status).toBe(400);
-    const late = await admin.post('/users', { roles: ['designer'] });
+    const late = await admin.post('/experts', {});
     s.advance(7 * DAY + 1);
     expect((await s.client().post('/auth/activate', { code: late.body.activationCode, loginId: 'too.late', password: PW })).status).toBe(400);
     expect((await s.client().post('/auth/activate', { code: 'nope-nope-nope', loginId: 'who.knows', password: PW })).status).toBe(400);
   });
   it('a code still works on day 7 minus 1 ms', async () => {
     s = makeServer(); const admin = await s.admin();
-    const created = await admin.post('/users', { roles: ['counselor'] });
+    const created = await admin.post('/experts', {});
     s.advance(7 * DAY - 1);
     expect((await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: 'just.in.time', password: PW })).status).toBe(200);
   });
-  it('codes are immutable ids per account: counters per prefix, multi-role = one account', async () => {
+  it('codes are immutable ids per account: counters per prefix (A, E, C, CG); an expert is ONE account with a fixed bundle of three modes', async () => {
     s = makeServer(); const admin = await s.admin();
-    const d = await admin.post('/users', { roles: ['designer', 'counselor'] });
-    const c = await admin.post('/users', { roles: ['counselor'] });
-    const d2 = await admin.post('/users', { roles: ['designer'] });
-    expect([d.body.code, c.body.code, d2.body.code]).toEqual(['D-0001', 'C-0001', 'D-0002']);
-    expect(s.db.prepare('SELECT role FROM user_roles WHERE userId = (SELECT id FROM users WHERE code = ?) ORDER BY role').all('D-0001').map((r) => r.role)).toEqual(['counselor', 'designer']);
-    const added = await admin.post(`/users/${c.body.code}/roles`, { role: 'designer' });
-    expect(added.body.roles).toEqual(['counselor', 'designer']); expect(added.body.code).toBe('C-0001');
+    const e1 = await s.account(admin, ['designer'], 'expert.one'); const e2 = await s.account(admin, ['counselor'], 'expert.two');
+    const c1 = await s.account(admin, null, 'client.one', { subject: true, ownerDesignerCode: e1.code });
+    const c2 = await s.account(admin, null, 'client.two', { subject: true, ownerDesignerCode: e1.code });
+    expect([e1.code, e2.code, c1.code, c2.code, c1.caregiver.code, c2.caregiver.code]).toEqual(['E-0001', 'E-0002', 'C-0001', 'C-0002', 'CG-0001', 'CG-0002']);
+    const type = (code) => s.db.prepare('SELECT role FROM user_roles WHERE userId = (SELECT id FROM users WHERE code = ?)').all(code).map((r) => r.role);
+    expect(type('E-0001')).toEqual(['expert']); expect(type('C-0001')).toEqual(['client']); expect(type('CG-0001')).toEqual(['caregiver']);
+    const me = await e1.c.get('/me'); expect(me.body.type).toBe('expert'); expect(me.body.modes).toEqual(['issuer', 'designer', 'counselor']);
+    // no way to hand out single modes or extra roles
+    expect((await admin.post('/users/E-0002/roles', { role: 'designer' })).status).toBe(404);
   });
-  it('admin accounts cannot be made through the API', async () => {
+  it('the account code can never change (database trigger)', async () => {
+    s = makeServer(); const admin = await s.admin(); await s.account(admin, ['designer'], 'expert.one');
+    expect(() => s.db.prepare("UPDATE users SET code = 'E-0099' WHERE code = 'E-0001'").run()).toThrow(/never change/);
+    expect(() => s.db.prepare("UPDATE user_roles SET role = 'admin' WHERE userId = 2").run()).toThrow(/never changes/);
+  });
+  it('admin accounts cannot be made through the API; the old way of creating accounts is gone', async () => {
     s = makeServer(); const admin = await s.admin();
-    expect((await admin.post('/users', { roles: ['admin'] })).status).toBe(403);
+    expect((await admin.post('/users', { roles: ['admin'] })).status).toBe(404);
+    expect((await admin.post('/experts', { type: 'admin' })).status).toBe(422);
+    expect(s.db.prepare("SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin'").get().n).toBe(1);
   });
 });
 
@@ -110,7 +119,7 @@ describe('login: generic errors, lockout, IP limit', () => {
     s = makeServer(); const admin = await s.admin();
     const a = await s.account(admin, ['counselor'], 'victim.one');
     const b = await s.account(admin, ['counselor'], 'victim.two');
-    const pending = await admin.post('/users', { roles: ['counselor'] });
+    const pending = await admin.post('/experts', {});
     await admin.post(`/users/${b.code}/disable`);
     for (let i = 0; i < 5; i += 1) await s.client().post('/auth/login', { loginId: 'victim.one', password: 'wrong-pass-9' });
     const answers = [];
@@ -162,7 +171,7 @@ describe('sessions, cookie, CSRF, headers', () => {
   });
   it('no raw token or password anywhere in the database', async () => {
     s = makeServer(); const admin = await s.admin();
-    const created = await admin.post('/users', { roles: ['counselor'] });
+    const created = await admin.post('/experts', {});
     const c = s.client(); await c.post('/auth/activate', { code: created.body.activationCode, loginId: 'hash.check', password: 'unique-Pass-777' });
     await c.post('/auth/login', { loginId: 'hash.check', password: 'unique-Pass-777' });
     const dump = JSON.stringify(['users', 'invites', 'sessions', 'audit_log'].map((t) => s.db.prepare(`SELECT * FROM ${t}`).all()));
@@ -171,9 +180,9 @@ describe('sessions, cookie, CSRF, headers', () => {
   });
   it('CSRF: state-changing requests need the custom header and a same-origin Origin', async () => {
     s = makeServer(); const admin = await s.admin();
-    expect((await admin.post('/users', { roles: ['counselor'] }, { csrf: false })).status).toBe(403);
-    expect((await admin.post('/users', { roles: ['counselor'] }, { headers: { origin: 'http://evil.example' } })).status).toBe(403);
-    expect((await admin.post('/users', { roles: ['counselor'] }, { headers: { origin: 'http://localhost:80' } })).status).toBe(201);
+    expect((await admin.post('/experts', {}, { csrf: false })).status).toBe(403);
+    expect((await admin.post('/experts', {}, { headers: { origin: 'http://evil.example' } })).status).toBe(403);
+    expect((await admin.post('/experts', {}, { headers: { origin: 'http://localhost:80' } })).status).toBe(201);
     expect((await admin.get('/me', { csrf: false })).status).toBe(200); // reads need no header
     expect((await s.client().post('/auth/login', { loginId: 'root.admin', password: PW }, { csrf: false })).status).toBe(403);
   });
@@ -183,8 +192,8 @@ describe('sessions, cookie, CSRF, headers', () => {
     expect(r.headers['content-security-policy']).toContain("default-src 'self'"); expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['x-frame-options']).toBe('DENY'); expect(r.headers['referrer-policy']).toBe('no-referrer');
     expect(r.headers['access-control-allow-origin']).toBeUndefined();
-    expect((await admin.post('/users', { roles: ['counselor'], extra: 1 })).status).toBe(422);
-    expect((await admin.post('/users', { roles: 'counselor' })).status).toBe(422);
+    expect((await admin.post('/experts', { extra: 1 })).status).toBe(422);
+    expect((await admin.post('/experts', 'not-an-object')).status).toBeGreaterThanOrEqual(400);
     expect((await s.client().post('/auth/login', { loginId: 5, password: 'x' })).status).toBe(422);
     expect((await admin.get('/no/such/route')).status).toBe(404);
   });
@@ -211,7 +220,7 @@ describe('reset codes and disabling', () => {
   });
   it('a reset code for a never-activated account is a new activation code (the old one stops working)', async () => {
     s = makeServer(); const admin = await s.admin();
-    const created = await admin.post('/users', { roles: ['counselor'] });
+    const created = await admin.post('/experts', {});
     const again = await admin.post(`/users/${created.body.code}/reset-code`);
     expect(again.body.purpose).toBe('activation');
     expect((await s.client().post('/auth/activate', { code: created.body.activationCode, loginId: 'old.code.id', password: PW })).status).toBe(400);

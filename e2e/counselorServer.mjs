@@ -1,3 +1,4 @@
+// NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Real-browser run of Phase B2a: counselor screens connected to the server (PRODUCTION build + real server + temporary database).
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/counselorServer.mjs
 // admin makes a designer + a counselor; designer makes a subject and links the counselor; the subject uploads 3 session records;

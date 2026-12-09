@@ -1,3 +1,4 @@
+// NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Real-browser run of Phase B2b against the PRODUCTION build + real server + temporary database.
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/adminDesigner.mjs
 // admin creates designer + 2 counselors; designer creates a subject, saves a settings version (NOT active), compares, activates with confirmation,
@@ -41,7 +42,7 @@ const shots = async (name) => {
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 };
-const lastCodes = async () => ({ code: await page.textContent('.once-code .code-value'), account: (await page.textContent('.once-code')).match(/[ADCS]-\d{4}/)[0] });
+const lastCodes = async () => ({ code: await page.textContent('.once-code .code-value'), account: (await page.textContent('.once-code')).match(/(?:CG|[AEC])-\d{4}/)[0] });
 const record = (id, hoursAgo, tags) => ({ id, userId: 'x', activityId: 'song_word', sessionId: `s-${id}`, kind: 'session', recordedAt: new Date(Date.now() - hoursAgo * 3600000).toISOString(), mode: 'regular', completedTrials: tags.length, data: { status: 'completed', units: tags.map((t, i) => ({ id: `t${i}`, tags: [t], measures: t === 'HIT' ? { rt_ms: 400 + i * 50 } : {}, attrs: {} })), raw: [], presented: [], settings: {} } });
 const cellSel = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
 const typeCell = async (row, col, v) => { await page.fill(cellSel(row, col), v); await page.dispatchEvent(cellSel(row, col), 'change'); };

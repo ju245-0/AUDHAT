@@ -6,29 +6,35 @@ import { DEV_ACCOUNTS, seedDev } from '../../tools/seedDev/seedData.js';
 import { dictationChips, instructionTimeline, songTimeline, voiceMap } from '../../src/counselor/frame/visuals.js';
 
 describe('seedDev', () => {
-  it('creates the five accounts, links the counselor, and uploads synthetic records for subject 1 only', () => {
+  it('builds the dev accounts in the new scheme: an admin, two experts, clients with caregivers (some signed up with names, some not), synthetic records for client 1 only', () => {
     const db = openDb(':memory:');
     const r = seedDev({ db });
-    expect(r.accounts.map((a) => a.code)).toEqual(['A-0001', 'D-0001', 'C-0001', 'S-0001', 'S-0002']);
+    expect(r.accounts.map((a) => a.code)).toEqual(['A-0001', 'E-0001', 'E-0002', 'C-0001', 'CG-0001', 'C-0002', 'CG-0002', 'C-0003', 'CG-0003', 'C-0004', 'CG-0004', 'C-0005', 'CG-0005']);
     expect(r.recordCount).toBe(23);
     const svc = createServices({ db });
-    const designer = svc.userByCode('D-0001');
-    const versions = svc.listVersions('DESIGNER', designer.id);
+    const as = (code, mode) => ({ ...svc.userByCode(code), mode });
+    const expert1 = svc.userByCode('E-0001');
+    const versions = svc.listVersions('DESIGNER', expert1.id);
     expect(versions).toHaveLength(1);
-    expect(versions[0]).toMatchObject({ version: 1, active: true, authorCode: 'D-0001' });
-    const kid = svc.userByCode('S-0001');
+    expect(versions[0]).toMatchObject({ version: 1, active: true, authorCode: 'E-0001' });
+    const kid = as('C-0001', 'client');
     const used = svc.mySettings(kid);
-    expect(used.settingsUsed).toMatchObject({ ownerType: 'DESIGNER', ownerId: 'D-0001', version: 1, isActive: true });
+    expect(used.settingsUsed).toMatchObject({ ownerType: 'DESIGNER', ownerId: 'E-0001', version: 1, isActive: true });
     expect(Object.keys(used.document.exampleCells ?? {}).length).toBeGreaterThan(0); // every preset number is marked as an example
     for (const a of Object.values(DEV_ACCOUNTS)) expect(svc.login({ loginId: a.loginId, password: a.password }).user.loginId).toBe(a.loginId);
-    const counselor = svc.userByCode('C-0001');
-    expect(svc.listSubjects(counselor).map((s) => s.code).sort()).toEqual(['S-0001', 'S-0002']);
-    expect(svc.myRecords(svc.userByCode('S-0001')).records.length).toBe(23);
-    expect(svc.myRecords(svc.userByCode('S-0002')).records.length).toBe(0);
+    // expert 1 issued clients 1-3; expert 2 issued 4-5 and is linked to client 1 by the admin (counselor mode only)
+    expect(svc.listSubjects(as('E-0001', 'counselor')).map((x) => x.code).sort()).toEqual(['C-0001', 'C-0002', 'C-0003']);
+    expect(svc.listSubjects(as('E-0002', 'designer')).map((x) => x.code).sort()).toEqual(['C-0004', 'C-0005']);
+    expect(svc.listSubjects(as('E-0002', 'counselor')).map((x) => x.code).sort()).toEqual(['C-0001', 'C-0004', 'C-0005']);
+    const own = svc.listOwnClients(as('E-0001', 'issuer')).clients;
+    expect(own.map((c) => [c.code, c.status, c.caregiver.code, c.caregiver.status, c.profile?.name ?? null])).toEqual([
+      ['C-0001', 'active', 'CG-0001', 'active', '가상 내담자 하나'], ['C-0002', 'active', 'CG-0002', 'invited', '가상 내담자 둘'], ['C-0003', 'invited', 'CG-0003', 'invited', null]]);
+    expect(svc.myRecords(kid).records.length).toBe(23);
+    expect(svc.myRecords(as('C-0002', 'client')).records.length).toBe(0);
   });
   it('the synthetic raw day gives the four counselor activity views real data (and is marked synthetic)', () => {
     const db = openDb(':memory:'); seedDev({ db });
-    const recs = createServices({ db }).myRecords(createServices({ db }).userByCode('S-0001')).records.map((x) => x.record ?? x);
+    const recs = createServices({ db }).myRecords({ ...createServices({ db }).userByCode('C-0001'), mode: 'client' }).records.map((x) => x.record ?? x);
     const day = recs.filter((r) => String(r.id).startsWith('SYN-RAW'));
     expect(day).toHaveLength(5); expect(day.every((r) => /not a real participant/.test(r.data.synthetic))).toBe(true);
     const by = (a) => day.find((r) => r.activityId === a);

@@ -54,7 +54,7 @@ describe('settings: save never activates', () => {
 
 describe('counselor links', () => {
   it('only the admin reads the link list (the owning designer no longer manages links); nobody else', async () => {
-    for (const who of ['A']) { const r = await w[who].c.get(`/subjects/${w.S1.code}/counselors`); expect(r.status, who).toBe(200); expect(r.body.linked.map((l) => l.counselorCode)).toEqual([w.C1.code]); }
+    for (const who of ['A']) { const r = await w[who].c.get(`/subjects/${w.S1.code}/counselors`); expect(r.status, who).toBe(200); expect(r.body.linked.map((l) => l.counselorCode)).toEqual([w.D1.code, w.C1.code]); } // the issuing expert (D1) is linked automatically, C1 by the admin
     for (const who of ['D1', 'D2', 'C1', 'C2', 'S1', 'anon']) expect([401, 403], who).toContain((await w[who].c.get(`/subjects/${w.S1.code}/counselors`)).status);
   });
   it('unlinking keeps the history and the counselor\'s entries, is audited, and relinking works', async () => {
@@ -63,7 +63,7 @@ describe('counselor links', () => {
     const notesBefore = w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_notes').get().n;
     expect((await w.A.c.del(`/subjects/${w.S1.code}/counselors`, { counselorCode: w.C2.code })).status).toBe(200);
     const r = (await w.A.c.get(`/subjects/${w.S1.code}/counselors`)).body;
-    expect(r.linked.map((l) => l.counselorCode)).toEqual([w.C1.code]);
+    expect(r.linked.map((l) => l.counselorCode)).toEqual([w.D1.code, w.C1.code]);
     expect(r.former).toHaveLength(1); expect(r.former[0].unlinkedAt).toBeTruthy();
     expect(w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_notes').get().n).toBe(notesBefore);
     expect((await w.C2.c.get(`/subjects/${w.S1.code}/raw-records`)).status).toBe(403); // access ended at once

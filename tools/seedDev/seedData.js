@@ -8,10 +8,12 @@ import { tagSentence } from '../../src/activities/dictation/tagging.js';
 
 export const DEV_ACCOUNTS = Object.freeze({
   admin: { loginId: 'dev.admin', password: 'local-dev-pw-admin-2026' },
-  designer: { loginId: 'dev.designer', password: 'local-dev-pw-designer-2026' },
-  counselor: { loginId: 'dev.counselor', password: 'local-dev-pw-counselor-2026' },
+  expert1: { loginId: 'dev.expert1', password: 'local-dev-pw-expert1-2026' },
+  expert2: { loginId: 'dev.expert2', password: 'local-dev-pw-expert2-2026' },
   kid1: { loginId: 'dev.kid1', password: 'local-dev-pw-kid1-2026' },
   kid2: { loginId: 'dev.kid2', password: 'local-dev-pw-kid2-2026' },
+  kid4: { loginId: 'dev.kid4', password: 'local-dev-pw-kid4-2026' },
+  cg1: { loginId: 'dev.cg1', password: 'local-dev-pw-cg1-2026' },
 });
 
 const ACTIVITIES = [['cheongbaek_flags', '청기백기'], ['voice_reaction', '목소리 반응하기'], ['dictation', '받아 말하기']];
@@ -31,31 +33,46 @@ export function seedDev({ db, now = () => new Date() }) {
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) throw new Error('이 데이터베이스에는 이미 계정이 있어요.');
   const out = [];
   const admin = svc.createAdmin(DEV_ACCOUNTS.admin);
-  const adminUser = svc.userByCode(admin.code);
+  const as = (code, mode) => ({ ...svc.userByCode(code), mode }); // the account acting in one mode, like a real request
+  const adminUser = as(admin.code, 'admin');
   out.push({ role: '관리자', code: admin.code, ...DEV_ACCOUNTS.admin });
-  const FICTIONAL = { kid1: { name: '가상 참가자 하나', birthDate: '2015-03-05' }, kid2: { name: '가상 참가자 둘', birthDate: '2014-11-20' } }; // obviously made-up names, local development only
-  const make = (actor, roles, key, label, ownerDesignerCode = undefined) => {
-    const made = svc.createUser(actor, { roles, ownerDesignerCode });
-    svc.activate({ code: made.activationCode, loginId: DEV_ACCOUNTS[key].loginId, password: DEV_ACCOUNTS[key].password, ...(FICTIONAL[key] ?? {}) });
+  const FICTIONAL = { kid1: { name: '가상 내담자 하나', birthDate: '2015-03-05' }, kid2: { name: '가상 내담자 둘', birthDate: '2014-11-20' }, kid4: { name: '가상 내담자 넷', birthDate: '2013-06-14' } }; // obviously made-up names, local development only
+  const signUp = (activationCode, key, extra = {}) => svc.activate({ code: activationCode, loginId: DEV_ACCOUNTS[key].loginId, password: DEV_ACCOUNTS[key].password, ...extra });
+  const expert = (key, label) => {
+    const made = svc.createExpert(adminUser);
+    signUp(made.activationCode, key);
     out.push({ role: label, code: made.code, ...DEV_ACCOUNTS[key] });
     return svc.userByCode(made.code);
   };
-  const designer = make(adminUser, ['designer'], 'designer', '설계자');
-  const counselor = make(adminUser, ['counselor'], 'counselor', '상담가');
-  // participants and links are made by the admin (the only role that manages accounts); the designer only owns the settings that apply to them
-  const kid1 = make(adminUser, ['subject'], 'kid1', '참가자 1 (합성 기록 있음)', designer.code);
-  const kid2 = make(adminUser, ['subject'], 'kid2', '참가자 2 (기록 없음)', designer.code);
-  svc.link(adminUser, counselor.code, kid1.code);
-  svc.link(adminUser, counselor.code, kid2.code);
+  const expert1 = expert('expert1', '전문가 1');
+  const expert2 = expert('expert2', '전문가 2');
+  // An expert in issuer mode issues each client code (the caregiver code comes with it); the issuing expert is the designer-owner and counselor of the client.
+  // Some clients have signed up (so they have a name), some have not (only their activation codes exist): both kinds are useful for trying the 계정 발급 screen.
+  const issue = (issuer, key, label, { signedUp = true, caregiverKey = null } = {}) => {
+    const r = svc.issueClient(as(issuer.code, 'issuer'));
+    if (signedUp) signUp(r.client.activationCode, key, FICTIONAL[key]);
+    out.push({ role: label, code: r.client.code, ...(signedUp ? DEV_ACCOUNTS[key] : { loginId: '(가입 전)', password: '-', activationCode: r.client.activationCode }) });
+    if (caregiverKey) signUp(r.caregiver.activationCode, caregiverKey);
+    out.push({ role: `  └ 보호자 (${label})`, code: r.caregiver.code, ...(caregiverKey ? DEV_ACCOUNTS[caregiverKey] : { loginId: '(가입 전)', password: '-', activationCode: r.caregiver.activationCode }) });
+    return svc.userByCode(r.client.code);
+  };
+  const kid1 = issue(expert1, 'kid1', '내담자 1 (합성 기록 있음, 보호자 가입함)', { caregiverKey: 'cg1' });
+  const kid2 = issue(expert1, 'kid2', '내담자 2 (기록 없음)');
+  issue(expert1, 'kid3', '내담자 3 (가입 전, 이름 없음)', { signedUp: false });
+  issue(expert2, 'kid4', '내담자 4 (전문가 2의 내담자)');
+  issue(expert2, 'kid5', '내담자 5 (전문가 2, 가입 전)', { signedUp: false });
+  svc.link(adminUser, expert2.code, kid1.code); // an extra expert linked by the admin: expert 2 sees client 1 in counselor mode only
 
-  // the existing example preset, exactly as it is, saved by the designer through the same service functions as the settings API, then made active
+  // the existing example preset, exactly as it is, saved by the designer mode of expert 1 through the same service functions as the settings API, then made active
+  const designer = as(expert1.code, 'designer');
   const saved = svc.createVersion(designer, 'DESIGNER', designer.id, { document: preset, note: '예시 프리셋 (개발용 시드)' });
   svc.activateVersion(designer, 'DESIGNER', designer.id, saved.version);
+  void kid2;
 
   // four finished days (3 activities each) + two older single sessions, all SYNTHETIC
   const base = now();
   let n = 0;
-  const put = (rec) => { const r = svc.uploadRecord(kid1, { record: rec }); if (r.status !== 201) throw new Error(`기록 올리기 실패: ${rec.id}`); n += 1; };
+  const put = (rec) => { const r = svc.uploadRecord(as(kid1.code, 'client'), { record: rec }); if (r.status !== 201) throw new Error(`기록 올리기 실패: ${rec.id}`); n += 1; };
   for (let back = 4; back >= 1; back -= 1) {
     const d = new Date(base.getTime() - back * 86400000); d.setHours(16, 0, 0, 0);
     const flowId = `SYN-DAY${back}`;

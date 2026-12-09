@@ -18,7 +18,7 @@ import { completedDays, getVisibleResults, getVisibleTrend, todayUnfinished } fr
 import { trendTabVisible } from '../results/visibility.js';
 import { mergeById } from '../results/mergeRecords.js';
 import { createResultsScreens } from '../results/screens.js';
-import { AREAS } from '../auth/roles.js';
+import { AREAS, EXPERT_TABS, landingTab } from '../auth/roles.js';
 import { createDesignerScreens } from '../designer/screens.js';
 import { getActiveDesigner, setActiveDesigner } from '../designer/active.js';
 import { loadPreset, seedDesignerFromPreset } from '../designer/seed.js';
@@ -77,9 +77,9 @@ export function createApp({ root, services }) {
   Promise.resolve().then(() => (session || services.designerPreset === null ? null : seedDesignerFromPreset(designerStore, services.designerPreset ?? designerPreset)))
     .catch(() => {}).then(() => (session ? null : designerStore.getActiveDesignerSettings().then((doc) => setActiveDesigner(doc), () => {})));
   const designer = createDesignerScreens({
-    frame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
+    frame: areaFrame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
     readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
-    planStore: session?.planStore ?? null, canWritePlans: () => Boolean(session?.user?.roles?.includes('designer')),
+    planStore: session?.planStore ?? null, canWritePlans: () => session?.mode === 'designer',
   });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
   const history = services.win?.history;
@@ -625,15 +625,15 @@ export function createApp({ root, services }) {
     frame, session, onLoggedIn: (u) => afterLogin(u), download: (text) => (services.download ?? downloadJson)(text),
     interceptId: import.meta.env.DEV && dev ? (value) => { if (!dev.isCode(value)) return false; dev.openLauncher(); return true; } : null, // DEV ENTRY
   }) : null;
-  const accounts = session ? createAccountScreens({ frame, api: session.api, copyText, back: () => showAreaHome() }) : null;
-  /** The participant's own screens (a subject account in the activities area, regular mode): no account code, and the sync notice only while a problem exists. Staff screens keep the code. */
-  const participantView = () => Boolean(session?.user?.roles.includes('subject') && state.area === 'activities' && state.mode === 'regular');
+  const accounts = session ? createAccountScreens({ frame: areaFrame, api: session.api, copyText, back: () => showAreaHome() }) : null;
+  /** The participant's own screens (a client account in the activities area, regular mode): no account code, and the sync notice only while a problem exists. Staff screens keep the code. */
+  const participantView = () => Boolean(session?.user?.type === 'client' && state.area === 'activities' && state.mode === 'regular');
   function syncRefresh() {
     const u = session?.user;
     if (!u) { syncSlot.hidden = true; syncSlot.replaceChildren(); return; }
     const participant = participantView();
-    const line = u.roles.includes('subject') ? authScreens.syncLine(session.syncStatus()) : null; // null = nothing to say (normal state)
-    mount(syncSlot, line, participant || state.area === 'counselor' ? null : h('span', { class: 'who' }, u.code));
+    const line = u.type === 'client' ? authScreens.syncLine(session.syncStatus()) : null; // null = nothing to say (normal state)
+    mount(syncSlot, line, participant || state.area === 'counselor' || state.area === 'issuer' ? null : h('span', { class: 'who' }, u.code));
     syncSlot.hidden = Boolean(state.run) || syncSlot.childElementCount === 0; // nothing in it = no space reserved
   }
   session?.onSyncChange(syncRefresh);
@@ -643,40 +643,58 @@ export function createApp({ root, services }) {
     if (r.user) afterLogin(r.user); else authScreens.showLogin(r.offline ? '서버에 연결할 수 없어요. 연결을 확인한 뒤 다시 열어 주세요.' : '');
   }
   async function afterLogin(user) {
-    if (!user) { await session.logout(); syncRefresh(); authScreens.showLogin(); return; }
+    if (!user) { lastExpertTab = null; await session.logout(); syncRefresh(); authScreens.showLogin(); return; }
     syncRefresh();
-    const route = session.route();
-    if (route.kind === 'area') enterArea(route.area);
-    else if (route.kind === 'chooser') authScreens.showChooser(user, route.areas, enterArea);
+    showAreaHome();
+  }
+  /** Where the account starts: client = activities, admin = admin screens, caregiver = a notice, expert = the landing tab (last used tab of this page, else 상담자 → 설계자 → 계정 발급). */
+  function showAreaHome() {
+    const r = session.route();
+    if (r.kind === 'tabs') enterExpertTab(landingTab(session.user.modes, lastExpertTab));
+    else if (r.kind === 'area') enterArea(r.area);
     else authScreens.showLogin('이 계정으로 할 수 있는 일이 없어요. 관리자에게 문의해 주세요.');
   }
-  function showAreaHome() { const r = session.route(); if (r.kind === 'chooser') authScreens.showChooser(session.user, r.areas, enterArea); else if (r.kind === 'area') enterArea(r.area); else authScreens.showLogin(); }
   function enterArea(area) {
     state.mode = 'regular'; state.area = area;
     if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
-    if (area === 'counselor') { syncRefresh(); serverCounselor.showList(); return; }
+    if (area === 'caregiver') { syncRefresh(); frame(h('h2', {}, '보호자'), h('p', { class: 'caregiver-pending', role: 'status' }, '보호자 화면은 곧 열려요. 계정은 잘 만들어졌어요.')); return; }
     showStaffHome(area);
+  }
+  // an expert's three modes are tabs (상담자 · 설계자 · 계정 발급); the tab picks the acting mode, which is sent with every request. The last tab is remembered in memory only (not on this device).
+  let lastExpertTab = null;
+  /** The tab bar of an expert's screens (not shown in the test / demo / check modes or while an activity runs). */
+  function expertTabs() {
+    const u = session?.user;
+    if (u?.type !== 'expert' || state.mode !== 'regular' || !EXPERT_TABS.includes(state.area)) return null;
+    return h('div', { class: 'frame-top-tabs expert-tabs', role: 'tablist', 'aria-label': '전문가 화면' },
+      EXPERT_TABS.filter((m) => u.modes.includes(m)).map((m) => h('button', { type: 'button', class: `frame-tab expert-tab tab-${m}`, role: 'tab', 'aria-selected': String(state.area === m), onclick: () => { if (state.area !== m) enterExpertTab(m); } }, AREAS[m])));
+  }
+  function areaFrame(...content) { return frame(expertTabs(), ...content); }
+  async function enterExpertTab(mode) {
+    if (!(await session.setMode(mode))) { authScreens.showLogin('이 계정으로 할 수 있는 일이 없어요. 관리자에게 문의해 주세요.'); return; }
+    lastExpertTab = mode; state.mode = 'regular'; state.area = mode; syncRefresh();
+    if (mode === 'counselor') serverCounselor.showList();
+    else if (mode === 'designer') showStaffHome('designer');
+    else accounts.showIssue();
   }
   // B2a: the counselor area reads the linked subjects from the server (read-only; notes and exclusion marks are the only writes)
   const serverCounselor = session ? createServerCounselorScreens({
-    frame, data: createServerCounselorData({ api: session.api }), now: () => (services.now ? services.now() : new Date()).toISOString(),
+    frame: areaFrame, data: createServerCounselorData({ api: session.api }), now: () => (services.now ? services.now() : new Date()).toISOString(),
     print: () => (services.print ?? (() => globalThis.print()))(),
-    back: () => showAreaHome(), hasBack: () => session.route().kind === 'chooser',
+    back: () => showAreaHome(), hasBack: () => false,
   }) : null;
-  const backToChooser = () => (session.route().kind === 'chooser' ? h('button', { type: 'button', class: 'back link', onclick: () => showAreaHome() }, '← 다른 화면으로') : null);
   function showStaffHome(area) {
     session.useDesignerScope(area === 'admin' ? 'system' : 'designer');
     const btn = (cls, label, fn) => h('li', { class: 'card' }, h('button', { type: 'button', class: cls, onclick: fn }, label));
-    frame(h('h2', {}, AREAS[area]), h('ul', { class: 'list' },
-      area === 'admin' ? [btn('go-accounts', '계정 관리', () => accounts.showAdmin()), btn('go-links', '참가자 관리 (만들기·연결)', () => accounts.showSubjects({ admin: true }))] : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
-      btn('go-designer', area === 'admin' ? '전체 기본 설정(설계자 화면)' : '설계자 모드', () => { session.useDesignerScope(area === 'admin' ? 'system' : 'designer'); designer.showHome(); }),
+    areaFrame(h('h2', {}, AREAS[area]), h('ul', { class: 'list' },
+      area === 'admin' ? [btn('go-accounts', '계정 관리 (전문가 코드 만들기)', () => accounts.showAdmin()), btn('go-links', '내담자 관리 (담당 전문가·연결)', () => accounts.showSubjects({ admin: true }))] : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
+      btn('go-designer', area === 'admin' ? '전체 기본 설정(설계자 화면)' : '설계자 모드', () => { session.useDesignerScope(area === 'admin' ? 'system' : 'designer'); Promise.resolve(designer.showHome()).catch(() => {}); /* a refused request (403) re-reads the account, see onAccountChanged */ }),
       btn('go-test', '테스트 모드', () => startMode('test')), btn('go-demo', '시연 모드', () => startMode('demo')), btn('go-check', '점검 모드', () => startMode('check')),
-      btn('go-backup', '이 기기의 기록 백업', () => authScreens.backup())),
-    backToChooser());
+      btn('go-backup', '이 기기의 기록 백업', () => authScreens.backup())));
   }
 
-  /** The raw record export is for staff and the dev entry; a logged-in participant (only the subject role) does not get it on the home screen. */
-  const canExportRaw = () => !(session?.user?.roles?.includes('subject') && !session.user.roles.some((r) => ['designer', 'admin', 'counselor'].includes(r)));
+  /** The raw record export is for staff and the dev entry; a logged-in client does not get it on the home screen. */
+  const canExportRaw = () => session?.user?.type !== 'client';
   async function showHome(userId = userIdFor('regular', state.participantCode)) {
     state.mode = 'regular';
     if (!state.flow && !state.run) { try { await recoverAbandoned(services.storage, userId, 'regular', { isLive: makeIsLive({ nowMs: clockMs(), othersHoldLock: await dayLockHeld(dayLocks(), lockNameOf(userId)) }) }); } catch (error) { console.error('[AUDHAT] recovery failed', error); } } // a day left open by a closed tab becomes 'interrupted'
@@ -711,5 +729,5 @@ export function createApp({ root, services }) {
     flowScreens.records({ list: recordsList(await flowRecordsOf(userId)) }, { onHome: () => showHome(userId) });
   }
 
-  return { start: () => (session ? boot() : showStart()), sessionLost: (m) => { state.nextIsStart = true; syncRefresh(); authScreens.showLogin(m); }, state, dispose: () => { services.win?.removeEventListener?.('popstate', onPop); dot?.stop(); } };
+  return { start: () => (session ? boot() : showStart()), accountChanged: () => { lastExpertTab = null; state.nextIsStart = true; syncRefresh(); showAreaHome(); }, sessionLost: (m) => { state.nextIsStart = true; syncRefresh(); authScreens.showLogin(m); }, state, dispose: () => { services.win?.removeEventListener?.('popstate', onPop); dot?.stop(); } };
 }

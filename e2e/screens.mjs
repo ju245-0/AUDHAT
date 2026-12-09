@@ -1,3 +1,4 @@
+// NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Design / responsive AUDIT tooling (no app code is touched): captures every distinct screen at 5 sizes from the PRODUCTION build served by the real
 // server on a temporary, seeded database. Output: e2e-artifacts/screens/<screen>__<w>x<h>.png (git-ignored) + metrics.json (automatic layout facts).
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/screens.mjs     (budget ~9 minutes; whatever is not reached is listed as SKIPPED)
@@ -70,7 +71,7 @@ const activate = async (code, id, shotName = null) => {
   await page.fill('#act-code', code); await page.fill('#act-login-id', id); await page.fill('#act-password', PW); await page.fill('#act-password2', PW); await page.click('.activate-submit');
   await page.waitForSelector('.login-form');
 };
-const codes = async () => ({ code: await page.textContent('.once-code .code-value'), account: (await page.textContent('.once-code')).match(/[ADCS]-\d{4}/)[0] });
+const codes = async () => ({ code: await page.textContent('.once-code .code-value'), account: (await page.textContent('.once-code')).match(/(?:CG|[AEC])-\d{4}/)[0] });
 const step = async (name, fn) => { try { await fn(); } catch (e) { skipped.push(`${name}: ${String(e.message).split('\n')[0].slice(0, 120)}`); await snap(`FAIL-${name}`).catch(() => {}); } };
 const cellSel = (row, col) => `input.cell[data-row="${row}"][data-col="${col}"]`;
 const typeCell = async (row, col, v) => { await page.fill(cellSel(row, col), v); await page.dispatchEvent(cellSel(row, col), 'change'); };

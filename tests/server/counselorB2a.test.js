@@ -42,7 +42,7 @@ describe('raw records (paged) and settings', () => {
     expect(r.body).toHaveProperty('active'); expect(Array.isArray(r.body.used)).toBe(true);
     expect(r.body.used.reduce((n, u) => n + u.records, 0)).toBe(7);
     expect((await w.C2.c.get(`/subjects/${w.S1.code}/settings`)).status).toBe(403);
-    expect((await w.C1.c.get('/subjects/S-9999/settings')).status).toBe(403);
+    expect((await w.C1.c.get('/subjects/C-9999/settings')).status).toBe(403);
   });
   it('reads are audited and nothing leaks a loginId', async () => {
     const a = audit();
@@ -86,6 +86,8 @@ describe('typed log', () => {
   });
   it('exclusions are per counselor (another linked counselor sees none of them)', async () => {
     // M is linked to S2 only; S1 has no second counselor, so check S2 stays untouched
+    w.M.c.mode = 'counselor';
     expect((await notes(w.M.c, w.S2.code)).body.excludedRecordIds).toEqual([]);
+    w.M.c.mode = 'designer';
   });
 });

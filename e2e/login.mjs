@@ -1,3 +1,4 @@
+// NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Real-browser run of Phase B1 against the PRODUCTION build served by the real server on a temporary database.
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/login.mjs [--skip-flow]
 // admin login -> create a designer -> activate -> designer creates a subject -> activate -> subject logs in -> one day of activities -> records reached the server.
