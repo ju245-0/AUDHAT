@@ -573,3 +573,18 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
   .cx-memo { position: static; }
   .cx-seg-status { writing-mode: vertical-rl; margin: 0 auto; }
 }
+
+/* ---- designer: connection matrix + weight lines (existing cell-* state looks; no new colors) ---- */
+button.mx-toggle { min-width: 44px; min-height: 44px; padding: 0; border-radius: 6px; font-size: 1.1rem; line-height: 1; }
+button.mx-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+.matrix-section h3 { margin: 12px 0 6px; }
+.wline { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.wline p { margin: 4px 0; }
+.wt-input { width: 4.5em; text-align: right; padding: 2px 4px; min-height: 36px; }
+.witem { white-space: nowrap; }
+.mx-fold { margin-top: 14px; }
+.mx-fold summary { cursor: pointer; font-weight: 700; }
+table.matrix-table { border-collapse: collapse; }
+table.matrix-table th, table.matrix-table td { border: 1px solid var(--line, #d0d5dd); padding: 2px 4px; font-size: 0.85rem; white-space: nowrap; text-align: center; }
+table.matrix-table tbody th { text-align: left; }
+.wrap:has(.matrix-table) { max-width: 1200px; }

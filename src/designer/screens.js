@@ -15,6 +15,7 @@ import {
 } from './io.js';
 import { evaluateWithSettings } from './evaluate.js';
 import { sampleSet } from './sample.js';
+import { LINK, LINK_LABEL, LINK_SYMBOL, NO_DEN_RULE_TEXT, SAMPLE_NOTE, WEIGHT_RULE_TEXT, disconnectUnset, linkState, matrixView, nextLink, resultOf, setLink, setWeight, weightLines } from './matrix.js';
 import { PERSONALIZATION_TABLE, clearMark, exampleCount, hasExample, marksOf } from './example.js';
 import { resetAllToPreset, resetTableToPreset } from './preset.js';
 import { DEFAULT_MIN_ITEMS, DEFAULT_PAIRS, MAX_PAIRS, MIN_ITEMS_RANGE, minItemCountError, reportSettingsOf } from './reportSettings.js';
@@ -94,6 +95,7 @@ export function createDesignerScreens({
 
   async function show() {
     const pages = { score: pageScore, values: pageMaps('calcValueMaps'), indicators: pageMaps('indicatorMaps'), elements: pageMaps('elementMaps'), links: pageLinks, thresholds: pageThresholds, allocation: pageAllocation, visibility: pageVisibility, report: pageReport, history: pageHistory, io: pageIo, preview: pagePreview };
+    view.afterCell = null;
     const content = await pages[view.page]();
     shell(content);
     refreshChrome(view.tables ?? null);
@@ -162,6 +164,7 @@ export function createDesignerScreens({
     input.parentElement?.querySelector('.example-badge')?.remove();
     input.className = `cell ${STATE_CLASS[cellState(value)]}`;
     if (id === TABLE_LINKS) linksCheckRender?.();
+    view.afterCell?.(); // a cell typed in the (folded) table: the matrix and weight lines follow
     input.title = cellTitle(id, col, value);
     refreshChrome(view.tables ?? [id]);
   }
@@ -207,9 +210,96 @@ export function createDesignerScreens({
     const remover = kind === 'elementMaps' ? null : h('div', { class: 'remove-rows' }, Object.keys(draft[kind][view.activity] ?? {}).map((rid) => h('button', { type: 'button', class: 'link remove-row', onclick: () => { draft = removeRow(draft, kind, view.activity, rid); show(); } }, `${rid} 지우기`)));
     const note = kind === 'elementMaps' ? '요소는 6개로 정해져 있어요. 열은 ① 표에서 만든 ② 계산값입니다. 먼저 "활동–요소 연결"에서 이 활동이 그 요소로 가는지 정하세요.'
       : (kind === 'indicatorMaps' ? '열은 ① 표에서 만든 ② 계산값입니다.' : '열은 이 활동의 태그와 trial_count(유효 시행 수)입니다. 분모를 쓰면 비율(분자·분모 가중치 각각 합 1), 안 쓰면 합계(가중치 그대로)예요. "종류"에서 unit_ratio를 고르면 가중치가 아니라 시행 단위 비율이에요: 분자·분모 표에서 태그 칸에 1을 넣은 태그가 조건이 되고(any = 그 태그가 하나라도 있는 시행, none = 하나도 없는 시행, all = 모든 유효 시행), 값 = 분자 조건과 분모 조건을 모두 만족하는 시행 수 ÷ 분모 조건을 만족하는 시행 수예요(한 시행은 한 번만 세요, 분자 시행은 분모 시행의 일부여야 해요, 분모 시행이 0이면 자료 부족). time:mean / median / sd는 반응시간(rt_ms)의 평균 / 중앙값 / 표준편차(ms)예요: 비율 값과 섞을 수 없고 정보처리속도 요소에만 연결해요(음성 입력 활동은 대략값).');
-    return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover,
+    if (kind === 'indicatorMaps') return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover,
       h('h3', {}, '분자'), tableEditor(view.tables[0]), h('h3', {}, '분모 (비우면 합계/개수 방식)'), tableEditor(view.tables[1]));
+    // ①→② and ②→요소: the connection matrix + weight lines on top; the two old tables stay below, folded ("표로 보기"), and follow every change
+    const tables = h('div', { class: 'mx-tables' });
+    const drawTables = () => tables.replaceChildren(h('h3', {}, '분자'), tableEditor(view.tables[0]), h('h3', {}, '분모 (비우면 합계/개수 방식)'), tableEditor(view.tables[1]));
+    drawTables();
+    const matrix = matrixSection(kind, { onChange: drawTables });
+    view.afterCell = () => matrix.redraw();
+    return withFooter(h('h2', {}, titles[kind]), activityPicker(), h('p', { class: 'note' }, note), legend(), adder, remover, matrix,
+      h('details', { class: 'mx-fold' }, h('summary', {}, '표로 보기 (분자·분모 표)'), tables));
   };
+
+  /** Connection matrix (toggle per cell) + weight lines for the connected cells only + one result line per target. No new stored keys: cells are the only data. */
+  function matrixSection(kind, { onChange }) {
+    const box = h('section', { class: 'matrix-section', 'data-kind': kind });
+    const results = []; // [{ rowId, el }] the result lines, refreshed on every change
+    const refreshResults = () => { for (const r of results) { let text; try { text = resultText(resultOf(draft, kind, view.activity, r.rowId)); } catch (e) { text = '계산하지 못했어요'; } r.el.textContent = `결과: ${text}`; } };
+    const apply = (next) => { draft = next; draw(); onChange(); refreshChrome(view.tables ?? null); };
+    function draw() {
+      const act = view.activity; const mv = matrixView(draft, kind, act);
+      results.length = 0;
+      const toggle = (row, col, part) => {
+        const c = row.cells[col.id]; const st = c[part];
+        return h('td', {}, h('button', {
+          type: 'button', class: `mx-toggle cell-${st === LINK.ON ? 'value' : (st === LINK.OFF ? 'zero' : 'unset')}`, 'data-row': row.id, 'data-col': col.id, 'data-part': part, 'data-state': st,
+          disabled: Boolean(c.locked) && st !== LINK.ON, title: c.locked ?? `${LINK_LABEL[st]} · 누르면 바뀌고, Shift+누르기는 미정으로 돌려요`,
+          'aria-label': `${row.label} ${col.label} ${part === 'num' ? '분자' : '분모'} ${LINK_LABEL[st]}`,
+          onclick: (e) => apply(setLink(draft, kind, act, row.id, part, col.id, e.shiftKey ? LINK.UNSET : nextLink(st))),
+        }, LINK_SYMBOL[st]));
+      };
+      const matrixRows = mv.rows.filter((r) => r.hasRow || kind === 'elementMaps');
+      const table = matrixRows.length === 0 || mv.cols.length === 0
+        ? h('p', { class: 'empty matrix-empty' }, kind === 'calcValueMaps' ? '계산값 행이 아직 없어요. 위의 "행 추가"로 만들어 주세요.' : '이 활동에는 연결할 ② 계산값이 아직 없어요. 먼저 ① → ② 에서 계산값을 만들어 주세요.')
+        : h('div', { class: 'table-wrap' }, h('table', { class: 'matrix-table' },
+          h('thead', {}, h('tr', {}, h('th', { rowspan: 2 }, kind === 'calcValueMaps' ? '② 계산값' : '요소'), mv.cols.map((c) => h('th', { colspan: 2 }, c.label)), h('th', { rowspan: 2 }, '')),
+            h('tr', {}, mv.cols.flatMap(() => [h('th', {}, '분자'), h('th', {}, '분모')]))),
+          h('tbody', {}, matrixRows.map((r) => h('tr', { 'data-row': r.id },
+            h('th', { scope: 'row' }, r.label, r.mode === 'map' ? null : h('small', {}, r.mode === 'unit_ratio' ? ' (시행 집합)' : ' (시간 값)')),
+            mv.cols.flatMap((c) => (r.mode === 'aggregate' ? [h('td', { class: 'cell-na' }, '—'), h('td', { class: 'cell-na' }, '—')] : [toggle(r, c, 'num'), toggle(r, c, 'den')])),
+            h('td', {}, r.mode === 'map' || kind === 'elementMaps' ? h('button', { type: 'button', class: 'link mx-fill-off', 'data-row': r.id, title: '아직 미정인 칸을 모두 ○(0)로 정해요', onclick: () => apply(disconnectUnset(draft, kind, act, r.id)) }, '미정 칸 모두 ○') : null))))));
+      const lines = [];
+      for (const r of matrixRows) {
+        const w = weightLines(draft, kind, act, r.id);
+        if (w.empty) continue;
+        lines.push(wline(r, w, act));
+      }
+      box.replaceChildren(
+        h('h3', {}, '연결 행렬 (행 = 목표, 열 = 입력)'),
+        h('p', { class: 'note matrix-legend' }, `${LINK_SYMBOL.on} 연결(가중치 1부터)  ${LINK_SYMBOL.off} 끊김(0, 관계 없음)  ${LINK_SYMBOL.unset} 미정(0이 아니에요). 누르면 ◌ → ● → ○ → ● 로 바뀌고, Shift+누르기는 ◌ 로 돌려요. 미정이 남은 행은 계산하지 않고 "가중치 미설정"이라고 보여요.`),
+        kind === 'elementMaps' ? h('p', { class: 'note' }, '※ 활동–요소 연결(다른 메뉴)이 0이거나 미정이면 이 요소는 점수가 나지 않아요. 시간(ms) 값은 정보처리속도에만 연결할 수 있어요.') : null,
+        table,
+        h('h3', {}, '가중치 (연결된 칸만)'),
+        h('p', { class: 'note weight-rule' }, WEIGHT_RULE_TEXT, ' ', NO_DEN_RULE_TEXT),
+        h('p', { class: 'note sample-note' }, SAMPLE_NOTE),
+        ...(lines.length ? lines : [h('p', { class: 'empty wline-empty' }, '연결된 칸이 아직 없어요.')]));
+      refreshResults();
+    }
+    function wline(r, w, act) {
+      const result = h('p', { class: 'wresult', role: 'status' }, '');
+      results.push({ rowId: r.id, el: result });
+      const head = h('strong', {}, r.label);
+      if (w.mode === 'aggregate') return h('div', { class: 'wline wline-agg', 'data-row': r.id }, head, h('p', {}, `시간 값 (${w.fn}) — 입력 칸이 없어요. ${'① 표의 "종류"에서 평균·중앙값·표준편차를 골라요.'}`), result);
+      if (w.mode === 'unit_ratio') {
+        const cond = (m, tags) => (m === 'all' ? '전체 시행' : `${tags.join(', ')} / 조건: ${m}`);
+        return h('div', { class: 'wline wline-ratio', 'data-row': r.id }, head, h('p', {}, `시행 비율 — 분자 집합: ${cond(w.numMode, w.numTags)}`), h('p', {}, `분모 집합: ${cond(w.denMode, w.denTags)}`), h('p', { class: 'note' }, '가중치 줄이 없어요. 칸은 가중치가 아니라 "집합에 포함"이에요.'), result);
+      }
+      const input = (part, it) => {
+        const t = h('input', { type: 'text', inputmode: 'decimal', class: `wt-input cell-value${marked(part, r.id, it.col) ? ' cell-example' : ''}`, value: cellToText(it.weight), 'aria-label': `${r.label} ${part === 'num' ? '분자' : '분모'} ${it.col} 가중치`, 'data-row': r.id, 'data-col': it.col, 'data-part': part });
+        t.addEventListener('change', () => {
+          let v;
+          try { v = textToCell(t.value); } catch (e) { t.classList.add('cell-bad'); t.title = e.message; refreshChrome(view.tables ?? null); return; }
+          t.classList.remove('cell-bad');
+          draft = setWeight(draft, kind, act, r.id, part, it.col, v);
+          if (v === null || v === 0) { draw(); onChange(); } else { t.parentElement?.querySelector('.example-badge')?.remove(); refreshResults(); onChange(); }
+          refreshChrome(view.tables ?? null);
+        });
+        return t;
+      };
+      const side = (part, list) => list.flatMap((it, i) => [i ? ' + ' : null, h('span', { class: 'witem' }, it.col, ' × [', input(part, it), ']', marked(part, r.id, it.col) ? exampleBadge() : null)]);
+      const body = w.passThrough
+        ? [h('p', { class: 'wpass' }, `${w.num[0].col} 하나뿐이라 그대로 사용 (입력란 없음)`)]
+        : [h('p', { class: 'wnum' }, '분자: ', side('num', w.num)), w.den.length ? h('p', { class: 'wden' }, '분모: ', side('den', w.den)) : null];
+      const warn = [w.numUnset ? `분자 미정 ${w.numUnset}칸 — 미정이 남은 행은 계산하지 않아요` : null, w.denUnset ? `분모를 쓰려면 모든 칸을 채우세요(미정 ${w.denUnset}칸, 관계 없으면 0)` : null].filter(Boolean);
+      return h('div', { class: `wline wline-map${w.passThrough ? ' wline-pass' : ''}`, 'data-row': r.id }, head, body, warn.length ? h('p', { class: 'msg-warn wwarn' }, `△ ${warn.join(' / ')}`) : null, result);
+    }
+    const marked = (part, rowId, col) => getTable(draft, `${kind}/${view.activity}/${part}`).marks?.[rowId]?.[col] === true;
+    box.redraw = draw;
+    draw();
+    return box;
+  }
 
   async function pageLinks() {
     view.tables = [TABLE_LINKS];
