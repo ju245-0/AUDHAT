@@ -7,6 +7,7 @@ import { defaultVolume } from '../activities/defaultVolume.js';
 import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
+import { createTouchPad } from './touchPad.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, USER_ABORT_REASON, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
@@ -126,6 +127,9 @@ export function createApp({ root, services }) {
   // closing the tab while an activity or a day is running asks the browser's confirm prompt; a Num Lock that is off (keypad digits) gets a notice
   installLeaveGuard({ win: services.win, isBusy: () => Boolean(state.flow || state.run) });
   const keyGuide = createKeyGuide(root); // the keys of the running activity (its own GUIDE_KEYS), shown after its guide screen was confirmed
+  const touchPad = createTouchPad(root, { target: services.win }); // the same keys as touch buttons (touch screens only; sends the same key events)
+  const guideShow = keyGuide.show; const guideHide = keyGuide.hide;
+  keyGuide.show = (keys) => { guideShow(keys); touchPad.show(keys); }; keyGuide.hide = () => { guideHide(); touchPad.hide(); };
   const numLockBox = h('div', { class: 'numlock-notice', role: 'status', hidden: true });
   root.append(numLockBox);
   let numLockTimer = null;
