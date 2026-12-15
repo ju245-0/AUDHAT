@@ -13,7 +13,7 @@ if (reset) for (const suffix of ['', '-wal', '-shm']) { try { rmSync(`${DEV_DB}$
 const fresh = !existsSync(DEV_DB);
 const db = openDb(DEV_DB);
 let result;
-try { result = seedDev({ db }); } catch (e) {
+try { result = await seedDev({ db }); } catch (e) {
   db.close();
   console.error(`${e.message}${fresh ? '' : ' 다시 만들려면 --reset 을 붙이세요: npm.cmd run server:seed-dev -- --reset'}`);
   process.exit(1);

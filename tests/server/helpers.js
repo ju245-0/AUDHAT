@@ -20,7 +20,7 @@ export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}
     };
     return { call, get: (u, o) => call('GET', u, undefined, o), post: (u, p, o) => call('POST', u, p ?? {}, o), put: (u, p, o) => call('PUT', u, p, o), del: (u, p, o) => call('DELETE', u, p, o), get cookie() { return cookie; }, set cookie(v) { cookie = v; }, get mode() { return mode; }, set mode(v) { mode = v; }, as(m) { mode = m; return this; } };
   };
-  const admin = async (loginId = 'root.admin', password = PW) => { svc.createAdmin({ loginId, password }); const c = client(); await c.post('/auth/login', { loginId, password }); return c; };
+  const admin = async (loginId = 'root.admin', password = PW) => { await svc.createAdmin({ loginId, password }); const c = client(); await c.post('/auth/login', { loginId, password }); return c; };
   /** Accounts made through the real endpoints. The admin creates experts (`roles` lists the modes the test uses: the account is an expert with all three; `c.mode` starts as the first one);
    *  a client is issued by an expert in issuer mode (`ownerDesignerCode` = that expert; a fresh expert is made when none is given) and comes with its caregiver code.
    *  Returns { code, c (logged in), loginId, password, activationCode, caregiver? } */

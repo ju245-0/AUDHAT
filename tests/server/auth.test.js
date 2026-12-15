@@ -238,9 +238,9 @@ describe('reset codes and disabling', () => {
   });
   it('the CLI helper creates the first admin, refuses weak passwords, and resets an existing admin', async () => {
     s = makeServer();
-    expect(() => s.svc.createAdmin({ loginId: 'boss', password: '12345678' })).toThrow();
-    expect(s.svc.createAdmin({ loginId: 'Boss.One', password: PW })).toEqual({ code: 'A-0001', created: true });
-    expect(s.svc.createAdmin({ loginId: 'boss.one', password: 'a-newer-pass-2' })).toEqual({ code: 'A-0001', created: false });
+    await expect(s.svc.createAdmin({ loginId: 'boss', password: '12345678' })).rejects.toThrow();
+    expect(await s.svc.createAdmin({ loginId: 'Boss.One', password: PW })).toEqual({ code: 'A-0001', created: true });
+    expect(await s.svc.createAdmin({ loginId: 'boss.one', password: 'a-newer-pass-2' })).toEqual({ code: 'A-0001', created: false });
     expect((await s.client().post('/auth/login', { loginId: 'boss.one', password: 'a-newer-pass-2' })).status).toBe(200);
   });
 });

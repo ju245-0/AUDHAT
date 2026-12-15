@@ -16,6 +16,6 @@ mkdirSync(dirname(dbPath), { recursive: true });
 const loginId = process.env.AUDHAT_ADMIN_LOGIN_ID ?? await ask('관리자 아이디: ');
 const password = process.env.AUDHAT_ADMIN_PASSWORD ?? await ask('비밀번호(8자 이상): ', true);
 try {
-  const r = createServices({ db: openDb(dbPath) }).createAdmin({ loginId, password });
+  const r = await createServices({ db: openDb(dbPath) }).createAdmin({ loginId, password });
   console.log(r.created ? `관리자 계정을 만들었어요: ${r.code}` : `관리자 비밀번호를 바꿨어요: ${r.code}`);
 } catch (e) { console.error(`만들 수 없어요: ${e.message}`); process.exit(1); }

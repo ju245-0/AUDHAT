@@ -65,7 +65,7 @@ describe('designer endpoints', () => {
     await expectStatus(['A', 'D1:designer', 'D1:counselor', 'C1:counselor', 'S1', 'S2', 'S3'], 'POST', '/clients', {}, 403);
     const owned = await call(w.D1, 'POST', '/clients', {}, 'issuer');
     expect(owned.status).toBe(201);
-    expect(w.s.svc.userByCode(owned.body.client.code).ownerDesignerId).toBe(w.s.svc.userByCode(w.D1.code).id); // the issuing expert owns the client
+    expect((await w.s.svc.userByCode(owned.body.client.code)).ownerDesignerId).toBe((await w.s.svc.userByCode(w.D1.code)).id); // the issuing expert owns the client
     await expectStatus(['A'], 'POST', '/subjects', {}, 404); // the old ways in are gone
     await expectStatus(['A'], 'POST', '/users', { roles: ['subject'] }, 404);
   });
@@ -95,10 +95,10 @@ describe('designer endpoints', () => {
     await expectStatus(['anon'], 'PUT', url, { designerCode: w.D2.code }, 401);
     expect((await call(w.A, 'PUT', url, { designerCode: w.S2.code })).status).toBe(422); // a client is not an expert
     expect((await call(w.A, 'PUT', url, { designerCode: w.D2.code })).status).toBe(200);
-    expect(w.s.svc.userByCode(w.S1.code).ownerDesignerId).toBe(w.s.svc.userByCode(w.D2.code).id);
+    expect((await w.s.svc.userByCode(w.S1.code)).ownerDesignerId).toBe((await w.s.svc.userByCode(w.D2.code)).id);
     expect((await call(w.D1, 'GET', `/subjects/${w.S1.code}/records`)).status).toBe(403); // the old owner is out at once
     expect((await call(w.A, 'PUT', url, { designerCode: null })).status).toBe(200);
-    expect(w.s.svc.userByCode(w.S1.code).ownerDesignerId).toBeNull();
+    expect((await w.s.svc.userByCode(w.S1.code)).ownerDesignerId).toBeNull();
     expect((await call(w.A, 'PUT', url, { designerCode: w.D1.code })).status).toBe(200); // restore
     const last = w.s.db.prepare("SELECT actor, action, role FROM audit_log WHERE action = 'subject.designer.set' ORDER BY id DESC LIMIT 1").get();
     expect(last).toEqual({ actor: w.A.code, action: 'subject.designer.set', role: 'admin' });

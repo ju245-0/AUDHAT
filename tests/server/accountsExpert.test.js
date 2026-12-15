@@ -17,10 +17,10 @@ describe('issuing a client', () => {
     expect(r.body.client.code).toMatch(/^C-\d{4}$/); expect(r.body.caregiver.code).toMatch(/^CG-\d{4}$/);
     expect(r.body.client.activationCode).toBeTruthy(); expect(r.body.caregiver.activationCode).toBeTruthy();
     expect(r.body.client.activationCode).not.toBe(r.body.caregiver.activationCode);
-    const client = w.s.svc.userByCode(r.body.client.code);
-    expect(client.ownerDesignerId).toBe(w.s.svc.userByCode(w.D2.code).id); expect(client.createdBy).toBe(client.ownerDesignerId);
+    const client = (await w.s.svc.userByCode(r.body.client.code));
+    expect(client.ownerDesignerId).toBe((await w.s.svc.userByCode(w.D2.code)).id); expect(client.createdBy).toBe(client.ownerDesignerId);
     expect(w.s.db.prepare('SELECT COUNT(*) AS n FROM counselor_subjects WHERE counselorId = ? AND subjectId = ? AND unlinkedAt IS NULL').get(client.ownerDesignerId, client.id).n).toBe(1);
-    const cg = w.s.svc.userByCode(r.body.caregiver.code);
+    const cg = (await w.s.svc.userByCode(r.body.caregiver.code));
     expect(w.s.db.prepare('SELECT clientId FROM client_caregivers WHERE caregiverId = ?').get(cg.id).clientId).toBe(client.id);
     const acts = auditRows('target LIKE ? OR target LIKE ?', `%${r.body.client.code}%`, `%${r.body.caregiver.code}%`);
     expect(acts.map((a) => a.action)).toEqual(['client.issue', 'link.add', 'caregiver.issue']);
@@ -28,17 +28,17 @@ describe('issuing a client', () => {
     // nobody else can issue: admin, the other expert modes, clients, caregivers
     for (const [who, mode] of [['A'], ['D2', 'designer'], ['D2', 'counselor'], ['S1'], ['CG1']]) expect((await w[who].c.call('POST', '/clients', {}, mode ? { headers: { [MODE]: mode } } : {})).status, `${who}/${mode}`).toBe(403);
   });
-  it('the caregiver is 1:1 with the client: the database refuses a second caregiver for a client and a second client for a caregiver', () => {
-    const ids = (code) => w.s.svc.userByCode(code).id;
-    const insert = (client, caregiver) => w.s.db.prepare('INSERT INTO client_caregivers(clientId, caregiverId, linkedAt) VALUES (?,?,?)').run(ids(client), ids(caregiver), 'x');
-    expect(() => insert(w.S1.code, w.S2.caregiver.code)).toThrow(/UNIQUE/); // a second caregiver for S1
-    expect(() => insert(w.S2.code, w.CG1.code)).toThrow(/UNIQUE/); // CG1 for a second client
+  it('the caregiver is 1:1 with the client: the database refuses a second caregiver for a client and a second client for a caregiver', async () => {
+    const ids = async (code) => (await w.s.svc.userByCode(code)).id;
+    const insert = async (client, caregiver) => w.s.db.prepare('INSERT INTO client_caregivers(clientId, caregiverId, linkedAt) VALUES (?,?,?)').run(await ids(client), await ids(caregiver), 'x');
+    await expect(insert(w.S1.code, w.S2.caregiver.code)).rejects.toThrow(/UNIQUE/); // a second caregiver for S1
+    await expect(insert(w.S2.code, w.CG1.code)).rejects.toThrow(/UNIQUE/); // CG1 for a second client
     const indexes = w.s.db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'client_caregivers'").all().map((r) => r.name);
     expect(indexes).toEqual(expect.arrayContaining(['one_client_per_caregiver', 'one_caregiver_per_client'])); // dropping the second one is all it takes to allow 1:N later
   });
   it('a client made before caregivers existed gets a caregiver code on request, once', async () => {
     const lone = await as('D2', 'issuer')('POST', '/clients', {});
-    const id = w.s.svc.userByCode(lone.body.client.code).id;
+    const id = (await w.s.svc.userByCode(lone.body.client.code)).id;
     w.s.db.prepare('DELETE FROM client_caregivers WHERE clientId = ?').run(id); // (simulates an older account)
     expect((await as('D1', 'issuer')('POST', `/clients/${lone.body.client.code}/caregiver`, {})).status).toBe(403); // not D1's client
     const made = await as('D2', 'issuer')('POST', `/clients/${lone.body.client.code}/caregiver`, {});
@@ -113,12 +113,12 @@ describe('deactivation, reactivation and password reset by the issuing expert', 
     const mk = await w.s.account(w.A.c, null, 'cascade.kid', { subject: true, ownerDesignerCode: w.D1.code, caregiverLoginId: 'cascade.cg' });
     expect((await as('D2', 'issuer')('POST', `/clients/${mk.code}/disable`, {})).status).toBe(403);
     expect((await as('D1', 'issuer')('POST', `/clients/${mk.code}/disable`, {})).status).toBe(200);
-    expect(w.s.svc.userByCode(mk.code).status).toBe('disabled'); expect(w.s.svc.userByCode(mk.caregiver.code).status).toBe('disabled');
+    expect((await w.s.svc.userByCode(mk.code)).status).toBe('disabled'); expect((await w.s.svc.userByCode(mk.caregiver.code)).status).toBe('disabled');
     expect((await mk.c.get('/my/records')).status).toBe(401); expect((await mk.caregiver.c.get('/me')).status).toBe(401);
     expect((await w.s.client('10.7.7.1').post('/auth/login', { loginId: 'cascade.kid', password: PW })).status).toBe(401);
     expect((await as('D2', 'issuer')('POST', `/clients/${mk.code}/enable`, {})).status).toBe(403);
     expect((await as('D1', 'issuer')('POST', `/clients/${mk.code}/enable`, {})).status).toBe(200);
-    expect(w.s.svc.userByCode(mk.code).status).toBe('active'); expect(w.s.svc.userByCode(mk.caregiver.code).status).toBe('active');
+    expect((await w.s.svc.userByCode(mk.code)).status).toBe('active'); expect((await w.s.svc.userByCode(mk.caregiver.code)).status).toBe('active');
     expect((await w.s.client('10.7.7.2').post('/auth/login', { loginId: 'cascade.cg', password: PW })).status).toBe(200);
     expect(auditRows('action IN (?, ?)', 'account.disable', 'account.enable').filter((a) => a.actor === w.D1.code).every((a) => a.role === 'issuer')).toBe(true);
   });
@@ -188,12 +188,12 @@ describe('admin: experts, the last admin, stale modes', () => {
   it('the last admin cannot be deactivated (and nobody can deactivate themselves)', async () => {
     const svc = w.s.svc;
     expect((await w.A.c.post(`/users/${w.A.code}/disable`)).status).toBe(422); // self
-    svc.createAdmin({ loginId: 'second.admin', password: PW });
+    await svc.createAdmin({ loginId: 'second.admin', password: PW });
     const a2 = { ...svc.userByCode('A-0002'), mode: 'admin' };
     const a1 = { ...svc.userByCode(w.A.code), mode: 'admin' };
-    expect(svc.disableUser(a1, 'A-0002')).toMatchObject({ status: 'disabled' }); // two active admins: one can go
-    expect(() => svc.disableUser(a2, w.A.code)).toThrow(/마지막 남은 관리자/); // a stale actor: the other one is the last active admin
-    expect(svc.userByCode(w.A.code).status).toBe('active');
+    expect(await svc.disableUser(a1, 'A-0002')).toMatchObject({ status: 'disabled' }); // two active admins: one can go
+    await expect(svc.disableUser(a2, w.A.code)).rejects.toThrow(/마지막 남은 관리자/); // a stale actor: the other one is the last active admin
+    expect((await svc.userByCode(w.A.code)).status).toBe('active');
   });
   it('a stale mode in an open tab: after the expert is deactivated every mode fails at once (401), and a mode header the account does not hold fails (403)', async () => {
     const spare = await w.s.account(w.A.c, ['designer'], 'stale.expert');
