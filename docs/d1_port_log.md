@@ -52,11 +52,46 @@
 - `npm run server:build` 성공. 임시 DB로 `dist-server`를 3111 포트에 띄워 `/healthz` 200, 관리자 로그인 200, `/me` 200 확인 후 그 서버만 종료(3100은 건드리지 않음).
 - 사고 기록: 정리하려고 `pkill -f dist-server/index.js`를 한 번 쳤는데 이 환경에서는 MSYS 프로세스만 건드려서 아무것도 안 죽었고, 3100 서버(PID 38124)는 계속 `/healthz` 200이었음. 이후 포트 3111을 쓰던 PID만 종료함. 앞으로 `pkill` 대신 PID로만 정리함.
 
-## 3. 남은 일 / 내가 돌아와서 해야 할 일
-- (진행하며 채움)
-
 ## B5/B6 완료 (D1 쪽 바닥)
 - 가드 확인: pwd = AUDHAT_web_d1, 브랜치 = feature/d1-port (커밋 직전).
 - `worker/migrations/0001_init.sql`: `server/db.js`의 SCHEMA + 계정 트리거에서 `npm run d1:migrations`로 생성(손으로 고치지 않음). `tests/d1/migrations.test.js`가 파일이 최신인지, node:sqlite `openDb`와 표·색인·트리거가 같은지, 로컬 D1에서 처음부터 끝까지 적용되는지(덧붙이기 전용 트리거 포함) 검사한다.
 - `worker/d1Adapter.js`: D1을 같은 어댑터 약속(one/all/run/batch)으로 감싼다. `tests/d1/services.test.js`는 같은 서비스·라우트를 로컬 D1(Miniflare 4) 위에서 돌려 중복 업로드·동시 업로드·버전 번호·제외 경합·초대 코드 경합·마지막 관리자 보호를 확인한다. (tests/server/helpers.js의 makeServer에 `adapter` 옵션 추가)
 - 전체: 2219 통과, 1 실패(알려진 readEntries). 
+
+## C단계: Workers 진입점 (완료, 로컬 에뮬레이션까지)
+- 가드 확인: pwd = AUDHAT_web_d1, 브랜치 = feature/d1-port (커밋 직전).
+- 라우트 공유: 54개 라우트를 `server/routes.js`로 옮겨 Fastify(`server/app.js`)와 Hono(`worker/app.js`)가 같은 정의를 쓴다. 상수·HttpError는 `server/common.js`(가져오는 것 없음). 인증 훅(기본 거부)도 `createAuth`로 공유.
+- `worker/app.js`: Hono 위에 Fastify가 해 주던 일(본문 읽기 2MB 제한, 요청 형식 검사, CSRF, 훅 순서, 쿠키, 오류 응답, 보안 헤더)을 같은 규칙으로 다시 구현. 쿠키 옵션은 `cookieOptions` 그대로(HttpOnly, SameSite=Strict, Secure, 12시간). 정적 파일 응답에도 같은 보안 헤더를 붙인다.
+- 요청 형식 검사: `tools/d1/buildValidators.js`가 라우트 스키마에서 Ajv standalone 코드를 만든다(`worker/validators.generated.js`, 손으로 고치지 않음, `npm run d1:validators`). 실행 중 컴파일(eval)이 없다(번들에서 `new Function`/`eval(` 0개 확인).
+- 암호: `worker/webCrypto.js` (HMAC은 WebCrypto, 난수는 getRandomValues, 비밀번호 scrypt는 nodejs_compat의 node:crypto). 같은 입력·같은 후추면 Node와 해시가 같고, 서로 만든 비밀번호 해시를 서로 검증한다(`tests/d1/crypto.test.js`). 해시 변수는 바꾸지 않았다. 
+- 모듈 가져올 때 하던 일(`DUMMY_HASH` 계산)이 Workers의 "전역 범위 난수 금지"에 걸려 처음 쓸 때 만들도록 고쳤다(`server/security.js`; Node 쪽 동작은 같다).
+- 속도 제한: 메모리 Map 대신 D1 표 `rate_limits`(`0002_rate_limits.sql`) 고정 창 카운터. Node의 "미끄러지는 창"과 정확히 같지는 않다(창 경계에서 최대 2배까지 허용될 수 있음). 클라이언트 주소는 `CF-Connecting-IP`.
+- 번들: `npm run worker:build` -> `dist-worker/index.js`(약 355KB, `.gitignore`에 추가). `wrangler.toml`(자산 `dist`, `run_worker_first = true`, `nodejs_compat`, D1 바인딩, 비밀 없음).
+- 정적 자산: dist는 616개 파일, 가장 큰 파일 1.2MB, 합계 약 61MB. Miniflare가 가진 Cloudflare 코드의 상수는 파일 수 100,000개·파일당 25MiB이다. 요금제별 공식 한도(무료 20,000개 등)는 문서로 확인하지 못했다: **확인 필요**.
+- 주의(비용): `run_worker_first = true`이면 정적 파일 요청도 Worker 호출로 센다. 보안 헤더를 모든 응답에 붙이려는 선택이다. 호출 수가 부담이면 `public/_headers` 파일 방식으로 바꿀 수 있다(아직 안 함).
+
+## D단계: 검증 결과
+- 전체 vitest: 2227 통과, 1 실패(알려진 readEntries만). 시작 때는 2200 통과, 1 실패.
+- Node 경로(Fastify): `tests/server` 192 통과.
+- Hono 경로(`npm run test:worker-target`, 같은 서버 테스트를 Worker 앱으로): 191 통과, 1 건너뜀(Fastify 전용 TRUST_PROXY).
+- D1 경로: `tests/d1` (마이그레이션 4, 서비스 6, 암호·검증기 4, 번들된 Worker를 workerd + 로컬 D1 + 정적 자산으로 실제 실행 4): 로그인(쿠키 속성), 활성화, 내담자 발급, 같은 기록 동시 업로드(201 + 200, 다른 본문 409), 연결된 상담자의 점수 읽기, 설계자의 이름·생년월일 읽기 거부, 제외 경합, 초대 코드 경합, 속도 제한 429.
+- `npm run server:build`, `npm run build`, `check:dev-entry` 통과. `npm audit --omit=dev`: 0건. 전체 `npm audit`는 개발 전용 miniflare(sharp, undici)에서 high 4건이 나온다(운영 번들에 들어가지 않음). 판단은 사용자 몫.
+
+## 한계 / 미완 / 가정
+- **배포 후 확인 필요**: scrypt(N=16384)의 CPU 시간이 Workers 한도 안에 드는지(유료 플랜 가정). 로컬(workerd)에서는 통과하지만 운영 한도는 로컬에서 확인할 수 없다. 해시 변수는 그대로 두었다.
+- 데이터 위치/IRB 문제: 사용자 결정으로 보류.
+- 만료된 세션·사용된 초대 코드 정리 작업(예약 실행)은 아직 없다(Node 서버에도 없었는지 확인 필요).
+- 백업(`server/backup.js`)은 node:sqlite 파일 복사 방식이라 D1에는 맞지 않는다. D1은 `wrangler d1 export`를 쓰면 된다(아직 안 해 봄).
+- 첫 관리자 만들기(`npm run server:create-admin`)는 로컬 SQLite 파일용이다. D1에서는 `createAdmin`을 쓰는 일회용 방법이 필요하다(아래 3번).
+- 한국어 입력 파일들은 UTF-8로 두었다.
+- wrangler는 설치하지 않았다(Miniflare 5와 충돌). 필요할 때 `npx wrangler`로 쓴다.
+
+## 3. 돌아와서 할 일 (Cloudflare 쪽, 내가 못 한 것)
+1. Cloudflare 로그인(`npx wrangler login`).
+2. D1 만들기: `npx wrangler d1 create audhat` -> 나온 `database_id`를 `wrangler.toml`에 넣기.
+3. 후추 비밀 값 넣기: `npx wrangler secret put AUDHAT_TOKEN_PEPPER` (32자 이상, 한 번 정하면 바꾸지 않기. 로컬 Node 서버의 값과 같을 필요는 없지만 DB를 옮기면 같아야 한다).
+4. 마이그레이션 적용: `npx wrangler d1 migrations apply audhat --remote` (미리 `npm run d1:check`).
+5. 앱·Worker 빌드: `npm run build` 그리고 `npm run worker:build`.
+6. 배포: `npx wrangler deploy`.
+7. 첫 관리자 만들기(D1용 일회용 방법 정하기: 임시 스크립트로 `createAdmin`을 쓰거나 해시를 만들어 `INSERT`).
+8. 배포 뒤 확인: 로그인 한 번의 CPU 시간(scrypt), 정적 파일 한도, `run_worker_first` 요금.

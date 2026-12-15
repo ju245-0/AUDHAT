@@ -23,9 +23,11 @@ export function verifyPassword(password, stored) {
   } catch { return false; }
 }
 /** Used for unknown ids so a wrong id costs the same time as a wrong password. */
-export const DUMMY_HASH = hashPassword(newToken(8));
+// Made on first use, not at import: Cloudflare Workers forbid random numbers and heavy work in the global scope of a module.
+let dummy = null;
+export const dummyHash = () => (dummy ??= hashPassword(newToken(8)));
 /** The crypto the domain code (services.js) uses by default: node:crypto. Each function may be async; the Workers entry passes WebCrypto versions (worker/webCrypto.js) with the same names. */
-export const nodeCrypto = Object.freeze({ tokenHash, newToken, hashPassword, verifyPassword, dummyHash: () => DUMMY_HASH });
+export const nodeCrypto = Object.freeze({ tokenHash, newToken, hashPassword, verifyPassword, dummyHash });
 
 // ---- loginId: trim, then lowercase, then validate. Stored and shown in lowercase.
 export const LOGIN_ID_RE = /^[a-z0-9._-]{4,32}$/;

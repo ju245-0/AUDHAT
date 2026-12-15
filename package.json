@@ -17,7 +17,12 @@
     "server:start-dev": "node tools/startDevServer.mjs",
     "check:dev-entry": "node tools/checkNoDevEntry.mjs dist",
     "d1:migrations": "node tools/d1/buildMigrations.js",
-    "d1:migrations:check": "node tools/d1/buildMigrations.js --check"
+    "d1:migrations:check": "node tools/d1/buildMigrations.js --check",
+    "d1:validators": "node tools/d1/buildValidators.js",
+    "d1:validators:check": "node tools/d1/buildValidators.js --check",
+    "test:worker-target": "node tools/runWorkerTarget.mjs",
+    "worker:build": "vite build --config vite.worker.config.js",
+    "d1:check": "node tools/d1/buildMigrations.js --check && node tools/d1/buildValidators.js --check"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

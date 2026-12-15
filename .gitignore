@@ -74,3 +74,4 @@ server/data/
 *.sqlite-shm
 dist-server/
 dist-seed/
+dist-worker/

@@ -245,7 +245,8 @@ describe('reset codes and disabling', () => {
   });
 });
 
-describe('TRUST_PROXY', () => {
+// Fastify-specific (on Workers the client address is always Cloudflare's CF-Connecting-IP header), so it only runs against the Node server
+describe.skipIf(process.env.AUDHAT_TEST_TARGET === 'worker')('TRUST_PROXY', () => {
   it('off by default (X-Forwarded-For ignored); on = the real client address is used for the IP limit', async () => {
     const { trustProxyOf } = await import('../../server/app.js');
     expect(trustProxyOf({})).toBe(false); expect(trustProxyOf({ TRUST_PROXY: '1' })).toBe(true); expect(trustProxyOf({ AUDHAT_TRUST_PROXY: 'true' })).toBe(true); expect(trustProxyOf({ TRUST_PROXY: '2' })).toBe(2);

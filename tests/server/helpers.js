@@ -1,14 +1,39 @@
 // Test harness: an in-memory database, a controllable clock and a tiny cookie-aware client around app.inject().
+import { readFileSync } from 'node:fs';
 import { buildApp, CSRF_HEADER, COOKIE } from '../../server/app.js';
 import { MODE_HEADER } from '../../server/services.js';
 import { openDb } from '../../server/db.js';
+import { createNodeAdapter } from '../../server/dbAdapter.js';
+import { createWorkerApp } from '../../worker/app.js';
 
 const safeJson = (t) => { try { return JSON.parse(t); } catch { return t; } };
+/** Wraps the Workers app in the part of Fastify's test API the tests use (app.inject / app.close). */
+function workerTarget(db, clock, ipLimit, env) {
+  if (!db.kind) db.exec(readFileSync('worker/migrations/0002_rate_limits.sql', 'utf8')); // the Workers-only table (the Node server keeps its limiter in memory)
+  const adapter = db.kind ? db : createNodeAdapter(db);
+  const w = createWorkerApp({ db: adapter, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', AUDHAT_TOKEN_PEPPER: 'test-pepper-test-pepper-test-pepper-0123', ...env } });
+  const app = {
+    async inject({ method, url, payload, remoteAddress, headers = {} }) {
+      const h = new Headers(headers);
+      if (remoteAddress) h.set('cf-connecting-ip', remoteAddress);
+      if (!h.has('host')) h.set('host', 'localhost:80');
+      let body;
+      if (payload !== undefined && !['GET', 'HEAD'].includes(method)) { body = typeof payload === 'string' ? payload : JSON.stringify(payload); if (!h.has('content-type')) h.set('content-type', 'application/json'); }
+      const res = await w.fetch(new Request(`http://localhost${url}`, { method, headers: h, body }));
+      const text = await res.text();
+      const cookies = res.headers.getSetCookie().map((c) => { const [nv] = c.split(';'); const i = nv.indexOf('='); return { name: nv.slice(0, i), value: decodeURIComponent(nv.slice(i + 1)) }; });
+      return { statusCode: res.status, body: text, headers: Object.fromEntries(res.headers), cookies };
+    },
+    close: async () => {},
+  };
+  return { app, svc: w.svc, routeTable: w.routeTable };
+}
 export const PW = 'correct-horse-1';
 export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}, dbPath = ':memory:', adapter = null } = {}) {
   const clock = { t: Date.parse('2026-12-03T09:00:00.000Z') };
   const db = adapter ?? openDb(dbPath); // `adapter`: run the same server on another database adapter (tests/d1 passes a local Cloudflare D1)
-  const { app, svc, routeTable } = buildApp({ db, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', ...env } });
+  // AUDHAT_TEST_TARGET=worker runs the same tests against the Cloudflare Workers app (Hono, WebCrypto, D1-style rate limit) on top of the node:sqlite adapter: `npm run test:worker-target`
+  const { app, svc, routeTable } = process.env.AUDHAT_TEST_TARGET === 'worker' ? workerTarget(db, clock, ipLimit, env) : buildApp({ db, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', ...env } });
   const advance = (ms) => { clock.t += ms; };
   const client = (ip = '10.0.0.1') => {
     let cookie = null; let mode = null; // `mode` = the X-Audhat-Mode header every call sends (an expert must send one; admin / client / caregiver need none)

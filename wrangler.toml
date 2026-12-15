@@ -1,0 +1,22 @@
+# AUDHAT on Cloudflare Workers + D1. NOT deployed from here; see docs/d1_port_log.md ("돌아와서 할 일") for the steps.
+# No secret belongs in this file. The pepper is set with:  npx wrangler secret put AUDHAT_TOKEN_PEPPER
+name = "audhat"
+main = "dist-worker/index.js"            # npm run worker:build
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]  # node:crypto (scrypt for passwords), node:async_hooks
+
+[assets]
+directory = "./dist"                     # npm run build (the front end)
+binding = "ASSETS"
+run_worker_first = true                  # every request passes the Worker, so the security headers are on static files too (see the cost note in the log)
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "audhat"
+database_id = "REPLACE-WITH-THE-ID-FROM-wrangler-d1-create"
+migrations_dir = "worker/migrations"     # 0001_init.sql (generated), 0002_rate_limits.sql
+
+[vars]
+# AUDHAT_ORIGIN = "https://your-domain.example"   # extra allowed Origin(s) for the CSRF check (comma separated); same-origin needs nothing
+# AUDHAT_HSTS = "1"                               # turn the Strict-Transport-Security header on once HTTPS is final
