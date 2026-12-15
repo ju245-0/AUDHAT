@@ -54,3 +54,9 @@
 
 ## 3. 남은 일 / 내가 돌아와서 해야 할 일
 - (진행하며 채움)
+
+## B5/B6 완료 (D1 쪽 바닥)
+- 가드 확인: pwd = AUDHAT_web_d1, 브랜치 = feature/d1-port (커밋 직전).
+- `worker/migrations/0001_init.sql`: `server/db.js`의 SCHEMA + 계정 트리거에서 `npm run d1:migrations`로 생성(손으로 고치지 않음). `tests/d1/migrations.test.js`가 파일이 최신인지, node:sqlite `openDb`와 표·색인·트리거가 같은지, 로컬 D1에서 처음부터 끝까지 적용되는지(덧붙이기 전용 트리거 포함) 검사한다.
+- `worker/d1Adapter.js`: D1을 같은 어댑터 약속(one/all/run/batch)으로 감싼다. `tests/d1/services.test.js`는 같은 서비스·라우트를 로컬 D1(Miniflare 4) 위에서 돌려 중복 업로드·동시 업로드·버전 번호·제외 경합·초대 코드 경합·마지막 관리자 보호를 확인한다. (tests/server/helpers.js의 makeServer에 `adapter` 옵션 추가)
+- 전체: 2219 통과, 1 실패(알려진 readEntries). 

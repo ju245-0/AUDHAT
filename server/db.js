@@ -246,6 +246,8 @@ function convertAccounts(db) {
     if (topClient > 0) put.run('C', topClient);
   }
   // codes never change; the role of an account never changes
-  db.exec(`CREATE TRIGGER IF NOT EXISTS users_code_immutable BEFORE UPDATE OF code ON users BEGIN SELECT RAISE(ABORT, 'account codes never change'); END;
-CREATE TRIGGER IF NOT EXISTS user_roles_no_update BEFORE UPDATE ON user_roles BEGIN SELECT RAISE(ABORT, 'the type of an account never changes'); END;`);
+  db.exec(ACCOUNT_TRIGGERS);
 }
+/** The two triggers added by the accounts restructure (a fresh database gets them here too). Also part of the D1 schema (tools/d1/buildMigrations.mjs). */
+export const ACCOUNT_TRIGGERS = `CREATE TRIGGER IF NOT EXISTS users_code_immutable BEFORE UPDATE OF code ON users BEGIN SELECT RAISE(ABORT, 'account codes never change'); END;
+CREATE TRIGGER IF NOT EXISTS user_roles_no_update BEFORE UPDATE ON user_roles BEGIN SELECT RAISE(ABORT, 'the type of an account never changes'); END;`;

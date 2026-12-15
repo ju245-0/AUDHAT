@@ -5,9 +5,9 @@ import { openDb } from '../../server/db.js';
 
 const safeJson = (t) => { try { return JSON.parse(t); } catch { return t; } };
 export const PW = 'correct-horse-1';
-export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}, dbPath = ':memory:' } = {}) {
+export function makeServer({ ipLimit = { max: 1000, windowMs: 600000 }, env = {}, dbPath = ':memory:', adapter = null } = {}) {
   const clock = { t: Date.parse('2026-12-03T09:00:00.000Z') };
-  const db = openDb(dbPath);
+  const db = adapter ?? openDb(dbPath); // `adapter`: run the same server on another database adapter (tests/d1 passes a local Cloudflare D1)
   const { app, svc, routeTable } = buildApp({ db, now: () => new Date(clock.t), ipLimit, env: { NODE_ENV: 'test', ...env } });
   const advance = (ms) => { clock.t += ms; };
   const client = (ip = '10.0.0.1') => {

@@ -15,11 +15,16 @@
     "server:backup": "node dist-server/backup.js",
     "server:seed-dev": "vite build --config vite.seed.config.js --logLevel error && node dist-seed/cli.js",
     "server:start-dev": "node tools/startDevServer.mjs",
-    "check:dev-entry": "node tools/checkNoDevEntry.mjs dist"
+    "check:dev-entry": "node tools/checkNoDevEntry.mjs dist",
+    "d1:migrations": "node tools/d1/buildMigrations.js",
+    "d1:migrations:check": "node tools/d1/buildMigrations.js --check"
   },
   "devDependencies": {
+    "ajv": "^8.20.0",
     "fake-indexeddb": "^6.2.8",
+    "hono": "^5.0.3",
     "jsdom": "^31.0.1",
+    "miniflare": "^4.20260730.0",
     "playwright": "^1.65.1",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"
