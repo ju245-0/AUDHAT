@@ -24,7 +24,8 @@
     "worker:build": "vite build --config vite.worker.config.js",
     "d1:check": "node tools/d1/buildMigrations.js --check && node tools/d1/buildValidators.js --check && node tools/d1/buildStatic.js --check",
     "d1:create-admin": "node tools/d1/createAdmin.mjs",
-    "d1:static": "node tools/d1/buildStatic.js"
+    "d1:static": "node tools/d1/buildStatic.js",
+    "d1:backup": "node tools/d1/backup.mjs"
   },
   "devDependencies": {
     "ajv": "^8.20.0",

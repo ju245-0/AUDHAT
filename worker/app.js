@@ -6,7 +6,7 @@ import { createServices } from '../server/services.js';
 import { HttpError } from '../server/common.js';
 import { hstsEnabled, HSTS_VALUE, isDevMode, startupProblem } from '../server/config.js';
 import * as V from './validators.generated.js';
-import { createWebCrypto } from './webCrypto.js';
+import { createWebCrypto, scryptParamsFromEnv } from './webCrypto.js';
 
 const BODY_LIMIT = 2 * 1024 * 1024;
 const j = (status, payload) => ({ status, payload });
@@ -53,7 +53,9 @@ const errorAnswer = (err) => {
 
 /** db = an adapter (worker/d1Adapter.js, or the node adapter in tests); env = the Workers env strings; assets = env.ASSETS (static files) or null. */
 export function createWorkerApp({ db, env = {}, now = () => new Date(), ipLimit = { max: 30, windowMs: 10 * 60 * 1000 }, assets = null, crypto = null } = {}) {
-  const svc = createServices({ db, now, crypto: crypto ?? createWebCrypto(env.AUDHAT_TOKEN_PEPPER ?? '') });
+  let configProblem = null; let scrypt;
+  try { scrypt = scryptParamsFromEnv(env); } catch (e) { configProblem = e.message; }
+  const svc = createServices({ db, now, crypto: crypto ?? createWebCrypto(env.AUDHAT_TOKEN_PEPPER ?? '', scrypt) });
   const secureCookie = !isDevMode(env);
   const hsts = hstsEnabled(env);
   const allowedOrigins = new Set((env.AUDHAT_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -155,7 +157,7 @@ export function createWorkerApp({ db, env = {}, now = () => new Date(), ipLimit 
     const rl = await svc.db.run('DELETE FROM rate_limits WHERE windowStart < ?', w - 1);
     return { ...out, rateLimits: rl.changes };
   };
-  const problem = startupProblem(env);
+  const problem = configProblem ?? startupProblem(env);
   return {
     svc, routeTable, purge,
     fetch: async (request, e, ctx) => (problem ? new Response(JSON.stringify({ error: 'misconfigured', message: '서버 설정이 맞지 않아요' }), { status: 503, headers: secure(new Headers({ 'Content-Type': 'application/json' }), '/') }) : hono.fetch(request, e, ctx)),

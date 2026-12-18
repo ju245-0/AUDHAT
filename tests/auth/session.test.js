@@ -41,6 +41,15 @@ describe('routing by account type', () => {
 });
 
 describe('login', () => {
+  it('a server error or a hosting limit page (not our JSON) is "busy", never "wrong password"', async () => {
+    const mk = (status, body) => createSessionManager({ fetchFn: async () => ({ status, json: async () => { if (body === undefined) throw new Error('html'); return body; } }), local: createMemoryStorage(), localDesigner: createMemoryDesignerStore(), kv: kvOf(), timers: { set: () => 0, clear: () => {} } });
+    expect((await mk(500, { error: 'server_error', message: 'x' }).login('kid.one', 'correct-horse-1')).message).toBe(MESSAGES.busy);
+    expect((await mk(503, undefined).login('kid.one', 'correct-horse-1')).message).toBe(MESSAGES.busy);
+    expect((await mk(429, undefined).login('kid.one', 'correct-horse-1')).message).toBe(MESSAGES.busy); // a limit page of the host, not our JSON
+    expect((await mk(429, { error: 'rate_limited', message: 'x' }).login('kid.one', 'correct-horse-1')).message).toBe(MESSAGES.tooMany);
+    expect((await mk(401, { error: 'invalid_credentials', message: 'x' }).login('kid.one', 'wrong')).message).toBe(MESSAGES.badLogin);
+    expect(MESSAGES.busy).not.toMatch(/판정/);
+  });
   it('unknown id and wrong password give the SAME generic message (nothing about whether the id exists); too many tries and offline have their own', async () => {
     const { session, server } = make();
     const a = await session.login('nobody.here', 'whatever-123'); const b = await session.login('kid.one', 'wrong-password');

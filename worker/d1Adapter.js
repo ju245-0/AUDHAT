@@ -3,14 +3,19 @@
 // (so `changes()` and `last_insert_rowid()` refer to the statement before, which the batches in server/services.js rely on).
 const norm = (params) => params.map((p) => (p === undefined ? null : p));
 
-export function createD1Adapter(d1) {
+/** `onMeta({ rowsRead, rowsWritten })` (optional) is called for every statement's result: D1 bills by rows read and rows written (an index entry counts as a written row), so tests count them per request. */
+export function createD1Adapter(d1, { onMeta } = {}) {
   if (!d1 || typeof d1.prepare !== 'function') throw new TypeError('createD1Adapter needs a D1 database binding');
   const bound = (sql, params = []) => d1.prepare(sql).bind(...norm(params));
-  const info = (r) => ({ changes: Number(r.meta?.changes ?? 0), lastInsertRowid: r.meta?.last_row_id ?? null });
+  const info = (r) => {
+    onMeta?.({ rowsRead: Number(r.meta?.rows_read ?? 0), rowsWritten: Number(r.meta?.rows_written ?? 0) });
+    return info0(r);
+  };
+  const info0 = (r) => ({ changes: Number(r.meta?.changes ?? 0), lastInsertRowid: r.meta?.last_row_id ?? null });
   return {
     kind: 'd1',
-    async one(sql, ...p) { return (await bound(sql, p).first()) ?? null; },
-    async all(sql, ...p) { return (await bound(sql, p).all()).results ?? []; },
+    async one(sql, ...p) { const r = await bound(sql, p).all(); info(r); return r.results?.[0] ?? null; },
+    async all(sql, ...p) { const r = await bound(sql, p).all(); info(r); return r.results ?? []; },
     async run(sql, ...p) { return info(await bound(sql, p).run()); },
     async batch(statements) {
       if (statements.length === 0) return [];

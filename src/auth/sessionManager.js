@@ -14,6 +14,7 @@ export const MESSAGES = Object.freeze({
   offline: '서버에 연결할 수 없어요. 연결을 확인하고 다시 해 주세요.',
   expired: '로그인이 풀렸어요. 다시 로그인해 주세요. 보내지 못한 기록은 이 기기에 그대로 있어요.',
   tooMany: '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.',
+  busy: '서버가 지금 바빠요. 잠시 뒤에 다시 해 주세요. (입력한 정보는 문제없어요)',
 });
 
 export function createSessionManager({ fetchFn, local, localDesigner, kv = createLocalKv(), now, timers, onSessionLost = () => {}, onAccountChanged = () => {}, apply = setActiveDesigner } = {}) {
@@ -80,7 +81,8 @@ export function createSessionManager({ fetchFn, local, localDesigner, kv = creat
     onSessionLost(MESSAGES.expired);
   }
 
-  const failure = (res) => (res.status === 429 ? MESSAGES.tooMany : null);
+  // A server error, or an answer that is not the app's own JSON (e.g. a hosting limit page), is NOT a wrong password: say the server is busy.
+  const failure = (res) => ((res.body === null || res.status >= 500) ? MESSAGES.busy : (res.status === 429 ? MESSAGES.tooMany : null));
   return {
     api, storage, designerStore, useDesignerScope, setMode, planStore: createServerPlanStore({ api }),
     get user() { return user; },

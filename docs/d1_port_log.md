@@ -86,12 +86,18 @@
 - 한국어 입력 파일들은 UTF-8로 두었다.
 - wrangler는 설치하지 않았다(Miniflare 5와 충돌). 필요할 때 `npx wrangler`로 쓴다.
 
-## 3. 돌아와서 할 일 (Cloudflare 쪽, 내가 못 한 것)
-1. Cloudflare 로그인(`npx wrangler login`).
-2. D1 만들기: `npx wrangler d1 create audhat` -> 나온 `database_id`를 `wrangler.toml`에 넣기.
-3. 후추 비밀 값 넣기: `npx wrangler secret put AUDHAT_TOKEN_PEPPER` (32자 이상, 한 번 정하면 바꾸지 않기. 로컬 Node 서버의 값과 같을 필요는 없지만 DB를 옮기면 같아야 한다).
-4. 마이그레이션 적용: `npx wrangler d1 migrations apply audhat --remote` (미리 `npm run d1:check`).
-5. 앱·Worker 빌드: `npm run build` 그리고 `npm run worker:build`.
-6. 배포: `npx wrangler deploy`.
-7. 첫 관리자 만들기(D1용 일회용 방법 정하기: 임시 스크립트로 `createAdmin`을 쓰거나 해시를 만들어 `INSERT`).
-8. 배포 뒤 확인: 로그인 한 번의 CPU 시간(scrypt), 정적 파일 한도, `run_worker_first` 요금.
+## 3. 돌아와서 할 일 (최신: `docs/d1_deploy_checklist.md`가 정본)
+1. `npx wrangler login`
+2. `npx wrangler d1 create audhat` -> `database_id`를 `wrangler.toml`에
+3. `npx wrangler secret put AUDHAT_TOKEN_PEPPER` (32자 이상, 바꾸지 않기)
+4. `npx wrangler d1 migrations apply audhat --remote`
+5. `npm run d1:create-admin` (SQL 파일에는 해시만, 실행 뒤 삭제)
+6. `npm run build` + `npm run worker:build` + `npx wrangler deploy`
+7. 배포 뒤 확인: 로그인(= scrypt CPU), 헤더, Cron, 정적 파일의 요청 수
+8. `npm run d1:backup`을 정기적으로
+
+## D1 배포 준비 단계 (브랜치 `feature/d1-deploy`)
+가정(맨 위): ① main이 그 사이 움직여(`31ab6f7`, d1-port가 이미 합쳐져 있음) 새 브랜치를 현재 main에서 만들었다. ② 무료 플랜 한도는 사용자가 준 값 그대로(공식 문서로 재확인 못 함). ③ 로컬 에뮬레이터(workerd/Miniflare 4)와 로컬 wrangler(`--local`)만 썼다. 로그인·배포·결제 없음. ④ 해시 기본값(N=16384)은 바꾸지 않았다.
+- 가드 확인: pwd = AUDHAT_web_d1, 브랜치 = feature/d1-deploy.
+- 첫 관리자(`tools/d1/adminSql.js`, `createAdmin.mjs`, `npm run d1:create-admin`), 백업(`tools/d1/backup.mjs`), 세션 정리(Cron `scheduled()`, `purgeExpired`), 정적 파일(`public/_headers` + API 경로만 Worker), 해시 비용 환경 변수(`AUDHAT_SCRYPT_N/R/P`), 요청당 D1 행 수 측정, 한도 초과 시 로그인 화면 문구 수정(`MESSAGES.busy`).
+- 자세한 숫자·선택지·한계: `docs/d1_free_plan.md`.

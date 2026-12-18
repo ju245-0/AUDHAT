@@ -42,3 +42,31 @@ describe('generated request-shape validators', () => {
     expect(readFileSync(VALIDATORS_FILE, 'utf8').replace(/\r\n/g, '\n')).toBe(buildValidatorsSource());
   });
 });
+
+import { scryptParamsFromEnv, DEFAULT_SCRYPT } from '../../worker/webCrypto.js';
+import { createWorkerApp } from '../../worker/app.js';
+import { openDb } from '../../server/db.js';
+
+describe('password hashing cost from the environment', () => {
+  it('unset = the Node server\'s cost (N=16384, r=8, p=1); set values apply to NEW hashes only, old hashes keep their own cost', async () => {
+    expect(scryptParamsFromEnv({})).toEqual({ N: 16384, r: 8, p: 1 });
+    expect(DEFAULT_SCRYPT).toEqual({ N: 16384, r: 8, p: 1 });
+    const params = scryptParamsFromEnv({ AUDHAT_SCRYPT_N: '4096', AUDHAT_SCRYPT_R: '8', AUDHAT_SCRYPT_P: '1' });
+    expect(params).toEqual({ N: 4096, r: 8, p: 1 });
+    const cheap = createWebCrypto(PEPPER, params); const normal = createWebCrypto(PEPPER);
+    const h = await cheap.hashPassword('correct-horse-1');
+    expect(h.startsWith('scrypt$4096$8$1$')).toBe(true);
+    expect(await normal.verifyPassword('correct-horse-1', h)).toBe(true); // any server verifies it
+    expect(nodeCrypto.verifyPassword('correct-horse-1', h)).toBe(true);
+    expect((await normal.hashPassword('x-correct-1')).startsWith('scrypt$16384$8$1$')).toBe(true);
+  });
+  it('bad values are refused instead of silently used (not a power of two, too small, text); the app answers 503 "misconfigured" rather than hashing with a surprise cost', async () => {
+    for (const bad of ['1000', '512', '0', 'abc', '3000', '2097152']) expect(() => scryptParamsFromEnv({ AUDHAT_SCRYPT_N: bad }), bad).toThrow(/AUDHAT_SCRYPT_N/);
+    expect(() => scryptParamsFromEnv({ AUDHAT_SCRYPT_R: '0' })).toThrow();
+    expect(() => scryptParamsFromEnv({ AUDHAT_SCRYPT_P: '99' })).toThrow();
+    const app = createWorkerApp({ db: openDb(':memory:'), env: { NODE_ENV: 'test', AUDHAT_TOKEN_PEPPER: PEPPER, AUDHAT_SCRYPT_N: '1000' } });
+    const res = await app.fetch(new Request('http://t/healthz'));
+    expect(res.status).toBe(503);
+    expect(await res.text()).not.toContain('1000');
+  });
+});
