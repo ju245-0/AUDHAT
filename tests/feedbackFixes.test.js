@@ -30,10 +30,10 @@ describe('A1: no key numbers in any text; the buttons are named', () => {
     const files = [...walk('src/activities'), ...walk('src/ui'), ...walk('src/flow'), 'src/config/flowTexts.json', 'src/activities.js'].filter((f) => /\.(js|json)$/.test(f));
     for (const f of files) expect(readFileSync(f, 'utf-8'), f).not.toMatch(/\d\s*번\s*(키|버튼)|패드의 \d번/);
   });
-  it('each guide names its buttons: 세모 / 네모, 파랑 / 하양 위 / 아래, O / X, 스페이스, 엔터', () => {
+  it('each guide names its buttons: 세모 / 네모, 파랑 / 흰색 위 / 아래, O / X, 스페이스, 엔터', () => {
     expect(ikGuide).toMatch(/세모 버튼/); expect(ikGuide).toMatch(/네모 버튼/); expect(ikGuide).toMatch(/스페이스/); expect(ikGuide).toMatch(/엔터/);
-    expect(cbGuide).toMatch(/파랑/); expect(cbGuide).toMatch(/하양/); expect(cbGuide).toMatch(/위 버튼/); expect(cbGuide).toMatch(/아래 버튼/);
-    expect(sdGuide).toMatch(/하양 위 버튼/); expect(sdGuide).toMatch(/하양 아래 버튼/); expect(sdGuide).toMatch(/세모 버튼/);
+    expect(cbGuide).toMatch(/파랑/); expect(cbGuide).toMatch(/흰색/); expect(cbGuide).toMatch(/위 버튼/); expect(cbGuide).toMatch(/아래 버튼/);
+    expect(sdGuide).toMatch(/위 버튼/); expect(sdGuide).not.toMatch(/하양/); expect(sdGuide).toMatch(/아래 버튼/); expect(sdGuide).toMatch(/세모 버튼/);
     expect(vrGuide).toMatch(/O 버튼/); expect(vrGuide).toMatch(/X 버튼/);
     expect(swGuide).toMatch(/스페이스/);
   });
@@ -120,7 +120,7 @@ describe('A3: the practice result screen', () => {
     const { root, screen } = runScreenIn();
     screen.showGuide('안내', { keys: ['bu', 'bd', 'wu', 'wd'] });
     expect([...root.querySelectorAll('.guide-keys svg')].map((s) => s.dataset.key)).toEqual(['bu', 'bd', 'wu', 'wd']);
-    expect([...root.querySelectorAll('.key-caption')].map((c) => c.textContent)).toEqual(['파랑 위', '파랑 아래', '하양 위', '하양 아래']);
+    expect([...root.querySelectorAll('.key-caption')].map((c) => c.textContent)).toEqual(['파랑 위', '파랑 아래', '흰색 위', '흰색 아래']);
   });
 });
 

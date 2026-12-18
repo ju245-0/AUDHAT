@@ -155,7 +155,7 @@ export function createStoryActivity({
     const q = played[played.length - 1];
     const stimulusEndMs = q.onsetMs + q.durationMs;
     ui.showStatus?.('answering', { text: input.mode === 'speech' ? '답을 말씀하세요. 끝나면 엔터를 누르세요.' : '답을 입력하고 엔터를 누르세요.' });
-    const answer = await captureAnswer({ ui, speech, mode: input.mode, submitLabel: 'ENTER', prompt: question.question_text, maxMs: answerMs, keyTarget, clock: ctx.clock, wait, signal, input, onSwitch: (sw) => ctx.recorder.addRaw(switchEvent({ ...sw, trialId, setting: inputInfo.setting ?? null })) });
+    const answer = await captureAnswer({ ui, speech, mode: input.mode, submitLabel: 'ENTER', countdown: true, prompt: question.question_text, maxMs: answerMs, keyTarget, clock: ctx.clock, wait, signal, input, onSwitch: (sw) => ctx.recorder.addRaw(switchEvent({ ...sw, trialId, setting: inputInfo.setting ?? null })) });
     const usedMode = answer.mode; // 'keyboard' when the speech input fell back during this answer
     // commit (only a finished attempt leaves data behind)
     const snapshot = { question: pickQuestion(question), story: pickStory(story) };

@@ -12,7 +12,7 @@ import { clipIdOf, generate, practiceProblems } from './items.js';
 import { tagInstructions } from './tagging.js';
 
 export const ACTIVITY_ID = 'cheongbaek_flags';
-export const GUIDE_TEXT = '지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 하양 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.';
+export const GUIDE_TEXT = '지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.';
 export const GUIDE_KEYS = ['bu', 'bd', 'wu', 'wd']; // shown as key images under the guide text
 const FLAG_KEYS = new Set(GUIDE_KEYS);
 /** A unit is right when it carries a correct tag and no error tag. */

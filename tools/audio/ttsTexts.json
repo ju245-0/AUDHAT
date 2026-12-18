@@ -17,7 +17,7 @@
       "file": "guide_cheongbaek_flags.mp3",
       "kind": "guide",
       "activityId": "cheongbaek_flags",
-      "text": "지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 하양 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요."
+      "text": "지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -26,7 +26,7 @@
       "file": "guide_shape_direction_switch.mp3",
       "kind": "guide",
       "activityId": "shape_direction_switch",
-      "text": "먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 하양 위 버튼과 하양 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요."
+      "text": "먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -670,7 +670,7 @@
       "folder": "recall_answer",
       "file": "S03Q1.mp3",
       "kind": "stimulus",
-      "text": "도현은 누구를 어디에서 만났나요?"
+      "text": "도현은 누구를 만났나요?"
     },
     {
       "voice": "ko-KR-InJoonNeural",
@@ -722,19 +722,19 @@
     },
     {
       "voice": "ko-KR-InJoonNeural",
-      "id": "stim_listening_in_noise_pass_d1adda7daed9",
+      "id": "stim_listening_in_noise_pass_c300c17781e2",
       "folder": "listening_in_noise",
-      "file": "pass_d1adda7daed9.mp3",
+      "file": "pass_c300c17781e2.mp3",
       "kind": "stimulus",
-      "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요."
+      "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 삼층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요."
     },
     {
       "voice": "ko-KR-InJoonNeural",
-      "id": "stim_listening_in_noise_pass_87557b6fe63c",
+      "id": "stim_listening_in_noise_pass_eb894635013a",
       "folder": "listening_in_noise",
-      "file": "pass_87557b6fe63c.mp3",
+      "file": "pass_eb894635013a.mp3",
       "kind": "stimulus",
-      "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요."
+      "text": "승객 여러분께 환승 안내를 드립니다. 이호선에서 육호선으로 갈아타실 분은 3대2 칸에서 내려 주세요. 출구는 오번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7대4 칸에서 내려 주세요."
     },
     {
       "voice": "ko-KR-InJoonNeural",

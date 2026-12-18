@@ -18,10 +18,11 @@ const ENTER_CODES = new Set(['Enter', 'NumpadEnter']);
  * @param {EventTarget} o.target       where key events arrive (the window)
  * @param {HTMLElement} o.parent       the dot element is appended here
  * @param {() => boolean} o.isActive   true while an activity is running (not in the guide, a block-end screen, a rating, a paused panel)
+ * @param {() => boolean} [o.suppress]  true = do not show the dot now (phones; recall_answer / listening_in_noise / dictation)
  * @param {{set:Function, clear:Function}} [o.timers]
  * @param {object} [o.config]
  */
-export function createInputDot({ target, parent, isActive, timers, config = dotConfig }) {
+export function createInputDot({ target, parent, isActive, suppress = () => false, timers, config = dotConfig }) {
   const clock = timers ?? { set: (fn, ms) => globalThis.setTimeout(fn, ms), clear: (id) => globalThis.clearTimeout(id) };
   const doc = parent.ownerDocument;
   const el = doc.createElement('div');
@@ -51,7 +52,7 @@ export function createInputDot({ target, parent, isActive, timers, config = dotC
     if (down.has(event.code)) return;
     down.add(event.code);
     if (ENTER_CODES.has(event.code) || event.key === 'Enter') return;
-    if (isActive()) flash();
+    if (isActive() && !suppress()) flash(); // suppress: touch-key mode and the typed-answer activities never show the dot
   };
   const onKeyUp = (event) => { down.delete(event.code); };
   const onBlur = () => { down.clear(); };

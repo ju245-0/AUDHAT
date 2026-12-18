@@ -418,8 +418,8 @@
     "story_id": "S03",
     "order_in_block": 1,
     "question_type": "basic",
-    "answer_category": "person_place",
-    "question_text": "도현은 누구를 어디에서 만났나요?",
+    "answer_category": "person",
+    "question_text": "도현은 누구를 만났나요?",
     "units": [
      {
       "unit_id": "u1",
@@ -428,19 +428,10 @@
        "태오"
       ],
       "pending_accepted": []
-     },
-     {
-      "unit_id": "u2",
-      "canonical": "공원",
-      "accepted": [
-       "공원"
-      ],
-      "pending_accepted": []
      }
     ],
     "confusables": [
-     "태우",
-     "공연"
+     "태우"
     ]
    },
    {
