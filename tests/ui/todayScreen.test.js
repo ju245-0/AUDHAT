@@ -76,6 +76,16 @@ describe('오늘의 활동: three states', () => {
     await until(() => q('.tab-today') && q('.tab-results, .tab-result'));
   });
 
+  it('결과 탭 opens (regression: showResultsTab used foldRecords without importing it)', async () => {
+    const errors = []; const onError = (e) => errors.push(e.message ?? String(e)); window.addEventListener('error', onError);
+    const r = dayRec('F1', 'completed', [row(1, TODAYS[0], 'completed', 'S1')]); r.data.day = '2026-12-09';
+    await open([r]);
+    q('.go-home').click(); await until(() => q('.tab-results'));
+    q('.tab-results').click(); await until(() => q('.results-screen'));
+    window.removeEventListener('error', onError);
+    expect(q('.results-screen')).not.toBeNull(); expect(errors).toEqual([]);
+  });
+
   it('1 (done): a completed day of another day does not hide the list', async () => {
     const r = dayRec('F1', 'completed', [row(1, TODAYS[0], 'completed', 'S1')]); r.data.day = '2026-12-09';
     await open([r]);

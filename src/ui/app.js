@@ -11,7 +11,7 @@ import { createTouchPad } from './touchPad.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, USER_ABORT_REASON, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
-import { planRestore } from '../flow/resume.js';
+import { foldRecords, planRestore } from '../flow/resume.js';
 import { createFlowScreens } from '../flow/flowScreens.js';
 import { createAuthScreens } from '../auth/screens.js';
 import { createAccountScreens } from '../accounts/screens.js';
