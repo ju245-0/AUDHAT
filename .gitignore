@@ -76,3 +76,5 @@ dist-server/
 dist-seed/
 dist-worker/
 dist-demo/
+
+.dev-password

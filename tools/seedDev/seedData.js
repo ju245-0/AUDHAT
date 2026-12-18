@@ -1,19 +1,31 @@
 // DEV ONLY: fills an (empty) database with throwaway local accounts and clearly synthetic records, using the server's own service functions
 // (hashing, validation, codes, linking). Never part of the production server build (see vite.seed.config.js and docs/run-locally.md).
-// The passwords below are public on purpose: they only exist in a local, git-ignored dev database.
+import { readFileSync } from 'node:fs';
 import { createServices } from '../../server/services.js';
 import preset from '../../src/config/designerPreset.json';
 import { syntheticRawDay } from './rawDay.js';
 import { tagSentence } from '../../src/activities/dictation/tagging.js';
 
+// The shared dev password comes from the environment (AUDHAT_DEV_PASSWORD) or from the git-ignored file .dev-password (first line); it is never stored in the repo.
+function devPassword() {
+  const fromEnv = process.env.AUDHAT_DEV_PASSWORD;
+  if (fromEnv) return fromEnv;
+  try {
+    const fromFile = readFileSync(new URL('../../.dev-password', import.meta.url), 'utf8').split(/\r?\n/)[0].trim();
+    if (fromFile) return fromFile;
+  } catch { /* no file */ }
+  throw new Error('Set AUDHAT_DEV_PASSWORD or put a password on the first line of the git-ignored file .dev-password (see docs/run-locally.md).');
+}
+const devAccount = (loginId) => ({ loginId, get password() { return devPassword(); } });
+
 export const DEV_ACCOUNTS = Object.freeze({
-  admin: { loginId: 'dev.admin', password: 'local-dev-pw-admin-2026' },
-  expert1: { loginId: 'dev.expert1', password: 'local-dev-pw-expert1-2026' },
-  expert2: { loginId: 'dev.expert2', password: 'local-dev-pw-expert2-2026' },
-  kid1: { loginId: 'dev.kid1', password: 'local-dev-pw-kid1-2026' },
-  kid2: { loginId: 'dev.kid2', password: 'local-dev-pw-kid2-2026' },
-  kid4: { loginId: 'dev.kid4', password: 'local-dev-pw-kid4-2026' },
-  cg1: { loginId: 'dev.cg1', password: 'local-dev-pw-cg1-2026' },
+  admin: devAccount('dev.admin'),
+  expert1: devAccount('dev.expert1'),
+  expert2: devAccount('dev.expert2'),
+  kid1: devAccount('dev.kid1'),
+  kid2: devAccount('dev.kid2'),
+  kid4: devAccount('dev.kid4'),
+  cg1: devAccount('dev.cg1'),
 });
 
 const ACTIVITIES = [['cheongbaek_flags', '청기백기'], ['voice_reaction', '목소리 반응하기'], ['dictation', '받아 말하기']];

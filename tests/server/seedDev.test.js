@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../../server/db.js';
 import { createServices } from '../../server/services.js';
+process.env.AUDHAT_DEV_PASSWORD ||= 'test-only-' + Math.random().toString(36).slice(2, 12);
 import { DEV_ACCOUNTS, seedDev } from '../../tools/seedDev/seedData.js';
 import { dictationChips, instructionTimeline, songTimeline, voiceMap } from '../../src/counselor/frame/visuals.js';
 
