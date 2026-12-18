@@ -97,6 +97,7 @@ export const ACTIVITY_MODULES = {
     capacity: (m) => m.stories.length,
     itemStimulusS: (m) => storySeconds(m, recallSettings),
     create: (args) => createRecallAnswerActivity(args),
+    keyboardOnly: true, // typed answers only (no voice answer)
     textInput: true, // the answer is spoken (on-device recognition) or typed: the app passes { speech, inputMode, inputInfo }
   },
   listening_in_noise: {
@@ -105,6 +106,7 @@ export const ACTIVITY_MODULES = {
     capacity: (m) => m.stories.length,
     itemStimulusS: (m) => storySeconds(m, linSettings) + (linSettings.babble.leadInMs + linSettings.babble.tailMs) / 1000,
     create: (args) => createListeningInNoiseActivity(args),
+    keyboardOnly: true, // typed answers only (no voice answer)
     textInput: true, // the answer is spoken (on-device recognition) or typed: the app passes { speech, inputMode, inputInfo }
   },
 };

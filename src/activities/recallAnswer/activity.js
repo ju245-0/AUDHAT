@@ -3,7 +3,7 @@
 import { createStoryActivity, rescoreStoryUnits } from '../qa/storyActivity.js';
 
 export const ACTIVITY_ID = 'recall_answer';
-export const GUIDE_TEXT = '이야기를 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답이 여러 개이면 쉼표로 구분하세요. 답을 마치면 엔터를 누르세요.';
+export const GUIDE_TEXT = '이야기를 듣고, 이어지는 질문에 답하세요. 질문이 끝난 뒤 입력창에 십 초 안에 답을 입력하세요. 답은 단어로만 입력하고, 답을 마치면 엔터를 눌러 답변을 제출하세요.';
 export const GUIDE_KEYS = ['enter'];
 
 export const createRecallAnswerActivity = (args) => createStoryActivity({ ...args, activityId: ACTIVITY_ID, guideText: GUIDE_TEXT });

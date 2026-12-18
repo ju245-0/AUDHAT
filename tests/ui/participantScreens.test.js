@@ -54,7 +54,7 @@ describe('activity start screen', () => {
     expect(ids).toHaveLength(8);
     expect(Object.fromEntries(ids.map((id) => [id, inputButtonsOf(id).keys.join(' ') || inputButtonsOf(id).text]))).toEqual({
       voice_reaction: 'o x', instruction_key: 't s space enter', cheongbaek_flags: 'bu bd wu wd', shape_direction_switch: 't s wu wd', song_word: 'space',
-      dictation: '음성', recall_answer: '음성', listening_in_noise: '음성',
+      dictation: '음성', recall_answer: '키보드 자판', listening_in_noise: '키보드 자판',
     });
     expect(inputButtonsOf('dictation', { method: 'keyboard' }).text).toBe('키보드 자판'); expect(inputButtonsOf('voice_reaction', { method: 'keyboard' }).keys).toEqual(['o', 'x']);
     expect(inputButtonsOf('unknown')).toEqual({ keys: [], text: '' });

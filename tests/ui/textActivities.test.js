@@ -123,6 +123,22 @@ describe('input method on the test-mode settings screen', () => {
   });
 });
 
+describe('typed-only story activities', () => {
+  it('기억하고 답변하기 and 소음 속 듣기 are typed only: the keyboard box opens even when on-device speech is available (no voice answer UI)', async () => {
+    makeApp({ speechOptions: { available: 'available' } });
+    await startActivityInTestMode('recall_answer');
+    click('.run-plan');
+    await until(() => q('.begin'));
+    expect(q('.input-buttons').textContent).toBe('입력 버튼 : 키보드 자판');
+    click('.begin');
+    await until(() => q('.guide-ok')); click('.guide-ok');
+    await until(() => q('.answer-input'), 'answer box');
+    expect(q('.answer-interim')).toBeNull();
+    expect(q('.answer-submit').textContent).toBe('ENTER');
+    expect(speech.created.every((r) => r.kind === 'keyboard')).toBe(true);
+  });
+});
+
 describe('dictation through the screens', () => {
   it('keyboard chosen on the settings screen: guide -> sentence -> typed answer -> record with the transcript; no practice', async () => {
     makeApp({ speechOptions: { available: 'available' } });
@@ -150,28 +166,6 @@ describe('dictation through the screens', () => {
     expect(rec.data.units.filter((u) => u.practice)).toHaveLength(0);
   });
 
-  it('auto + on-device NOT available: falls back to the keyboard (never cloud) and records why', async () => {
-    makeApp({ speechOptions: { available: 'unavailable' } });
-    await startActivityInTestMode('recall_answer');
-    click('.run-plan');
-    await until(() => q('.begin'));
-    expect(q('.input-buttons').textContent).toBe('입력 버튼 : 음성'); // a speech activity shows what it normally uses, even when this browser falls back to the keyboard
-    click('.begin');
-    await until(() => q('.guide-ok')); click('.guide-ok');
-    await until(() => q('.answer-input'), 'answer box');
-    typeAnswer('사과');
-    await until(() => q('.answer-input') && q('.answer-input').value === '', 'second box');
-    typeAnswer('모름');
-    await until(() => q('.block-continue') && !q('.block-continue').disabled);
-    click('.block-continue');
-    await until(() => q('.face')); q('.face[data-value="2"]').click(); click('.participation-next');
-    await until(() => q('.daily-text')); typeInto('.daily-text', 'x'); click('.daily-submit');
-    const [rec] = await untilAsync(async () => { const r = await storage.getRecords({ mode: 'test', activityId: 'recall_answer' }); return r.length ? r : null; }, 'record');
-    expect(rec.data).toMatchObject({ inputMode: 'keyboard', inputSelection: { setting: 'auto', reason: 'on_device_unavailable', availabilityState: 'unavailable' } });
-    expect(speech.created.every((r) => r.kind === 'keyboard')).toBe(true); // a speech recognizer was never created
-    expect(rec.data.raw.filter((r) => r.type === 'answer').map((a) => a.text)).toEqual(['사과', '모름']);
-    expect(rec.data.units.some((u) => u.attrs.status === 'dont_know')).toBe(true); // "모름" is the legacy "I don't know" answer
-  });
 
   it('auto + on-device available: speech; the live text is shown; Enter ends the answer; the transcript is saved', async () => {
     makeApp({ speechOptions: { available: 'available', transcripts: ['노란 나비가 날아간다'] } });
@@ -310,24 +304,6 @@ describe('speech input that stops working never strands the participant', { time
     expect(events[1].trialId).toBe(answers[0].trialId);
   });
 
-  it('two recognition errors in a row (recall_answer): keyboard takes over, reason repeated_errors', async () => {
-    makeApp({ speechOptions: { available: 'available' } });
-    await startActivityInTestMode('recall_answer');
-    click('.run-plan'); await toAnswer('.answer-interim');
-    const lastSpeech = () => speech.created.filter((r) => r.kind === 'speech').at(-1);
-    lastSpeech().handlers.onError({ code: 'no-speech' });
-    await until(() => speech.created.filter((r) => r.kind === 'speech').length === 2, 'one retry');
-    expect(q('.answer-input')).toBeNull();
-    lastSpeech().handlers.onError({ code: 'no-speech' });
-    await until(() => q('.answer-input'), 'keyboard box');
-    expect(q('.answer-notice').textContent).toBe('목소리가 잘 들리지 않아 키보드로 입력합니다.');
-    typeAnswer('사과');
-    await until(() => q('.answer-input') && q('.answer-input').value === '', 'second box'); typeAnswer('모름');
-    const rec = await finishDay('recall_answer');
-    expect(rec.data.raw.filter((r) => r.type === 'inputMethod' && r.fallback === true).map((e) => e.reason)).toEqual(['repeated_errors']);
-    expect(speech.created.filter((r) => r.kind === 'speech')).toHaveLength(2);
-    expect(rec.data.raw.filter((r) => r.type === 'answer').map((a) => a.text)).toEqual(['사과', '모름']);
-  });
 
   it('microphone already blocked in the browser: starts in the keyboard with the notice (once) and records permission_denied', async () => {
     makeApp({ speechOptions: { available: 'available' } });

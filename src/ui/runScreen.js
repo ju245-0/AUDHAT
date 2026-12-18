@@ -78,14 +78,14 @@ export function createRunScreen(root, { controls, title, wait }) {
      * recognizer hears (no microphone data is ever shown or kept: only text). Enter / the button ends the answer (src/activities/answerCapture.js).
      * Returns { element, setInterim(text), setStatus(text), onSubmit(cb), close() }.
      */
-    openAnswer({ mode, prompt, notice = null }) {
+    openAnswer({ mode, prompt, notice = null, submitLabel = null }) {
       status.textContent = '';
       const keyboard = mode === 'keyboard';
       const live = h('p', { class: 'answer-interim', 'aria-live': 'polite' }, keyboard ? '' : '듣고 있어요…');
       const note = h('p', { class: 'answer-status', role: 'status' }, '');
       const input = keyboard ? h('input', { type: 'text', class: 'answer-input', autocomplete: 'off', lang: 'ko', 'aria-label': '답 입력' }) : null;
       let submit = () => {};
-      const button = h('button', { type: 'button', class: 'answer-submit', tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick: () => submit() }, keyboard ? '제출 (엔터)' : '다 말했어요 (엔터)');
+      const button = h('button', { type: 'button', class: 'answer-submit', tabindex: '-1', onmousedown: (e) => e.preventDefault(), onclick: () => submit() }, keyboard ? (submitLabel ?? '제출 (엔터)') : '다 말했어요 (엔터)');
       mount(area, notice ? h('p', { class: 'answer-notice', role: 'status' }, notice) : null, prompt ? h('p', { class: 'answer-prompt' }, prompt) : null, keyboard ? input : live, note, button);
       input?.focus?.();
       return {

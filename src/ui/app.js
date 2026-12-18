@@ -549,7 +549,7 @@ export function createApp({ root, services }) {
     // step 7: how the answer is entered (decided once per session; cloud recognition is never an option)
     let inputArgs = {};
     if (mod.textInput) {
-      const setting = inputSetting(mode);
+      const setting = mod.keyboardOnly ? 'keyboard' : inputSetting(mode);
       const availability = setting === 'keyboard' ? null : await speechInput.availability();
       const permission = setting === 'keyboard' || !availability?.usable ? null : await speechInput.permission?.();
       const choice = chooseInput({ setting, availability, permission });

@@ -1,7 +1,7 @@
 {
-  "_comment": "DEMO ONLY (docs/demo_spec.md section 3). 7-day beginner plan, used only by the demo build (VITE_AUDHAT_DEMO). Slots: A = listening_in_noise, B = recall_answer, C = song_word OR voice_reaction (undecided, [TBD]: see slotC), D = shape_direction_switch, E = cheongbaek_flags. Day 1 and day 7: all five, 20 min total (4 min each). Days 2-6: three activities, 15 min total (5 min each). No weight or connection number.",
+  "_comment": "DEMO ONLY (docs/demo_spec.md section 3). 7-day beginner plan, used only by the demo build (VITE_AUDHAT_DEMO). Slots: A = listening_in_noise, B = instruction_key, C = song_word OR voice_reaction (undecided, [TBD]: see slotC), D = shape_direction_switch, E = cheongbaek_flags. Day 1 and day 7: all five, 20 min total (4 min each). Days 2-6: three activities, 15 min total (5 min each). No weight or connection number.",
   "slotC": "song_word",
-  "slots": { "A": "listening_in_noise", "B": "recall_answer", "D": "shape_direction_switch", "E": "cheongbaek_flags" },
+  "slots": { "A": "listening_in_noise", "B": "instruction_key", "D": "shape_direction_switch", "E": "cheongbaek_flags" },
   "days": [
     { "day": 1, "slots": ["A", "B", "C", "D", "E"], "totalMinutes": 20 },
     { "day": 2, "slots": ["A", "D", "C"], "totalMinutes": 15 },
