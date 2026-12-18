@@ -4,5 +4,5 @@ import { defineConfig } from 'vite';
 // so the seed script and its fixed local passwords can never end up in dist-server (the production server build).
 export default defineConfig({
   publicDir: false,
-  build: { ssr: true, outDir: 'dist-seed', emptyOutDir: true, target: 'node24', rollupOptions: { input: { cli: 'tools/seedDev/cli.js', rawDay: 'tools/seedDev/rawDay.js' }, output: { entryFileNames: '[name].js' } } },
+  build: { ssr: true, outDir: 'dist-seed', emptyOutDir: true, target: 'node24', rollupOptions: { input: { cli: 'tools/seedDev/cli.js', addDemo: 'tools/seedDev/addDemo.js', rawDay: 'tools/seedDev/rawDay.js' }, output: { entryFileNames: '[name].js' } } },
 });

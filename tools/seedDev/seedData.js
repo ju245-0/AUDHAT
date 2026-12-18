@@ -1,6 +1,7 @@
 // DEV ONLY: fills an (empty) database with throwaway local accounts and clearly synthetic records, using the server's own service functions
 // (hashing, validation, codes, linking). Never part of the production server build (see vite.seed.config.js and docs/run-locally.md).
 // The passwords below are public on purpose: they only exist in a local, git-ignored dev database.
+import { randomBytes } from 'node:crypto';
 import { createServices } from '../../server/services.js';
 import preset from '../../src/config/designerPreset.json';
 import { syntheticRawDay } from './rawDay.js';
@@ -15,6 +16,31 @@ export const DEV_ACCOUNTS = Object.freeze({
   kid4: { loginId: 'dev.kid4', password: 'local-dev-pw-kid4-2026' },
   cg1: { loginId: 'dev.cg1', password: 'local-dev-pw-cg1-2026' },
 });
+// The demo client (client role only, for visitors). Its password is NOT in this file: the commands read it from the git-ignored local file .env.local (DEMO_PASSWORD,
+// made once and then kept; see demoPassword.js). Without a password argument (tests) a random one is made for that run only.
+export const DEMO_LOGIN_ID = 'dev.demo';
+// The demo client's own activity selection (개별 설계) = the same as C-0001's version 2: the three speech-recognition activities are left out.
+// Extra visitor accounts added by server:add-demo (same password as dev.demo): one demo expert (all three expert modes) and three more demo clients that belong to that expert.
+export const DEMO_EXPERT_LOGIN_ID = 'dev.demoexpert';
+export const DEMO_EXTRA_CLIENT_LOGIN_IDS = Object.freeze(['dev.demo2', 'dev.demo3', 'dev.demo4']);
+export const DEMO_PLAN_ACTIVITIES = Object.freeze(['instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'voice_reaction', 'song_word']);
+
+/** Adds the demo client (+ its caregiver code) for one expert: issues the codes, signs the client up, saves + activates the individual design. No records. Not idempotent by itself: callers check the login id first. */
+export function addDemoClient({ svc, as, expertCode, password, loginId = DEMO_LOGIN_ID }) {
+  const demo = svc.issueClient(as(expertCode, 'issuer'));
+  svc.activate({ code: demo.client.activationCode, loginId, password, name: '가상 데모 내담자', birthDate: '2016-01-01' });
+  const designer = as(expertCode, 'designer');
+  const v = svc.createPlanVersion(designer, demo.client.code, { document: { schemaVersion: 1, activities: [...DEMO_PLAN_ACTIVITIES], rule: 'none', note: '' }, note: '시연: 음성 인식 활동 3개 제외' });
+  svc.activatePlanVersion(designer, demo.client.code, v.version);
+  return demo;
+}
+
+/** Adds the demo expert: created by the admin, signed up with the given password. Returns the expert's code. */
+export function addDemoExpert({ svc, as, adminCode, password }) {
+  const made = svc.createExpert(as(adminCode, 'admin'));
+  svc.activate({ code: made.activationCode, loginId: DEMO_EXPERT_LOGIN_ID, password });
+  return made.code;
+}
 
 const ACTIVITIES = [['cheongbaek_flags', '청기백기'], ['voice_reaction', '목소리 반응하기'], ['dictation', '받아 말하기']];
 const dayText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -27,8 +53,29 @@ function session(id, at, activityId, tags, flow) {
   };
 }
 
+/** Puts three finished SYNTHETIC days (3, 2 and 1 days back; 3 activities each, all in the demo plan) into one client's history, so the client starts on day 4 with a short trend.
+ *  Ids are fixed per client code, so running it twice cannot add them twice (the server answers 200 for a record it already has). Returns how many records were newly stored. */
+export function addDemoDays({ svc, as, clientCode, now = () => new Date() }) {
+  const base = now(); let stored = 0;
+  for (let back = 3; back >= 1; back -= 1) {
+    const d = new Date(base.getTime() - back * 86400000); d.setHours(16, 0, 0, 0);
+    const key = `SYN-${clientCode}-D${back}`; const flowId = `${key}-F`;
+    const acts = [['cheongbaek_flags', '청기백기'], ['voice_reaction', '목소리 반응하기'], ['song_word', '노래 속 단어 찾기']];
+    const plan = acts.map(([activityId, name], i) => ({ order: i + 1, activityId, name, status: 'completed', sessionId: `${key}-${i + 1}` }));
+    const good = 5 + (3 - back); // slowly "improving" made-up numbers
+    const recs = [
+      { id: flowId, userId: 'x', activityId: 'daily_flow', sessionId: flowId, kind: 'flow', mode: 'regular', recordedAt: new Date(d.getTime() + 30 * 60000).toISOString(), data: { status: 'completed', startedAt: d.toISOString(), endedAt: new Date(d.getTime() + 30 * 60000).toISOString(), mode: 'regular', day: dayText(d), plan, preference: null, dailyEvaluation: null, resultsViewedAt: null, synthetic: 'made-up local test data' } },
+      session(`${key}-1`, new Date(d.getTime() + 5 * 60000), 'cheongbaek_flags', [...Array(good).fill('COR'), 'OMI', 'OMI', 'LAT'], { dailySessionId: flowId, order: 1 }),
+      session(`${key}-2`, new Date(d.getTime() + 12 * 60000), 'voice_reaction', [...Array(good).fill('HIT'), 'OMI', 'LAT', 'OMI'], { dailySessionId: flowId, order: 2 }),
+      session(`${key}-3`, new Date(d.getTime() + 20 * 60000), 'song_word', [...Array(good).fill('HIT'), 'OMI', 'OMI'], { dailySessionId: flowId, order: 3 }),
+    ];
+    for (const rec of recs) { const r = svc.uploadRecord(as(clientCode, 'client'), { record: rec }); if (r.status !== 201 && r.status !== 200) throw new Error(`기록 올리기 실패: ${rec.id}`); if (r.status === 201) stored += 1; }
+  }
+  return stored;
+}
+
 /** Creates all accounts and the synthetic records. Throws if the database already has users. Returns what to print. */
-export function seedDev({ db, now = () => new Date() }) {
+export function seedDev({ db, now = () => new Date(), demoPassword = randomBytes(12).toString('base64url') }) {
   const svc = createServices({ db, now });
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) throw new Error('이 데이터베이스에는 이미 계정이 있어요.');
   const out = [];
@@ -61,6 +108,10 @@ export function seedDev({ db, now = () => new Date() }) {
   issue(expert1, 'kid3', '내담자 3 (가입 전, 이름 없음)', { signedUp: false });
   issue(expert2, 'kid4', '내담자 4 (전문가 2의 내담자)');
   issue(expert2, 'kid5', '내담자 5 (전문가 2, 가입 전)', { signedUp: false });
+  // demo client: a client-role account (expert 1's client, no records, signed up). Its caregiver code comes with it by design and is left unactivated.
+  const demo = addDemoClient({ svc, as, expertCode: expert1.code, password: demoPassword });
+  out.push({ role: '내담자 6 (데모, 기록 없음)', code: demo.client.code, loginId: DEMO_LOGIN_ID, password: demoPassword, passwordHidden: true });
+  out.push({ role: '  └ 보호자 (내담자 6)', code: demo.caregiver.code, loginId: '(가입 전)', password: '-', activationCode: demo.caregiver.activationCode });
   svc.link(adminUser, expert2.code, kid1.code); // an extra expert linked by the admin: expert 2 sees client 1 in counselor mode only
 
   // the existing example preset, exactly as it is, saved by the designer mode of expert 1 through the same service functions as the settings API, then made active
