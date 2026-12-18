@@ -24,7 +24,9 @@ const privacyCsp = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // demo build only: `vite build --mode demo` (npm run build:demo) turns the demo flag on; every other build gets ''
+  define: { 'import.meta.env.VITE_AUDHAT_DEMO': JSON.stringify(mode === 'demo' ? '1' : '') },
   base: './', // 어디에 올려도(하위 폴더 포함) 경로가 깨지지 않게
   plugins: [privacyCsp],
   test: {
@@ -34,4 +36,4 @@ export default defineConfig({
     // (one flow test failed once that way), so the per-test limit is raised; a test that really hangs still fails.
     testTimeout: 15000,
   },
-});
+}));

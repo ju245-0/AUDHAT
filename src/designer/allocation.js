@@ -33,7 +33,7 @@ export const DEFAULT_RANK_RATIOS = Object.freeze([6, 5, 4, 3, 3]);
 export const RECOMPUTE_POLICIES = Object.freeze(['once', 'weekly', 'daily']);
 export const MIN_EXPOSURE_MODES = Object.freeze(['reserve', 'end']);
 export const MIN_EXPOSURE_LOAD_LIMIT = 0.6;
-export const SCHEDULE_MODES = Object.freeze(['all', 'rotation', 'allocation']);
+export const SCHEDULE_MODES = Object.freeze(['all', 'rotation', 'allocation', 'fixed']); // 'fixed' = the row lists the day's activities itself (row.activities, in order)
 export const RATIO_TYPES = Object.freeze(['rate', 'ratio', 'accuracy']);
 /** Built-in fallbacks used only when neither the designer nor the config gives a value. */
 const FALLBACK = Object.freeze({ activitiesPerDay: 3, minutes: 5, startupDays: 0, recomputePolicy: 'once', lambda: 0, windowDays: 7, minExposure: 1 });
@@ -120,6 +120,7 @@ export function validatePersonalization(p) {
         if (!isObj(r)) { errors.push(`개인화 배정 ${w}: 객체여야 해요`); return; }
         if (!Number.isInteger(r.fromDay) || !Number.isInteger(r.toDay) || r.fromDay < 1 || r.toDay < r.fromDay) errors.push(`개인화 배정 ${w}: fromDay/toDay는 1 이상의 정수, toDay ≥ fromDay`);
         if (!SCHEDULE_MODES.includes(r.mode)) errors.push(`개인화 배정 ${w}: mode는 ${SCHEDULE_MODES.join(' / ')}`);
+        if (r.mode === 'fixed' && (!Array.isArray(r.activities) || r.activities.length === 0 || r.activities.some((a) => !ACTIVITY_IDS.includes(a)) || new Set(r.activities).size !== r.activities.length)) errors.push(`개인화 배정 ${w}: fixed 모드는 activities(활동 ID 목록, 중복 없이)가 필요해요`);
         cell(r.count, `${w}.count`); cell(r.minutes, `${w}.minutes`); cell(r.totalMinutes, `${w}.totalMinutes`);
         if (isNum(r.totalMinutes) && r.totalMinutes === 0) errors.push(`개인화 배정 ${w}.totalMinutes: 0보다 커야 해요(비워 두면 쓰지 않아요)`);
       });
@@ -234,6 +235,7 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
 
   // 1. schedule row says what kind of day it is
   if (row?.mode === 'all') return finish([...pool].sort((a, b) => eff.tiebreak.indexOf(a) - eff.tiebreak.indexOf(b)), 'all', 'schedule');
+  if (row?.mode === 'fixed') return finish((row.activities ?? []).filter((a) => pool.includes(a)), 'fixed', 'schedule');
   if (row?.mode === 'rotation') return finish(rotationPick(pool, count, dayIndex, eff.tiebreak), 'rotation', 'schedule');
   if (!row && dayIndex <= eff.startupDays) return finish(rotationPick(pool, count, dayIndex, eff.tiebreak), 'rotation', 'startup');
 

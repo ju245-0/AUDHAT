@@ -3,6 +3,8 @@ import { ACTIVITIES } from './activities.js';
 import { createAudioLoader } from './audio/index.js';
 import { createClock } from './activities/framework/index.js';
 import { createAllocatingPersonalization } from './modes/personalization.js';
+import { demoNow, demoSchedule } from './demo/demoMode.js'; // DEMO build only: both return null otherwise
+import { builtinDaySchedule } from './modes/modes.js';
 import { createDesignerStorage, createStorage } from './storage/index.js';
 import { createSessionManager } from './auth/sessionManager.js';
 import { createStimulusProvider } from './stimuli/provider.js';
@@ -22,12 +24,14 @@ const legacyStart = import.meta.env.DEV && new URLSearchParams(window.location.s
 const local = createStorage();
 const session = legacyStart ? null : createSessionManager({ local, localDesigner: createDesignerStorage(), onSessionLost: (message) => app?.sessionLost(message), onAccountChanged: () => app?.accountChanged() });
 const storage = session ? session.storage : local;
+const clockNow = demoNow(); // null outside the demo build
 app = createApp({
   root: document.querySelector('#app'),
   services: {
     ...(session ? { session } : {}),
     storage,
-    personalization: createAllocatingPersonalization({ storage }),
+    ...(clockNow ? { now: clockNow } : {}),
+    personalization: createAllocatingPersonalization({ storage, ...(clockNow ? { now: clockNow } : {}), builtinSchedule: demoSchedule() ?? builtinDaySchedule() }),
     getAudioContext,
     createProvider: (mode) => createStimulusProvider({ loader: createAudioLoader({ getAudioContext }), mode }),
     clock: createClock(),

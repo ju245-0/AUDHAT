@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "build:demo": "vite build --mode demo --outDir dist-demo",
+    "demo:deploy": "npm run build:demo && npm run worker:build && wrangler deploy -c wrangler.demo.toml",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
     "server:build": "vite build --config vite.server.config.js",
