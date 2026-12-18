@@ -4,12 +4,14 @@
 //   --run   : runs `wrangler d1 execute <db> --remote --file=...` for you and deletes the file (needs `wrangler login` first)
 //   --local : same, against the local D1 emulator state instead of the real database
 //   --reset : new password for an existing admin instead of a new account
+// The password is hashed with the same cost the Worker uses (AUDHAT_SCRYPT_N from wrangler.toml [vars] or the environment).
 // Env: AUDHAT_D1_NAME (default "audhat"), AUDHAT_ADMIN_LOGIN_ID / AUDHAT_ADMIN_PASSWORD (optional, for scripts; the password is never printed).
 import { writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { spawnSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
 import { buildAdminSql } from './adminSql.js';
 
 const ask = (q, hidden = false) => new Promise((done) => {
@@ -21,8 +23,11 @@ const flags = new Set(process.argv.slice(2));
 const dbName = process.env.AUDHAT_D1_NAME ?? 'audhat';
 const loginId = process.env.AUDHAT_ADMIN_LOGIN_ID ?? await ask('관리자 아이디: ');
 const password = process.env.AUDHAT_ADMIN_PASSWORD ?? await ask('비밀번호(8자 이상): ', true);
+// hash cost = what the deployed Worker uses for new hashes: AUDHAT_SCRYPT_* from the environment, else from wrangler.toml [vars], else the default
+const fromToml = (name) => (existsSync('wrangler.toml') ? new RegExp(`^${name}\\s*=\\s*"([^"]*)"`, 'm').exec(readFileSync('wrangler.toml', 'utf8'))?.[1] : undefined);
+const scryptEnv = Object.fromEntries(['AUDHAT_SCRYPT_N', 'AUDHAT_SCRYPT_R', 'AUDHAT_SCRYPT_P'].map((k) => [k, process.env[k] ?? fromToml(k)]));
 let sql;
-try { sql = buildAdminSql({ loginId, password, mode: flags.has('--reset') ? 'reset' : 'create' }); } catch (e) { console.error(`만들 수 없어요: ${e.message}`); process.exit(1); }
+try { sql = await buildAdminSql({ loginId, password, mode: flags.has('--reset') ? 'reset' : 'create', scryptEnv }); } catch (e) { console.error(`만들 수 없어요: ${e.message}`); process.exit(1); }
 const file = join(tmpdir(), `audhat-admin-${Date.now()}.sql`);
 writeFileSync(file, sql, { mode: 0o600 });
 const cmd = ['wrangler', 'd1', 'execute', dbName, flags.has('--local') ? '--local' : '--remote', `--file=${file}`];

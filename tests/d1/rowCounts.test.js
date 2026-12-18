@@ -19,7 +19,7 @@ describe('D1 rows per request', () => {
     const d = await makeD1(); live.push(d);
     let acc = { rowsRead: 0, rowsWritten: 0, statements: 0 };
     const adapter = createD1Adapter(d.d1, { onMeta: (m) => { acc.rowsRead += m.rowsRead; acc.rowsWritten += m.rowsWritten; acc.statements += 1; } });
-    for (const s of splitStatements(buildAdminSql({ loginId: 'root.admin', password: PW }))) await d.d1.prepare(s).run();
+    for (const s of splitStatements(await buildAdminSql({ loginId: 'root.admin', password: PW }))) await d.d1.prepare(s).run();
     const app = createWorkerApp({ db: adapter, env: { NODE_ENV: 'test', AUDHAT_TOKEN_PEPPER: 'x'.repeat(40) } });
     const jar = () => { let cookie = null; let mode = null; return { async call(method, path, body, headers = {}) {
       acc = { rowsRead: 0, rowsWritten: 0, statements: 0 };
