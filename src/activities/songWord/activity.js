@@ -9,7 +9,7 @@ import { tagTargets } from './tagging.js';
 
 export const ACTIVITY_ID = 'song_word';
 export const GUIDE_KEYS = ['space'];
-export const GUIDE_TEXT = '노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요.';
+export const GUIDE_TEXT = '노래마다 제시어를 알려드려요. 노래 속에서 제시어가 들릴 때마다 스페이스바를 누르세요.';
 
 /**
  * @param {object} options.material { songs: [{ id, clipId, durationMs, targetWord, targetOnsetsMs, title? }] }

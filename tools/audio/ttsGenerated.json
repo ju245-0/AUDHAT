@@ -106,11 +106,11 @@
   "guide_cheongbaek_flags": {
     "folder": "flow",
     "file": "guide_cheongbaek_flags.mp3",
-    "bytes": 140544,
-    "sha256": "5cb555497280a7f7cb397d5bf15adb8c722e419d7f51cebf28819b6e39558e90",
-    "duration_ms": 23424,
+    "bytes": 141984,
+    "sha256": "f4664660a90335f96b75b5d23aa4e78361c9c860904d100f077d5164205abd16",
+    "duration_ms": 23664,
     "voice": "ko-KR-SunHiNeural",
-    "text": "지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.",
+    "text": "지시를 듣고 해당하는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "cheongbaek_flags"
@@ -119,11 +119,11 @@
   "guide_dictation": {
     "folder": "flow",
     "file": "guide_dictation.mp3",
-    "bytes": 91872,
-    "sha256": "8f801acc32df3fe26ad87bc1f5cc92edf257851bb82c0716ae47aac344a641ed",
-    "duration_ms": 15312,
+    "bytes": 60336,
+    "sha256": "93b1c7687a99ac7961f7b16b2df8712d1dc1333920da3509aeba7df22706aed4",
+    "duration_ms": 10056,
     "voice": "ko-KR-SunHiNeural",
-    "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요. 말하기가 어려울 때는 키보드로 문장을 입력하고 엔터를 누르세요.",
+    "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요.",
     "meta": {
       "kind": "guide",
       "activityId": "dictation"
@@ -132,11 +132,11 @@
   "guide_instruction_key": {
     "folder": "flow",
     "file": "guide_instruction_key.mp3",
-    "bytes": 142848,
-    "sha256": "1f54c000d6bbd8d4732feb168302dd057fd2a95b0cce0295f6ec35a1d03642e6",
-    "duration_ms": 23808,
+    "bytes": 131904,
+    "sha256": "e9883b6c56e0a1939951a79113087bc80088eaac327d2c5b8a176e091bbb3e08",
+    "duration_ms": 21984,
     "voice": "ko-KR-SunHiNeural",
-    "text": "문장을 잘 듣고, 말한 대로 세모 버튼과 네모 버튼을 누르세요. 지시가 하나 끝날 때마다 스페이스를 한 번 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 문장이 끝나고 다 눌렀으면 엔터를 누르세요. 그러면 다음으로 넘어가요. 먼저 연습을 해 볼게요.",
+    "text": "문장을 잘 듣고, 횟수에 맞춰 세모 버튼과 네모 버튼을 누르세요. 한 문장 안에서 지시가 하나 끝날 때마다 스페이스를 한 번 누르고, 문장이 끝나고 버튼을 다 누르면 엔터를 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "instruction_key"
@@ -171,11 +171,11 @@
   "guide_shape_direction_switch": {
     "folder": "flow",
     "file": "guide_shape_direction_switch.mp3",
-    "bytes": 142704,
-    "sha256": "cbd6e03f3b60280b1bc144d8369ef28c8bf64dd5341bd5acbc6c4c69cef266e1",
-    "duration_ms": 23784,
+    "bytes": 121968,
+    "sha256": "54327973cce4564a841d0e8cf3c6cee0faedbe0588cd45b5f9ed07a2dce7eafb",
+    "duration_ms": 20328,
     "voice": "ko-KR-SunHiNeural",
-    "text": "먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.",
+    "text": "먼저 두 가지 규칙인 모양이나 방향 중 하나를 알려 주는 말이 나와요. 규칙이 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 규칙이 나올 때까지 동일한 규칙을 계속 사용하세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "shape_direction_switch"
@@ -184,11 +184,11 @@
   "guide_song_word": {
     "folder": "flow",
     "file": "guide_song_word.mp3",
-    "bytes": 62064,
-    "sha256": "68ed598273858890c032cfe5680c67bc56b03f4b0499b1e9fc607b75714716af",
-    "duration_ms": 10344,
+    "bytes": 44784,
+    "sha256": "68ab9fcf26c0f2b1084c7b1dabe516182288dead1159543b0ec025635f3193a4",
+    "duration_ms": 7464,
     "voice": "ko-KR-SunHiNeural",
-    "text": "노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요.",
+    "text": "노래마다 제시어를 알려드려요. 노래 속에서 제시어가 들릴 때마다 스페이스바를 누르세요.",
     "meta": {
       "kind": "guide",
       "activityId": "song_word"
