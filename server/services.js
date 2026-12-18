@@ -754,8 +754,20 @@ export function createServices({ db: given, now = () => new Date(), crypto: cr =
     return { code: out[out.length - 1].rows[0].code, created: true };
   }
 
+  /** Housekeeping: removes sessions that ended more than a day ago (expired or logged out) and activation / reset codes that expired or were used more than 30 days ago.
+   *  Nothing the research data or the audit log depends on. Safe to run any time and more than once (Workers: the daily Cron Trigger, see worker/index.js). */
+  async function purgeExpired() {
+    const day = iso(new Date(now().getTime() - 24 * 3600 * 1000));
+    const month = iso(new Date(now().getTime() - 30 * 24 * 3600 * 1000));
+    const out = await batch([
+      st('DELETE FROM sessions WHERE expiresAt < ? OR (revokedAt IS NOT NULL AND revokedAt < ?)', day, day),
+      st('DELETE FROM invites WHERE expiresAt < ? OR (usedAt IS NOT NULL AND usedAt < ?)', month, month),
+    ]);
+    return { sessions: out[0].changes, invites: out[1].changes };
+  }
+
   return {
-    audit, userByCode, userById, createExpert, issueClient, issueCaregiver, listOwnClients, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
+    purgeExpired, audit, userByCode, userById, createExpert, issueClient, issueCaregiver, listOwnClients, disableUser, issueResetCode, activate, resetPassword, login, userForSession, logout,
     listSubjects, readProfile, setProfile, readConsultations, saveConsultation, listPlanVersions, getPlanVersion, createPlanVersion, activatePlanVersion, readActivePlan, myPlan, link, unlink, setDisclosure, setOwnerDesigner, subjectOrThrow, canManageSubject, canReadSubject, createVersion, activateVersion, listVersions, getVersion, settingsFor,
     uploadRecord, listLinks, publicUsed: publicSettingsUsed, readSubjectRecords, readRawRecords, readSubjectSettings, readLog, myRecords, mySettings, enableUser, addNote, correctNote, listNotes, listUsers, userView, me, createAdmin, SYSTEM_OWNER,
     db,

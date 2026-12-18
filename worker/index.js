@@ -3,9 +3,9 @@ import { createWorkerApp } from './app.js';
 import { createD1Adapter } from './d1Adapter.js';
 
 let app; // one app per isolate
+const appFor = (env) => (app ??= createWorkerApp({ db: createD1Adapter(env.DB), env, assets: env.ASSETS ?? null }));
 export default {
-  async fetch(request, env, ctx) {
-    app ??= createWorkerApp({ db: createD1Adapter(env.DB), env, assets: env.ASSETS ?? null });
-    return app.fetch(request, env, ctx);
-  },
+  async fetch(request, env, ctx) { return appFor(env).fetch(request, env, ctx); },
+  // Cron Trigger (wrangler.toml [triggers]): once a day removes ended sessions and old codes. No request data is involved.
+  async scheduled(event, env, ctx) { ctx.waitUntil(appFor(env).purge().then((r) => console.log('purge', JSON.stringify(r)))); },
 };

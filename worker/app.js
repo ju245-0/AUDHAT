@@ -148,9 +148,16 @@ export function createWorkerApp({ db, env = {}, now = () => new Date(), ipLimit 
     return toResponse(makeReply().code(404).send({ error: 'not_found', message: '없는 주소예요' }), path);
   });
 
+  /** Daily housekeeping (Cron Trigger): old sessions and codes, and the rate-limit windows that are over. Returns the number of rows removed. */
+  const purge = async () => {
+    const out = await svc.purgeExpired();
+    const w = Math.floor(now().getTime() / ipLimit.windowMs);
+    const rl = await svc.db.run('DELETE FROM rate_limits WHERE windowStart < ?', w - 1);
+    return { ...out, rateLimits: rl.changes };
+  };
   const problem = startupProblem(env);
   return {
-    svc, routeTable,
+    svc, routeTable, purge,
     fetch: async (request, e, ctx) => (problem ? new Response(JSON.stringify({ error: 'misconfigured', message: '서버 설정이 맞지 않아요' }), { status: 503, headers: secure(new Headers({ 'Content-Type': 'application/json' }), '/') }) : hono.fetch(request, e, ctx)),
   };
 }
