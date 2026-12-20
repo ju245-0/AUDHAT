@@ -81,7 +81,7 @@ export function createApp({ root, services }) {
     .catch(() => {}).then(() => (session ? null : designerStore.getActiveDesignerSettings().then((doc) => setActiveDesigner(doc), () => {})));
   const designer = createDesignerScreens({
     frame: areaFrame, store: designerStore, preset: loadPreset(services.designerPreset ?? designerPreset).settings, recordsStorage: services.storage, download: (text, name) => (services.download ?? downloadJson)(text, name),
-    readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(),
+    readFile: services.readFile ?? readTextFile, now: () => (services.now ? services.now() : new Date()), onActiveChanged: (doc) => setActiveDesigner(doc), goHome: () => showStart(), canLeave: () => session?.user?.type !== 'expert',
     planStore: session?.planStore ?? null, canWritePlans: () => session?.mode === 'designer',
   });
   const confirmFn = services.confirm ?? ((message) => services.win.confirm(message));
@@ -683,9 +683,10 @@ export function createApp({ root, services }) {
   function areaFrame(...content) { return frame(expertTabs(), ...content); }
   async function enterExpertTab(mode) {
     if (!(await session.setMode(mode))) { authScreens.showLogin('이 계정으로 할 수 있는 일이 없어요. 관리자에게 문의해 주세요.'); return; }
+    if (!session.user?.modes?.includes(mode)) return; // the account changed while the mode was being set (a refused request re-read it and the tabs follow the account)
     lastExpertTab = mode; state.mode = 'regular'; state.area = mode; syncRefresh();
     if (mode === 'counselor') serverCounselor.showList();
-    else if (mode === 'designer') showStaffHome('designer');
+    else if (mode === 'designer') { session.useDesignerScope('designer'); Promise.resolve(designer.showHome()).catch(() => {}); }
     else accounts.showIssue();
   }
   // B2a: the counselor area reads the linked subjects from the server (read-only; notes and exclusion marks are the only writes)
@@ -698,8 +699,8 @@ export function createApp({ root, services }) {
     session.useDesignerScope(area === 'admin' ? 'system' : 'designer');
     const btn = (cls, label, fn) => h('li', { class: 'card' }, h('button', { type: 'button', class: cls, onclick: fn }, label));
     areaFrame(h('h2', {}, AREAS[area]), h('ul', { class: 'list' },
-      area === 'admin' ? [btn('go-accounts', '계정 관리 (전문가 코드 만들기)', () => accounts.showAdmin()), btn('go-links', '내담자 관리 (담당 전문가·연결)', () => accounts.showSubjects({ admin: true }))] : btn('go-subjects', '내 참가자', () => accounts.showSubjects()),
-      btn('go-designer', area === 'admin' ? '전체 기본 설정(설계자 화면)' : '설계자 모드', () => { session.useDesignerScope(area === 'admin' ? 'system' : 'designer'); Promise.resolve(designer.showHome()).catch(() => {}); /* a refused request (403) re-reads the account, see onAccountChanged */ }),
+      btn('go-accounts', '계정 관리 (전문가 코드 만들기)', () => accounts.showAdmin()), btn('go-links', '내담자 관리 (담당 전문가·연결)', () => accounts.showSubjects({ admin: true })),
+      btn('go-designer', '전체 기본 설정(설계자 화면)', () => { session.useDesignerScope('system'); Promise.resolve(designer.showHome()).catch(() => {}); /* a refused request (403) re-reads the account, see onAccountChanged */ }),
       btn('go-test', '테스트 모드', () => startMode('test')), btn('go-demo', '시연 모드', () => startMode('demo')), btn('go-check', '점검 모드', () => startMode('check')),
       btn('go-backup', '이 기기의 기록 백업', () => authScreens.backup())));
   }
