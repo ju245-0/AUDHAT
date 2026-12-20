@@ -10,6 +10,7 @@ import { dayOptionText } from '../consult/model.js';
 import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
+import { recordDrawing } from './recordViews.js';
 import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
@@ -126,6 +127,7 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
           h('h3', {}, `[${r.data?.flow?.order ?? i + 1}] ${nameOf(r.activityId)} - ${STATUS_LABEL[r.data?.status === 'in_progress' ? 'in_progress' : (r.partial || (r.data?.status && r.data.status !== 'completed') ? 'interrupted' : 'completed')]}${excludedSet.has(r.id) ? ' · 제외됨' : ''}`),
           excludedSet.has(r.id) ? h('p', { class: 'excluded-badge note' }, `제외됨 · ${exInfo.get(r.id)?.counselorCode ?? '-'} · ${(exInfo.get(r.id)?.createdAt ?? '').replace('T', ' ').slice(0, 16)} · ${exInfo.get(r.id)?.reason ?? ''}`) : null,
           excludeControls({ record: r }),
+          recordDrawing(r, { chartWithTable }), // the 5 timeline activities get their own drawing above the trial table (practice items are not drawn)
           rows.length ? table(['번호', '블록', '자극', '응답', '반응시간(ms)', '결과', '값', '태그', '비고'], rows.map((x) => [x.n, x.block, x.stimulus, x.response, x.rt, x.result, x.value, x.tags, x.note]), 'raw-trials') : h('p', { class: 'empty' }, '문항 기록이 없어요.'),
           h('p', { class: 'frame-participation' }, `참여도 평가: ${participationText(part)}`));
       }),

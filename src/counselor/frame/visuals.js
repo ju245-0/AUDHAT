@@ -77,14 +77,18 @@ export function voiceMap(record) {
       if (onsets.length !== pr.utterances.length || !onsets.every(Number.isFinite)) continue;
       const t0 = onsets[0];
       const byIdx = new Map(units.filter((u) => u.attrs?.trialId === pr.trialId).map((u) => [u.attrs.utteranceIndex, u]));
+      const w = record.data.settings.windows;
       const utterances = pr.utterances.map((u, i) => {
         const unit = byIdx.get(u.index);
+        const cap = i + 1 < onsets.length && Number.isFinite(w.nextUtteranceMarginMs) ? onsets[i + 1] - onsets[i] - w.nextUtteranceMarginMs : Infinity; // the scorer's own cap: the window ends before the next utterance
         return { index: u.index, speaker: u.speaker ?? null, atMs: round(onsets[i] - t0), durationMs: round(u.durationMs), isTransition: Boolean(u.isTransition), correctAnswer: u.correctAnswer ?? null,
+          hitEndMs: Number.isFinite(w.hitEndMs) ? round(Math.min(w.hitEndMs, cap)) : null, lateEndMs: Number.isFinite(w.lateEndMs) ? round(Math.min(w.lateEndMs, cap)) : null,
           tags: unit?.tags ?? [], answer: unit?.attrs?.answer ?? null, rtMs: round(unit?.measures?.rt_ms), respondedAtMs: Number.isFinite(unit?.measures?.rt_ms) ? round(onsets[i] - t0 + unit.measures.rt_ms) : null };
       });
       const presses = pressesOf(raw, pr.trialId).sort((a, b) => a.timeStamp - b.timeStamp)
         .map((p) => ({ atMs: round(p.timeStamp - t0), key: p.key, answer: p.key === 't' ? 'O' : (p.key === 's' ? 'X' : null) }));
-      trials.push({ trialId: pr.trialId, utterances, presses, lengthMs: Math.max(0, ...utterances.map((u) => u.atMs + (u.durationMs ?? 0)), ...presses.map((p) => p.atMs)) + 500 });
+      const problemLengthMs = Math.max(0, ...utterances.map((u) => u.atMs + (u.durationMs ?? 0)));
+      trials.push({ trialId: pr.trialId, utterances, presses, problemLengthMs, speakerChanges: utterances.filter((u) => u.isTransition).length, lengthMs: Math.max(problemLengthMs, ...presses.map((p) => p.atMs)) + 500 });
     }
     return trials.length ? { available: true, trials } : none;
   });
@@ -285,6 +289,44 @@ export function timelineModelFor(activityId, record) {
   if (activityId === 'shape_direction_switch') return { kind: 'shape', ...shapeTimeline(record) };
   if (activityId === 'recall_answer' || activityId === 'listening_in_noise') return { kind: 'story', ...storyTimeline(activityId, record) };
   return null;
+}
+
+// ---------------------------------------------------------------- 세션 기록 drawings: result classes, summaries and the tables behind the charts
+/** The result class of one item from its tags (null = no tag at all): 'none' = no key pressed, 'late', 'right', else 'wrong'. */
+export function outcomeOf(tags) {
+  const t = tags ?? [];
+  if (!t.length) return null;
+  if (t.includes('OMI')) return 'none';
+  if (t.includes('LAT')) return 'late';
+  if (t.some((g) => g === 'COR' || g === 'CRJ' || g === 'HIT')) return 'right';
+  return 'wrong';
+}
+/** 노래 속 단어 찾기 summary: M (targets pressed in time, HIT) of N (all target words) and how many were late. */
+export function songSummary(trials) {
+  const targets = trials.flatMap((t) => t.targets);
+  return { hit: targets.filter((x) => (x.tags ?? []).includes('HIT')).length, late: targets.filter((x) => (x.tags ?? []).includes('LAT') && !(x.tags ?? []).includes('HIT')).length, total: targets.length };
+}
+export function songRowsTable(trials) {
+  return { head: ['노래(제시어)', '구분', '시각', '내용'], rows: trials.flatMap((t) => songTable(t).rows.map((r) => [`${t.trialId} (${t.targetWord})`, ...r])) };
+}
+const shortSecs = (ms) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)}초` : '-');
+const rtText = (v) => (Number.isFinite(v) ? v : '-');
+export function flagsTable(t) {
+  return { head: ['번호', '지시', '기대 키', '금지 키', '누른 키', '결과', '반응시간(ms)'], rows: t.items.map((it, i) => [i + 1, it.text || '-',
+    it.expected.length ? it.expected.map(keyLabel).join(' → ') : '누르지 않기', it.forbidden.length ? it.forbidden.map(keyLabel).join(', ') : '-',
+    t.presses.filter((p) => p.itemIndex === i).map((p) => `${p.name} (${shortSecs(p.atMs)})`).join(', ') || '-', tagsText(it.tags), rtText(it.rtMs)]) };
+}
+const RULE_KO = Object.freeze({ shape: '모양', direction: '방향' });
+export function shapeTable(t) {
+  return { head: ['번호', '규칙', '단서', '자극', '정답 키', '누른 키', '결과', '반응시간(ms)'], rows: t.items.map((it, i) => [i + 1, RULE_KO[it.rule] ?? '-',
+    it.cueAtMs === null ? '없음' : `${RULE_KO[it.cueRule] ?? ''} 단서 (${shortSecs(it.cueAtMs)})`, it.stimulus || '-', it.correctKey ? keyLabel(it.correctKey) : '-',
+    t.presses.filter((p) => p.atMs >= it.windowStartMs && p.atMs < it.windowEndMs).map((p) => `${p.name} (${shortSecs(p.atMs)})`).join(', ') || '-', tagsText(it.tags), rtText(it.rtMs)]) };
+}
+/** 지시키 누르기, one row per instruction sentence: the sentence put into words from its DSL (the spoken text itself is not saved), expected vs pressed keys, the result of each instruction. */
+export function instructionRows(trials) {
+  const words = (ins) => `${ins.keyName} ${ins.negated ? '누르지 않기' : `${ins.count}번`}`;
+  return { head: ['번호', '지시(말로 풀어 씀)', '기대', '누른 키', '결과'], rows: trials.filter((t) => !t.practice).map((t, i) => [i + 1, t.instructions.map(words).join(', '), t.instructions.map((ins) => (ins.negated ? '(누르지 않음)' : Array(ins.count).fill(ins.keyName).join(' '))).join(' → '),
+    t.presses.filter((p) => p.inTrial).map((p) => p.name).join(', ') || '-', t.instructions.map((x) => tagsText(x.tags)).join(' / ')]) };
 }
 
 /** The right model for an activity id (null when the activity has no special view). */
