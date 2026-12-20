@@ -69,9 +69,9 @@ describe('stimulus provider', () => {
     expect(a).toEqual(b);
   });
 
-  it('the real ported scripts are all usable with the real manifest data (6 scripts)', async () => {
+  it('the real ported scripts are all usable with the real manifest data (6 older + 26 demo2 scripts)', async () => {
     const doc = JSON.parse(readFileSync('public/audio/voice_reaction/manifest.web.json', 'utf-8'));
     const m = await createStimulusProvider({ loader: stubLoader(doc.clips) }).voiceReaction();
-    expect(m.scriptIds).toEqual(['demo_001', 'demo_002', 'demo_003', 'demo_004', 'proto_001', 'proto_002']);
+    expect(m.scriptIds).toEqual(['demo_001', 'demo_002', 'demo_003', 'demo_004', ...Array.from({ length: 26 }, (_, i) => `demo_v${String(i + 1).padStart(2, '0')}`), 'proto_001', 'proto_002']);
   });
 });

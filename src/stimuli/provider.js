@@ -10,6 +10,7 @@ import { createAudioLoader } from '../audio/index.js';
 import { parseScript } from '../activities/voiceReaction/problemBuilder.js';
 import regularScripts from './legacy/voice_scripts.regular.json';
 import demoScripts from './legacy/voice_scripts.demo.json';
+import demo2Scripts from './legacy/voice_scripts.demo2.json';
 import voiceSettings from './legacy/voice_reaction.settings.json';
 import excluded from '../config/excludedStimuli.json';
 import { clipTable } from '../activities/common.js';
@@ -47,7 +48,7 @@ export const clipMs = (clip) => (!clip ? null : (clip.duration_ms ?? (clip.bytes
 
 export function createStimulusProvider({
   loader = createAudioLoader(), mode = 'regular', folders = AUDIO_FOLDERS,
-  scripts = { ...regularScripts.scripts, ...demoScripts.scripts }, settings = voiceSettings,
+  scripts = { ...regularScripts.scripts, ...demoScripts.scripts, ...demo2Scripts.scripts }, settings = voiceSettings,
 } = {}) {
   const folderOf = (activityId) => {
     const folder = folders[activityId];

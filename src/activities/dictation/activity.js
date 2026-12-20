@@ -20,15 +20,18 @@ export const ACTIVITY_ID = 'dictation';
 export const GUIDE_TEXT = '문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요.';
 export const GUIDE_KEYS = ['enter'];
 const START_LEAD_S = 0.15;
+const blockRange = (sizes, b, per) => { const start = sizes ? sizes.slice(0, b).reduce((a, n) => a + n, 0) : b * per; return { start, count: sizes ? sizes[b] : per }; };
 
 const pickSentence = (s) => ({ sentence_id: s.sentence_id, text: s.text, word_count: s.word_count, difficulty_level: s.difficulty_level, words: s.words });
 
 export function createDictationActivity({
   material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window, onJudgment,
   speech, inputMode, inputInfo = {}, maxAnswerMs = (settings.maxListenS ?? 20) * 1000,
+  fixedBlocks = null, // DEMO: blocks of sentence ids played exactly as given, in this order (no balanced order); null = the normal order
 }) {
   const input = createInputSession({ mode: inputMode, inputInfo }); // the input of THIS session: may fall back to the keyboard
-  const total = volume.blocks * volume.itemsPerBlock;
+  const sizes = fixedBlocks ? fixedBlocks.map((b) => b.length) : null;
+  const total = sizes ? sizes.reduce((a, n) => a + n, 0) : volume.blocks * volume.itemsPerBlock;
   let order = [];
   const buffers = new Map();
   const loadBuffer = async (clipId) => {
@@ -41,8 +44,10 @@ export function createDictationActivity({
     order: () => order,
 
     async load(ctx) {
-      if (total > material.sentences.length) throw new RangeError(`only ${material.sentences.length} sentences are available, ${total} were requested`);
-      order = buildBalancedOrder(material.sentences, new PyRandom(seed)).slice(0, total);
+      if (!fixedBlocks && total > material.sentences.length) throw new RangeError(`only ${material.sentences.length} sentences are available, ${total} were requested`);
+      order = fixedBlocks
+        ? fixedBlocks.flat().map((id) => material.sentences.find((s) => s.sentence_id === id) ?? (() => { throw new RangeError(`sentence ${id} is not available`); })())
+        : buildBalancedOrder(material.sentences, new PyRandom(seed)).slice(0, total);
       ctx.recorder.set('sessionSeed', seed);
       ctx.recorder.set('inputMode', inputMode);
       ctx.recorder.set('recognizer', speech.info(inputMode));
@@ -53,11 +58,12 @@ export function createDictationActivity({
 
     async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal); },
 
-    blockCount: () => volume.blocks,
+    blockCount: () => (sizes ? sizes.length : volume.blocks),
 
     async runBlock(ctx, b) {
-      for (let j = 0; j < volume.itemsPerBlock; j += 1) {
-        const index = b * volume.itemsPerBlock + j;
+      const { start, count } = blockRange(sizes, b, volume.itemsPerBlock);
+      for (let j = 0; j < count; j += 1) {
+        const index = start + j;
         await ctx.runProblem(`b${b + 1}t${j + 1}`, (run) => playTrial(ctx, `b${b + 1}t${j + 1}`, order[index], run));
         if (index < total - 1) await wait(settings.betweenTrialsMs, ctx.signal);
       }

@@ -9,6 +9,7 @@ import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
 import { createTouchPad } from './touchPad.js';
 import { setKeyNameOverrides } from './keyImages.js';
+import { demoBundleBlocks, demoExtraBlocks } from '../demo/demoMode.js'; // DEMO build only: null otherwise
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, USER_ABORT_REASON, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
@@ -332,7 +333,7 @@ export function createApp({ root, services }) {
       const plan = today.record.data.plan;
       pendingTodayView = 'resume';
       frame(h('p', { class: 'resume-name' }, today.next ? `${nameOf(today.next.activityId)}부터 이어서 해요.` : '하루를 마무리해요.'),
-        h('button', { type: 'button', class: 'resume-today', onclick: () => runPlan(plan.map((p) => ({ activityId: p.activityId, ...(p.plannedBlocks >= 1 ? { volume: { blocks: p.plannedBlocks, itemsPerBlock: p.plannedItemsPerBlock } } : {}) })), 'regular', userId, null, today.record) }, '이어서 하기'));
+        h('button', { type: 'button', class: 'resume-today', onclick: () => runPlan(plan.map((p) => { const blocks = demoBundleBlocks(p.activityId, today.record.data.allocation?.bundles?.[p.activityId]); return { activityId: p.activityId, ...(p.plannedBlocks >= 1 ? { volume: { blocks: p.plannedBlocks, itemsPerBlock: p.plannedItemsPerBlock } } : {}), ...(blocks ? { fixedBlocks: blocks } : {}) }; }), 'regular', userId, null, today.record) }, '이어서 하기'));
       return;
     }
     const todays = await services.personalization.getTodaysActivities(userId);
@@ -350,7 +351,7 @@ export function createApp({ root, services }) {
         return;
       }
       const targetOf = (id) => allocation?.chosen?.find((c) => c.id === id)?.targetSeconds ?? null; // a day row with totalMinutes gives every activity a time target
-      await runPlan(todays.map((id) => ({ activityId: id, preferred: id === chosen, targetSeconds: targetOf(id) })), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
+      await runPlan(todays.map((id) => { const blocks = demoBundleBlocks(id, allocation?.bundles?.[id]); return { activityId: id, preferred: id === chosen, targetSeconds: targetOf(id), ...(blocks ? { fixedBlocks: blocks, volume: { blocks: blocks.length, itemsPerBlock: blocks[0].length } } : {}) }; }), 'regular', userId, { todays: [...todays], chosen, ...(allocation ? { allocation } : {}) });
     } }, '시작');
     pendingTodayView = 'full';
     frame(
@@ -479,6 +480,7 @@ export function createApp({ root, services }) {
       if (!hasModule(entry.activityId)) throw new Error(`activity "${entry.activityId}" is not available yet`);
       const provider = services.createProvider(mode);
       const mod = ACTIVITY_MODULES[entry.activityId];
+      if (!entry.fixedBlocks) { const extra = demoExtraBlocks(entry.activityId); if (extra) { entry.fixedBlocks = extra; entry.volume = { blocks: extra.length, itemsPerBlock: extra[0].length }; } } // DEMO: extra_* bundles
       const material = await mod.load(provider);
       const itemStimulusS = mod.itemStimulusS(material);
       const clips = clipSeconds(await provider.flowSounds(), entry.activityId);
@@ -581,6 +583,7 @@ export function createApp({ root, services }) {
     refreshChrome();
     const activity = mod.create({
       material, provider, volume, settings, keyTarget: services.win, wait: services.wait, ...inputArgs,
+      ...(entry.fixedBlocks ? { fixedBlocks: entry.fixedBlocks } : {}), // DEMO bundle: also on a resume (the same items; the block to continue from comes from the restore)
       ...(restore ? { seed: restore.seed, noiseStart: restore.noiseStart } : {}),
       ui: {
         // the guide is spoken when the guide screen appears and stops when it is left (the 확인 button stays; no auto-start)

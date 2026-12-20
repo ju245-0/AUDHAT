@@ -8,7 +8,46 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** The demo day schedule (rows for allocateDay, mode 'fixed'); slot C is plan.slotC ([TBD]). */
 export function buildDemoSchedule(p = plan) {
   const ids = { ...p.slots, C: p.slotC };
-  return p.days.map((d) => ({ fromDay: d.day, toDay: d.day, mode: 'fixed', activities: d.slots.map((s) => ids[s]), totalMinutes: d.totalMinutes }));
+  return p.days.map((d) => {
+    const activities = d.slots.map((s) => ids[s]);
+    const bundles = bundlesOfDay(d.day, activities, p);
+    return { fromDay: d.day, toDay: d.day, mode: 'fixed', activities, totalMinutes: d.totalMinutes, ...(bundles ? { bundles } : {}) };
+  });
+}
+/** DEMO: the bundle slot letter of an activity in the plan (ㄱ listening_in_noise, ㄴ instruction_key, ㄷ song_word); bundle name = "day<N>_<letter>". */
+const SLOT_LETTER = { listening_in_noise: 'ㄱ', instruction_key: 'ㄴ', song_word: 'ㄷ' };
+const PER_BLOCK_ACTIVITIES = ['listening_in_noise', 'recall_answer', 'voice_reaction', 'dictation'];
+
+/** DEMO: the bundle of each activity of the day that has one ({ activityId: bundle name }), or null. */
+export function bundlesOfDay(day, activities, p = plan) {
+  const out = {};
+  for (const id of activities) {
+    const name = SLOT_LETTER[id] ? `day${day}_${SLOT_LETTER[id]}` : null;
+    if (name && demoBundleBlocks(id, name, p, true)) out[id] = name;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/**
+ * The blocks of a bundle: instruction_key = blocks of DSL strings, song_word = blocks of song ids, the story / voice / dictation
+ * activities = their id list cut into blocks of plan.activityBlocks[id].perBlock. null when there is none (also outside the demo build).
+ */
+export function demoBundleBlocks(activityId, name, p = plan, force = false) {
+  if ((!DEMO && !force) || !name) return null;
+  if (activityId === 'instruction_key') return p.instructionKeyBundles?.bundles?.[name] ?? null;
+  if (activityId === 'song_word') return p.songBundles?.bundles?.[name] ?? null;
+  if (!PER_BLOCK_ACTIVITIES.includes(activityId)) return null;
+  const ids = p.storyBundles?.[activityId]?.[name];
+  const per = p.activityBlocks?.[activityId]?.perBlock;
+  if (!ids?.length || !per || ids.length % per !== 0) return null;
+  return Array.from({ length: ids.length / per }, (_, i) => ids.slice(i * per, (i + 1) * per));
+}
+/** DEMO: recall_answer / voice_reaction / dictation are not in the 7-day plan; they play an "extra_*" bundle: the one named in the address (?demoBundle=extra_recall_2), else the first. */
+export function demoExtraBlocks(activityId, { search = globalThis.location?.search ?? '', p = plan, force = false } = {}) {
+  if (!DEMO && !force) return null;
+  const names = Object.keys(p.storyBundles?.[activityId] ?? {}).filter((n) => n.startsWith('extra_'));
+  const want = new URLSearchParams(search).get('demoBundle');
+  const name = names.includes(want) ? want : names[0];
+  return name ? demoBundleBlocks(activityId, name, p, true) : null;
 }
 export const demoSchedule = () => (DEMO ? buildDemoSchedule() : null);
 

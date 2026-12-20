@@ -86,6 +86,23 @@ function addStep7Stimuli(add) {
   const lin = readJson('src/stimuli/legacy/listening_in_noise.bank.json');
   for (const s of lin.stories) stim('listening_in_noise', passageClipId(s.difficulty_metadata?.tts_text ?? s.text), s.difficulty_metadata?.tts_text ?? s.text);
   for (const q of lin.questions) stim('listening_in_noise', q.question_id, q.question_text);
+  addDemoBankStimuli(stim, add);
+}
+
+/** Demo banks imported from docs/demo_data (DEMO_R*, DEMO_D*, LIN_D*, demo_v*): new clips only, made in the regular audio folders under their own ids
+ *  (the older demo clips come from legacy demo_content and are not listed here). Voice scripts: every line x the 3 voices. */
+export const VOICE_POOL = ['ko-KR-SunHiNeural', 'ko-KR-InJoonNeural', 'ko-KR-HyunsuMultilingualNeural'];
+function addDemoBankStimuli(stim, add) {
+  const recall = readJson('src/stimuli/legacy/recall_answer.bank.json').demo;
+  for (const s of recall.stories) if (/^DEMO_R\d+$/.test(s.story_id)) stim('recall_answer', s.story_id, s.text);
+  for (const q of recall.questions) if (/^DEMO_R\d+Q/.test(q.question_id)) stim('recall_answer', q.question_id, q.question_text);
+  for (const s of readJson('src/stimuli/legacy/dictation.sentences.json').demo) if (/^DEMO_D\d+$/.test(s.sentence_id)) stim('dictation', s.sentence_id, s.text);
+  const scripts = readJson('src/stimuli/legacy/voice_scripts.demo2.json').scripts;
+  for (const [scriptId, lines] of Object.entries(scripts)) {
+    lines.forEach(([, text], index) => {
+      for (const voice of VOICE_POOL) add({ id: `stim_voice_reaction_${scriptId}_${index}_${voice}`, folder: 'voice_reaction', file: `${scriptId}_${index}_${voice}.mp3`, kind: 'stimulus', voice, text, script_id: scriptId, index });
+    });
+  }
 }
 
 /** legacy passage_clip_id: "pass_" + the first 12 hex characters of sha1(text) */

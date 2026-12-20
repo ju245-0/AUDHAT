@@ -128,7 +128,7 @@ describe('voice reaction activity (fake audio, fake keys)', () => {
   });
 
   it('refuses to run when the stimulus pool has fewer scripts than requested', async () => {
-    await expect(run({ volume: { blocks: 3, itemsPerBlock: 3 } })).rejects.toThrow(RangeError);
+    await expect(run({ volume: { blocks: 6, itemsPerBlock: 6 } })).rejects.toThrow(RangeError);
   });
 
   it('check mode: the judgment info (units, presses, windows) is handed over after each problem', async () => {

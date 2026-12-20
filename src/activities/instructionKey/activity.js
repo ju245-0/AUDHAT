@@ -39,6 +39,7 @@ export function effectiveEnter(presses, audioEndMs) {
 
 export function createInstructionKeyActivity({
   material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window, onJudgment,
+  fixedBlocks = null, // DEMO: blocks of DSL strings played exactly as given (no assembly); null = the normal assembly
 }) {
   let plan = { practice: [], blocks: [] };
   const buffers = new Map();
@@ -53,7 +54,9 @@ export function createInstructionKeyActivity({
     plan: () => plan,
 
     async load(ctx) {
-      plan = assembleSession(seed, material.dsls(), volume.itemsPerBlock, volume.blocks, settings.practiceDsls, settings.balance);
+      plan = fixedBlocks
+        ? { practice: settings.practiceDsls.map(parseDsl), blocks: fixedBlocks.map((block) => block.map(parseDsl)) }
+        : assembleSession(seed, material.dsls(), volume.itemsPerBlock, volume.blocks, settings.practiceDsls, settings.balance);
       ctx.recorder.set('sessionSeed', seed);
       const all = [...plan.practice, ...plan.blocks.flat()];
       const missing = all.filter((it) => !clipOf(it));

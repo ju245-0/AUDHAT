@@ -235,7 +235,7 @@ export function allocateDay(settings, activityElementLinks, elementScores, activ
 
   // 1. schedule row says what kind of day it is
   if (row?.mode === 'all') return finish([...pool].sort((a, b) => eff.tiebreak.indexOf(a) - eff.tiebreak.indexOf(b)), 'all', 'schedule');
-  if (row?.mode === 'fixed') return finish((row.activities ?? []).filter((a) => pool.includes(a)), 'fixed', 'schedule');
+  if (row?.mode === 'fixed') return finish((row.activities ?? []).filter((a) => pool.includes(a)), 'fixed', 'schedule', row.bundles ? { bundles: { ...row.bundles } } : {}); // bundles (DEMO): { activityId: bundle name } the app plays as given
   if (row?.mode === 'rotation') return finish(rotationPick(pool, count, dayIndex, eff.tiebreak), 'rotation', 'schedule');
   if (!row && dayIndex <= eff.startupDays) return finish(rotationPick(pool, count, dayIndex, eff.tiebreak), 'rotation', 'startup');
 

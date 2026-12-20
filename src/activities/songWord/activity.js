@@ -7,6 +7,8 @@ import { playScript } from '../framework/scriptPlayer.js';
 import { addPressesRaw, guarded, onsetsOf, presentedOf, pressesOf } from '../common.js';
 import { tagTargets } from './tagging.js';
 
+const blockRange = (sizes, b, per) => { const start = sizes ? sizes.slice(0, b).reduce((a, n) => a + n, 0) : b * per; return { start, count: sizes ? sizes[b] : per }; };
+
 export const ACTIVITY_ID = 'song_word';
 export const GUIDE_KEYS = ['space'];
 export const GUIDE_TEXT = '노래마다 제시어를 알려드려요. 노래 속에서 제시어가 들릴 때마다 스페이스바를 누르세요.';
@@ -17,8 +19,10 @@ export const GUIDE_TEXT = '노래마다 제시어를 알려드려요. 노래 속
  */
 export function createSongWordActivity({
   material, provider, volume, settings, seed = 0, ui = {}, wait = abortableWait, keyTarget = globalThis.window, onJudgment,
+  fixedBlocks = null, // DEMO: blocks of song ids played exactly as given, in this order (blocks may differ in size; a song may repeat); null = pool order
 }) {
-  const total = volume.blocks * volume.itemsPerBlock;
+  const sizes = fixedBlocks ? fixedBlocks.map((b) => b.length) : null;
+  const total = sizes ? sizes.reduce((a, n) => a + n, 0) : volume.blocks * volume.itemsPerBlock;
   let songs = [];
   const buffers = new Map();
   const loadBuffer = async (clipId) => {
@@ -29,16 +33,19 @@ export function createSongWordActivity({
     id: ACTIVITY_ID,
     songs: () => songs,
     async load(ctx) {
-      if (total > material.songs.length) throw new RangeError(`only ${material.songs.length} songs are available, ${total} were requested`);
-      songs = material.songs.slice(0, total); // [ASSUMPTION] pool order; no shuffle (the pool is small)
+      if (!fixedBlocks && total > material.songs.length) throw new RangeError(`only ${material.songs.length} songs are available, ${total} were requested`);
+      songs = fixedBlocks // [ASSUMPTION] pool order; no shuffle (the pool is small); DEMO bundle: exactly the listed ids
+        ? fixedBlocks.flat().map((id) => material.songs.find((s) => s.id === id) ?? (() => { throw new RangeError(`song ${id} is not available`); })())
+        : material.songs.slice(0, total);
       ctx.recorder.set('sessionSeed', seed);
       for (const s of songs) await loadBuffer(s.clipId);
     },
     async intro(ctx) { await guarded(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal); },
-    blockCount: () => volume.blocks,
+    blockCount: () => (sizes ? sizes.length : volume.blocks),
     async runBlock(ctx, b) {
-      for (let j = 0; j < volume.itemsPerBlock; j += 1) {
-        const index = b * volume.itemsPerBlock + j;
+      const { start, count } = blockRange(sizes, b, volume.itemsPerBlock);
+      for (let j = 0; j < count; j += 1) {
+        const index = start + j;
         const song = songs[index];
         await ctx.runProblem(`s${index + 1}`, (run) => playSong(ctx, `s${index + 1}`, song, run));
         if (index < total - 1) await wait(settings.betweenSongsS * 1000, ctx.signal);

@@ -173,8 +173,8 @@ describe('settings screen (test / demo)', () => {
   it('shows the legacy-style warning when the pool has fewer problems than requested', async () => {
     await openSettings();
     q(`${VR} .sel`).click();
-    typeInto(`${VR} .blocks`, '3'); typeInto(`${VR} .items`, '5');
-    expect(q('.warnings').textContent).toMatch(/목소리 반응하기: 문제은행에 6개뿐이라 요청한 15문제 중 6문제만 출제됩니다\./);
+    typeInto(`${VR} .blocks`, '8'); typeInto(`${VR} .items`, '5');
+    expect(q('.warnings').textContent).toMatch(/목소리 반응하기: 문제은행에 32개뿐이라 요청한 40문제 중 32문제만 출제됩니다\./);
   });
   it('out-of-range numbers are brought back into range', async () => {
     await openSettings();

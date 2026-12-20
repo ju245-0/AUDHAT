@@ -64,6 +64,12 @@ def main() -> int:
     if "--force-ids" in sys.argv:
         force = {x for x in sys.argv[sys.argv.index("--force-ids") + 1].split(",") if x}
     items = json.loads(TEXTS.read_text(encoding="utf-8"))["items"]
+    if "--folders" in sys.argv:  # optional: only these folders (comma separated), e.g. to run the 936 voice clips last / in chunks
+        only = set(sys.argv[sys.argv.index("--folders") + 1].split(","))
+        items = [i for i in items if i["folder"] in only]
+    limit = None
+    if "--limit" in sys.argv:  # optional: stop after N NEW clips (chunked runs); clips that already exist are only measured
+        limit = int(sys.argv[sys.argv.index("--limit") + 1])
     sidecar = json.loads(SIDECAR.read_text(encoding="utf-8")) if SIDECAR.exists() else {}
     made, kept, failed = [], [], []
     for item in items:
@@ -75,6 +81,8 @@ def main() -> int:
             ok, duration, reason = verify(dest)  # never overwrite: only measure
             (kept if ok else failed).append(item["id"] if ok else f'{item["id"]} ({reason})')
         else:
+            if limit is not None and len(made) >= limit:
+                continue  # chunked run: the rest is made by the next run
             with tempfile.TemporaryDirectory() as tmp:
                 tmp_file = Path(tmp) / item["file"]
                 try:

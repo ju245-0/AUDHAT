@@ -24,6 +24,8 @@ const BEEP_MS = 200;
 const AFTER_BEEP_S = 0.2; // plus gapMs: first utterance starts this long after the beep ends  [ASSUMPTION]
 const START_LEAD_S = 0.15; // schedule a little ahead of "now" so the start is not late
 
+const blockRange = (sizes, b, per) => { const start = sizes ? sizes.slice(0, b).reduce((a, n) => a + n, 0) : b * per; return { start, count: sizes ? sizes[b] : per }; };
+
 /**
  * @param {object} options
  * @param {object} options.material      provider.voiceReaction()
@@ -39,10 +41,12 @@ const START_LEAD_S = 0.15; // schedule a little ahead of "now" so the start is n
 export function createVoiceReactionActivity({
   material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 31), ui = {}, wait = abortableWait,
   keyTarget = globalThis.window, onJudgment,
+  fixedBlocks = null, // DEMO: blocks of script ids played exactly as given, in this order (no shuffle); null = shuffled draw
 }) {
   let problems = [];
   const buffers = new Map(); // clipId -> AudioBuffer
-  const total = volume.blocks * volume.itemsPerBlock;
+  const sizes = fixedBlocks ? fixedBlocks.map((b) => b.length) : null;
+  const total = sizes ? sizes.reduce((a, n) => a + n, 0) : volume.blocks * volume.itemsPerBlock;
 
   async function clip(clipId) {
     if (!buffers.has(clipId)) buffers.set(clipId, (await provider.loadClip(ACTIVITY_ID, clipId)).buffer);
@@ -55,9 +59,10 @@ export function createVoiceReactionActivity({
 
     async load(ctx) {
       const rng = new PyRandom(seed);
-      const ids = [...material.scriptIds];
-      if (total > ids.length) throw new RangeError(`only ${ids.length} scripts are available, ${total} problems were requested`);
-      rng.shuffle(ids);
+      const ids = fixedBlocks ? fixedBlocks.flat() : [...material.scriptIds];
+      if (fixedBlocks) { for (const id of ids) if (!material.scripts[id]) throw new RangeError(`script ${id} is not available`); }
+      else if (total > ids.length) throw new RangeError(`only ${ids.length} scripts are available, ${total} problems were requested`);
+      if (!fixedBlocks) rng.shuffle(ids);
       problems = ids.slice(0, total).map((scriptId, i) => {
         const problemSeed = rng.randbelow(2 ** 31);
         const p = buildProblem(scriptId, material.scripts[scriptId], material.lookupClip, problemSeed, settings.voicePool);
@@ -74,11 +79,12 @@ export function createVoiceReactionActivity({
       await raceAbort(ui.showGuide?.(GUIDE_TEXT, { keys: GUIDE_KEYS }), ctx.signal);
     },
 
-    blockCount: () => volume.blocks,
+    blockCount: () => (sizes ? sizes.length : volume.blocks),
 
     async runBlock(ctx, blockIndex) {
-      for (let j = 0; j < volume.itemsPerBlock; j += 1) {
-        const index = blockIndex * volume.itemsPerBlock + j;
+      const { start, count } = blockRange(sizes, blockIndex, volume.itemsPerBlock);
+      for (let j = 0; j < count; j += 1) {
+        const index = start + j;
         const problem = problems[index];
         const outcome = await ctx.runProblem(problem.trialId, (run) => playProblem(ctx, problem, run));
         if (outcome?.skipped) { ui.showStatus?.('skipped', { trialId: problem.trialId }); }

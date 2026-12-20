@@ -17,6 +17,7 @@ import { mixPassage } from './noiseMix.js';
 import { matchResult, rescoreAnswer, tagAnswer } from './tagging.js';
 
 const START_LEAD_S = 0.15;
+const blockRange = (sizes, b, per) => { const start = sizes ? sizes.slice(0, b).reduce((a, n) => a + n, 0) : b * per; return { start, count: sizes ? sizes[b] : per }; };
 const AFTER_BEEP_S = 0.15; // [ASSUMPTION] short silence between a signal tone and the clip
 
 const pickStory = (s) => ({ story_id: s.story_id, text: s.text, info_units: s.info_units, difficulty_metadata: s.difficulty_metadata ?? {} });
@@ -39,9 +40,11 @@ const pickQuestion = (q) => ({
 export function createStoryActivity({
   activityId, guideText, material, provider, volume, settings, seed = Math.floor(Math.random() * 2 ** 30), ui = {}, wait = abortableWait, keyTarget = globalThis.window,
   onJudgment, speech, inputMode, inputInfo = {}, maxAnswerMs, noiseStart = 0,
+  fixedBlocks = null, // DEMO: blocks of story ids played exactly as given, in this order (no slicing of the bank); null = the normal bank order
 }) {
   const input = createInputSession({ mode: inputMode, inputInfo }); // the input of THIS session: may fall back to the keyboard
-  const total = volume.blocks * volume.itemsPerBlock;
+  const sizes = fixedBlocks ? fixedBlocks.map((b) => b.length) : null;
+  const total = sizes ? sizes.reduce((a, n) => a + n, 0) : volume.blocks * volume.itemsPerBlock;
   const noisy = activityId === 'listening_in_noise';
   let plan = null;
   const buffers = new Map();
@@ -57,9 +60,11 @@ export function createStoryActivity({
     plan: () => plan,
 
     async load(ctx) {
-      if (total > material.stories.length) throw new RangeError(`only ${material.stories.length} stories are available, ${total} were requested`);
+      if (!fixedBlocks && total > material.stories.length) throw new RangeError(`only ${material.stories.length} stories are available, ${total} were requested`);
       const rng = new PyRandom(seed);
-      const stories = material.stories.slice(0, total); // legacy: the first stories of the bank, no shuffle
+      const stories = fixedBlocks // legacy: the first stories of the bank, no shuffle; DEMO bundle: exactly the listed ids
+        ? fixedBlocks.flat().map((id) => material.stories.find((s) => s.story_id === id) ?? (() => { throw new RangeError(`story ${id} is not in the bank`); })())
+        : material.stories.slice(0, total);
       const drawn = drawQuestions({ stories, questions: material.questions }, rng, settings.questionsPerStory);
       plan = stories.map((story) => ({ story, questions: drawn.questions.filter((q) => q.story_id === story.story_id).sort((a, b) => a.order_in_block - b.order_in_block) }));
       for (const p of plan) if (p.questions.length !== settings.questionsPerStory) throw new RangeError(`story ${p.story.story_id} has ${p.questions.length} questions`);
@@ -78,11 +83,12 @@ export function createStoryActivity({
 
     async intro(ctx) { await guarded(ui.showGuide?.(guideText, { keys: ['enter'] }), ctx.signal); },
 
-    blockCount: () => volume.blocks,
+    blockCount: () => (sizes ? sizes.length : volume.blocks),
 
     async runBlock(ctx, b) {
-      for (let j = 0; j < volume.itemsPerBlock; j += 1) {
-        const index = b * volume.itemsPerBlock + j;
+      const { start, count } = blockRange(sizes, b, volume.itemsPerBlock);
+      for (let j = 0; j < count; j += 1) {
+        const index = start + j;
         const base = `b${b + 1}s${j + 1}`;
         const { story, questions } = plan[index];
         await ctx.runProblem(`${base}:story`, (run) => playStory(ctx, `${base}:story`, story, run));
