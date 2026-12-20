@@ -172,7 +172,7 @@ export function createStimulusProvider({
     /** Step 7. Story + question material of 기억하고 답변하기 / 소음 속 듣기 (shared shape). Stories / questions without a usable clip are left out. */
     async recallAnswer() { return this.storyBank('recall_answer', mode === 'demo' ? recallBank.demo : recallBank.regular, (s) => s.story_id); },
     async listeningInNoise() {
-      const material = await this.storyBank('listening_in_noise', linBank, (s, byText) => byText.get(s.text) ?? null);
+      const material = await this.storyBank('listening_in_noise', linBank, (s, byText) => byText.get(s.difficulty_metadata?.tts_text ?? s.text) ?? null);
       const clips = (await this.listClips('listening_in_noise')).filter((c) => (c.bytes ?? 1) > 0 && c.meta?.voice && String(c.id).startsWith('bab_'));
       return { ...material, babble: clips.map((c) => ({ clipId: c.id, voice: c.meta.voice })) };
     },

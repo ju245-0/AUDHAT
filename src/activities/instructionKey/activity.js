@@ -13,7 +13,7 @@ import { assembleSession, expectedKeys, parseDsl } from './items.js';
 import { tagInstructionKey } from './tagging.js';
 
 export const ACTIVITY_ID = 'instruction_key';
-export const GUIDE_TEXT = '문장을 잘 듣고, 말한 대로 세모 버튼과 네모 버튼을 누르세요. 지시가 하나 끝날 때마다 스페이스를 한 번 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 문장이 끝나고 다 눌렀으면 엔터를 누르세요. 그러면 다음으로 넘어가요. 먼저 연습을 해 볼게요.';
+export const GUIDE_TEXT = '문장을 잘 듣고, 횟수에 맞춰 세모 버튼과 네모 버튼을 누르세요. 한 문장 안에서 지시가 하나 끝날 때마다 스페이스를 한 번 누르고, 문장이 끝나고 버튼을 다 누르면 엔터를 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 먼저 연습을 해 볼게요.';
 export const GUIDE_KEYS = ['t', 's', 'space', 'enter'];
 const START_LEAD_S = 0.15;
 

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Design / responsive AUDIT tooling (no app code is touched): captures every distinct screen at 5 sizes from the PRODUCTION build served by the real
 // server on a temporary, seeded database. Output: e2e-artifacts/screens/<screen>__<w>x<h>.png (git-ignored) + metrics.json (automatic layout facts).
@@ -14,7 +15,7 @@ const SIZES = [[1280, 800], [1024, 600], [768, 1024], [1024, 768], [390, 844]];
 const DEADLINE = Date.now() + 9.3 * 60 * 1000;
 const dir = mkdtempSync(join(tmpdir(), 'audhat-screens-'));
 const dbPath = join(dir, 'screens.sqlite');
-const PW = 'screens-password-1';
+const PW = process.env.E2E_PASSWORD || `e2e-${randomBytes(9).toString('hex')}`;
 const metrics = []; const skipped = []; const captured = [];
 
 const created = spawnSync(process.execPath, ['dist-server/createAdmin.js'], { env: { ...process.env, AUDHAT_DB_PATH: dbPath, AUDHAT_ADMIN_LOGIN_ID: 'scr.admin', AUDHAT_ADMIN_PASSWORD: PW }, encoding: 'utf8' });

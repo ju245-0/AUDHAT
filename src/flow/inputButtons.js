@@ -10,5 +10,6 @@ export function inputButtonsOf(activityId, { method = inputConfig.method } = {})
   const row = table.activities[activityId];
   if (!row) return { keys: [], text: '' };
   if (row.kind === 'speech') return { keys: [], text: method === 'keyboard' ? table.keyboardText : table.speechText };
+  if (row.kind === 'keyboard') return { keys: [], text: table.keyboardText };
   return { keys: [...row.keys], text: '' };
 }

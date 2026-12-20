@@ -8,7 +8,7 @@
       "file": "guide_instruction_key.mp3",
       "kind": "guide",
       "activityId": "instruction_key",
-      "text": "문장을 잘 듣고, 말한 대로 세모 버튼과 네모 버튼을 누르세요. 지시가 하나 끝날 때마다 스페이스를 한 번 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 문장이 끝나고 다 눌렀으면 엔터를 누르세요. 그러면 다음으로 넘어가요. 먼저 연습을 해 볼게요."
+      "text": "문장을 잘 듣고, 횟수에 맞춰 세모 버튼과 네모 버튼을 누르세요. 한 문장 안에서 지시가 하나 끝날 때마다 스페이스를 한 번 누르고, 문장이 끝나고 버튼을 다 누르면 엔터를 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 먼저 연습을 해 볼게요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -17,7 +17,7 @@
       "file": "guide_cheongbaek_flags.mp3",
       "kind": "guide",
       "activityId": "cheongbaek_flags",
-      "text": "지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 하양 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요."
+      "text": "지시를 듣고 해당하는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -26,7 +26,7 @@
       "file": "guide_shape_direction_switch.mp3",
       "kind": "guide",
       "activityId": "shape_direction_switch",
-      "text": "먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 하양 위 버튼과 하양 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요."
+      "text": "먼저 두 가지 규칙인 모양이나 방향 중 하나를 알려 주는 말이 나와요. 규칙이 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 규칙이 나올 때까지 동일한 규칙을 계속 사용하세요. 먼저 연습을 해 볼게요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -44,7 +44,7 @@
       "file": "guide_song_word.mp3",
       "kind": "guide",
       "activityId": "song_word",
-      "text": "노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요."
+      "text": "노래마다 제시어를 알려드려요. 노래 속에서 제시어가 들릴 때마다 스페이스바를 누르세요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -53,7 +53,7 @@
       "file": "guide_recall_answer.mp3",
       "kind": "guide",
       "activityId": "recall_answer",
-      "text": "이야기를 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답이 여러 개이면 쉼표로 구분하세요. 답을 마치면 엔터를 누르세요."
+      "text": "이야기를 듣고, 이어지는 질문에 답하세요. 질문이 끝난 뒤 입력창에 십 초 안에 답을 입력하세요. 답은 단어로만 입력하고, 답을 마치면 엔터를 눌러 답변을 제출하세요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -62,7 +62,7 @@
       "file": "guide_listening_in_noise.mp3",
       "kind": "guide",
       "activityId": "listening_in_noise",
-      "text": "웅성거리는 소리 속에서 한 사람이 말해요. 그 사람의 말을 잘 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답을 마치면 엔터를 누르세요."
+      "text": "웅성거리는 소리 속에서 들어야 할 목소리를 찾고, 그 사람의 이야기를 잘 들은 뒤 이어지는 질문에 답하세요. 질문이 끝난 뒤 입력창에 십 초 안에 답을 입력하세요. 답은 단어로만 입력하고, 답을 마치면 엔터를 눌러 답변을 제출하세요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -71,7 +71,7 @@
       "file": "guide_dictation.mp3",
       "kind": "guide",
       "activityId": "dictation",
-      "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요. 말하기가 어려울 때는 키보드로 문장을 입력하고 엔터를 누르세요."
+      "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -231,7 +231,7 @@
       "kind": "reward",
       "phrase": 4,
       "blockNumber": 1,
-      "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+      "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -241,7 +241,7 @@
       "kind": "reward",
       "phrase": 4,
       "blockNumber": 2,
-      "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+      "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -251,7 +251,7 @@
       "kind": "reward",
       "phrase": 4,
       "blockNumber": 3,
-      "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+      "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -261,7 +261,7 @@
       "kind": "reward",
       "phrase": 4,
       "blockNumber": 4,
-      "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+      "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -271,7 +271,7 @@
       "kind": "reward",
       "phrase": 4,
       "blockNumber": 5,
-      "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요."
+      "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요."
     },
     {
       "voice": "ko-KR-SunHiNeural",
@@ -670,7 +670,7 @@
       "folder": "recall_answer",
       "file": "S03Q1.mp3",
       "kind": "stimulus",
-      "text": "도현은 누구를 어디에서 만났나요?"
+      "text": "도현은 누구를 만났나요?"
     },
     {
       "voice": "ko-KR-InJoonNeural",
@@ -722,19 +722,19 @@
     },
     {
       "voice": "ko-KR-InJoonNeural",
-      "id": "stim_listening_in_noise_pass_d1adda7daed9",
+      "id": "stim_listening_in_noise_pass_c300c17781e2",
       "folder": "listening_in_noise",
-      "file": "pass_d1adda7daed9.mp3",
+      "file": "pass_c300c17781e2.mp3",
       "kind": "stimulus",
-      "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요."
+      "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 삼층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요."
     },
     {
       "voice": "ko-KR-InJoonNeural",
-      "id": "stim_listening_in_noise_pass_87557b6fe63c",
+      "id": "stim_listening_in_noise_pass_eb894635013a",
       "folder": "listening_in_noise",
-      "file": "pass_87557b6fe63c.mp3",
+      "file": "pass_eb894635013a.mp3",
       "kind": "stimulus",
-      "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요."
+      "text": "승객 여러분께 환승 안내를 드립니다. 이호선에서 육호선으로 갈아타실 분은 3대2 칸에서 내려 주세요. 출구는 오번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7대4 칸에서 내려 주세요."
     },
     {
       "voice": "ko-KR-InJoonNeural",

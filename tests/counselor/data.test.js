@@ -89,7 +89,7 @@ describe('rows, counts, score text', () => {
     expect(activityScoreText(session(), { useProvisional: true })).toMatch(/^\d+점$/);
   });
   it('key names instead of raw codes', () => {
-    expect([keyName('bu'), keyName('wd'), keyName('t'), keyName('space'), keyName('zzz')]).toEqual(['파랑 위', '하양 아래', '세모', '스페이스', 'zzz']);
+    expect([keyName('bu'), keyName('wd'), keyName('t'), keyName('space'), keyName('zzz')]).toEqual(['파랑 위', '흰색 아래', '세모', '스페이스', 'zzz']);
   });
 });
 

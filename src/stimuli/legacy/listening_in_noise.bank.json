@@ -110,7 +110,8 @@
      "time_before": "9시",
      "floor": "3층"
     },
-    "status": "sample_unreviewed"
+    "status": "sample_unreviewed",
+    "tts_text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 삼층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요."
    }
   },
   {
@@ -164,7 +165,8 @@
      "car_before": "3-2",
      "exit": "5번"
     },
-    "status": "sample_unreviewed"
+    "status": "sample_unreviewed",
+    "tts_text": "승객 여러분께 환승 안내를 드립니다. 이호선에서 육호선으로 갈아타실 분은 3대2 칸에서 내려 주세요. 출구는 오번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7대4 칸에서 내려 주세요."
    }
   }
  ],

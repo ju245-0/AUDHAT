@@ -1,4 +1,5 @@
 // The dev seed never dates a synthetic record on today's date, at any time of day: dev.kid1 and dev.kid2 both start the day clean.
+process.env.AUDHAT_DEV_PASSWORD ||= 'test-only-' + Math.random().toString(36).slice(2, 12);
 import { describe, expect, it } from 'vitest';
 import { openDb } from '../../server/db.js';
 import { seedDev } from '../../tools/seedDev/seedData.js';

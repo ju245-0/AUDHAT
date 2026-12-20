@@ -13,7 +13,7 @@ const svg = (tag, attrs = {}, ...kids) => {
 };
 
 export const KEY_NAMES = Object.freeze({
-  bu: '파랑 위', bd: '파랑 아래', wu: '하양 위', wd: '하양 아래', t: '세모', s: '네모', o: 'O', x: 'X', space: '스페이스', enter: '엔터',
+  bu: '파랑 위', bd: '파랑 아래', wu: '흰색 위', wd: '흰색 아래', t: '세모', s: '네모', o: 'O', x: 'X', space: '스페이스', enter: '엔터',
 });
 export const KEY_IDS = Object.freeze(Object.keys(KEY_NAMES));
 
@@ -37,6 +37,11 @@ const DRAW = {
   x: () => [cap(CAP), svg('path', { d: 'M13 13 L35 35 M35 13 L13 35', stroke: INK, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' })],
 };
 
+let nameOverrides = {};
+/** Per-activity key names (모양 방향 바꾸기 calls the white keys just 위 / 아래). Set when an activity starts, cleared when it ends. Names only: no scoring or record uses it. */
+export const setKeyNameOverrides = (o = {}) => { nameOverrides = o; };
+export const nameOfKey = (id) => nameOverrides[id] ?? KEY_NAMES[id];
+
 /** The key as an <svg> element (square 48x48 viewBox; wider for Space and Enter). */
 export function keyImage(id, { size = 44 } = {}) {
   if (!KEY_NAMES[id]) throw new RangeError(`unknown key "${id}"`);
@@ -46,7 +51,7 @@ export function keyImage(id, { size = 44 } = {}) {
     ? [svg('rect', { x: 2, y: 8, width: 92, height: 32, rx: 9, fill: CAP, stroke: LINE, 'stroke-width': 2 }),
       (() => { const t = svg('text', { x: 48, y: 30, 'text-anchor': 'middle', 'font-size': 14, fill: INK, 'font-family': 'sans-serif' }); t.textContent = id === 'space' ? 'Space' : 'Enter ↵'; return t; })()]
     : DRAW[id]();
-  const el = svg('svg', { viewBox: `0 0 ${w} 48`, width: Math.round((size * w) / 48), height: size, role: 'img', 'aria-label': KEY_NAMES[id], class: `key-image key-${id}`, 'data-key': id }, ...parts);
+  const el = svg('svg', { viewBox: `0 0 ${w} 48`, width: Math.round((size * w) / 48), height: size, role: 'img', 'aria-label': nameOfKey(id), class: `key-image key-${id}`, 'data-key': id }, ...parts);
   return el;
 }
 
@@ -55,7 +60,7 @@ export function keyChip(id, { size = 44, caption = true } = {}) {
   const chip = globalThis.document.createElement('span');
   chip.className = 'key-chip';
   chip.append(keyImage(id, { size }));
-  if (caption) { const c = globalThis.document.createElement('span'); c.className = 'key-caption'; c.textContent = KEY_NAMES[id]; chip.append(c); }
+  if (caption) { const c = globalThis.document.createElement('span'); c.className = 'key-caption'; c.textContent = nameOfKey(id); chip.append(c); }
   return chip;
 }
 
