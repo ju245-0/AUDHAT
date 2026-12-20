@@ -140,9 +140,9 @@ describe('screens by account type and the expert tabs', () => {
     open(); await login('kid.one'); await until(() => q('.app-header .logout'), 'logout'); q('.app-header .logout').click();
     await until(() => q('.login-form'), 'login again');
   });
-  it('an expert lands on 상담자 and sees the three tabs 상담자 · 설계자 · 계정 발급 in that order, every request carrying the mode of the tab', async () => {
+  it('an expert lands on 상담 모드 and sees the three tabs 상담 모드 · 설계 모드 · 계정 발급 in that order, every request carrying the mode of the tab', async () => {
     const { server } = open(); await login('exp.one'); await until(() => q('.counselor-empty'), 'counselor tab');
-    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담자', '설계자', '계정 발급']);
+    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담 모드', '설계 모드', '계정 발급']);
     expect(q('.tab-counselor').getAttribute('aria-selected')).toBe('true'); expect(q('.area-designer')).toBeNull(); // no chooser any more
     expect(server.state.calls.filter((c) => c.url === '/subjects').every((c) => c.mode === 'counselor')).toBe(true);
     q('.tab-designer').click(); await until(() => q('.go-designer'), 'designer tab');
@@ -175,7 +175,7 @@ describe('screens by account type and the expert tabs', () => {
     server.state.users['E-0001'] = { ...server.state.users['E-0001'], modes: ['counselor'] }; server.state.refuseMode = 'designer'; // changed behind the page
     q('.go-designer').click(); // the next request in the designer mode is refused (403)
     await until(() => !q('.tab-designer') && q('.counselor-empty'), 'tabs follow the account');
-    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담자']);
+    expect(qa('.expert-tabs .frame-tab').map((b) => b.textContent)).toEqual(['상담 모드']);
   });
 });
 

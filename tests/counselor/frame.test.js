@@ -45,11 +45,22 @@ async function open() {
 const pickDay = async (i) => { const sel = q('.cx-day-select'); sel.value = sel.options[i].value; sel.dispatchEvent(new Event('change')); await sleep(0); };
 
 describe('frame: top tabs, left lists, right tabs', () => {
-  it('two top tabs only (Brief Report, 상세 기록); no test/demo tabs; the right tabs are in the old order', async () => {
+  it('three top tabs (요약, 상세, 추이) and the 상세 sub-tabs; no test/demo tabs', async () => {
     await open();
-    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['Brief Report', '상세 기록']);
+    expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['요약', '상세', '추이']);
     expect(q('.frame-top-why')).toBeNull(); expect(document.body.textContent).not.toMatch(/테스트 기록|시연 기록|일반 기록/);
-    expect(qa('.right-tab').map((b) => b.textContent)).toEqual(['세션 기록', '활동별 결과', '추이']);
+    expect(qa('.right-tab').map((b) => b.textContent)).toEqual(['세션 기록', '결과', '비교']);
+    await click('.right-compare'); expect(q('.compare-notready').textContent).toBe('준비 중'); // 비교 is a placeholder
+    expect(q('.cx-top .cx-day-select')).toBeTruthy(); expect(q('.cx-top .cx-account-select')).toBeTruthy(); // 계정 선택 + 날짜 선택 are in the top bar shared by all tabs
+    await click('.top-brief'); expect(q('.cx-top .cx-day-select')).toBeTruthy();
+  });
+  it('상세 > 결과 sub-tabs keep every old panel (raw data, 블록별 수행, 오류 유형 분포 ...); 추이 is its own top tab without the 상세 sub-tabs', async () => {
+    await open(); await click('.right-results'); await click('.pill-voice_reaction');
+    await click('.side-raw'); expect(q('.frame-section').getAttribute('data-section')).toBe('raw');
+    await click('.side-blocks'); expect(q('.frame-section').getAttribute('data-section')).toBe('blocks');
+    await click('.side-errors'); expect(q('.frame-section').getAttribute('data-section')).toBe('errors');
+    await click('.top-trend'); expect(qa('.sub-tab').length).toBe(3); expect(q('.frame-right-tabs').hidden).toBe(true);
+    await click('.top-detail'); expect(qa('.right-tab')).toHaveLength(3);
   });
   it('날짜 선택: one full-width select, one option per day, newest first, with start time, minutes and status', async () => {
     await open();
@@ -77,8 +88,7 @@ describe('frame: 활동별 결과', () => {
     expect(q('.frame-all').textContent).toContain('합산하거나 순위를 매기지 않아요');
     await click('.pill-voice_reaction');
     const side = qa('.frame-side-item').map((b) => b.textContent);
-    expect(side).toEqual(['세션 개요', '원자료 보기', '문항 목록', '문항 상세', '블록별 수행', '오류 · 난이도 분석', '세부 분석', '데이터 품질', '기간별 추이', '수행 특성 요약 (준비 중)', '상담가 메모', '채점 결과 (참고용 초안)', '세션 간 비교 (준비 중)']);
-    expect(q('.side-compare').disabled).toBe(true);
+    expect(side).toEqual(['개요', 'raw data', '블록별 수행', '오류 유형 분포', '수행 특성 (준비 중)', '문항 목록', '문항 상세', '세부 분석', '데이터 품질', '기간별 추이', '상담가 메모', '채점 결과 (참고용 초안)']);
     await click('.side-traits'); expect(q('.frame-notready').textContent).toContain('준비 중');
   });
   it('세션 개요: KPI tiles, small-n warning (provisional threshold), element bars, quality summary, limits note; an activity without a record says so', async () => {
@@ -102,7 +112,7 @@ describe('frame: 활동별 결과', () => {
 
 describe('frame: 추이', () => {
   it('controls (보기, 기간, three sub-tabs), the marker legend, per-activity lines with checkboxes and a table toggle', async () => {
-    await open(); await click('.right-trend');
+    await open(); await click('.top-trend');
     expect(qa('.sub-tab').map((b) => b.textContent)).toEqual(['세션 총점 (준비 중)', '활동별 점수', '청각 요소별']);
     expect(qa('.marker-legend li').map((l) => l.textContent.trim())).toEqual(['● 세션', '◎ 일부 완료', '★ 상담가 정정 반영', '□ 이전 기록(다른 설정으로 계산)']);
     expect(qa('.line-toggle').map((c) => c.dataset.series)).toEqual(['cheongbaek_flags', 'voice_reaction']);
@@ -115,12 +125,12 @@ describe('frame: 추이', () => {
   });
   it('when no element has a point, one notice line replaces the empty element chart and the reaction-time chart stays', async () => {
     DOC = { schemaVersion: preset.schemaVersion };
-    await open(); await click('.right-trend'); await click('.sub-element');
+    await open(); await click('.top-trend'); await click('.sub-element');
     expect(q('.element-empty').textContent).toBe('요소 점수가 아직 없습니다. 가중치 미설정 또는 자료 없음');
     expect(q('.trend-element')).toBeNull(); expect(q('.trend-reaction svg.chart-trend')).toBeTruthy();
   });
   it('세션 총점 stays in the navigation as 준비 중 with the reason; 청각 요소별 has a separate reaction-time chart', async () => {
-    await open(); await click('.right-trend'); await click('.sub-total');
+    await open(); await click('.top-trend'); await click('.sub-total');
     expect(q('.frame-notready').textContent).toContain('세션 총점'); expect(q('.frame-notready').textContent).toContain('준비 중');
     await click('.sub-element');
     expect(qa('.frame-trend-block')).toHaveLength(2); expect(q('.trend-reaction h3').textContent).toContain('반응시간(ms)');

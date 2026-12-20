@@ -536,6 +536,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 .cx-list td, .cx-list th { text-align: left; }
 .cx-top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .cx-top .cx-name { margin: 0; }
+.cx-top .cx-day-pick { width: auto; min-width: 16rem; }
+.cx-account-pick { display: flex; align-items: baseline; gap: 6px; }
 .cx-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 .cx-main { min-width: 0; }
 .cx-memo { position: sticky; top: 64px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }

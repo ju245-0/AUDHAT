@@ -1,7 +1,6 @@
-// The counselor subject frame, following the old desktop app (docs/legacy_counselor_ui_reference.md):
-//   top tabs (일반 / 테스트 / 시연 기록) -> left lists (참가자, 세션) -> right tabs 세션 기록 | 활동별 결과 | 추이.
+// The counselor subject frame, following the old desktop app (docs/legacy_counselor_ui_reference.md), now laid out as 상세 (세션 기록 | 결과 | 비교) and 추이.
 // Pure drawing: the numbers come from ./model.js (buildReport helpers). Nothing here stores a score; sections the web data cannot support stay in the
-// navigation marked "준비 중" with a one-line reason. Below ~900px the two lists become selects and the sidebar becomes a select (CSS only shows one of each).
+// navigation marked "준비 중" with a one-line reason. The day picker is built here but placed by the caller (the top bar shared by all tabs).
 import { h } from '../../ui/dom.js';
 import { ACTIVITY_NAMES } from '../../designer/dictionary.js';
 import { EXAMPLE_NOTE } from '../../designer/evaluate.js';
@@ -14,15 +13,14 @@ import { instructionItems, songItems, timelineChart, voiceItems } from './timeli
 import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
-export const RIGHT_TABS = Object.freeze([{ id: 'records', label: '세션 기록' }, { id: 'results', label: '활동별 결과' }, { id: 'trend', label: '추이' }]);
-/** The 활동별 결과 sidebar (old order). `ready:false` sections stay in the list with the reason. */
-export const SIDEBAR = Object.freeze([
-  { id: 'overview', label: '세션 개요', ready: true }, { id: 'raw', label: '원자료 보기', ready: true }, { id: 'list', label: '문항 목록', ready: true },
-  { id: 'detail', label: '문항 상세', ready: true }, { id: 'blocks', label: '블록별 수행', ready: true }, { id: 'errors', label: '오류 · 난이도 분석', ready: true },
-  { id: 'deep', label: '세부 분석', ready: true }, { id: 'quality', label: '데이터 품질', ready: true }, { id: 'period', label: '기간별 추이', ready: true },
-  { id: 'traits', label: '수행 특성 요약', ready: false, why: '수행 특성을 말로 풀어 주는 문구 틀이 아직 정해지지 않았어요. 문구는 해석 가드를 통과한 것만 쓸 수 있어요.' },
-  { id: 'memo', label: '상담가 메모', ready: true }, { id: 'draft', label: '채점 결과 (참고용 초안)', ready: true },
-  { id: 'compare', label: '세션 간 비교', ready: false, why: '옛 앱에서도 준비 중이던 항목이에요.' },
+/** 상세 tab: its three sub-tabs. (요약 and 추이 are the other top tabs of the counselor screen; see consult/screens.js.) */
+export const DETAIL_TABS = Object.freeze([{ id: 'records', label: '세션 기록' }, { id: 'results', label: '결과' }, { id: 'compare', label: '비교' }]);
+/** 상세 > 결과: the sub-tabs (the old left menu, same ids and same panels). `ready:false` sections stay in the list with the reason. */
+export const RESULT_TABS = Object.freeze([
+  { id: 'overview', label: '개요', ready: true }, { id: 'raw', label: 'raw data', ready: true }, { id: 'blocks', label: '블록별 수행', ready: true }, { id: 'errors', label: '오류 유형 분포', ready: true },
+  { id: 'traits', label: '수행 특성', ready: false, why: '수행 특성을 말로 풀어 주는 문구 틀이 아직 정해지지 않았어요. 문구는 해석 가드를 통과한 것만 쓸 수 있어요.' },
+  { id: 'list', label: '문항 목록', ready: true }, { id: 'detail', label: '문항 상세', ready: true }, { id: 'deep', label: '세부 분석', ready: true }, { id: 'quality', label: '데이터 품질', ready: true },
+  { id: 'period', label: '기간별 추이', ready: true }, { id: 'memo', label: '상담가 메모', ready: true }, { id: 'draft', label: '채점 결과 (참고용 초안)', ready: true },
 ]);
 const LIMITS = '이 화면의 수치는 이 기록 하나에서 계산한 참고 값이에요. 진단·판단의 근거가 아니고, 문항 수가 적으면 우연의 영향이 커요. 난이도와 환경에 따라 달라질 수 있어요.';
 const DISCLAIMER = '이 화면은 기록된 원자료를 정리해 보여 줘요. 장애를 확정하거나 치료 효과를 입증하지 않아요.';
@@ -57,8 +55,9 @@ export function chartWithTable({ chart, head, rows, caption, cls = '' }) {
 }
 
 /**
- * 상세 기록: the old detail view of one participant (세션 기록 | 활동별 결과 | 추이), now ONE tab of the counselor screen. It has no participant list, no test / demo tabs and no settings picker:
- * the day is chosen in the 「날짜 선택」 box (one option per DAY) and the scores use the settings in force. Returns the root element (the caller mounts it).
+ * The detail view of one participant: 상세 (세션 기록 | 결과 | 비교) and 추이. It has no participant list, no test / demo tabs and no settings picker:
+ * the day is chosen in the 「날짜 선택」 box (one option per DAY; `dayPick`, placed by the caller in the shared top bar) and the scores use the settings in force.
+ * Returns { root, dayPick, show(top) }: show('detail' | 'trend') picks what the root shows and returns the root (the caller mounts it).
  * @param {object} o  { code, bundle: {records, log, settings}, st, ui, hooks: { again, print, exclude, revoke, addNote, settingsLabel } }
  */
 export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
@@ -71,6 +70,8 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   const smallN = smallNOf(doc);
   const ensure = () => {
     if (!egroups.some((g) => g.id === ui.groupId)) ui.groupId = egroups.at(-1)?.id ?? null; // newest first by default
+    if (ui.top !== 'trend') ui.top = 'detail';
+    if (ui.tab !== 'records' && ui.tab !== 'results' && ui.tab !== 'compare') ui.tab = 'records';
     if (ui.activity !== 'all' && ui.activity !== 'weights' && !(ui.activity in ACTIVITY_NAMES)) ui.activity = 'all';
   };
   const cur = () => egroups.find((g) => g.id === ui.groupId) ?? null;
@@ -90,10 +91,11 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   }
 
   // ---- right
-  const rightTabs = h('div', { class: 'frame-right-tabs', role: 'tablist', 'aria-label': '보기' });
+  const rightTabs = h('div', { class: 'frame-right-tabs', role: 'tablist', 'aria-label': '상세 보기' });
   const body = h('div', { class: 'frame-body' });
   function drawRightTabs() {
-    rightTabs.replaceChildren(...RIGHT_TABS.map((t) => h('button', { type: 'button', class: `frame-tab right-tab right-${t.id}`, role: 'tab', 'aria-selected': String(ui.tab === t.id), onclick: () => { ui.tab = t.id; drawAll(); } }, t.label)));
+    rightTabs.hidden = ui.top === 'trend';
+    rightTabs.replaceChildren(...DETAIL_TABS.map((t) => h('button', { type: 'button', class: `frame-tab right-tab right-${t.id}`, role: 'tab', 'aria-selected': String(ui.tab === t.id), onclick: () => { ui.tab = t.id; drawAll(); } }, t.label)));
   }
 
   // ---------------------------------------------------------------- 세션 기록
@@ -161,14 +163,11 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   function exampleNoteFor(g, d) { return g.evals.some((s) => exampleUsed(d, s.record.activityId)) ? h('p', { class: 'note example-note' }, EXAMPLE_NOTE) : null; }
   function scoreText(g, a, d) { const v = g.scores[a]; if (!v || v.status === 'none') return '기록 없음'; if (v.status === 'unset') return '가중치 미설정'; return `${Math.round(v.value)}점${exampleUsed(d, a) ? ' (예시 가중치로 계산됨)' : ''}`; }
 
-  function sidebarNav() {
-    const nav = h('nav', { class: 'frame-sidebar frame-wide', 'aria-label': '결과 항목' }, h('p', { class: 'frame-brand' }, 'AUDHAT · 상담가 모드'), h('ul', { class: 'frame-side-list' }, SIDEBAR.map((s) => h('li', {}, h('button', {
-      type: 'button', class: `frame-side-item side-${s.id}`, 'data-section': s.id, disabled: !s.ready && s.id === 'compare', 'aria-current': String(ui.section === s.id), title: s.ready ? null : s.why,
-      onclick: () => { ui.section = s.id; drawAll(); },
-    }, s.ready ? s.label : `${s.label} (준비 중)`)))));
-    const sel = h('select', { class: 'frame-section-select frame-narrow', 'aria-label': '결과 항목', onchange: (e) => { ui.section = e.target.value; drawAll(); } },
-      SIDEBAR.map((s) => h('option', { value: s.id, selected: ui.section === s.id, disabled: s.id === 'compare' }, s.ready ? s.label : `${s.label} (준비 중)`)));
-    return [nav, sel];
+  function resultTabsRow() {
+    return h('div', { class: 'frame-right-tabs result-tabs', role: 'tablist', 'aria-label': '결과 항목' }, RESULT_TABS.map((t) => h('button', {
+      type: 'button', class: `frame-tab frame-side-item side-${t.id}`, role: 'tab', 'data-section': t.id, 'aria-selected': String(ui.section === t.id), 'aria-current': String(ui.section === t.id), title: t.ready ? null : t.why,
+      onclick: () => { ui.section = t.id; drawAll(); },
+    }, t.ready ? t.label : `${t.label} (준비 중)`)));
   }
 
   function activityPanel(g, activityId) {
@@ -177,7 +176,7 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
     if (ui.which >= list.length) ui.which = 0;
     const s = list[ui.which];
     const picker = list.length > 1 ? h('label', { class: 'frame-which' }, '이 세션의 활동 기록 ', h('select', { class: 'which-select', onchange: (e) => { ui.which = Number(e.target.value); drawAll(); } }, list.map((x, i) => h('option', { value: i, selected: i === ui.which }, `${i + 1}번째 · ${x.record.recordedAt.slice(11, 16)}`)))) : null;
-    const sec = SIDEBAR.find((x) => x.id === ui.section) ?? SIDEBAR[0];
+    const sec = RESULT_TABS.find((x) => x.id === ui.section) ?? RESULT_TABS[0];
     const panel = sec.ready ? sectionPanel(g, s, sec.id) : notReady(sec.label, sec.why);
     return h('div', { class: 'frame-section', 'data-section': sec.id }, h('h3', {}, `${nameOf(activityId)} · ${sec.label}`), picker, panel);
   }
@@ -364,12 +363,10 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   }
 
   function resultsPanel(g) {
-    const oneScreen = ui.activity === 'all' || ui.activity === 'weights';
-    const sidebar = oneScreen ? null : sidebarNav();
     return h('div', { class: 'frame-results' }, resultsHeader(g), pillsRow(g),
       ui.activity === 'all' ? h('div', { class: 'frame-results-main' }, overviewAll(g))
         : ui.activity === 'weights' ? h('div', { class: 'frame-results-main' }, weightsPanel(g))
-        : h('div', { class: 'frame-results-split' }, h('div', { class: 'frame-side-wrap' }, sidebar), h('div', { class: 'frame-results-main' }, g ? activityPanel(g, ui.activity) : h('p', { class: 'empty' }, '세션을 골라 주세요.'))));
+        : h('div', { class: 'frame-results-main' }, resultTabsRow(), g ? activityPanel(g, ui.activity) : h('p', { class: 'empty' }, '세션을 골라 주세요.')));
   }
 
   // ---------------------------------------------------------------- 추이
@@ -421,15 +418,16 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   }
 
   // ---------------------------------------------------------------- the whole screen
+  const comparePanel = () => h('p', { class: 'empty frame-notready compare-notready', role: 'status' }, '준비 중');
   function drawBody() {
     const g = cur();
-    body.replaceChildren(ui.tab === 'records' ? recordsPanel(g) : ui.tab === 'results' ? resultsPanel(g) : trendPanel());
+    body.replaceChildren(ui.top === 'trend' ? trendPanel() : ui.tab === 'records' ? recordsPanel(g) : ui.tab === 'results' ? resultsPanel(g) : comparePanel());
   }
   function drawAll() { ensure(); drawLeft(); drawRightTabs(); drawBody(); }
 
   // 제외 표시 반영하기 stays (the counselor's own control); everything else of the old top bar (report / CSV / print buttons, settings picker, 정정 line) is gone
   const exclusionToggle = h('label', { class: 'toggle no-print' }, h('input', { type: 'checkbox', class: 'toggle-exclusions', checked: st.applyExclusions, onchange: (e) => { st.applyExclusions = e.target.checked; hooks.again(); } }), ' 제외 표시 반영하기');
-  root.append(exclusionToggle, h('div', { class: 'frame-main cx-detail-main' }, left, h('div', { class: 'frame-right' }, rightTabs, body)));
+  root.append(exclusionToggle, h('div', { class: 'cx-detail-main' }, h('div', { class: 'frame-right' }, rightTabs, body)));
   drawAll();
-  return root;
+  return { root, dayPick: left, show: (top) => { ui.top = top === 'trend' ? 'trend' : 'detail'; drawAll(); return root; } };
 }

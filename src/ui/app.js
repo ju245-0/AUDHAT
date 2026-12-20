@@ -670,7 +670,7 @@ export function createApp({ root, services }) {
     if (area === 'caregiver') { syncRefresh(); frame(h('h2', {}, '보호자'), h('p', { class: 'caregiver-pending', role: 'status' }, '보호자 화면은 곧 열려요. 계정은 잘 만들어졌어요.')); return; }
     showStaffHome(area);
   }
-  // an expert's three modes are tabs (상담자 · 설계자 · 계정 발급); the tab picks the acting mode, which is sent with every request. The last tab is remembered in memory only (not on this device).
+  // an expert's three modes are tabs (상담 모드 · 설계 모드 · 계정 발급); the tab picks the acting mode, which is sent with every request. The last tab is remembered in memory only (not on this device).
   let lastExpertTab = null;
   /** The tab bar of an expert's screens (not shown in the test / demo / check modes or while an activity runs). */
   function expertTabs() {
