@@ -17,7 +17,7 @@ import { classifyTrialErrors, orderAccuracyScore, sentenceMeaningScore } from '.
 import { rescoreTrial, tagSentence } from './tagging.js';
 
 export const ACTIVITY_ID = 'dictation';
-export const GUIDE_TEXT = '문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요. 말하기가 어려울 때는 키보드로 문장을 입력하고 엔터를 누르세요.';
+export const GUIDE_TEXT = '문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요.';
 export const GUIDE_KEYS = ['enter'];
 const START_LEAD_S = 0.15;
 

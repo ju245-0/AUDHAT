@@ -105,12 +105,12 @@
     {
       "id": "S03Q1",
       "path": "recall_answer/S03Q1.mp3",
-      "sha256": "88612cb265ebd306813ff2e9f1470763f71f9c294a2e56cd3178597a84e43f22",
-      "bytes": 22032,
-      "duration_ms": 3672,
+      "sha256": "b87bb5bcda5a8982e3cda27ce9c65e9dc6cc8fac06b86356aadc3a28773f9ede",
+      "bytes": 18720,
+      "duration_ms": 3120,
       "source": "data",
       "meta": {
-        "text": "도현은 누구를 어디에서 만났나요?",
+        "text": "도현은 누구를 만났나요?",
         "voice": "ko-KR-InJoonNeural",
         "generated": "edge-tts",
         "kind": "stimulus"

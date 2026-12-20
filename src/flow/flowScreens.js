@@ -37,7 +37,7 @@ export function blockEndNodes({ completed, total, message, enableAfterMs = 0 }, 
   return [
     h('div', { class: 'block-count' }, fill(t.countTemplate, { M: completed, N: total })),
     h('p', { class: 'block-done' }, t.doneLabel),
-    h('p', { class: 'reward', 'aria-live': 'polite' }, message),
+    h('p', { class: 'reward', hidden: true }, message), // voice only: the text is kept (reading-time estimate, tests) but never shown
     button,
   ];
 }

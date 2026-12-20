@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Real-browser run of Phase B2b against the PRODUCTION build + real server + temporary database.
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/adminDesigner.mjs
@@ -13,7 +14,7 @@ import { Findings, launch, newPage } from './lib.mjs';
 const PORT = 3993; const BASE = `http://localhost:${PORT}/`;
 const dir = mkdtempSync(join(tmpdir(), 'audhat-e2e-'));
 const dbPath = join(dir, 'e2e.sqlite');
-const PW = 'e2e-password-1';
+const PW = process.env.E2E_PASSWORD || `e2e-${randomBytes(9).toString('hex')}`;
 const results = [];
 const check = (name, pass, note = '') => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  ${note}`); };
 

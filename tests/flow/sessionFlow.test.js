@@ -300,7 +300,8 @@ describe('texts are copied from the legacy app without edits', () => {
   it('block reward messages and the activity end message equal the legacy config', () => {
     const block = legacy.match(/BLOCK_REWARD_MESSAGES = \(([\s\S]*?)\n\)/)[1];
     const messages = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    expect(texts.blockEnd.rewardMessages).toEqual(messages);
+    // the phrase 「다음 블록으로 넘어갈게요」 was removed on purpose (the block-end text is no longer shown; voice only)
+    expect(texts.blockEnd.rewardMessages).toEqual(messages.map((m) => m.replace(' 다음 블록으로 넘어갈게요.', '')));
     expect(texts.blockEnd.activityEnd).toBe(legacy.match(/ACTIVITY_END_MESSAGE = "([^"]+)"/)[1]);
   });
   it('participation question and face names equal the legacy screen', () => {

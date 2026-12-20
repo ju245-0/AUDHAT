@@ -106,11 +106,11 @@
   "guide_cheongbaek_flags": {
     "folder": "flow",
     "file": "guide_cheongbaek_flags.mp3",
-    "bytes": 140256,
-    "sha256": "c608d18bea4178d5308079a17a2560c4dad485c1b98029b5f3cdbcdc41d08bdf",
-    "duration_ms": 23376,
+    "bytes": 141984,
+    "sha256": "f4664660a90335f96b75b5d23aa4e78361c9c860904d100f077d5164205abd16",
+    "duration_ms": 23664,
     "voice": "ko-KR-SunHiNeural",
-    "text": "지시를 듣고 맞는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 하양 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.",
+    "text": "지시를 듣고 해당하는 깃발 버튼을 바로 누르세요. 청기는 파랑, 백기는 흰색 버튼이에요. 올리라고 하면 위 버튼을, 내리라고 하면 아래 버튼을 누르세요. 올리지 말라거나 내리지 말라고 하면 누르지 마세요. 두 가지를 말하면 말한 순서대로 누르세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "cheongbaek_flags"
@@ -119,11 +119,11 @@
   "guide_dictation": {
     "folder": "flow",
     "file": "guide_dictation.mp3",
-    "bytes": 91872,
-    "sha256": "8f801acc32df3fe26ad87bc1f5cc92edf257851bb82c0716ae47aac344a641ed",
-    "duration_ms": 15312,
+    "bytes": 60336,
+    "sha256": "93b1c7687a99ac7961f7b16b2df8712d1dc1333920da3509aeba7df22706aed4",
+    "duration_ms": 10056,
     "voice": "ko-KR-SunHiNeural",
-    "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요. 말하기가 어려울 때는 키보드로 문장을 입력하고 엔터를 누르세요.",
+    "text": "문장을 한 번 들려 드려요. 신호음이 울리면, 들은 문장을 그대로 말해 주세요. 말을 마치면 엔터를 누르세요.",
     "meta": {
       "kind": "guide",
       "activityId": "dictation"
@@ -132,11 +132,11 @@
   "guide_instruction_key": {
     "folder": "flow",
     "file": "guide_instruction_key.mp3",
-    "bytes": 142848,
-    "sha256": "1f54c000d6bbd8d4732feb168302dd057fd2a95b0cce0295f6ec35a1d03642e6",
-    "duration_ms": 23808,
+    "bytes": 131904,
+    "sha256": "e9883b6c56e0a1939951a79113087bc80088eaac327d2c5b8a176e091bbb3e08",
+    "duration_ms": 21984,
     "voice": "ko-KR-SunHiNeural",
-    "text": "문장을 잘 듣고, 말한 대로 세모 버튼과 네모 버튼을 누르세요. 지시가 하나 끝날 때마다 스페이스를 한 번 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 문장이 끝나고 다 눌렀으면 엔터를 누르세요. 그러면 다음으로 넘어가요. 먼저 연습을 해 볼게요.",
+    "text": "문장을 잘 듣고, 횟수에 맞춰 세모 버튼과 네모 버튼을 누르세요. 한 문장 안에서 지시가 하나 끝날 때마다 스페이스를 한 번 누르고, 문장이 끝나고 버튼을 다 누르면 엔터를 누르세요. 누르지 말라고 하면 그 버튼은 누르지 말고 스페이스만 누르세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "instruction_key"
@@ -145,11 +145,11 @@
   "guide_listening_in_noise": {
     "folder": "flow",
     "file": "guide_listening_in_noise.mp3",
-    "bytes": 105696,
-    "sha256": "18d1f9dd36613549ad6d729ef1d929c66ab6e352ea7799ee06baff8e2ffdea19",
-    "duration_ms": 17616,
+    "bytes": 110880,
+    "sha256": "6b24a18aff0ee898e84312e716e111c9c90df04230e893075e17b7c25bf6aba2",
+    "duration_ms": 18480,
     "voice": "ko-KR-SunHiNeural",
-    "text": "웅성거리는 소리 속에서 한 사람이 말해요. 그 사람의 말을 잘 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답을 마치면 엔터를 누르세요.",
+    "text": "웅성거리는 소리 속에서 들어야 할 목소리를 찾고, 그 사람의 이야기를 잘 들은 뒤 이어지는 질문에 답하세요. 질문이 끝난 뒤 입력창에 십 초 안에 답을 입력하세요. 답은 단어로만 입력하고, 답을 마치면 엔터를 눌러 답변을 제출하세요.",
     "meta": {
       "kind": "guide",
       "activityId": "listening_in_noise"
@@ -158,11 +158,11 @@
   "guide_recall_answer": {
     "folder": "flow",
     "file": "guide_recall_answer.mp3",
-    "bytes": 100656,
-    "sha256": "9084f44fb50902a96c955cfcd6d951763c388312df96dd228ffc92f29d69087d",
-    "duration_ms": 16776,
+    "bytes": 86688,
+    "sha256": "4ff921919b0822ad962be9717455a6cb19d20be873e37828e7a4fede5a83888b",
+    "duration_ms": 14448,
     "voice": "ko-KR-SunHiNeural",
-    "text": "이야기를 듣고, 이어지는 질문에 답하세요. 답은 단어로만 말하거나 입력하세요. 질문이 끝나면 십 초 안에 답하세요. 답이 여러 개이면 쉼표로 구분하세요. 답을 마치면 엔터를 누르세요.",
+    "text": "이야기를 듣고, 이어지는 질문에 답하세요. 질문이 끝난 뒤 입력창에 십 초 안에 답을 입력하세요. 답은 단어로만 입력하고, 답을 마치면 엔터를 눌러 답변을 제출하세요.",
     "meta": {
       "kind": "guide",
       "activityId": "recall_answer"
@@ -171,11 +171,11 @@
   "guide_shape_direction_switch": {
     "folder": "flow",
     "file": "guide_shape_direction_switch.mp3",
-    "bytes": 145728,
-    "sha256": "8900663185896ba8138b56b43231fbb898c59b92106d6402806dc28cebc5ece0",
-    "duration_ms": 24288,
+    "bytes": 121968,
+    "sha256": "54327973cce4564a841d0e8cf3c6cee0faedbe0588cd45b5f9ed07a2dce7eafb",
+    "duration_ms": 20328,
     "voice": "ko-KR-SunHiNeural",
-    "text": "먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 하양 위 버튼과 하양 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.",
+    "text": "먼저 두 가지 규칙인 모양이나 방향 중 하나를 알려 주는 말이 나와요. 규칙이 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 규칙이 나올 때까지 동일한 규칙을 계속 사용하세요. 먼저 연습을 해 볼게요.",
     "meta": {
       "kind": "guide",
       "activityId": "shape_direction_switch"
@@ -184,11 +184,11 @@
   "guide_song_word": {
     "folder": "flow",
     "file": "guide_song_word.mp3",
-    "bytes": 62064,
-    "sha256": "68ed598273858890c032cfe5680c67bc56b03f4b0499b1e9fc607b75714716af",
-    "duration_ms": 10344,
+    "bytes": 44784,
+    "sha256": "68ab9fcf26c0f2b1084c7b1dabe516182288dead1159543b0ec025635f3193a4",
+    "duration_ms": 7464,
     "voice": "ko-KR-SunHiNeural",
-    "text": "노래가 나와요. 노래 속에서 찾을 단어가 들릴 때마다 스페이스바를 누르세요. 찾을 단어는 노래마다 화면에 알려 드려요.",
+    "text": "노래마다 제시어를 알려드려요. 노래 속에서 제시어가 들릴 때마다 스페이스바를 누르세요.",
     "meta": {
       "kind": "guide",
       "activityId": "song_word"
@@ -420,11 +420,11 @@
   "reward_4_1": {
     "folder": "flow",
     "file": "reward_4_1.mp3",
-    "bytes": 47520,
-    "sha256": "7464820ee845d31edc24c9abc474a1f61678f0fbdee37b6b3f817d5556a30181",
-    "duration_ms": 7920,
+    "bytes": 31536,
+    "sha256": "9830522d4e3402c994b13b661047001e621c39119c6ab9523794448818d63ea4",
+    "duration_ms": 5256,
     "voice": "ko-KR-SunHiNeural",
-    "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "text": "첫 번째 블록까지 마쳤어요. 정말 잘하셨어요.",
     "meta": {
       "kind": "reward",
       "phrase": 4,
@@ -434,11 +434,11 @@
   "reward_4_2": {
     "folder": "flow",
     "file": "reward_4_2.mp3",
-    "bytes": 47088,
-    "sha256": "203391d70e69c419e64efef3db94166d970a71d0c0047997ee617368066f9220",
-    "duration_ms": 7848,
+    "bytes": 31104,
+    "sha256": "720eb58e87a8a4d102c48f15018c742b1744c7586ad274cc83cbbc41a11a7302",
+    "duration_ms": 5184,
     "voice": "ko-KR-SunHiNeural",
-    "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "text": "두 번째 블록까지 마쳤어요. 정말 잘하셨어요.",
     "meta": {
       "kind": "reward",
       "phrase": 4,
@@ -448,11 +448,11 @@
   "reward_4_3": {
     "folder": "flow",
     "file": "reward_4_3.mp3",
-    "bytes": 47664,
-    "sha256": "a79aa60481b8af330b6732a2dce945103f38fd73db46b1b072c0eaefa9d37a75",
-    "duration_ms": 7944,
+    "bytes": 31680,
+    "sha256": "340d246f692898b4116192c3ecbc199132fc3e302ae747027260782ff0652f3d",
+    "duration_ms": 5280,
     "voice": "ko-KR-SunHiNeural",
-    "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "text": "세 번째 블록까지 마쳤어요. 정말 잘하셨어요.",
     "meta": {
       "kind": "reward",
       "phrase": 4,
@@ -462,11 +462,11 @@
   "reward_4_4": {
     "folder": "flow",
     "file": "reward_4_4.mp3",
-    "bytes": 47808,
-    "sha256": "89fbd3286865aed7de38a4696bd288efe2ca188fdd48f41441f903a4a2ab2e88",
-    "duration_ms": 7968,
+    "bytes": 31680,
+    "sha256": "1ce56e21bd622a2c957482a34a4dbcaaf23f2659434beae982f713eb793c9a83",
+    "duration_ms": 5280,
     "voice": "ko-KR-SunHiNeural",
-    "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "text": "네 번째 블록까지 마쳤어요. 정말 잘하셨어요.",
     "meta": {
       "kind": "reward",
       "phrase": 4,
@@ -476,11 +476,11 @@
   "reward_4_5": {
     "folder": "flow",
     "file": "reward_4_5.mp3",
-    "bytes": 47808,
-    "sha256": "f68ea58b3bdee2de4862bf1644d4f2a6f114ca83234da0212eabc4c500d508fc",
-    "duration_ms": 7968,
+    "bytes": 31824,
+    "sha256": "d118f5d35e24e2f72835299dc9e0d526ae8e6bbd59ea563def0c06b2de0ee65c",
+    "duration_ms": 5304,
     "voice": "ko-KR-SunHiNeural",
-    "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요. 다음 블록으로 넘어갈게요.",
+    "text": "다섯 번째 블록까지 마쳤어요. 정말 잘하셨어요.",
     "meta": {
       "kind": "reward",
       "phrase": 4,
@@ -982,30 +982,6 @@
       "kind": "stimulus"
     }
   },
-  "stim_listening_in_noise_pass_87557b6fe63c": {
-    "folder": "listening_in_noise",
-    "file": "pass_87557b6fe63c.mp3",
-    "bytes": 127152,
-    "sha256": "65982f2221ad2c6bfb20e5f6f83751d59c97a160395f6170510f43482772d6e4",
-    "duration_ms": 21192,
-    "voice": "ko-KR-InJoonNeural",
-    "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요.",
-    "meta": {
-      "kind": "stimulus"
-    }
-  },
-  "stim_listening_in_noise_pass_d1adda7daed9": {
-    "folder": "listening_in_noise",
-    "file": "pass_d1adda7daed9.mp3",
-    "bytes": 125856,
-    "sha256": "6aede09ccb7f9beb80a04731e4d05e1baa04708346f2cde59adf7d73be3fbe3d",
-    "duration_ms": 20976,
-    "voice": "ko-KR-InJoonNeural",
-    "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
-    "meta": {
-      "kind": "stimulus"
-    }
-  },
   "stim_listening_in_noise_pass_d3ab9d09ef75": {
     "folder": "listening_in_noise",
     "file": "pass_d3ab9d09ef75.mp3",
@@ -1105,11 +1081,11 @@
   "stim_recall_answer_S03Q1": {
     "folder": "recall_answer",
     "file": "S03Q1.mp3",
-    "bytes": 22032,
-    "sha256": "88612cb265ebd306813ff2e9f1470763f71f9c294a2e56cd3178597a84e43f22",
-    "duration_ms": 3672,
+    "bytes": 18720,
+    "sha256": "b87bb5bcda5a8982e3cda27ce9c65e9dc6cc8fac06b86356aadc3a28773f9ede",
+    "duration_ms": 3120,
     "voice": "ko-KR-InJoonNeural",
-    "text": "도현은 누구를 어디에서 만났나요?",
+    "text": "도현은 누구를 만났나요?",
     "meta": {
       "kind": "stimulus"
     }
@@ -1194,6 +1170,54 @@
     "duration_ms": 3840,
     "voice": "ko-KR-InJoonNeural",
     "text": "소율이 점심에 간 곳은 어디인가요?",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_c300c17781e2": {
+    "folder": "listening_in_noise",
+    "file": "pass_c300c17781e2.mp3",
+    "bytes": 125856,
+    "sha256": "1a820dec51f89c8f43cc3740d0cd6e6545dcd795e3975c25c02ae4c31eb72b7c",
+    "duration_ms": 20976,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 삼층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_eb894635013a": {
+    "folder": "listening_in_noise",
+    "file": "pass_eb894635013a.mp3",
+    "bytes": 126576,
+    "sha256": "4f7b10c3042394fa4d75af757903d9a8c52497a750eadb942553babc482b7a6c",
+    "duration_ms": 21096,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "승객 여러분께 환승 안내를 드립니다. 이호선에서 육호선으로 갈아타실 분은 3대2 칸에서 내려 주세요. 출구는 오번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7대4 칸에서 내려 주세요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_d1adda7daed9": {
+    "folder": "listening_in_noise",
+    "file": "pass_d1adda7daed9.mp3",
+    "bytes": 125856,
+    "sha256": "6aede09ccb7f9beb80a04731e4d05e1baa04708346f2cde59adf7d73be3fbe3d",
+    "duration_ms": 20976,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "안녕하세요, 푸른병원 접수처입니다. 예약하신 진료는 금요일 오전 9시예요. 진료과는 정형외과이고, 3층 접수 창구로 오시면 돼요. 아, 죄송합니다. 의사 선생님 사정으로 11시로 바뀌었어요.",
+    "meta": {
+      "kind": "stimulus"
+    }
+  },
+  "stim_listening_in_noise_pass_87557b6fe63c": {
+    "folder": "listening_in_noise",
+    "file": "pass_87557b6fe63c.mp3",
+    "bytes": 127152,
+    "sha256": "65982f2221ad2c6bfb20e5f6f83751d59c97a160395f6170510f43482772d6e4",
+    "duration_ms": 21192,
+    "voice": "ko-KR-InJoonNeural",
+    "text": "승객 여러분께 환승 안내를 드립니다. 2호선에서 6호선으로 갈아타실 분은 3-2 칸에서 내려 주세요. 출구는 5번입니다. 아, 잠시만요. 칸 번호가 바뀌었습니다. 7-4 칸에서 내려 주세요.",
     "meta": {
       "kind": "stimulus"
     }

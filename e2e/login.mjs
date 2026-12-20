@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // NOTE (accounts restructure): the flow below still uses the OLD screens (admin creates designer / counselor / participant, role chooser). It must be rewritten for the new flow (admin creates an expert; the expert issues a client in 「계정 발급」; expert tabs) before it runs again. Only the code regex was updated.
 // Real-browser run of Phase B1 against the PRODUCTION build served by the real server on a temporary database.
 // Usage (after `npm run build` and `npm run server:build`):  node e2e/login.mjs [--skip-flow]
@@ -13,7 +14,7 @@ const PORT = 3991; const BASE = `http://localhost:${PORT}/`;
 const SKIP_FLOW = process.argv.includes('--skip-flow');
 const dir = mkdtempSync(join(tmpdir(), 'audhat-e2e-'));
 const dbPath = join(dir, 'e2e.sqlite');
-const PW = 'e2e-password-1';
+const PW = process.env.E2E_PASSWORD || `e2e-${randomBytes(9).toString('hex')}`;
 const results = [];
 const check = (name, pass, note = '') => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  ${note}`); };
 

@@ -601,5 +601,10 @@ table.score-errors th, table.score-errors td, table.score-combos th, table.score
   .touch-pad:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
   .touch-key { min-width: 72px; min-height: 72px; padding: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .touch-key svg { pointer-events: none; }
+  .touch-key-lit { box-shadow: 0 0 0 3px #B8B8B8, 0 0 10px 3px #B8B8B8; }
   .has-touch-pad { padding-bottom: 110px; }
 }
+
+/* Typed-answer countdown (기억하고 답변하기, 소음 속 듣기): empties over the answer window; visual only. */
+.answer-countdown { width: 100%; max-width: 32rem; height: 0.5rem; margin: 0 auto 0.75rem; background: #e5e7eb; border-radius: 0.25rem; overflow: hidden; }
+.answer-countdown-fill { width: 100%; height: 100%; background: #4b5563; }

@@ -9,7 +9,7 @@
     "shape_direction_switch": { "kind": "keys", "keys": ["t", "s", "wu", "wd"] },
     "song_word": { "kind": "keys", "keys": ["space"] },
     "dictation": { "kind": "speech" },
-    "recall_answer": { "kind": "speech" },
-    "listening_in_noise": { "kind": "speech" }
+    "recall_answer": { "kind": "keyboard" },
+    "listening_in_noise": { "kind": "keyboard" }
   }
 }

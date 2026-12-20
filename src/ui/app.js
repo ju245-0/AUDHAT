@@ -8,6 +8,7 @@ import { estimateSeconds, formatEstimate } from '../activities/timeBudget.js';
 import { installLeaveGuard } from './leaveGuard.js';
 import { createKeyGuide } from './keyGuide.js';
 import { createTouchPad } from './touchPad.js';
+import { setKeyNameOverrides } from './keyImages.js';
 import { LIVENESS, dayLockHeld, heartbeatFresh, lockNameOf, makeIsLive, tryAcquireDayLock } from '../flow/dayLiveness.js';
 import { installNumLockNotice } from './numLockNotice.js';
 import { FLOW_KIND, USER_ABORT_REASON, dayOf, homeSummary, recordsList, recoverAbandoned, todayState } from '../flow/flowRecords.js';
@@ -119,9 +120,12 @@ export function createApp({ root, services }) {
   mount(root, ...(dev ? [dev.banner] : []), header, screen, bar, panel);
 
   // key-press feedback: the gray dot, while an activity is running (not on the guide, block-end, rating or note screens, not while a panel is open)
+  // No gray dot on phones (touch-key mode: the touch key itself lights up instead) and never in the typed-answer activities.
+  const NO_DOT_ACTIVITIES = new Set(['recall_answer', 'listening_in_noise', 'dictation']);
+  const isTouchKeys = () => Boolean(services.win?.matchMedia?.('(pointer: coarse)')?.matches);
   const NAV_SCREEN = '.guide-ok, .block-continue, .participation-next, .check-done, .resume';
   const dot = services.win?.addEventListener
-    ? createInputDot({ target: services.win, parent: root, timers, isActive: () => Boolean(state.run) && panel.hidden && !screen.querySelector(NAV_SCREEN) })
+    ? createInputDot({ target: services.win, parent: root, timers, suppress: () => isTouchKeys() || NO_DOT_ACTIVITIES.has(state.run?.activityId), isActive: () => Boolean(state.run) && panel.hidden && !screen.querySelector(NAV_SCREEN) })
     : null;
 
   // closing the tab while an activity or a day is running asks the browser's confirm prompt; a Num Lock that is off (keypad digits) gets a notice
@@ -518,6 +522,7 @@ export function createApp({ root, services }) {
   }
 
   async function runOne(entry, prepared, hooks, mode, userId, entryState) {
+    setKeyNameOverrides(entry.activityId === 'shape_direction_switch' ? { wu: '위', wd: '아래' } : {});
     const name = nameOf(entry.activityId);
     const audio = entryState.audio ?? createAudioPlayback({ audioContext: services.getAudioContext() });
     const unlockError = entryState.unlocking ? await entryState.unlocking : await audio.unlock().then(() => null, (e) => e);
@@ -549,7 +554,7 @@ export function createApp({ root, services }) {
     // step 7: how the answer is entered (decided once per session; cloud recognition is never an option)
     let inputArgs = {};
     if (mod.textInput) {
-      const setting = inputSetting(mode);
+      const setting = mod.keyboardOnly ? 'keyboard' : inputSetting(mode);
       const availability = setting === 'keyboard' ? null : await speechInput.availability();
       const permission = setting === 'keyboard' || !availability?.usable ? null : await speechInput.permission?.();
       const choice = chooseInput({ setting, availability, permission });
@@ -568,7 +573,7 @@ export function createApp({ root, services }) {
     screen.append(stage);
     const runUi = createRunScreen(runRoot, { controls, title: name, wait: services.wait ? (ms) => services.wait(ms) : undefined });
     entryState.screen = runUi;
-    const mine = { controls, forceSave: () => ctxHolder?.forceSave?.() };
+    const mine = { activityId: entry.activityId, controls, forceSave: () => ctxHolder?.forceSave?.() };
     state.run = mine;
     if (globalThis.document?.activeElement === abortDayButton) abortDayButton.blur(); // an activity starting never has the focus on 활동 중단
     keyGuide.hide();
@@ -615,6 +620,7 @@ export function createApp({ root, services }) {
     } catch (error) {
       return { aborted: true, failed: true, error };
     } finally {
+      setKeyNameOverrides({});
       if (state.run === mine) { state.run = null; keyGuide.hide(); } // (a later run may own it already after a forced stop)
       refreshChrome();
     }

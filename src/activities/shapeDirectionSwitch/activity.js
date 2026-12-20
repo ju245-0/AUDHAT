@@ -13,7 +13,7 @@ import { ensureSwitches } from './blockRules.js';
 
 export const ACTIVITY_ID = 'shape_direction_switch';
 // No quotation marks around 모양 / 방향 and no "이라는" right after them (the old text was read as "방향시라는" by the TTS).
-export const GUIDE_TEXT = '먼저 모양이나 방향 중 하나를 알려 주는 말이 나와요. 그 말을 기억해 두었다가, 뒤에 나오는 소리에 맞게 버튼을 누르세요. 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 하양 위 버튼과 하양 아래 버튼을 누르세요. 새로운 말이 나올 때까지 같은 규칙을 계속 쓰세요. 먼저 연습을 해 볼게요.';
+export const GUIDE_TEXT = '먼저 두 가지 규칙인 모양이나 방향 중 하나를 알려 주는 말이 나와요. 규칙이 모양일 때는 세모 버튼과 네모 버튼을, 방향일 때는 위 버튼과 아래 버튼을 누르세요. 새로운 규칙이 나올 때까지 동일한 규칙을 계속 사용하세요. 먼저 연습을 해 볼게요.';
 export const GUIDE_KEYS = ['t', 's', 'wu', 'wd'];
 export const cueClipId = (rule) => `sds_cue_${rule}`;
 export const stimClipId = (shape, direction) => `sds_stim_${shape}_${direction}`;

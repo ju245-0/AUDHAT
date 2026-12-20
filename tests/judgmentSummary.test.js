@@ -7,7 +7,7 @@ import { AUXILIARY_TAGS, CORRECT_TAGS, ERROR_TAGS } from '../src/scoring_v3/cons
 describe('judgment summary', () => {
   it('key names carry their meaning (arrow / shape)', () => {
     expect(keyLabel('bu')).toBe('파랑 위(▲)');
-    expect(keyLabel('wd')).toBe('하양 아래(▼)');
+    expect(keyLabel('wd')).toBe('흰색 아래(▼)');
     expect(keyLabel('t')).toBe('세모(△)');
     expect(keyLabel('s')).toBe('네모(□)');
     expect(keyLabel('space')).toBe('스페이스');

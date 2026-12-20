@@ -22,12 +22,12 @@ export const isSubmitEnter = (event) => ENTER_CODES.has(event?.code) && !event.i
  * onSwitch({ reason, atMs }) is called once so the activity can record the switch. Without `input` nothing switches (the old behavior).
  * Returns { result, submitBy, submitMs, openedMs, autoSubmitted, mode, switched }. `mode` = the input that produced the answer.
  */
-export async function captureAnswer({ ui, speech, mode, prompt, maxMs, keyTarget = globalThis.window, clock, wait = abortableWait, signal, input = null, onSwitch = null }) {
+export async function captureAnswer({ ui, speech, mode, submitLabel = null, countdown = false, prompt, maxMs, keyTarget = globalThis.window, clock, wait = abortableWait, signal, input = null, onSwitch = null }) {
   let attemptMode = input ? input.mode : mode;
   let switched = null;
   let openedMs = null;
   for (;;) {
-    const r = await captureOnce({ ui, speech, mode: attemptMode, prompt, maxMs, keyTarget, clock, wait, signal, input, openedMs, notice: input?.takeNotice() ?? null });
+    const r = await captureOnce({ ui, speech, mode: attemptMode, submitLabel, countdown, prompt, maxMs, keyTarget, clock, wait, signal, input, openedMs, notice: input?.takeNotice() ?? null });
     if (!r.switchTo) return { ...r, mode: attemptMode, switched };
     openedMs = r.openedMs;
     switched = { reason: r.switchTo, atMs: r.atMs };
@@ -36,8 +36,8 @@ export async function captureAnswer({ ui, speech, mode, prompt, maxMs, keyTarget
   }
 }
 
-async function captureOnce({ ui, speech, mode, prompt, maxMs, keyTarget, clock, wait, signal, input, openedMs: firstOpenedMs, notice }) {
-  const box = ui?.openAnswer?.({ mode, prompt, maxMs, notice }) ?? null;
+async function captureOnce({ ui, speech, mode, submitLabel, countdown, prompt, maxMs, keyTarget, clock, wait, signal, input, openedMs: firstOpenedMs, notice }) {
+  const box = ui?.openAnswer?.({ mode, prompt, maxMs, notice, submitLabel, countdown }) ?? null;
   if (mode === 'keyboard' && !box?.element) throw new TypeError('keyboard input needs a text field (ui.openAnswer)');
   const canSwitch = input !== null && mode === 'speech';
   const local = new AbortController();
