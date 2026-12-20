@@ -1,5 +1,5 @@
 // Which screen a logged-in person starts in. PURE. The account TYPE (from GET /me) decides; the server checks the acting mode on every request.
-//   admin = the admin screens | client = the activities | caregiver = a notice (the caregiver screen does not exist yet)
+//   admin = the admin screens | client = the activities | caregiver = the read-only guardian screen (src/guardian)
 //   expert = one account with three modes, shown as tabs: 상담 모드 · 설계 모드 · 계정 발급
 export const AREAS = Object.freeze({ activities: '활동 하기', designer: '설계 모드', admin: '관리자', counselor: '상담 모드', issuer: '계정 발급', caregiver: '보호자' });
 /** Expert tabs, in the order they are shown. The landing order (when there is no earlier choice in this page) is the same. */

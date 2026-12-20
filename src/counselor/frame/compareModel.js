@@ -51,14 +51,18 @@ export function blockComparison(pool) {
   return out;
 }
 
+/** The evaluated sessions of one day with their place in the day: [{ s, order }] (the flow order when every session has one, else 1, 2, 3 by position). */
+export function orderedEvals(g) {
+  const withOrder = g.evals.every((s) => Number.isFinite(s.record.data?.flow?.order));
+  const list = withOrder ? [...g.evals].sort((a, b) => a.record.data.flow.order - b.record.data.flow.order) : g.evals;
+  return list.map((s, i) => ({ s, order: withOrder ? s.record.data.flow.order : i + 1 }));
+}
+
 /** 순번별: group the activities by their place in the day (1st, 2nd...) and average score (0-100) and median RT over the days that had that place. cells are null when no day had a number. */
 export function orderComparison(pool) {
   const by = new Map();
   for (const g of pool) {
-    const withOrder = g.evals.every((s) => Number.isFinite(s.record.data?.flow?.order));
-    const list = withOrder ? [...g.evals].sort((a, b) => a.record.data.flow.order - b.record.data.flow.order) : g.evals;
-    list.forEach((s, i) => {
-      const order = withOrder ? s.record.data.flow.order : i + 1;
+    orderedEvals(g).forEach(({ s, order }) => {
       if (!by.has(order)) by.set(order, { order, scores: [], rts: [], unset: 0, days: new Set(), ids: new Set() });
       const e = by.get(order); e.days.add(g.day); e.ids.add(s.record.activityId);
       const sc = s.ev?.activityScore;

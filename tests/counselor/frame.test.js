@@ -114,9 +114,9 @@ describe('frame: 활동별 결과', () => {
 describe('frame: 추이', () => {
   it('controls (보기, 기간, three sub-tabs), the marker legend, per-activity lines with checkboxes and a table toggle', async () => {
     await open(); await click('.top-trend');
-    expect(qa('.sub-tab').map((b) => b.textContent)).toEqual(['세션 총점 (준비 중)', '활동별 점수', '청각 요소별']);
+    expect(qa('.sub-tab').map((b) => b.textContent)).toEqual(['청각 요소', '활동', '날짜']); await click('.sub-activity');
     expect(qa('.marker-legend li').map((l) => l.textContent.trim())).toEqual(['● 세션', '◎ 일부 완료', '★ 상담가 정정 반영', '□ 이전 기록(다른 설정으로 계산)']);
-    expect(qa('.line-toggle').map((c) => c.dataset.series)).toEqual(['cheongbaek_flags', 'voice_reaction']);
+    expect(qa('.trend-activity .line-toggle').map((c) => c.dataset.series)).toEqual(['cheongbaek_flags', 'voice_reaction']);
     expect(qa('.chart-trend circle').length).toBeGreaterThan(0);
     expect(q('.chart-trend [data-partial="1"]')).toBeTruthy(); // the interrupted day is drawn with the ring
     await click('.line-toggle', 0); expect(qa('.chart-trend polyline, .chart-trend .pt').length).toBeLessThan(5);
@@ -128,14 +128,16 @@ describe('frame: 추이', () => {
     DOC = { schemaVersion: preset.schemaVersion };
     await open(); await click('.top-trend'); await click('.sub-element');
     expect(q('.element-empty').textContent).toBe('요소 점수가 아직 없습니다. 가중치 미설정 또는 자료 없음');
-    expect(q('.trend-element')).toBeNull(); expect(q('.trend-reaction svg.chart-trend')).toBeTruthy();
+    expect(q('.trend-element')).toBeNull(); expect(q('.pivot-element-rt .pivot-unset').textContent).toContain('가중치 미설정'); expect(q('.pivot-element-rt svg')).toBeNull(); // no activity->element weights: not drawn
   });
-  it('세션 총점 stays in the navigation as 준비 중 with the reason; 청각 요소별 has a separate reaction-time chart', async () => {
-    await open(); await click('.top-trend'); await click('.sub-total');
-    expect(q('.frame-notready').textContent).toContain('세션 총점'); expect(q('.frame-notready').textContent).toContain('준비 중');
-    await click('.sub-element');
-    expect(qa('.frame-trend-block')).toHaveLength(2); expect(q('.trend-reaction h3').textContent).toContain('반응시간(ms)');
+  it('청각 요소 tab: element score lines + the pivot (default: 날짜 x 요소, 중앙값) with its method note; 활동 and 날짜 tabs have their own charts', async () => {
+    await open(); await click('.top-trend');
+    expect(qa('.sub-tab.sub-element')[0].getAttribute('aria-selected')).toBe('true');
     expect(qa('.trend-element .line-toggle')).toHaveLength(5);
+    expect(q('.pivot-element-rt .pivot-method').textContent).toContain('연결 비율');
+    expect(q('.pivot-element-rt .pivot-row').value).toBe('day'); expect(q('.pivot-element-rt .pivot-col').value).toBe('element');
+    await click('.sub-activity'); expect(q('.trend-reaction h3').textContent).toContain('반응시간(ms)'); expect(q('.pivot-activity-rt')).toBeTruthy();
+    await click('.sub-date'); expect(q('.frame-date-trend .pivot-date-rt')).toBeTruthy(); expect(q('.frame-date-trend').textContent).not.toContain('판정');
     expect(PALETTE.length).toBeGreaterThan(4);
   });
 });

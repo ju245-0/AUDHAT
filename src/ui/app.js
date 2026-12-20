@@ -30,6 +30,7 @@ import { createCounselorData } from '../counselor/data.js';
 import { createCounselorScreens } from '../counselor/screens.js';
 import { createServerCounselorData } from '../counselor/serverData.js';
 import { createServerCounselorScreens } from '../counselor/serverScreens.js';
+import { createGuardianScreens } from '../guardian/screens.js';
 import { createFlowSounds, clipSeconds } from '../flow/flowSounds.js';
 import { flowBehaviorsFor, runSession } from '../flow/sessionFlow.js';
 import { createAudioPlayback, createInputDot, runActivity } from '../activities/framework/index.js';
@@ -657,7 +658,7 @@ export function createApp({ root, services }) {
     syncRefresh();
     showAreaHome();
   }
-  /** Where the account starts: client = activities, admin = admin screens, caregiver = a notice, expert = the landing tab (last used tab of this page, else 상담자 → 설계자 → 계정 발급). */
+  /** Where the account starts: client = activities, admin = admin screens, caregiver = the read-only guardian screen (src/guardian), expert = the landing tab (last used tab of this page, else 상담자 → 설계자 → 계정 발급). */
   function showAreaHome() {
     const r = session.route();
     if (r.kind === 'tabs') enterExpertTab(landingTab(session.user.modes, lastExpertTab));
@@ -667,7 +668,7 @@ export function createApp({ root, services }) {
   function enterArea(area) {
     state.mode = 'regular'; state.area = area;
     if (area === 'activities') { state.participantCode = session.user.code; syncRefresh(); showToday(); return; }
-    if (area === 'caregiver') { syncRefresh(); frame(h('h2', {}, '보호자'), h('p', { class: 'caregiver-pending', role: 'status' }, '보호자 화면은 곧 열려요. 계정은 잘 만들어졌어요.')); return; }
+    if (area === 'caregiver') { syncRefresh(); createGuardianScreens({ frame, api: session.api, now: () => (services.now ? services.now() : new Date()).toISOString() }).show(); return; } // 보호자 모드: read-only (src/guardian)
     showStaffHome(area);
   }
   // an expert's three modes are tabs (상담 모드 · 설계 모드 · 계정 발급); the tab picks the acting mode, which is sent with every request. The last tab is remembered in memory only (not on this device).

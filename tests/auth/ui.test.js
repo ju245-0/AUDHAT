@@ -123,10 +123,10 @@ describe('screens by account type and the expert tabs', () => {
     expect(q('.export')).toBeNull(); expect(text()).not.toContain('기록 내보내기');
     expect(q('.tab-results')).not.toBeNull(); // the results tab stays
   });
-  it('a caregiver gets only a notice that the caregiver screen opens soon (no client code, no data)', async () => {
-    const { server } = open(); await login('care.one'); await until(() => q('.caregiver-pending'), 'notice');
-    expect(q('.caregiver-pending').textContent).toMatch(/곧 열려요/); expect(text()).not.toMatch(/C-\d{4}/); expect(q('.expert-tabs')).toBeNull();
-    expect(server.state.calls.filter((c) => c.url !== '/auth/login' && c.url !== '/me')).toEqual([]); // nothing is read
+  it('a caregiver opens the read-only guardian screen: with nothing linked it says so, shows no expert tabs, and asks only for its computed results', async () => {
+    const { server } = open(); await login('care.one'); await until(() => text().includes('연결된 내담자의 결과를 아직 볼 수 없어요'), 'guardian screen');
+    expect(q('.caregiver-pending')).toBeNull(); expect(q('.expert-tabs')).toBeNull();
+    expect(server.state.calls.filter((c) => c.url !== '/auth/login' && c.url !== '/me').map((c) => `${c.method} ${c.url}`)).toEqual(['GET /guardian/results']); // nothing else is read, nothing written
   });
   it('the fixed header carries ← 이전 화면 / 처음으로 / 로그아웃; screens have no back link or logout of their own; the header is absent on the login screen', async () => {
     open(); await until(() => q('.login-form'), 'login');

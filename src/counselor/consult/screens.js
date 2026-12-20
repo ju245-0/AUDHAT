@@ -29,7 +29,7 @@ const kindIds = (store) => Object.keys(ACTIVITY_NAMES).filter((a) => store.has(a
 export const containerFrame = (container) => (...nodes) => container.replaceChildren(...nodes.flat().filter(Boolean));
 export const settingsLabel = (u) => (!u || u.ownerType === 'CONFIG' || u.version === null || u.version === undefined ? '내장 기본값' : `${({ DESIGNER: '설계자', SYSTEM: '시스템' })[u.ownerType] ?? u.ownerType} 설정 버전 ${u.version}`);
 
-const newDetailUi = () => ({ top: 'detail', tab: 'records', groupId: null, activity: 'all', section: 'overview', which: 0, trial: 0, vt: 0, view: 'active', period: 'all', month: null, sub: 'activity', on: {} });
+const newDetailUi = () => ({ top: 'detail', tab: 'records', groupId: null, activity: 'all', section: 'overview', which: 0, trial: 0, vt: 0, view: 'active', period: 'all', month: null, sub: 'element', on: {}, pivot: {} });
 const newUi = () => ({ tab: 'brief', inner: 'activity', quick: 'since', from: null, to: null, on: {}, detail: newDetailUi(), st: { applyExclusions: true, reasonFor: null, message: '' } });
 
 /**

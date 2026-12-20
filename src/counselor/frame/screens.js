@@ -7,11 +7,12 @@ import { EXAMPLE_NOTE } from '../../designer/evaluate.js';
 import { barChart, lineChart } from '../../results/charts.js';
 import { participationText } from '../data.js';
 import { dayOptionText } from '../consult/model.js';
-import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
+import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TREND_TABS, blockStats, elementsEmpty, evaluateGroups, exampleUsed, flagText, groupDaySessions, monthsOf, rawTable, smallNOf, seriesTable, sessionKpis, sessionsOfActivity, tagDistribution, trendSeries, trialTable, weeklyActivityTrend } from './model.js';
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
 import { recordDrawing } from './recordViews.js';
 import { createComparePanel } from './comparePanel.js';
+import { createPivotPanel } from './pivotPanel.js';
 import { countsText, rawDataRows, resultText } from './rawData.js';
 import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
@@ -401,14 +402,17 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
         ui.period === 'month' && months.length ? [h('button', { type: 'button', class: 'month-prev', disabled: mIdx <= 0, onclick: () => { ui.month = months[mIdx - 1]; drawAll(); } }, '◀ 이전 달'),
           h('select', { class: 'month-select', 'aria-label': '년/월', onchange: (e) => { ui.month = e.target.value; drawAll(); } }, months.map((m) => h('option', { value: m, selected: m === ui.month }, m.replace('-', '년 ') + '월'))),
           h('button', { type: 'button', class: 'month-next', disabled: mIdx >= months.length - 1, onclick: () => { ui.month = months[mIdx + 1]; drawAll(); } }, '다음 달 ▶')] : null),
-      h('div', { class: 'frame-ctrl frame-subtabs', role: 'tablist', 'aria-label': '추이 종류' }, TREND_TABS.map((t) => h('button', { type: 'button', class: `frame-tab sub-tab sub-${t.id}`, role: 'tab', 'aria-selected': String(ui.sub === t.id), onclick: () => { ui.sub = t.id; drawAll(); } }, t.id === 'total' ? `${t.label} (준비 중)` : t.label))));
+      h('div', { class: 'frame-ctrl frame-subtabs', role: 'tablist', 'aria-label': '추이 종류' }, TREND_TABS.map((t) => h('button', { type: 'button', class: `frame-tab sub-tab sub-${t.id}`, role: 'tab', 'aria-selected': String(ui.sub === t.id), onclick: () => { ui.sub = t.id; drawAll(); } }, t.label))));
     const legend = h('ul', { class: 'marker-legend', 'aria-label': '표식 설명' }, MARKER_LEGEND.map((m) => h('li', {}, h('span', { class: 'mk', 'aria-hidden': 'true' }, m.symbol), ` ${m.text}`)));
     const noGroups = egroups.length === 0;
     let content;
     if (noGroups) content = h('p', { class: 'empty' }, '이 참가자에게는 아직 기록이 없어요.');
-    else if (ui.sub === 'total') content = notReady('세션 총점', TOTAL_UNAVAILABLE);
     else if (tr.xs.length === 0) content = h('p', { class: 'empty' }, '이 기간에는 점수가 있는 세션이 없어요.');
-    else content = ui.sub === 'activity' ? lineBlock(tr, tr.activity, '활동별 점수', 'activity', 100, '') : elementBlock(tr);
+    else {
+      const inPeriod = period ? egroups.filter((g) => g.day.startsWith(period)) : egroups;
+      const pivotBlock = createPivotPanel({ egroups: inPeriod, links: doc?.activityElementLinks ?? null, ui, chartWithTable, redraw: () => drawAll() });
+      content = ui.sub === 'activity' ? activityTrend(tr, pivotBlock) : ui.sub === 'date' ? dateTrend(tr, pivotBlock, inPeriod) : elementBlock(tr, pivotBlock);
+    }
     return h('div', { class: 'frame-trend' }, controls, legend, content);
   }
   function lineBlock(tr, series, title, kind, yMax, unit) {
@@ -426,13 +430,28 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
     draw();
     return h('section', { class: `frame-trend-block trend-${kind}` }, h('h3', {}, title), legend, holder);
   }
-  function elementBlock(tr) {
+  function elementBlock(tr, pivotBlock) {
     const approx = tr.reaction.some((s) => s.name.includes('근사값'));
     const noElements = elementsEmpty(tr.element);
     return h('div', { class: 'frame-element-trend' }, noElements ? h('p', { class: 'frame-notice element-empty', role: 'status' }, EMPTY_ELEMENT_NOTICE) : lineBlock(tr, tr.element, '청각 요소별 점수(정확도형, 높을수록 좋음)', 'element', 100, ''),
       h('p', { class: 'note' }, '정보처리속도(반응시간)는 비율 점수와 섞지 않고 아래 따로 그려요.'),
-      lineBlock(tr, tr.reaction.filter((s) => s.hasRecords), '반응시간(ms) · 활동별 중앙값', 'reaction', Math.max(1000, ...tr.reaction.flatMap((s) => s.points.map((p) => p.value))), ' ms'),
+      pivotBlock({ kind: 'element-rt', title: '요소별 반응시간', defaults: { row: 'day', col: 'element', measure: 'median' } }),
       approx ? h('p', { class: 'note' }, '(근사값) 표시 활동은 반응시간이 소리 길이 등으로 다듬어진 값이에요.') : null);
+  }
+  function activityTrend(tr, pivotBlock) {
+    return h('div', { class: 'frame-activity-trend' }, lineBlock(tr, tr.activity, '활동별 점수', 'activity', 100, ''),
+      lineBlock(tr, tr.reaction.filter((s) => s.hasRecords), '반응시간(ms) · 활동별 중앙값', 'reaction', Math.max(1000, ...tr.reaction.flatMap((s) => s.points.map((p) => p.value))), ' ms'),
+      pivotBlock({ kind: 'activity-rt', title: '활동별 반응시간 비교', defaults: { row: 'activity', col: 'none', measure: 'median' } }));
+  }
+  function dateTrend(tr, pivotBlock, inPeriod) {
+    const acts = tr.activity.map((s) => s.id);
+    const weekly = acts.map((a) => ({ a, w: weeklyActivityTrend(inPeriod, a).weeks }));
+    const nWeeks = Math.max(0, ...weekly.flatMap((x) => x.w.map((q) => q.week)));
+    const xs = Array.from({ length: nWeeks }, (_, i) => ({ label: `${i + 1}주차`, empty: false }));
+    const series = weekly.map((x) => ({ id: x.a, name: nameOf(x.a), hasRecords: x.w.length > 0, unset: false, points: x.w.map((q) => ({ i: q.week - 1, value: q.value, flags: {}, tip: `${q.week}주차 · ${nameOf(x.a)} ${Math.round(q.value)}점 (${q.n}일 평균)` })) }));
+    return h('div', { class: 'frame-date-trend' }, nWeeks ? lineBlock({ xs }, series, '주차별 활동 점수(그 주의 평균)', 'date-score', 100, '') : h('p', { class: 'empty' }, '이 기간에는 점수가 있는 주가 없어요.'),
+      h('p', { class: 'note' }, '같은 설정으로 계산한 기록만 주차로 묶어 평균 냈어요. 활동끼리 합산하지 않아요.'),
+      pivotBlock({ kind: 'date-rt', title: '날짜별 반응시간', defaults: { row: 'week', col: 'activity', measure: 'median' } }));
   }
 
   // ---------------------------------------------------------------- the whole screen
