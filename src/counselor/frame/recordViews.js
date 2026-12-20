@@ -3,9 +3,10 @@
 import { h } from '../../ui/dom.js';
 import { OUTCOME_LABEL, flagsItems, instructionItems, markLegend, shapeItems, songRowItems, timelineChart, voiceProblemItems } from './timelineChart.js';
 import { flagsTable, flagsTimeline, instructionRows, instructionTable, instructionTimeline, outcomeOf, shapeTable, shapeTimeline, songRowsTable, songSummary, songTimeline, voiceMap, voiceTable } from './visuals.js';
+import { textDrawing } from './textViews.js';
 import { KEY_NAMES } from '../../ui/keyImages.js';
 
-export const DRAWN_ACTIVITIES = Object.freeze(['song_word', 'voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch']);
+export const DRAWN_ACTIVITIES = Object.freeze(['song_word', 'voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch', 'recall_answer', 'listening_in_noise', 'dictation']);
 const keyName = (k) => KEY_NAMES[k] ?? String(k);
 const secs = (ms) => `${(ms / 1000).toFixed(1)}초`;
 const RESULT_LEGEND = Object.freeze([{ kind: 'right', label: `${OUTCOME_LABEL.right} (● 초록)` }, { kind: 'wrong', label: `${OUTCOME_LABEL.wrong} (✕ 주황)` }, { kind: 'late', label: `${OUTCOME_LABEL.late} (▲ 노랑)` }, { kind: 'none', label: `${OUTCOME_LABEL.none} / 없음 (□ 속이 빈 회색)` }]);
@@ -65,6 +66,7 @@ function blocksView(activityId, model, { chartWithTable }, { itemsOf, tableOf, t
 /** The drawing of one activity record, or null (no model for the activity, or the record has no data for it). */
 export function recordDrawing(record, ctx) {
   const id = record?.activityId;
+  if (id === 'recall_answer' || id === 'listening_in_noise' || id === 'dictation') return textDrawing(record, ctx);
   if (id === 'song_word') return songView(record, ctx);
   if (id === 'voice_reaction') return voiceView(record, ctx);
   if (id === 'instruction_key') return instructionView(record, ctx);

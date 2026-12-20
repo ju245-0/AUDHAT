@@ -140,7 +140,7 @@ export function dictationChips(record) {
         trialId: p.trialId, original: p.sentence.text ?? p.sentence.words.map((w) => w.surface_form).join(' '), said: a.text,
         words: p.sentence.words.map((w) => ({ id: w.word_id, text: w.surface_form, role: w.pos_role ?? null, state: stateOf.get(w.word_id) ?? 'ok' })),
         inserted: errors.filter((e) => e.error_type === 'insertion').map((e) => ({ text: e.response_form, position: e.word_position_ratio })),
-        errors: errors.map((e) => ({ type: e.error_type, subType: e.sub_type ?? null, text: e.surface_form ?? e.response_form ?? '', position: e.word_position_ratio ?? null })),
+        errors: errors.map((e) => ({ type: e.error_type, subType: e.sub_type ?? null, text: e.surface_form ?? e.response_form ?? '', said: e.response_form ?? null, position: e.word_position_ratio ?? null })),
       });
     }
     if (!trials.length) return none;

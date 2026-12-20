@@ -116,7 +116,7 @@ describe('recordDrawing: shape_direction_switch', () => {
 
 describe('recordDrawing: edges', () => {
   it('no model for the other activities and nothing drawn when the data is missing; no "판정" wording', () => {
-    for (const a of ['recall_answer', 'listening_in_noise', 'dictation']) expect(draw(rec(a, {}))).toBeNull();
+    for (const a of ['recall_answer', 'listening_in_noise', 'dictation']) expect(draw(rec(a, {}))).toBeNull(); // no data -> nothing
     for (const a of ['song_word', 'voice_reaction', 'instruction_key', 'cheongbaek_flags', 'shape_direction_switch']) expect(draw(rec(a, {}))).toBeNull();
     for (const r of [song, voice, ik, flags, shape]) expect(draw(r).textContent).not.toContain('판정');
   });

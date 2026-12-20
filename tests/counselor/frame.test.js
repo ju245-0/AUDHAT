@@ -50,7 +50,8 @@ describe('frame: top tabs, left lists, right tabs', () => {
     expect(qa('.top-tab').map((b) => b.textContent)).toEqual(['요약', '상세', '추이']);
     expect(q('.frame-top-why')).toBeNull(); expect(document.body.textContent).not.toMatch(/테스트 기록|시연 기록|일반 기록/);
     expect(qa('.right-tab').map((b) => b.textContent)).toEqual(['세션 기록', '결과', '비교']);
-    await click('.right-compare'); expect(q('.compare-notready').textContent).toBe('준비 중'); // 비교 is a placeholder
+    await click('.right-compare'); expect(q('.compare-notready')).toBeNull(); expect(qa('.compare-controls .sub-tab').map((b) => b.textContent)).toEqual(['활동별', '일자별', '블록별', '순번별']); // 비교 is drawn now
+    await click('.cmp-day'); expect(qa('.frame-compare .trend-cmp-day-score svg.chart-trend').length).toBe(1); await click('.cmp-order'); expect(qa('.frame-compare svg.chart-grouped').length).toBe(2); await click('.cmp-block'); expect(q('.frame-compare .empty').textContent).toContain('블록 번호');
     expect(q('.cx-top .cx-day-select')).toBeTruthy(); expect(q('.cx-top .cx-account-select')).toBeTruthy(); // 계정 선택 + 날짜 선택 are in the top bar shared by all tabs
     await click('.top-brief'); expect(q('.cx-top .cx-day-select')).toBeTruthy();
   });

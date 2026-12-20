@@ -11,6 +11,8 @@ import { ELEMENT_BARS, EMPTY_ELEMENT_NOTICE, STATUS_LABEL, TOTAL_UNAVAILABLE, TR
 import { MARKER_LEGEND, dashOf, lineColor, trendChart } from './trendChart.js';
 import { instructionItems, songItems, timelineChart, voiceItems } from './timelineChart.js';
 import { recordDrawing } from './recordViews.js';
+import { createComparePanel } from './comparePanel.js';
+import { countsText, rawDataRows, resultText } from './rawData.js';
 import { NO_DOCUMENT_NOTE, READ_ONLY_NOTE, weightsStatus } from './weightsStatus.js';
 import { PREDICATE_NOTE, SONG_PRESS_KINDS, WORD_STATE_LABEL, instructionTable, songTable, visualFor, voiceTable } from './visuals.js';
 
@@ -187,7 +189,7 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
     const k = sessionKpis(s, g, smallN);
     const trials = () => trialTable(s.record);
     if (id === 'overview') return overviewPanel(g, s, k);
-    if (id === 'raw') { const rows = rawTable(s.record); return rows.length ? h('div', {}, h('p', { class: 'note' }, '분석 정보(태그·오류 유형)는 보이지 않는 원자료예요.'), table(['순번', '시각(ms)', '종류', '내용'], rows.map((r) => [r.n, r.at, r.type, r.detail]))) : h('p', { class: 'empty' }, '원자료 기록이 없어요(합성·옛 기록이면 비어 있을 수 있어요).'); }
+    if (id === 'raw') return rawPanel(s.record);
     if (id === 'list') { const rows = trials(); return rows.length ? table(['번호', '블록', '자극', '응답', '반응시간(ms)', '결과', '태그', '비고'], rows.map((x) => [x.n, x.block, x.stimulus, x.response, x.rt, x.result, x.tags, x.note])) : h('p', { class: 'empty' }, '문항 기록이 없어요.'); }
     if (id === 'detail') return detailPanel(s);
     if (id === 'blocks') return blocksPanel(s);
@@ -231,6 +233,20 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
       d.presses.length ? h('div', {}, h('h4', {}, '입력 시점'), table(['키', '첫 소리부터(ms)'], d.presses.map((p) => [p.name, p.atMs ?? '-']))) : null,
       d.sounds.length ? h('div', {}, h('h4', {}, '소리'), table(['소리', '시작(ms)'], d.sounds.map((x) => [x.roleKo, x.atMs ?? '-']))) : null,
       a ? h('div', {}, h('h4', {}, '말한 내용 / 판정'), table(['항목', '내용'], [['입력 방식', a.inputModeKo], ['받아쓴 글', a.text || '-'], a.original ? ['원문', a.original] : null, a.questionText ? ['질문', a.questionText] : null, a.match ? ['판정', `${a.match.status} ${a.match.errorType ?? ''}`.trim()] : null, a.errors?.length ? ['오류', a.errors.map((e) => `${e.type}${e.subType ? `/${e.subType}` : ''}: ${e.original ?? ''} → ${e.said ?? ''}`).join(' · ')] : null].filter(Boolean))) : null);
+  }
+
+  // 결과 > raw data: per-activity compact table (사용자 입력 | 정답 | 정오답 결과 | RT), grouped by block / trial with the tag counts in each group header; the old event list stays below.
+  function rawPanel(record) {
+    const d = rawDataRows(record);
+    const events = rawTable(record);
+    const eventList = events.length ? h('details', { class: 'frame-raw-events' }, h('summary', {}, `원자료 사건 목록 (${events.length}개)`), h('p', { class: 'note' }, '분석 정보(태그·오류 유형)는 보이지 않는 원자료예요.'), table(['순번', '시각(ms)', '종류', '내용'], events.map((r) => [r.n, r.at, r.type, r.detail]))) : null;
+    if (!d.available) return h('div', {}, h('p', { class: 'empty' }, '원자료 기록이 없어요(합성·옛 기록이면 비어 있을 수 있어요).'), eventList);
+    return h('div', { class: 'frame-raw' },
+      h('p', { class: 'frame-raw-head' }, h('strong', {}, `${nameOf(record.activityId)} · 전체 ${d.rows.length}개`), ` — ${countsText(d.rows)}`),
+      d.groups.map((g) => h('section', { class: 'frame-raw-group', 'data-group': g.group },
+        h('h4', {}, `${g.group} · ${g.rows.length}개`), h('p', { class: 'note frame-raw-counts' }, countsText(g.rows)),
+        table(['번호', '사용자 입력', '정답', '정오답 결과', 'RT(ms)'], g.rows.map((r) => [r.trialId, r.input, r.expected, resultText(r.tags), r.rtMs ?? '-'])))),
+      eventList);
   }
 
   function blocksPanel(s) {
@@ -420,7 +436,7 @@ export function createSubjectDetail({ code, bundle, st, ui, hooks }) {
   }
 
   // ---------------------------------------------------------------- the whole screen
-  const comparePanel = () => h('p', { class: 'empty frame-notready compare-notready', role: 'status' }, '준비 중');
+  const comparePanel = createComparePanel({ egroups, ui, cur, drawAll: () => drawAll(), chartWithTable, lineBlock });
   function drawBody() {
     const g = cur();
     body.replaceChildren(ui.top === 'trend' ? trendPanel() : ui.tab === 'records' ? recordsPanel(g) : ui.tab === 'results' ? resultsPanel(g) : comparePanel());
